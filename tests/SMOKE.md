@@ -82,6 +82,7 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   never sprint even if the input flag is set.
 - [ ] Slash hits up to 3 enemies with knockback + blood + floating damage text.
 - [ ] Pistol: range ring, accuracy label, tracers, casings, ricochets, misses ("MISS!").
+- [ ] Shots on the visible legs, torso or hat connect; a shot clearly above the hat misses.
 - [ ] MP9 shows a longer SMG sprite, 700px ring, 20-round badge and 30% label in the tail.
 - [ ] Weapon badge shows rounds left and spare magazines; reload subtracts one magazine; a
   background reload survives switching to the knife.
@@ -93,6 +94,8 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Wounded/outnumbered bosses buy armor but keep retreating while danger persists;
   healthy, non-outnumbered bosses commit to melee instead of kiting. Blocked shooters
   sidestep allies in the firing lane and knife at close range.
+- [ ] A retreating boss keeps firing while loaded and knifes pursuers in reach; when dry or
+  reloading it turns away from the enemy, runs forward and sprints.
 - [ ] Pistol rounds can damage allied units; knives never hit allies.
 - [ ] HP regens on friendly turf only, pauses while taking damage, and clamps at max.
 - [ ] Units visibly step/bob while walking on host and guest, and stand still when idle.

@@ -25,8 +25,8 @@ source module with esbuild (no bundling).
   boss too, but his 1.25 mass makes each shove slower.
 - Combat: the knife is the default active weapon (arc, up to 3 targets), plus a
   purchasable Glock 19 9mm for bosses (underbosses carry it), distance-based accuracy with
-  night/rain penalties, a 10-round magazine, 3s reload, friendly fire, distance falloff,
-  kevlar armor, and critical hits (5% base, 20% from behind, 2× damage).
+  night/rain penalties, a 10-round magazine, 3s reload, body-sized bullet hitboxes, friendly
+  fire, distance falloff, kevlar armor, and critical hits (5% base, 20% from behind, 2× damage).
 - Boss-only MP9 SMG upgrade ($4,000, after the Glock): 20 rounds, 0.1s automatic fire
   while left mouse is held, 700px reach (30% hit in the last 100px), same damage.
 - Buy menu (**B**): $2,000 armor (+600, 3-tick cooldown), $20 for 20 rounds of

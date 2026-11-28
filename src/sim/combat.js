@@ -1,7 +1,7 @@
 // Combat: shared damage/armor pipeline, melee slashes, pistol raycast and armor purchases.
 
 import { Faction, UnitRank, PropType } from '../config/enums.js';
-import { CHUNK_SIZE, TILE_SIZE, HIT_FLASH_DURATION } from '../config/constants.js';
+import { CHUNK_SIZE, TILE_SIZE, HIT_FLASH_DURATION, BULLET_BODY_LOW_OFFSET, BULLET_BODY_MID_OFFSET, BULLET_BODY_HIGH_OFFSET } from '../config/constants.js';
 import {
   COST_BOSS_ARMOR,
   ARMOR_COOLDOWN_TICKS,
@@ -357,6 +357,27 @@ export function getPistolAim(shooterX, shooterY, targetX, targetY) {
   return { angle, centerAngle, muzzleX, muzzleY };
 }
 
+const BODY_HIT_OFFSETS = [BULLET_BODY_LOW_OFFSET, BULLET_BODY_MID_OFFSET, BULLET_BODY_HIGH_OFFSET];
+
+/**
+ * Distance along a bullet ray where it reaches a unit's drawn body, or
+ * Infinity. The body is modelled as three overlapping circles above the feet
+ * (legs, torso, head) using the rank collision radius, so the visible sprite is
+ * hittable without changing movement collision. Three dot products per unit.
+ */
+function rayBodyHitDistance(muzzleX, muzzleY, cos, sin, unit, radius) {
+  let nearest = Infinity;
+  for (let i = 0; i < BODY_HIT_OFFSETS.length; i++) {
+    const rx = unit.x - muzzleX;
+    const ry = unit.y - BODY_HIT_OFFSETS[i] - muzzleY;
+    const proj = rx * cos + ry * sin;
+    if (proj < 0 || proj >= nearest) continue;
+    const perp = Math.abs(-rx * sin + ry * cos);
+    if (perp <= radius) nearest = proj;
+  }
+  return nearest;
+}
+
 /**
  * True when a pistol shot from `shooter` reaches the target without hitting
  * geometry. Uses the same ray as bullets, so AI never wastes rounds on walls.
@@ -399,23 +420,28 @@ export function hasFriendlyInShotPath(shooter, targetX, targetY) {
 
   for (const unit of state.npcs) {
     if (!unit || unit === shooter || unit.faction !== shooter.faction || unit.hp <= 0) continue;
-    const rx = unit.x - muzzleX;
-    const ry = unit.y - muzzleY;
-    const proj = rx * cos + ry * sin;
-    if (proj < 0 || proj > dist) continue;
-    const perp = Math.abs(-rx * sin + ry * cos);
-    if (perp <= getEntityCollisionRadius(unit.rank) + 4) return true;
+    const hit = rayBodyHitDistance(
+      muzzleX,
+      muzzleY,
+      cos,
+      sin,
+      unit,
+      getEntityCollisionRadius(unit.rank)
+    );
+    if (hit <= dist) return true;
   }
 
   const player = state.player;
   if (player && player !== shooter && player.alive && player.faction === shooter.faction) {
-    const rx = player.x - muzzleX;
-    const ry = player.y - muzzleY;
-    const proj = rx * cos + ry * sin;
-    if (proj >= 0 && proj <= dist) {
-      const perp = Math.abs(-rx * sin + ry * cos);
-      if (perp <= getEntityCollisionRadius(UnitRank.BOSS) + 4) return true;
-    }
+    const hit = rayBodyHitDistance(
+      muzzleX,
+      muzzleY,
+      cos,
+      sin,
+      player,
+      player.bodyRadius ?? getEntityCollisionRadius(UnitRank.BOSS)
+    );
+    if (hit <= dist) return true;
   }
   return false;
 }
@@ -483,31 +509,33 @@ export function performBossPistolShot(shooter, isPlayerShooter, targetX, targetY
   for (let i = 0; i < state.npcs.length; i++) {
     const npc = state.npcs[i];
     if (npc === shooter) continue;
-    const rx = npc.x - muzzleX;
-    const ry = npc.y - muzzleY;
-    const proj = rx * cos + ry * sin;
-    if (proj < 0 || proj > bestProjDist) continue;
-    const perp = Math.abs(-rx * sin + ry * cos);
-    const hitRadius = getEntityCollisionRadius(npc.rank) + 4;
-    if (perp <= hitRadius) {
-      bestProjDist = proj;
-      bestTarget = npc;
-      bestTargetIsPlayer = false;
-    }
+    const proj = rayBodyHitDistance(
+      muzzleX,
+      muzzleY,
+      cos,
+      sin,
+      npc,
+      getEntityCollisionRadius(npc.rank)
+    );
+    if (proj === Infinity || proj > bestProjDist) continue;
+    bestProjDist = proj;
+    bestTarget = npc;
+    bestTargetIsPlayer = false;
   }
 
   if (!isPlayerShooter && state.player && state.player.alive) {
-    const rx = state.player.x - muzzleX;
-    const ry = state.player.y - muzzleY;
-    const proj = rx * cos + ry * sin;
-    if (proj >= 0 && proj <= bestProjDist) {
-      const perp = Math.abs(-rx * sin + ry * cos);
-      const hitRadius = getEntityCollisionRadius(UnitRank.BOSS) + 4;
-      if (perp <= hitRadius) {
-        bestProjDist = proj;
-        bestTarget = state.player;
-        bestTargetIsPlayer = true;
-      }
+    const proj = rayBodyHitDistance(
+      muzzleX,
+      muzzleY,
+      cos,
+      sin,
+      state.player,
+      state.player.bodyRadius ?? getEntityCollisionRadius(UnitRank.BOSS)
+    );
+    if (proj !== Infinity && proj <= bestProjDist) {
+      bestProjDist = proj;
+      bestTarget = state.player;
+      bestTargetIsPlayer = true;
     }
   }
 

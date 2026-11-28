@@ -30,4 +30,11 @@ export const CAMERA_MOVE_WEIGHT = 0.2;
 export const CAMERA_AIM_DEADZONE_PX = 24;
 export const CAMERA_AIM_FULL_DISTANCE_PX = 500;
 export const CAMERA_FOLLOW_RATE = 2.2;
+// Bullet body hitbox: three overlapping circles up the drawn sprite, measured in
+// screen-space pixels above the unit's feet. The rank collision radius is the
+// circle radius, so shots at the legs, torso and head all connect while the
+// ground footprint (movement/collision) stays unchanged.
+export const BULLET_BODY_LOW_OFFSET = 8;
+export const BULLET_BODY_MID_OFFSET = 21;
+export const BULLET_BODY_HIGH_OFFSET = 33;
 export const WALK_PHASE_PER_PX = 0.12;

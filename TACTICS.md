@@ -318,11 +318,16 @@ in directive 3; combat behavior is otherwise unchanged.
 - **Focus debounce:** first focus and loss immediate; switches commit after **~0.5 s**.
 - **Attack danger collapse:** boss in danger → nearby Attack crews use the same Guard ring.
 - **Ranged fire band:** melee reach → weapon range. There is no 110 px minimum.
-- **Facing while moving:** units keep facing their target while strafing, backing off or
-  retreating; off-axis movement is **75%** speed.
+- **Facing while moving:** units keep facing their target while strafing or backing off;
+  off-axis movement is **75%** speed. A retreating boss faces the target only while it can
+  still fight it (knife reach or a loaded gun in range); when dry or reloading it faces the
+  escape path so the sprint runs forward.
 - **Underboss close range:** below 110 px, fire while backing off (80 px step, 0.6 s).
 - **Boss close range:** healthy and not outnumbered → commit to melee inside 110 px.
 - **Boss survival:** threat-aware danger (melee 420 / pistol 600 / MP9 700, clear line; allies within 500) overrides melee commitment and kiting.
+- **Retreat fire:** a retreating boss does not go silent; it knives pursuers inside reach
+  while its gun is loaded and keeps shooting with a clear lane. When it is dry or reloading,
+  it turns away from the enemy and sprints forward instead of stopping to knife or backpedal.
 - **Knife:** takes over inside actual melee reach.
 - **Friendly fire:** AI holds gun fire when an ally is in the bullet path; knives never hit
   allies. Human players can still hit allies with guns.

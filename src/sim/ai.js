@@ -639,18 +639,44 @@ export function updateNpcAi(u, dt) {
     nearestEnemyDist = chosenDist;
   }
 
+  const canFireNow =
+    isRangedShooter &&
+    Boolean(rangedWeapon) &&
+    (u.ammo ?? 0) > 0 &&
+    !isActiveWeaponReloading(u);
+  // A boss with a gun is "dry" when the magazine is empty or reloading. Knife-only
+  // bosses are not dry: the blade is always ready.
+  const weaponDry =
+    Boolean(rangedWeapon) && ((u.ammo ?? 0) <= 0 || isActiveWeaponReloading(u));
+  let retreatCanShoot = false;
+
   if (guard && (!nearestEnemy || nearestEnemyDist > aggroRange)) {
     setGuardGoal(u, guard);
   } else if (retreating) {
     u.goalX = u.retreatX;
     u.goalY = u.retreatY;
     u.backoffTimer = 0;
+    // Falling back still fights: knife in reach unless the gun is dry, otherwise
+    // keep shooting while loaded. A dry retreat turns away for full run speed.
+    if (nearestEnemy) {
+      if (nearestEnemyDist <= melee.reach && !weaponDry) {
+        u.facing = Math.atan2(nearestEnemy.y - u.y, nearestEnemy.x - u.x);
+        if (u.rank === UnitRank.BOSS) performBossKnifeSlash(u);
+      } else if (
+        nearestEnemyDist > melee.reach &&
+        canFireNow &&
+        rangedWeapon &&
+        nearestEnemyDist <= rangedWeapon.range
+      ) {
+        const clear = hasClearShot(u, nearestEnemy.x, nearestEnemy.y);
+        const friendBlocked = clear && hasFriendlyInShotPath(u, nearestEnemy.x, nearestEnemy.y);
+        retreatCanShoot = clear && !friendBlocked;
+        if (retreatCanShoot && u.attackCooldown <= 0) {
+          performBossPistolShot(u, false, nearestEnemy.x, nearestEnemy.y);
+        }
+      }
+    }
   } else if (nearestEnemy && nearestEnemyDist <= aggroRange) {
-    const canFireNow =
-      isRangedShooter &&
-      Boolean(rangedWeapon) &&
-      (u.ammo ?? 0) > 0 &&
-      !isActiveWeaponReloading(u);
     const bossWantsMelee =
       u.rank === UnitRank.BOSS &&
       !bossInDanger &&
@@ -798,9 +824,22 @@ export function updateNpcAi(u, dt) {
     const angle = Math.atan2(steerY - u.y, steerX - u.x);
     const target = nearestEnemy && nearestEnemy.entity;
     const targetAlive = target && target.hp > 0 && target.alive !== false;
-    u.facing = targetAlive
-      ? Math.atan2(target.y - u.y, target.x - u.x)
-      : angle;
+    // While escaping, only face the enemy if we can still fight it (knife reach
+    // or a loaded gun in range). Otherwise face the escape path so the run is
+    // forward speed instead of the 75% backward/off-axis speed.
+    const targetInMelee =
+      targetAlive &&
+      nearestEnemyDist <= melee.reach &&
+      (!retreating || !weaponDry);
+    const targetInGunRange =
+      targetAlive &&
+      canFireNow &&
+      rangedWeapon &&
+      nearestEnemyDist > melee.reach &&
+      nearestEnemyDist <= rangedWeapon.range &&
+      (!retreating || retreatCanShoot);
+    const faceTarget = targetAlive && (!retreating || targetInMelee || targetInGunRange);
+    u.facing = faceTarget ? Math.atan2(target.y - u.y, target.x - u.x) : angle;
     moveX = Math.cos(angle);
     moveY = Math.sin(angle);
   }

@@ -191,6 +191,11 @@ knife or another gun does not cancel it, lose the magazine or discard the spare.
 | ≤ 600 px | 100% | 40% |
 | > 600 px | 0% | 0% |
 
+**Bullet hitbox:** shots test three overlapping circles up the drawn sprite (legs, torso,
+head) at the rank collision radius, so the visible body is hittable instead of only the
+feet. The ground footprint used for movement and separation is unchanged, and the test is
+three dot products per unit. A shot well above the hat still misses.
+
 ### MP9 submachine gun
 
 **Boss-only** one-time upgrade bought from the action bar for **$4,000** after the Glock 19.
@@ -282,6 +287,7 @@ See **`TACTICS.md`** for the full operational stance, directives and rules of en
 | Boss retreat trigger | **HP ≤ 35%** or **≥ 3 actual threats with more threats than nearby allies** (armor does **not** cancel retreat) |
 | Boss threat scan | melee **420 px**, pistol **600 px**, MP9 **700 px**; ranged threats need ammo and a clear shot line; allies count within **500 px**; refreshed every **200 ms** |
 | Boss retreat | **2.2 s**, target 280 px away, sprint burst; repeats while the danger persists |
+| Boss retreat fire | knife in reach while the gun is loaded; otherwise keeps firing with a clear lane; when dry or reloading, faces the escape path so the sprint is forward speed |
 | Gun flank | **90 px** lateral sidestep, committed for **0.9 s** |
 | Flank fallback | back off 72 px when both sides are blocked |
 | Ranged fire band | **melee reach → weapon range** (no 110 px minimum) |

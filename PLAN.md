@@ -55,7 +55,9 @@ architecture description here.
   Weapons use one active slot: the knife is the default, **LMB**/**Space** attack with it,
   **RMB** sets canvas/radar waypoints, **E** cycles knife → Glock → MP9 over owned guns,
   purchases auto-equip, and a reload keeps running (and still refills its magazine) after
-  switching to the knife. **F** is retired.
+  switching to the knife. **F** is retired. Bullets hit the visible body (legs, torso, head)
+  instead of only the feet circle, and retreating bosses keep knifing/firing while they can;
+  when dry or reloading they face the escape path so the sprint is forward speed.
   `BALANCE.md`, the field manual and locked tests are updated in the same change.
   Version `0.8.1`.
 

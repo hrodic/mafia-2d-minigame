@@ -318,7 +318,9 @@ weapon fire for bosses/underbosses from **melee reach to weapon range** when the
 path is clear (`hasClearShot`) and no ally is in the way (`hasFriendlyInShotPath`);
 underbosses fire while backing off inside **110 px**, while healthy bosses commit to melee;
 the knife takes over inside melee reach; an MP9-equipped boss keeps its 0.1 s automatic
-cadence through the shared weapon cooldown,
+cadence through the shared weapon cooldown; a retreating boss still knives in reach while
+its gun is loaded and fires with a clear lane, and when dry/reloading it faces the retreat
+path so the sprint is forward speed instead of the 75% backpedal.
 `choosePatrolChunk` (nearest non-owned chunk with
 a global fallback), A* path following/steering, obstacle dodge and capture. Wounded or
 threat-outnumbered bosses buy armor when possible but still sprint to a retreat point while
@@ -385,7 +387,8 @@ by finite spare-magazine reserves for bosses (pistol cap 20, MP9 cap 10; reload 
 where a reload follows the gun that started it and finishes even while the boss holds the
 knife or another gun, active-gun 20-round ammo purchases (the Glock/MP9 purchase itself
 includes one loaded magazine and equips immediately), knife/Glock/MP9 cycling over owned
-weapons, friendly fire and ally-aware AI hold-fire, a per-hit critical
+weapons, body-aware bullet hitboxes (three overlapping circles up the drawn sprite: legs,
+torso, head, using the rank collision radius; three dot products per unit), friendly fire and ally-aware AI hold-fire, a per-hit critical
 roll (5% base, +15% from the rear cone, 2× damage), and point-blank damage falloff, armor
 purchases (600 in one purchase, 3-tick cooldown), the one-time Glock/MP9 upgrades and the AI
 boss equipment shop. It emits facts

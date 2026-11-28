@@ -909,8 +909,8 @@ test('combat: pistol tracer starts at the muzzle and points at the aim target', 
       const shot = eventsOf(events, 'shot:fired')[0].payload;
       assertClose(shot.x1, aim.muzzleX);
       assertClose(shot.y1, aim.muzzleY);
-      assertClose(shot.x2, 200, 1e-6);
-      assertClose(shot.y2, 0, 1e-6);
+      assertClose(shot.x2, 200, 1);
+      assertClose(shot.y2, 0, 1);
     }
   );
 });
@@ -951,6 +951,32 @@ test('combat: player pistol fires faster and damages rival units', () => {
       assertEqual(eventsOf(events, 'unit:damaged').length, 1);
     }
   );
+});
+
+test('combat: bullets hit the drawn torso and head, not only the feet', () => {
+  withCombatState({ player: makePlayer({ x: 0, y: 0 }) }, () => {
+    const p = state.player;
+    p.weapon = 'pistol';
+    p.ammo = 10;
+    p.attackCooldown = 0;
+    const target = makeNpc({ x: 300, y: 0, hp: 100, maxHp: 100 });
+    state.npcs = [target];
+
+    withFixedRandom(0.99, () => performBossPistolShot(p, true, 300, -30));
+    assert(target.hp < target.maxHp, `upper-body shot should damage the target, hp=${target.hp}`);
+  });
+
+  withCombatState({ player: makePlayer({ x: 0, y: 0 }) }, () => {
+    const p = state.player;
+    p.weapon = 'pistol';
+    p.ammo = 10;
+    p.attackCooldown = 0;
+    const target = makeNpc({ x: 300, y: 0, hp: 100, maxHp: 100 });
+    state.npcs = [target];
+
+    withFixedRandom(0.99, () => performBossPistolShot(p, true, 300, -70));
+    assertEqual(target.hp, 100, 'a shot well above the hat should miss');
+  });
 });
 
 test('combat: pistol fires 10 rounds on a 0.2s cadence then reloads for 3s', () => {

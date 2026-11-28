@@ -479,6 +479,135 @@ test('ai: wounded unarmored bosses sprint away instead of suiciding', () => {
   );
 });
 
+test('ai: retreating bosses keep shooting while they have ammo', () => {
+  const boss = madeBoss({
+    hp: 100,
+    armor: 0,
+    armorCooldown: 0,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 10,
+    retreatTimer: 5,
+    retreatX: 0,
+    retreatY: 500,
+    shopTimer: 10,
+  });
+  withAiState(
+    {
+      world: pistolTestWorld(),
+      player: pistolTestPlayer({ x: 600, y: 500 }),
+      npcs: [boss],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assertEqual(boss.ammo, 9, 'a loaded retreating boss should fire at the pursuer');
+      assert(Math.abs(boss.facing) < 0.05, `retreating shooter faces the enemy, facing=${boss.facing}`);
+      assertEqual(boss.isSprinting, true, 'the retreat still uses sprint');
+    }
+  );
+});
+
+test('ai: dry retreating bosses face the escape path and run forward', () => {
+  const boss = madeBoss({
+    hp: 100,
+    armor: 0,
+    armorCooldown: 0,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 0,
+    retreatTimer: 5,
+    retreatX: 0,
+    retreatY: 500,
+    shopTimer: 10,
+  });
+  withAiState(
+    {
+      world: pistolTestWorld(),
+      player: pistolTestPlayer({ x: 600, y: 500 }),
+      npcs: [boss],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assertEqual(boss.ammo, 0, 'a dry boss has nothing to fire');
+      assert(
+        Math.cos(boss.facing) < -0.9,
+        `a dry retreating boss should face the escape path, facing=${boss.facing}`
+      );
+      assertEqual(boss.isSprinting, true, 'the forward escape still sprints');
+    }
+  );
+});
+
+test('ai: retreating bosses knife pursuers inside melee reach', () => {
+  const boss = madeBoss({
+    hp: 100,
+    armor: 0,
+    armorCooldown: 0,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 10,
+    minDmg: 30,
+    maxDmg: 40,
+    retreatTimer: 5,
+    retreatX: 0,
+    retreatY: 500,
+    shopTimer: 10,
+  });
+  withAiState(
+    {
+      world: pistolTestWorld(),
+      player: pistolTestPlayer({ x: 540, y: 500 }),
+      npcs: [boss],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assert(state.player.hp < 400, `retreating boss should knife in reach, hp=${state.player.hp}`);
+      assertEqual(boss.ammo, 10, 'the knife does not spend ammo');
+    }
+  );
+});
+
+test('ai: a dry retreating boss runs instead of stopping to knife', () => {
+  const boss = madeBoss({
+    hp: 100,
+    armor: 0,
+    armorCooldown: 0,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 0,
+    minDmg: 30,
+    maxDmg: 40,
+    retreatTimer: 5,
+    retreatX: 0,
+    retreatY: 500,
+    shopTimer: 10,
+  });
+  withAiState(
+    {
+      world: pistolTestWorld(),
+      player: pistolTestPlayer({ x: 540, y: 500 }),
+      npcs: [boss],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assertEqual(state.player.hp, 400, 'a dry retreating boss prioritizes escape over the knife');
+      assert(
+        Math.cos(boss.facing) < -0.9,
+        `a dry retreating boss should face the escape path, facing=${boss.facing}`
+      );
+      assertEqual(boss.isSprinting, true, 'the forward escape sprints');
+    }
+  );
+});
+
 test('ai: threat-aware danger counts ranged enemies beyond 420 px', () => {
   const boss = madeBoss({ hp: 800, armor: 0, armorCooldown: 0, x: 0, y: 0 });
   const squad = [remoteUnit(UnitRank.UNDERBOSS, 91), remoteUnit(UnitRank.UNDERBOSS, 92), remoteUnit(UnitRank.UNDERBOSS, 93)];
