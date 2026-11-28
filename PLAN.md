@@ -51,7 +51,11 @@ architecture description here.
   facing its target during retreats and backoffs. Sprint is 1.5× for 4 s with a 6 s
   cooldown. Camera look-ahead weights aim 0.8 / movement 0.2 over a 480 px budget, reaches
   full aim scale at 500 px cursor distance, holds its last aim lead while the cursor is over
-  the HUD, and eases in/out at `dt × 3`.
+  the HUD, and eases in/out at `dt × 2.2`.
+  Weapons use one active slot: the knife is the default, **LMB**/**Space** attack with it,
+  **RMB** sets canvas/radar waypoints, **E** cycles knife → Glock → MP9 over owned guns,
+  purchases auto-equip, and a reload keeps running (and still refills its magazine) after
+  switching to the knife. **F** is retired.
   `BALANCE.md`, the field manual and locked tests are updated in the same change.
   Version `0.8.1`.
 

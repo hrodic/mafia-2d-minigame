@@ -687,6 +687,11 @@
       height: 19px;
       display: block;
     }
+    .weapon-emoji {
+      font-size: 19px;
+      line-height: 1;
+    }
+    .weapon-emoji.hidden { display: none; }
     .action-icon-svg svg.hidden {
       display: none;
     }

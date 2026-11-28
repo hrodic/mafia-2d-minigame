@@ -23,16 +23,17 @@ source module with esbuild (no bundling).
   refund only when every block is full.
 - Friendly pushing separates units without slowing the mover; friendly units can push the
   boss too, but his 1.25 mass makes each shove slower.
-- Combat: knife slash (arc, up to 3 targets), a purchasable Glock 19 9mm for bosses
-  (underbosses carry it), distance-based accuracy with night/rain penalties, a 10-round
-  magazine, 3s reload, friendly fire, distance falloff, kevlar armor, plus critical hits
-  (5% base, 20% from behind, 2× damage).
+- Combat: the knife is the default active weapon (arc, up to 3 targets), plus a
+  purchasable Glock 19 9mm for bosses (underbosses carry it), distance-based accuracy with
+  night/rain penalties, a 10-round magazine, 3s reload, friendly fire, distance falloff,
+  kevlar armor, and critical hits (5% base, 20% from behind, 2× damage).
 - Boss-only MP9 SMG upgrade ($4,000, after the Glock): 20 rounds, 0.1s automatic fire
-  while right mouse is held, 700px reach (30% hit in the last 100px), same damage.
+  while left mouse is held, 700px reach (30% hit in the last 100px), same damage.
 - Buy menu (**B**): $2,000 armor (+600, 3-tick cooldown), $20 for 20 rounds of
   active-weapon ammo, $1,000 Glock 19 (one loaded magazine) and $4,000 MP9 (one loaded
-  magazine). Boss-only shop, friendly turf only; purchases keep the menu open. Finite
-  boss magazine reserves (20 pistol / 10 MP9); **E** switches Glock ↔ MP9.
+  magazine). Boss-only shop, friendly turf only; purchases keep the menu open. Buying a
+  gun equips it immediately. Finite boss magazine reserves (20 pistol / 10 MP9);
+  **E** cycles knife → Glock → MP9 → knife using only owned weapons.
 - Friendly-turf HP regeneration (Boss 5, Underboss 4, Captain 2, Soldier 1 per second)
   while not taking damage.
 - Boss-only sprint (1.5× for 4 s, 6 s cooldown).
@@ -56,17 +57,17 @@ Full tuning surface: [`BALANCE.md`](BALANCE.md).
 |---|---|
 | WASD / Arrows | Move boss; strafing and backpedaling are 25% slower |
 | Mouse | Aim/facing; movement never changes facing |
-| Left-click street / minimap | Move to waypoint (A* pathfinding) |
+| Left-click street | Attack with the active weapon (knife slash / gun shot) |
+| Right-click street / minimap | Move to waypoint (A* pathfinding) |
 | Shift or hold Sprint button | Sprint (boss only) |
-| Space / F or Slash button | Knife slash |
-| Right-click | Fire the active weapon; hold with the MP9 for 0.1s automatic fire |
-| E or weapon button | Switch Glock 19 ↔ MP9 once both are owned |
+| LMB / Space or weapon button | Attack with the active weapon; hold LMB with the MP9 for automatic fire |
+| E | Cycle knife → Glock 19 → MP9 → knife (owned weapons only) |
 | B or Buy button | Open the shop (1 armor · 2 ammo · 3 Glock 19 · 4 MP9) |
 | 1 / 2 / 3 / 4 (shop open) | Buy armor / 20 rounds for the active gun / Glock 19 / MP9 |
 | G (global orders) | Global stance: 1 Defend · 2 Expand (default Expand) |
 | L (local orders) | Local order: 1 Guard · 2 Attack (default Attack) |
 | Q or B → 1 | Quick-buy kevlar armor |
-| T or B → 2 | Quick-buy 20 rounds of 9mm ammo for the active weapon |
+| T or B → 2 | Quick-buy 20 rounds of 9mm ammo for the active gun (best owned gun with the knife out) |
 | Crew Management panel | Recruit toggles/caps, Treasury / Income / Expenses summary |
 | Utility buttons | Music, SFX, Tip me (Ko-fi), New Game |
 

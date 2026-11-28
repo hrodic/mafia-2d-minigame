@@ -123,7 +123,7 @@ test('integration: 600 fixed steps keep units valid, walkable and shop-active', 
     for (const faction of state.activeFactions) {
       assert(Number.isFinite(state.treasuries[faction]), `${faction} treasury is not finite`);
     }
-    assertEqual(state.player.weapon, 'none', 'idle player buys nothing automatically');
+    assertEqual(state.player.weapon, 'knife', 'idle player buys nothing automatically');
     assertEqual(state.player.pistolOwned, false);
     assert(Number.isFinite(state.tickTimer));
     assert(Math.abs(state.tickTimer - 5) < 0.05, `tickTimer=${state.tickTimer}`);

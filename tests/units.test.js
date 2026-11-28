@@ -296,7 +296,7 @@ test('units: bosses spawn unarmed at 130 whether AI or human-controlled', () => 
     assertEqual(boss.bodyRadius, 13.5);
     assertEqual(boss.speed, 130);
     assertEqual(boss.humanPeerId, null);
-    assertEqual(boss.weapon, 'none');
+    assertEqual(boss.weapon, 'knife');
     assertEqual(boss.pistolOwned, false);
     assertEqual(boss.ammo, 0);
     assertEqual(boss.reloadTimer, 0);

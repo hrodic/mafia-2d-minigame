@@ -271,7 +271,7 @@ labels, seed display and HUD.
   advances the HUD timer bar, then calls `updatePresentation`.
 - **`updatePresentation(renderDt)`:** camera follow/spectate and visual particles. The
   camera uses a 480 px weighted look-ahead, `0.8 × normalized aim + 0.2 × normalized
-  movement`, eased at `dt × 3`; a 24 px screen-center deadzone clears aim lead and the aim
+  movement`, eased at `dt × 2.2`; a 24 px screen-center deadzone clears aim lead and the aim
   weight reaches full at a 500 px cursor radius. Leaving the canvas keeps the last valid
   lead until a valid cursor returns. It runs once per rendered frame on host and guest,
   never inside the fixed sim loop.
@@ -382,8 +382,10 @@ keeping per-rank reach, arc and cooldowns, one weapon-aware gun raycast (Glock 1
 boss-only MP9) with distance accuracy/damage bands and night/rain miss-chance penalties,
 weapon-specific magazines/reloads (auto at 0 or manual with R; pistol 3 s, MP9 4 s) backed
 by finite spare-magazine reserves for bosses (pistol cap 20, MP9 cap 10; reload spends one),
-active-weapon 20-round ammo purchases (the Glock/MP9 purchase itself includes one loaded
-magazine), Glock/MP9 switching, friendly fire and ally-aware AI hold-fire, a per-hit critical
+where a reload follows the gun that started it and finishes even while the boss holds the
+knife or another gun, active-gun 20-round ammo purchases (the Glock/MP9 purchase itself
+includes one loaded magazine and equips immediately), knife/Glock/MP9 cycling over owned
+weapons, friendly fire and ally-aware AI hold-fire, a per-hit critical
 roll (5% base, +15% from the rear cone, 2× damage), and point-blank damage falloff, armor
 purchases (600 in one purchase, 3-tick cooldown), the one-time Glock/MP9 upgrades and the AI
 boss equipment shop. It emits facts
@@ -517,27 +519,29 @@ distance from the camera.
 - `ui/hud.js`: primary boss/economy status, collapsible crew management panel (per-rank
   living counts, caps, recruit costs, Treasury / Income / Expenses widgets), collapsible faction leaderboard
   (turf, kills, deaths).
-- `ui/actionBar.js`: bottom-center combat bar. Slash/weapon/sprint/buy show ready/cooling
+- `ui/actionBar.js`: bottom-center combat bar. Weapon/sprint/buy show ready/cooling
   states, cooldown overlays, costs and shortcuts; the separate **B** shop lists armor,
-  20-round active-weapon ammo, the Glock 19 and the MP9 with owned/locked/max states. The
-  weapon badge shows rounds left and the active spare-magazine count, swaps between Glock
-  and MP9 icons, and fills with the active weapon reload (3 s Glock / 4 s MP9); the shop
-  stays open across purchases and is
+  20-round active-gun ammo, the Glock 19 and the MP9 with owned/locked/max states. The
+  single weapon badge attacks with the active weapon, swaps knife/Glock/MP9 icons, shows
+  rounds left and the spare-magazine count, and fills with the active gun reload (3 s
+  Glock / 4 s MP9); ammo purchases fall back to the best owned gun while the knife is out.
+  The shop stays open across purchases and is
   locked off friendly turf; sprint is boss-only, hold-to-run, and guest input includes the
   held state and held-fire flag.
 - `ui/hudCadence.js`: 4 Hz HUD refresh from the main loop.
 - `ui/menus.js`: setup modal tabs (Field Manual first, then Single/Host/Join), grid-derived
   crew-limit sliders, lobby buttons, start-game flow, `openSetupMenu`, banners and
   toasts; exports `initMenus`.
-- `ui/input.js`: keyboard/mouse/minimap handlers, HUD action buttons; tracks held RMB for
-  MP9 automatic fire, **B**/digits for the shop, **E** for weapon switching, and releases
+- `ui/input.js`: keyboard/mouse/minimap handlers, HUD action buttons; LMB/space attack with
+  the active weapon, tracks held LMB for MP9 automatic fire, RMB sets the canvas/minimap
+  waypoint, **B**/digits open the shop, **E** cycles owned weapons, and releases
   held keys/fire on blur/visibility loss; exports `initInput`.
 - `ui/commandBridge.js`: the only guest/local branch for actions. Guests stream the command
   payload through `state.net.sendCommand`; host/single call `sim/commands.js` directly.
 - `ui/support.js`: the top-bar **Tip me** link opens the official Ko-fi popup; the floating
   launcher is hidden in CSS and the link falls back to ko-fi.com/hrodic.
 - `sim/commands.js`: `dispatchCommand(faction, payload)` for move, slash, shoot, reload, armor,
-  ammo, Glock/MP9 purchases and weapon switching, plus recruitment preferences;
+  ammo, Glock/MP9 purchases and weapon cycling, plus recruitment preferences;
   recruit prefs. Local input and the host's remote-command receiver share it.
 
 ## Testing

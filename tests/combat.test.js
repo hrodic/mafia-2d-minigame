@@ -1,5 +1,5 @@
 // Combat tests: damage/armor, slash/pistol, accuracy, raycast and armor purchases.
-import { test, assert, assertEqual, assertClose } from './harness.js';
+import { test, assert, assertEqual, assertDeepEqual, assertClose } from './harness.js';
 import { Faction, UnitRank, PropType } from '../src/config/enums.js';
 import { CHUNK_SIZE, TILE_SIZE, MAX_PISTOL_RANGE, MAX_MP9_RANGE, HIT_FLASH_DURATION } from '../src/config/constants.js';
 import {
@@ -54,6 +54,10 @@ import {
   executeBuyAmmoForFaction,
   executeBuyGlockForFaction,
   executeBuyMp9ForFaction,
+  getOwnedBossWeapons,
+  switchBossWeapon,
+  getRearmWeaponKey,
+  isActiveWeaponReloading,
   buyBossArmor,
   tryBuyNpcBossArmor,
   tryBuyNpcBossEquipment,
@@ -1029,6 +1033,128 @@ test('combat: reloading consumes one spare magazine and blocks when empty', () =
     p.ammo = 1;
     assertEqual(startReload(p), false, 'no spare magazines left');
     assertEqual(p.ammo, 1);
+  });
+});
+
+test('combat: E cycles knife, Glock and MP9 while preserving gun state', () => {
+  const boss = {
+    weapon: 'knife',
+    pistolOwned: false,
+    mp9Owned: false,
+    ammo: 0,
+    spareMags: 0,
+    pistolAmmo: 0,
+    pistolMags: 0,
+    mp9Ammo: 0,
+    mp9Mags: 0,
+    reloadTimer: 0,
+  };
+  assertDeepEqual(getOwnedBossWeapons(boss), ['knife']);
+  assertEqual(switchBossWeapon(boss), true);
+  assertEqual(boss.weapon, 'knife', 'knife-only cycles back to knife');
+
+  boss.pistolOwned = true;
+  assertDeepEqual(getOwnedBossWeapons(boss), ['knife', 'pistol']);
+  assertEqual(switchBossWeapon(boss), true);
+  assertEqual(boss.weapon, 'pistol');
+  boss.ammo = 7;
+  boss.spareMags = 2;
+  assertEqual(switchBossWeapon(boss), true);
+  assertEqual(boss.weapon, 'knife');
+  assertEqual(switchBossWeapon(boss), true);
+  assertEqual(boss.weapon, 'pistol');
+  assertEqual(boss.ammo, 7, 'Glock ammo restored');
+  assertEqual(boss.spareMags, 2, 'Glock reserve restored');
+
+  boss.mp9Owned = true;
+  assertEqual(switchBossWeapon(boss), true);
+  assertEqual(boss.weapon, 'mp9');
+  assertEqual(switchBossWeapon(boss), true);
+  assertEqual(boss.weapon, 'knife');
+  assertEqual(switchBossWeapon(boss), true);
+  assertEqual(boss.weapon, 'pistol');
+  assertEqual(switchBossWeapon(boss), true);
+  assertEqual(boss.weapon, 'mp9');
+  assertEqual(switchBossWeapon(boss, 'knife'), true);
+  assertEqual(switchBossWeapon(boss, 'mp9'), true);
+  assertEqual(switchBossWeapon(boss, 'pistol'), true);
+  assertEqual(switchBossWeapon(boss, 'rocket'), false, 'unknown weapons are rejected');
+});
+
+test('combat: switching to the knife mid-reload still finishes the gun reload', () => {
+  withCombatState({ player: makePlayer() }, () => {
+    const p = state.player;
+    p.weapon = 'pistol';
+    p.ammo = 2;
+    p.spareMags = 2;
+    p.pistolAmmo = 2;
+    p.pistolMags = 2;
+    assertEqual(startReload(p), true);
+    assertEqual(p.spareMags, 1, 'the reload spends one spare magazine');
+    assertEqual(p.reloadTimer, PISTOL.reloadTime);
+
+    assertEqual(switchBossWeapon(p, 'knife'), true);
+    assertEqual(p.weapon, 'knife');
+    assertEqual(p.reloadTimer, PISTOL.reloadTime, 'the reload keeps running in the background');
+    assertEqual(isActiveWeaponReloading(p), false, 'the knife itself is not reloading');
+
+    tickWeapon(p, PISTOL.reloadTime / 2);
+    assert(p.reloadTimer > 0, 'reload still in progress');
+    tickWeapon(p, PISTOL.reloadTime);
+    assertEqual(p.reloadTimer, 0);
+    assertEqual(p.reloadWeapon, null);
+    assertEqual(p.pistolAmmo, PISTOL.magazine, 'the holstered Glock magazine is refilled');
+
+    assertEqual(switchBossWeapon(p, 'pistol'), true);
+    assertEqual(p.ammo, PISTOL.magazine);
+    assertEqual(p.spareMags, 1, 'exactly one spare magazine was consumed');
+  });
+});
+
+test('combat: switching guns mid-reload does not block the new gun', () => {
+  withCombatState({ player: makePlayer() }, () => {
+    const p = state.player;
+    p.weapon = 'pistol';
+    p.ammo = 3;
+    p.spareMags = 2;
+    p.pistolAmmo = 3;
+    p.pistolMags = 2;
+    p.mp9Owned = true;
+    p.mp9Ammo = MP9.magazine;
+    p.mp9Mags = 1;
+    assertEqual(startReload(p), true);
+
+    assertEqual(switchBossWeapon(p, 'mp9'), true);
+    assertEqual(isActiveWeaponReloading(p), false, 'the MP9 is ready while the Glock reloads');
+    assertEqual(performBossPistolShot(p, true, p.x + 300, p.y), true, 'the MP9 fires normally');
+    assertEqual(p.ammo, MP9.magazine - 1);
+    assert(p.reloadTimer > 0, 'the Glock reload continues in the background');
+
+    tickWeapon(p, PISTOL.reloadTime);
+    assertEqual(p.pistolAmmo, PISTOL.magazine);
+    assertEqual(p.ammo, MP9.magazine - 1, 'the MP9 magazine was not clobbered');
+  });
+});
+
+test('combat: the ammo shop rearms the best owned gun with the knife out', () => {
+  withCombatState({ player: makePlayer({ weapon: 'knife', pistolOwned: false, mp9Owned: false }) }, () => {
+    state.treasuries[Faction.PLAYER] = 1000;
+    assertEqual(getRearmWeaponKey(state.player), null);
+    assertEqual(executeBuyAmmoForFaction(Faction.PLAYER), false, 'no gun, no ammo');
+    assertEqual(state.treasuries[Faction.PLAYER], 1000, 'no cash spent');
+  });
+
+  withCombatState({ player: makePlayer({ weapon: 'knife', pistolOwned: true, mp9Owned: false }) }, () => {
+    const p = state.player;
+    p.spareMags = 0;
+    p.pistolMags = 2;
+    p.pistolAmmo = 4;
+    state.treasuries[Faction.PLAYER] = 1000;
+
+    assertEqual(getRearmWeaponKey(p), 'pistol');
+    assertEqual(executeBuyAmmoForFaction(Faction.PLAYER), true);
+    assertEqual(p.pistolMags, 4, 'the Glock reserve grows while the knife is active');
+    assertEqual(p.reloadTimer, 0, 'no reload starts for a holstered gun');
   });
 });
 

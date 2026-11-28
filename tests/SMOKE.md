@@ -25,17 +25,19 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 
 - [ ] `http://localhost:8123/` loads with no console errors; setup modal renders.
 - [ ] Launch single player (default 15×15).
-- [ ] Move: WASD + click-to-move + minimap click.
-- [ ] While moving, click a new street point: the boss immediately switches to the new target.
-- [ ] Slash (Space/F) works.
-- [ ] Right-click gun fires (tracer + accuracy label); R reloads early.
-- [ ] Glock: bosses start unarmed; B → 3 buys it for $1,000, then B → 2 buys 20 rounds
-  and starts a reload. Underbosses already carry it.
-- [ ] MP9: B → 4 after the Glock ($4,000), auto-equips, E switches Glock/MP9, holding RMB
+- [ ] Move: WASD + right-click-to-move + minimap right-click.
+- [ ] While moving, right-click a new street point: the boss immediately switches to the new target.
+- [ ] Attack with LMB or Space; the knife and gun buttons are merged into one active-weapon button.
+- [ ] Left-click gun fires (tracer + accuracy label); R reloads early.
+- [ ] Glock: bosses start with the knife; B → 3 buys the Glock for $1,000, equips it, then
+  B → 2 buys 20 rounds and starts a reload. Underbosses already carry it.
+- [ ] MP9: B → 4 after the Glock ($4,000), auto-equips, E cycles knife/Glock/MP9, holding LMB
   auto-fires at 0.1s, 600-700px shows 30% chance, reloads in 4s, non-boss ranks cannot buy it.
   Glock and MP9 arrive with one loaded magazine.
-- [ ] Ammo: B → 2 fills only the active gun (2 Glock mags or 1 MP9 mag); caps 20/10 and
-  no cash is spent when full.
+- [ ] Reload then E to the knife: the reload keeps running, completes, and the gun has a full
+  magazine and one fewer spare when switched back.
+- [ ] Ammo: B → 2 fills the active gun (2 Glock mags or 1 MP9 mag); with the knife out it fills
+  the best owned gun; caps 20/10 and no cash is spent when full.
 - [ ] Shop opens only on friendly turf; purchases keep it open, B or any other key closes.
 - [ ] Capture one block (progress bar → tint change).
 - [ ] One economy tick fires (hour advances, gross income, upkeep, crew corruption and turf admin applied).
@@ -81,9 +83,10 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Slash hits up to 3 enemies with knockback + blood + floating damage text.
 - [ ] Pistol: range ring, accuracy label, tracers, casings, ricochets, misses ("MISS!").
 - [ ] MP9 shows a longer SMG sprite, 700px ring, 20-round badge and 30% label in the tail.
-- [ ] Weapon badge shows rounds left and spare magazines; reload subtracts one magazine.
+- [ ] Weapon badge shows rounds left and spare magazines; reload subtracts one magazine; a
+  background reload survives switching to the knife.
 - [ ] Armor: Q or B → 1 buys 600 armor ($2,000), absorbs damage, 3-tick cooldown, HUD shows.
-- [ ] Ammo quick key: T buys 20 rounds for the active weapon, same as B → 2.
+- [ ] Ammo quick key: T buys 20 rounds for the active gun (or the best owned gun with the knife out), same as B → 2.
 - [ ] Rival AI bosses buy Glock first then ammo/MP9, buy armor, use gun/slash, capture blocks,
   recruit crew. Underbosses fire inside the old 110px band while backing off, then knife inside
   melee reach; shooters hold fire when a building or ally blocks the bullet path.
@@ -105,9 +108,10 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Build/border controls are gone (no Expand Ring, Click-Build or Borders buttons).
 - [ ] Outside the generated map, a subtle dark city backdrop is visible (not flat black).
 - [ ] City Radar is larger/readable and still shows player/boss/unit markers.
-- [ ] Bottom action bar: slash/weapon/sprint/Buy; B opens the shop and 1/2/3/4 buy; the
-  weapon badge counts rounds down and spare mags, swaps Glock/MP9 icons with E, R reloads early,
-  and the fill shows the active reload (3s Glock / 4s MP9); armor shows a cooldown overlay; sprint works while holding.
+- [ ] Bottom action bar: weapon/sprint/Buy; B opens the shop and 1/2/3/4 buy; the single
+  weapon button attacks, counts rounds down and spare mags, swaps knife/Glock/MP9 icons with E,
+  R reloads early, and the fill shows the active reload (3s Glock / 4s MP9); armor shows a
+  cooldown overlay; sprint works while holding.
 - [ ] Leaderboard shows Turf / Crew / Kills with a readable rank order.
 - [ ] Kill a rival boss → toast + turf neutral; kill all → victory banner + summary.
 - [ ] Die → defeat banner → Spectate pans camera → spectator banner "Leave/New Game".

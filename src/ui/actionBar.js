@@ -19,23 +19,21 @@ import { state, getLocalBoss, getLocalFaction, isLocalBossAlive } from '../core/
 import { isOnFriendlyTurf } from '../sim/combat.js';
 
 const els = {
-  slash: document.getElementById('btn-slash'),
-  pistol: document.getElementById('btn-pistol'),
+  weapon: document.getElementById('btn-weapon'),
   buyMenu: document.getElementById('btn-buy-menu'),
   armor: document.getElementById('btn-buy-armor'),
   ammo: document.getElementById('btn-buy-ammo'),
   glock: document.getElementById('btn-buy-glock'),
   mp9: document.getElementById('btn-buy-mp9'),
   sprint: document.getElementById('btn-sprint'),
-  slashCd: document.getElementById('cooldown-slash'),
-  pistolCd: document.getElementById('cooldown-pistol'),
+  weaponCd: document.getElementById('cooldown-weapon'),
   armorCd: document.getElementById('cooldown-armor'),
   sprintCd: document.getElementById('cooldown-sprint'),
-  slashStatus: document.getElementById('action-status-slash'),
-  pistolStatus: document.getElementById('action-status-pistol'),
-  pistolAmmo: document.getElementById('ammo-pistol'),
-  pistolMags: document.getElementById('mags-pistol'),
-  pistolLabel: document.getElementById('action-label-pistol'),
+  weaponStatus: document.getElementById('action-status-weapon'),
+  weaponAmmo: document.getElementById('ammo-weapon'),
+  weaponMags: document.getElementById('mags-weapon'),
+  weaponLabel: document.getElementById('action-label-weapon'),
+  knifeIcon: document.getElementById('weapon-icon-knife'),
   pistolIcon: document.getElementById('weapon-icon-pistol'),
   mp9Icon: document.getElementById('weapon-icon-mp9'),
   buyStatus: document.getElementById('action-status-buy'),
@@ -79,24 +77,48 @@ export function updateActionBar() {
   const cash = state.treasuries[getLocalFaction()] || 0;
 
   const attackCd = boss ? Math.max(0, boss.attackCooldown || 0) : 0;
-  const weapon = WEAPONS[boss?.weapon] || null;
+  const weaponKey = boss?.weapon || 'knife';
+  const isKnife = weaponKey === 'knife' || weaponKey === 'none';
+  const weapon = isKnife ? null : WEAPONS[weaponKey] || null;
   const hasGun = Boolean(weapon);
   const isMp9 = weapon === WEAPONS.mp9;
   const pistolOwned = Boolean(boss && boss.pistolOwned);
-  const ammo = boss && Number.isFinite(boss.ammo)
+  const ammo = !isKnife && boss && Number.isFinite(boss.ammo)
     ? Math.max(0, Math.floor(boss.ammo))
     : weapon
       ? weapon.magazine
       : 0;
-  const mags = boss && Number.isFinite(boss.spareMags)
+  const mags = !isKnife && boss && Number.isFinite(boss.spareMags)
     ? Math.max(0, Math.floor(boss.spareMags))
     : weapon
       ? null
       : 0;
   const magsCap = isMp9 ? MP9_MAG_CAP : PISTOL_MAG_CAP;
   const mp9Owned = Boolean(boss && boss.mp9Owned);
-  const canBuyAmmo = hasGun && mags !== null && mags < magsCap;
-  const reloadCd = boss ? Math.max(0, boss.reloadTimer || 0) : 0;
+  const rearmKey = !isKnife
+    ? weaponKey
+    : mp9Owned
+      ? 'mp9'
+      : pistolOwned
+        ? 'pistol'
+        : null;
+  const rearmWeapon = rearmKey ? WEAPONS[rearmKey] || null : null;
+  const rearmMagsField = rearmKey === 'mp9' ? 'mp9Mags' : 'pistolMags';
+  const rearmMagsCap = rearmKey === 'mp9' ? MP9_MAG_CAP : PISTOL_MAG_CAP;
+  const rearmMags = !rearmWeapon
+    ? null
+    : boss && Number.isFinite(boss[rearmMagsField])
+      ? Math.max(0, Math.floor(boss[rearmMagsField]))
+      : boss && rearmKey === weaponKey && Number.isFinite(boss.spareMags)
+        ? Math.max(0, Math.floor(boss.spareMags))
+        : null;
+  const canBuyAmmo = Boolean(rearmWeapon) && rearmMags !== null && rearmMags < rearmMagsCap;
+  const reloadWeaponKey =
+    boss && (boss.reloadTimer || 0) > 0 ? boss.reloadWeapon || boss.weapon : null;
+  const reloadCd =
+    reloadWeaponKey && reloadWeaponKey === weaponKey
+      ? Math.max(0, boss.reloadTimer || 0)
+      : 0;
   const armorCd = boss ? Math.max(0, boss.armorCooldown || 0) : 0;
   const sprintCd = boss ? Math.max(0, boss.sprintCooldown || 0) : 0;
   const armorVal = boss ? Math.max(0, boss.armor || 0) : 0;
@@ -104,29 +126,30 @@ export function updateActionBar() {
   const friendly = Boolean(boss) && isOnFriendlyTurf(boss);
   const shopLocked = Boolean(alive && boss && !friendly);
 
-  const attackState = !alive ? 'disabled' : attackCd > 0 ? 'cooldown' : 'ready';
-  setDisabled(els.slash, !alive || attackCd > 0);
-  setCooldown(els.slashCd, attackCd, SLASH.humanBoss.cooldown);
-  setState(els.slash, attackState);
-  setStatus(els.slashStatus, attackCd > 0 ? `${attackCd.toFixed(1)}s` : 'READY');
-
-  const outOfAmmo = ammo <= 0 && mags !== null && mags <= 0;
-  const pistolState = !alive
-    ? 'disabled'
-    : !hasGun || reloadCd > 0 || ammo <= 0 || attackCd > 0
-      ? 'cooldown'
-      : 'ready';
-  setDisabled(els.pistol, !alive);
+  const outOfAmmo = hasGun && ammo <= 0 && mags !== null && mags <= 0;
+  const canAttack = isKnife
+    ? attackCd <= 0
+    : hasGun && reloadCd <= 0 && ammo > 0 && attackCd <= 0;
+  const weaponState = !alive ? 'disabled' : canAttack ? 'ready' : 'cooldown';
+  setDisabled(els.weapon, !alive || !canAttack);
   setCooldown(
-    els.pistolCd,
+    els.weaponCd,
     reloadCd > 0 ? reloadCd : attackCd,
-    reloadCd > 0 && weapon ? weapon.reloadTime : weapon ? weapon.fireCooldown : 1
+    isKnife
+      ? SLASH.humanBoss.cooldown
+      : reloadCd > 0 && weapon
+        ? weapon.reloadTime
+        : weapon
+          ? weapon.fireCooldown
+          : 1
   );
-  setState(els.pistol, pistolState);
+  setState(els.weapon, weaponState);
   setStatus(
-    els.pistolStatus,
-    !hasGun
-      ? 'EMPTY'
+    els.weaponStatus,
+    isKnife
+      ? attackCd > 0
+        ? `${attackCd.toFixed(1)}s`
+        : 'READY'
       : reloadCd > 0
         ? `${reloadCd.toFixed(1)}s`
         : outOfAmmo
@@ -135,38 +158,41 @@ export function updateActionBar() {
             ? `${attackCd.toFixed(1)}s`
             : 'READY'
   );
-  if (els.pistolLabel) {
-    els.pistolLabel.textContent = !hasGun
-      ? 'EMPTY'
+  if (els.weaponLabel) {
+    els.weaponLabel.textContent = isKnife
+      ? 'Knife'
       : reloadCd > 0
         ? 'RELOADING'
         : isMp9
           ? 'MP9'
           : 'Glock 19';
   }
-  if (els.pistol) {
-    const tip = !pistolOwned
-      ? 'No ranged weapon — buy the Glock 19 (B → 3)'
+  if (els.weapon) {
+    const tip = isKnife
+      ? 'Knife — LMB/Space attacks, E cycles available weapons'
       : isMp9
-        ? 'MP9 SMG — 20 rounds, hold RMB for 0.1s automatic fire, 4s reload (E switches, R reloads)'
-        : 'Glock 19 9mm — 10 rounds, 0.2s cadence, 3s reload (E switches after buying the MP9)';
-    els.pistol.dataset.tip = mp9Owned ? `${tip} · click to switch` : tip;
+        ? 'MP9 SMG — LMB fires, hold for 0.1s automatic fire, 4s reload (E cycles, R reloads)'
+        : 'Glock 19 9mm — LMB fires, 10 rounds, 3s reload (E cycles, R reloads)';
+    els.weapon.dataset.tip = tip;
   }
-  if (els.pistolAmmo) {
-    els.pistolAmmo.textContent = String(ammo);
-    els.pistolAmmo.classList.toggle('is-low', reloadCd <= 0 && ammo > 0 && ammo <= 3);
-    els.pistolAmmo.classList.toggle('is-empty', ammo <= 0 && reloadCd <= 0);
-    els.pistolAmmo.classList.toggle('is-reloading', reloadCd > 0);
+  if (els.weaponAmmo) {
+    els.weaponAmmo.classList.toggle('hidden', isKnife);
+    els.weaponAmmo.textContent = String(ammo);
+    els.weaponAmmo.classList.toggle('is-low', !isKnife && reloadCd <= 0 && ammo > 0 && ammo <= 3);
+    els.weaponAmmo.classList.toggle('is-empty', !isKnife && ammo <= 0 && reloadCd <= 0);
+    els.weaponAmmo.classList.toggle('is-reloading', !isKnife && reloadCd > 0);
   }
-  if (els.pistolMags) {
-    els.pistolMags.textContent = mags == null ? '∞' : `×${mags}`;
-    els.pistolMags.title = mags == null
+  if (els.weaponMags) {
+    els.weaponMags.classList.toggle('hidden', isKnife);
+    els.weaponMags.textContent = mags == null ? '∞' : `×${mags}`;
+    els.weaponMags.title = mags == null
       ? 'Unlimited magazines'
       : `${mags}/${magsCap} spare magazines`;
-    els.pistolMags.classList.toggle('is-low', mags === 1);
-    els.pistolMags.classList.toggle('is-empty', mags === 0);
+    els.weaponMags.classList.toggle('is-low', !isKnife && mags === 1);
+    els.weaponMags.classList.toggle('is-empty', !isKnife && mags === 0);
   }
-  if (els.pistolIcon) els.pistolIcon.classList.toggle('hidden', isMp9 || !hasGun);
+  if (els.knifeIcon) els.knifeIcon.classList.toggle('hidden', !isKnife);
+  if (els.pistolIcon) els.pistolIcon.classList.toggle('hidden', isKnife || isMp9);
   if (els.mp9Icon) els.mp9Icon.classList.toggle('hidden', !isMp9);
 
   setDisabled(els.buyMenu, !alive);
@@ -193,18 +219,18 @@ export function updateActionBar() {
 
   const ammoState = !alive || shopLocked
     ? 'disabled'
-    : !hasGun
+    : !rearmWeapon
       ? 'disabled'
       : !canBuyAmmo
         ? 'full'
         : cash >= COST_BOSS_AMMO
           ? 'affordable'
           : 'unaffordable';
-  setDisabled(els.ammo, !alive || shopLocked || !hasGun || !canBuyAmmo || cash < COST_BOSS_AMMO);
+  setDisabled(els.ammo, !alive || shopLocked || !rearmWeapon || !canBuyAmmo || cash < COST_BOSS_AMMO);
   setState(els.ammo, ammoState);
   setStatus(
     els.ammoStatus,
-    !hasGun
+    !rearmWeapon
       ? 'NO GUN'
       : shopLocked
         ? 'OWN TURF'

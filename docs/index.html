@@ -244,17 +244,10 @@
 
     <!-- Combat Action Bar (bottom-center) -->
     <div id="action-bar" class="hud-interactive absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-stretch gap-1.5 p-1.5 rounded-2xl glass-panel max-w-[calc(100vw-1rem)]">
-      <button id="btn-slash" type="button" class="action-btn action-rose" data-tip="Knife slash — up to 3 targets in front (Space / F)" aria-label="Slash (F)">
-        <span class="action-icon">🔪</span>
-        <span class="action-label">Knife</span>
-        <kbd class="action-key">F</kbd>
-        <span id="action-status-slash" class="action-status">READY</span>
-        <span id="cooldown-slash" class="action-cooldown" aria-hidden="true"></span>
-      </button>
-
-      <button id="btn-pistol" type="button" class="action-btn action-amber" data-tip="Active ranged weapon — click or E to switch, right mouse fires" aria-label="Active ranged weapon (E switches, right click fires)">
+      <button id="btn-weapon" type="button" class="action-btn action-amber" data-tip="Active weapon — LMB/Space attacks, E cycles knife / Glock / MP9" aria-label="Active weapon (LMB/Space attacks, E cycles)">
         <span class="action-icon action-icon-svg">
-          <svg id="weapon-icon-pistol" viewBox="0 0 24 24" aria-hidden="true">
+          <span id="weapon-icon-knife" class="weapon-emoji" aria-hidden="true">🔪</span>
+          <svg id="weapon-icon-pistol" class="hidden" viewBox="0 0 24 24" aria-hidden="true">
             <rect x="4" y="7" width="13" height="4" rx="1" fill="currentColor" />
             <rect x="17" y="8" width="3" height="2" fill="currentColor" />
             <rect x="5" y="11" width="8" height="2" fill="currentColor" />
@@ -267,12 +260,12 @@
             <rect x="15" y="9" width="2" height="4" fill="currentColor" />
           </svg>
         </span>
-        <span id="action-label-pistol" class="action-label">No gun</span>
+        <span id="action-label-weapon" class="action-label">Knife</span>
         <kbd class="action-key">E</kbd>
-        <span id="action-status-pistol" class="action-status">NO GUN</span>
-        <span id="mags-pistol" class="action-mags">×0</span>
-        <span id="ammo-pistol" class="action-ammo">0</span>
-        <span id="cooldown-pistol" class="action-cooldown" aria-hidden="true"></span>
+        <span id="action-status-weapon" class="action-status">READY</span>
+        <span id="mags-weapon" class="action-mags">×0</span>
+        <span id="ammo-weapon" class="action-ammo">0</span>
+        <span id="cooldown-weapon" class="action-cooldown" aria-hidden="true"></span>
       </button>
 
       <button id="btn-sprint" type="button" class="action-btn action-emerald" data-tip="Hold to sprint — 4s burst, 6s cooldown [Shift]" aria-label="Hold to sprint (Shift)">
@@ -807,7 +800,7 @@
                     <tr>
                       <th scope="row"><span class="manual-action">Move</span></th>
                       <td><span class="manual-key">WASD</span> <span class="manual-or">or</span> <span class="manual-key">Arrows</span></td>
-                      <td>Move independently of facing. Strafing and backpedaling are 25% slower. Left-click a street or the City Radar to path there.</td>
+                      <td>Move independently of facing. Strafing and backpedaling are 25% slower. Right-click a street or the City Radar to path there; left-click attacks with the active weapon.</td>
                     </tr>
                     <tr>
                       <th scope="row"><span class="manual-action">Aim</span></th>
@@ -816,28 +809,28 @@
                     </tr>
                     <tr>
                       <th scope="row"><span class="manual-action action-rose">Knife</span></th>
-                      <td><span class="manual-key">Space</span> <span class="manual-or">or</span> <span class="manual-key">F</span></td>
-                      <td>Frontal cleave; reaches 46–52px and hits 1–3 targets by rank.</td>
+                      <td><span class="manual-key">LMB</span> <span class="manual-or">or</span> <span class="manual-key">Space</span></td>
+                      <td>Default active weapon. Frontal cleave; reaches 46–52px and hits 1–3 targets by rank.</td>
                     </tr>
                     <tr>
                       <th scope="row"><span class="manual-action action-amber">Glock 19</span></th>
-                      <td><span class="manual-key">RMB</span></td>
+                      <td><span class="manual-key">LMB</span></td>
                       <td>Fire the Glock: 600px · 10 rounds · 0.2s cadence · 3s reload. Bosses buy it first; rounds can hit allies.</td>
                     </tr>
                     <tr>
                       <th scope="row"><span class="manual-action action-violet">MP9</span></th>
-                      <td><span class="manual-key">RMB</span><span class="manual-subkey">hold</span></td>
+                      <td><span class="manual-key">LMB</span><span class="manual-subkey">hold</span></td>
                       <td>Boss only · requires Glock · 20 rounds · 0.1s automatic fire · 700px (600–700 = 30% hit) · same damage as Glock · 4s reload.</td>
                     </tr>
                     <tr>
                       <th scope="row"><span class="manual-action">Reload</span></th>
                       <td><span class="manual-key">R</span></td>
-                      <td>Refill the active gun from a spare magazine; the current magazine is discarded.</td>
+                      <td>Refill the active gun from a spare magazine; the current magazine is discarded. Switching to the knife does not cancel the reload or waste the magazine.</td>
                     </tr>
                     <tr>
-                      <th scope="row"><span class="manual-action">Switch gun</span></th>
+                      <th scope="row"><span class="manual-action">Cycle weapon</span></th>
                       <td><span class="manual-key">E</span></td>
-                      <td>Swap between Glock 19 and MP9 once both are owned; the action-bar weapon badge also switches.</td>
+                      <td>Knife → Glock 19 → MP9 → Knife, skipping guns you do not own. Buying a gun equips it immediately.</td>
                     </tr>
                     <tr>
                       <th scope="row"><span class="manual-action action-violet">Shop</span></th>
@@ -852,7 +845,7 @@
                     <tr>
                       <th scope="row"><span class="manual-action action-sky">Buy ammo</span></th>
                       <td><span class="manual-key">T</span> <span class="manual-or">or</span> <span class="manual-key">B</span> <span class="manual-arrow">→</span> <span class="manual-key">2</span></td>
-                      <td>20 rounds for the active gun ($20): 2 Glock mags or 1 MP9 mag; caps 20 Glock / 10 MP9.</td>
+                      <td>20 rounds for the active gun ($20): 2 Glock mags or 1 MP9 mag; with the knife out it fills the best gun you own. Caps 20 Glock / 10 MP9.</td>
                     </tr>
                     <tr>
                       <th scope="row"><span class="manual-action action-amber">Buy Glock 19</span></th>
@@ -969,7 +962,7 @@
                     </table>
                   </div>
                   <p class="manual-note">
-                    Every boss starts without a gun. Buy the Glock 19 under <b>B</b> → <b>3</b>; it comes with one loaded 10-round magazine, and reserve ammo is bought under <b>B</b> → <b>2</b>. Underbosses already carry it. R reloads early; rounds can hit allies, while AI holds fire when a building or ally blocks the shot.
+                    Every boss starts with the knife. Buy the Glock 19 under <b>B</b> → <b>3</b>; it comes with one loaded 10-round magazine and equips immediately, and reserve ammo is bought under <b>B</b> → <b>2</b>. Underbosses already carry it. <b>E</b> cycles knife → Glock → MP9. R reloads early; the reload keeps running if you switch to the knife. Rounds can hit allies, while AI holds fire when a building or ally blocks the shot.
                   </p>
                 </div>
 
@@ -1015,7 +1008,7 @@
                     </table>
                   </div>
                   <p class="manual-note">
-                    Buy it under <b>B</b> → <b>4</b> after the Glock 19; it adds a second weapon slot and comes with one loaded 20-round magazine. Press <b>E</b> to switch between Glock and MP9. Buy <b>B</b> → <b>2</b> for 20 rounds of the active gun: 2 Glock mags or 1 MP9 mag (caps 20 Glock / 10 MP9). Reloads spend 1 spare mag. The first 600px keep Glock accuracy, then a low-chance 100px tail. R reloads early and discards the magazine.
+                    Buy it under <b>B</b> → <b>4</b> after the Glock 19; it adds a third active weapon and comes with one loaded 20-round magazine, equipping immediately. Press <b>E</b> to cycle knife → Glock → MP9. Buy <b>B</b> → <b>2</b> for 20 rounds of the active gun: 2 Glock mags or 1 MP9 mag (caps 20 Glock / 10 MP9). Reloads spend 1 spare mag and continue if you switch to the knife. The first 600px keep Glock accuracy, then a low-chance 100px tail. R reloads early and discards the magazine.
                   </p>
                 </div>
               </div>
@@ -1141,7 +1134,7 @@
                   <ul class="space-y-0.5">
                     <li>Boss slash: 0.8s cooldown · 3 targets · 52px reach · 150° arc</li>
                     <li>Glock 19 9mm: $1,000 · 0.2s cadence · 10 rounds · 3s reload · 50-80 dmg · 600px range · R reload</li>
-                    <li>Boss MP9: $4,000 · 0.1s automatic cadence · 20 rounds · 4s reload · 50-80 dmg · 600px + 600-700px at 30% · hold RMB</li>
+                    <li>Boss MP9: $4,000 · 0.1s automatic cadence · 20 rounds · 4s reload · 50-80 dmg · 600px + 600-700px at 30% · hold LMB</li>
                     <li>Crew knife: Underboss 3 / 120° / 1.0s / 50px · Captain 2 / 100° / 1.2s / 48px · Soldier 1 / 90° / 1.5s / 46px</li>
                     <li>Boss armor: $2,000 for +600 · 3-tick cooldown</li>
                     <li>Sprint (Boss only): 1.5× for 4.0s · 6.0s cooldown</li>

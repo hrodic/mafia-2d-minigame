@@ -44,6 +44,26 @@ function requestShoot(tx, ty) {
   sendOrDispatchCommand({ cmd: 'SHOOT', tx, ty });
 }
 
+function requestAttack(tx, ty) {
+  const boss = getLocalBoss();
+  if (!boss || !boss.weapon || boss.weapon === 'knife' || boss.weapon === 'none') {
+    requestSlash();
+    return;
+  }
+  requestShoot(tx, ty);
+}
+
+function aimTarget() {
+  const boss = getLocalBoss();
+  if (!boss) return { x: 0, y: 0 };
+  if (state.aimInside) return { x: state.aimWorldX, y: state.aimWorldY };
+  const facing = Number.isFinite(boss.facing) ? boss.facing : 0;
+  return {
+    x: boss.x + Math.cos(facing) * 200,
+    y: boss.y + Math.sin(facing) * 200,
+  };
+}
+
 function requestReload() {
   if (!state.gameStarted || !isLocalBossAlive()) return;
   sendOrDispatchCommand({ cmd: 'RELOAD' });
@@ -78,19 +98,7 @@ function requestBuyAmmo() {
 
 function requestSwitchWeapon() {
   if (!state.gameStarted || !isLocalBossAlive()) return;
-  const boss = getLocalBoss();
-  if (!boss || !boss.pistolOwned) {
-    showToast('Buy the Glock 19 first (B).');
-    return;
-  }
-  if (!boss.mp9Owned) {
-    showToast('Buy the MP9 first (B).');
-    return;
-  }
-  sendOrDispatchCommand({
-    cmd: 'SWITCH_WEAPON',
-    weapon: boss.weapon === 'mp9' ? 'pistol' : 'mp9',
-  });
+  sendOrDispatchCommand({ cmd: 'SWITCH_WEAPON' });
 }
 
 function setBuyMenuOpen(open) {
@@ -153,7 +161,10 @@ window.addEventListener('keydown', (e) => {
       state.net.flushGuestInput();
     }
   }
-  if (k === ' ' || k === 'f') requestSlash();
+  if (k === ' ' && !wasDown) {
+    const target = aimTarget();
+    requestAttack(target.x, target.y);
+  }
   if (k === 'q') requestBuyArmor();
   if (k === 't' && !wasDown) requestBuyAmmo();
   if (k === 'r' && !wasDown) requestReload();
@@ -224,7 +235,7 @@ canvas.addEventListener('mouseleave', () => {
 });
 
 window.addEventListener('mouseup', (e) => {
-  if (e.button !== 2 || !state.mouseFiring) return;
+  if (e.button !== 0 || !state.mouseFiring) return;
   state.mouseFiring = false;
   if (state.net && state.net.isGuest()) state.net.flushGuestInput();
 });
@@ -252,13 +263,16 @@ canvas.addEventListener('mousedown', (e) => {
   state.mouse.inside = true;
   const { wx, wy } = screenToWorld(e.clientX, e.clientY);
 
-  if (e.button === 2) {
-    state.mouseFiring = true;
-    requestShoot(wx, wy);
+  if (e.button === 0) {
+    const boss = getLocalBoss();
+    if (!boss || !isLocalBossAlive()) return;
+    const weapon = boss.weapon || 'knife';
+    state.mouseFiring = weapon === 'mp9';
+    requestAttack(wx, wy);
     return;
   }
 
-  if (e.button !== 0) return;
+  if (e.button !== 2) return;
 
   const { cx, cy } = state.world.worldToTile(wx, wy);
   const chunk = state.world.getChunk(cx, cy);
@@ -309,7 +323,11 @@ minimapCanvas.addEventListener('mousemove', (e) => {
 
 minimapCanvas.addEventListener('mouseleave', () => setMinimapHover(null));
 
-minimapCanvas.addEventListener('click', (e) => {
+minimapCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+minimapCanvas.addEventListener('mousedown', (e) => {
+  if (e.button !== 2) return;
+  e.preventDefault();
   getAudioCtx();
   if (!state.gameStarted || state.world.chunks.size === 0) return;
   const rect = minimapCanvas.getBoundingClientRect();
@@ -457,16 +475,14 @@ for (const option of document.querySelectorAll('.order-option')) {
     selectOrder(option.dataset.orderScope, Number(option.dataset.orderValue));
   });
 }
-document.getElementById('btn-slash').addEventListener('click', () => requestSlash());
-document.getElementById('btn-pistol').addEventListener('click', () => {
-  getAudioCtx();
-  const boss = getLocalBoss();
-  if (!boss || !boss.pistolOwned) {
-    setBuyMenuOpen(true);
-    return;
-  }
-  requestSwitchWeapon();
-});
+const weaponButton = document.getElementById('btn-weapon');
+if (weaponButton) {
+  weaponButton.addEventListener('click', () => {
+    getAudioCtx();
+    const target = aimTarget();
+    requestAttack(target.x, target.y);
+  });
+}
 
 const sprintButton = document.getElementById('btn-sprint');
 if (sprintButton) {

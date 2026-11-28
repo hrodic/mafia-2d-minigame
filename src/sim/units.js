@@ -274,7 +274,7 @@ export function spawnUnitInChunk(faction, chunk, rank = UnitRank.SOLDIER) {
           : {}),
         ...(rank === UnitRank.BOSS
           ? {
-              weapon: 'none',
+              weapon: 'knife',
               pistolOwned: false,
               mp9Owned: false,
               ammo: 0,
@@ -284,6 +284,7 @@ export function spawnUnitInChunk(faction, chunk, rank = UnitRank.SOLDIER) {
               mp9Ammo: 0,
               mp9Mags: 0,
               reloadTimer: 0,
+              reloadWeapon: null,
               shopTimer: 0,
               bossDangerTimer: 0,
               bossDanger: false,

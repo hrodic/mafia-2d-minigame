@@ -287,12 +287,37 @@ export function traceBulletRay(x0, y0, angle, maxDist) {
 export function getWeaponStats(unitOrWeapon) {
   if (!unitOrWeapon) return PISTOL;
   const key = typeof unitOrWeapon === 'string' ? unitOrWeapon : unitOrWeapon.weapon;
-  if (key === 'none') return null;
+  if (key === 'none' || key === 'knife') return null;
   return WEAPONS[key] || PISTOL;
 }
 
 function activeMagsField(unit) {
   return unit && unit.weapon === 'mp9' ? 'mp9Mags' : 'pistolMags';
+}
+
+function gunAmmoField(gunKey) {
+  return gunKey === 'mp9' ? 'mp9Ammo' : 'pistolAmmo';
+}
+
+/**
+ * The gun whose reserve the shop refills: the active gun when armed, otherwise
+ * the best owned gun. Knife-only bosses have no rearm target.
+ */
+export function getRearmWeaponKey(unit) {
+  if (!unit) return null;
+  if (unit.weapon === 'pistol' || unit.weapon === 'mp9') return unit.weapon;
+  if (unit.mp9Owned) return 'mp9';
+  if (unit.pistolOwned) return 'pistol';
+  return null;
+}
+
+/**
+ * True while the active weapon's own magazine is being reloaded. A gun can keep
+ * reloading in the background after the boss switches to another weapon.
+ */
+export function isActiveWeaponReloading(unit) {
+  if (!unit || !((unit.reloadTimer || 0) > 0)) return false;
+  return (unit.reloadWeapon || unit.weapon) === unit.weapon;
 }
 
 export function getWeaponAccuracyInfo(dist, weapon = PISTOL) {
@@ -359,6 +384,7 @@ export function startReload(unit) {
     unit.spareMags = unit[field];
   }
   unit.ammo = 0;
+  unit.reloadWeapon = unit.weapon;
   unit.reloadTimer = weapon.reloadTime;
   return true;
 }
@@ -394,17 +420,28 @@ export function hasFriendlyInShotPath(shooter, targetX, targetY) {
   return false;
 }
 
-/** Advance reload state; refills the magazine when the reload completes. */
+/**
+ * Advance reload state. The reload follows the gun that started it, so
+ * switching to the knife (or another gun) cannot cancel it or lose the
+ * magazine. Completion refills that gun even while it is holstered.
+ */
 export function tickWeapon(unit, dt) {
   if (!unit || !(unit.reloadTimer > 0)) return;
   const remaining = unit.reloadTimer - dt;
-  if (remaining <= 1e-6) {
-    unit.reloadTimer = 0;
-    const weapon = getWeaponStats(unit);
-    unit.ammo = weapon ? weapon.magazine : 0;
+  if (remaining > 1e-6) {
+    unit.reloadTimer = remaining;
     return;
   }
-  unit.reloadTimer = remaining;
+  unit.reloadTimer = 0;
+  const gunKey = unit.reloadWeapon || unit.weapon;
+  unit.reloadWeapon = null;
+  const weapon = getWeaponStats(gunKey);
+  if (!weapon) return;
+  if (gunKey === unit.weapon) {
+    unit.ammo = weapon.magazine;
+  } else {
+    unit[gunAmmoField(gunKey)] = weapon.magazine;
+  }
 }
 
 export function performBossPistolShot(shooter, isPlayerShooter, targetX, targetY) {
@@ -412,7 +449,7 @@ export function performBossPistolShot(shooter, isPlayerShooter, targetX, targetY
   const weapon = getWeaponStats(shooter);
   if (!weapon) return false;
   if (shooter.ammo == null) shooter.ammo = weapon.magazine;
-  if (shooter.ammo <= 0 || (shooter.reloadTimer || 0) > 0) return false;
+  if (shooter.ammo <= 0 || isActiveWeaponReloading(shooter)) return false;
 
   const { angle, muzzleX, muzzleY } = getPistolAim(shooter.x, shooter.y, targetX, targetY);
   shooter.facing = angle;
@@ -560,31 +597,53 @@ export function damagePlayerBoss(dmg, textColor = '#f43f5e', suffix = '', hitAng
   return applyDamageToNpc(state.player, dmg, textColor, suffix, hitAngle, killerFaction, isCrit);
 }
 
-/** Set the boss's active ranged weapon. Explicit targets make the command idempotent. */
-export function switchBossWeapon(unit, targetWeapon = null) {
-  if (!unit || !unit.mp9Owned) return false;
-  const next =
-    targetWeapon === 'mp9' || targetWeapon === 'pistol'
-      ? targetWeapon
-      : unit.weapon === 'mp9'
-        ? 'pistol'
-        : 'mp9';
-  if (next === unit.weapon) return true;
+/** Active weapons this boss can cycle through, in E-key order. */
+export function getOwnedBossWeapons(unit) {
+  if (!unit) return ['knife'];
+  const owned = ['knife'];
+  if (unit.pistolOwned) owned.push('pistol');
+  if (unit.mp9Owned) owned.push('mp9');
+  return owned;
+}
 
-  if (next === 'pistol') {
-    unit.mp9Ammo = unit.ammo;
-    unit.mp9Mags = unit.spareMags;
-    unit.weapon = 'pistol';
-    unit.ammo = unit.pistolAmmo ?? PISTOL.magazine;
-    unit.spareMags = unit.pistolMags ?? START_PISTOL_MAGS;
-  } else {
+/** Store the active gun's ammo before leaving it. */
+function stashActiveGun(unit) {
+  if (unit.weapon === 'pistol') {
     unit.pistolAmmo = unit.ammo;
     unit.pistolMags = unit.spareMags;
-    unit.weapon = 'mp9';
+  } else if (unit.weapon === 'mp9') {
+    unit.mp9Ammo = unit.ammo;
+    unit.mp9Mags = unit.spareMags;
+  }
+}
+
+/**
+ * Set the boss's active weapon, or cycle to the next owned weapon when no
+ * target is supplied. Knife is always available; guns must be owned.
+ */
+export function switchBossWeapon(unit, targetWeapon = null) {
+  if (!unit) return false;
+  const owned = getOwnedBossWeapons(unit);
+  let next = targetWeapon;
+  if (!next) {
+    const current = owned.indexOf(unit.weapon);
+    next = owned[(current < 0 ? 0 : current + 1) % owned.length];
+  }
+  if (!owned.includes(next)) return false;
+  if (next === unit.weapon) return true;
+
+  stashActiveGun(unit);
+  unit.weapon = next;
+  if (next === 'knife') {
+    unit.ammo = 0;
+    unit.spareMags = 0;
+  } else if (next === 'pistol') {
+    unit.ammo = unit.pistolAmmo ?? PISTOL.magazine;
+    unit.spareMags = unit.pistolMags ?? START_PISTOL_MAGS;
+  } else if (next === 'mp9') {
     unit.ammo = unit.mp9Ammo ?? MP9.magazine;
     unit.spareMags = unit.mp9Mags ?? MP9_INCLUDED_MAGS;
   }
-  unit.reloadTimer = 0;
   return true;
 }
 
@@ -616,6 +675,7 @@ export function executeBuyGlockForFaction(faction) {
   boss.pistolAmmo = PISTOL.magazine;
   boss.spareMags = boss.pistolMags || 0;
   boss.reloadTimer = 0;
+  boss.reloadWeapon = null;
   return true;
 }
 
@@ -686,17 +746,19 @@ export function buyBossMp9() {
   }
 }
 
-/** Buy one 20-round bundle for the active weapon: 2 pistol mags or 1 MP9 mag. */
+/** Buy one 20-round bundle for the active gun, or the best owned gun with the knife out. */
 export function executeBuyAmmoForFaction(faction) {
   if (!state.factionAlive[faction]) return false;
   const boss = getBossForFaction(faction);
   if (!boss || boss.spareMags == null) return false;
-  const weapon = getWeaponStats(boss);
+  const gunKey = getRearmWeaponKey(boss);
+  if (!gunKey) return false;
+  const weapon = getWeaponStats(gunKey);
   if (!weapon) return false;
   if (!isOnFriendlyTurf(boss)) return false;
   if (state.treasuries[faction] < COST_BOSS_AMMO) return false;
 
-  const isMp9 = boss.weapon === 'mp9';
+  const isMp9 = gunKey === 'mp9';
   const field = isMp9 ? 'mp9Mags' : 'pistolMags';
   const cap = isMp9 ? MP9_MAG_CAP : PISTOL_MAG_CAP;
   const current = Number.isFinite(boss[field]) ? boss[field] : boss.spareMags;
@@ -704,8 +766,8 @@ export function executeBuyAmmoForFaction(faction) {
 
   state.treasuries[faction] -= COST_BOSS_AMMO;
   boss[field] = Math.min(cap, current + (isMp9 ? 1 : 2));
-  boss.spareMags = boss[field];
-  if (boss.ammo <= 0 && (boss.reloadTimer || 0) <= 0) startReload(boss);
+  if (boss.weapon === gunKey) boss.spareMags = boss[field];
+  if (boss.weapon === gunKey && boss.ammo <= 0 && !isActiveWeaponReloading(boss)) startReload(boss);
   return true;
 }
 
@@ -719,7 +781,7 @@ export function buyBossAmmo() {
     emit('ui:toast', { message: 'You can only buy on friendly turf!' });
     return;
   }
-  if (!getWeaponStats(state.player)) {
+  if (!getRearmWeaponKey(state.player)) {
     emit('ui:toast', { message: 'Buy the Glock 19 first (B → 3).' });
     return;
   }

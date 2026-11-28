@@ -17,6 +17,7 @@ import {
   hasClearShot,
   hasFriendlyInShotPath,
   getWeaponStats,
+  isActiveWeaponReloading,
   performBossKnifeSlash,
   performBossPistolShot,
   performSlash,
@@ -649,7 +650,7 @@ export function updateNpcAi(u, dt) {
       isRangedShooter &&
       Boolean(rangedWeapon) &&
       (u.ammo ?? 0) > 0 &&
-      !(u.reloadTimer > 0);
+      !isActiveWeaponReloading(u);
     const bossWantsMelee =
       u.rank === UnitRank.BOSS &&
       !bossInDanger &&
@@ -707,7 +708,7 @@ export function updateNpcAi(u, dt) {
       nearestEnemyDist <= rangedWeapon.range &&
       u.attackCooldown <= 0 &&
       (u.ammo ?? 1) > 0 &&
-      !(u.reloadTimer > 0)
+      !isActiveWeaponReloading(u)
     ) {
       const clear = hasClearShot(u, nearestEnemy.x, nearestEnemy.y);
       const friendBlocked = clear && hasFriendlyInShotPath(u, nearestEnemy.x, nearestEnemy.y);

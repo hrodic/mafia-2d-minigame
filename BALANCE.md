@@ -128,7 +128,7 @@ The camera follows a weighted look-ahead target:
 aim lead     = normalized aim × aimScale
 aimScale     = clamp((cursorDistance − 24 px) / (500 px − 24 px), 0, 1)
 offset       = 480 px × (0.8 × aim lead + 0.2 × normalized movement)
-camera       += (target − camera) × min(1, dt × 3)
+camera       += (target − camera) × min(1, dt × 2.2)
 ```
 
 - Aim comes from the Boss facing (mouse on host, streamed facing on guest).
@@ -161,19 +161,25 @@ drawn on screen uses the same per-rank value, so the visible sweep matches the h
 Targets are sorted nearest-first and only the first `maxTargets` are damaged, so bosses and
 underbosses cleave up to 3, captains up to 2, and soldiers hit 1.
 
+The knife is the **default active weapon** for every boss. **LMB**, **Space** or the action-bar
+weapon button attacks with it. AI bosses still pick it automatically inside melee reach and
+use a gun at range; the active-slot cycle does not change AI behavior.
+
 ### Glock 19 9mm
 
 Base damage **50–80**, knockback **10–15**, max range **600 px**.
-**Underbosses** carry it by default. **Bosses start unarmed and must buy it for $1,000**
-(buy menu **B** → **3**); the purchase includes **one loaded 10-round magazine**.
-Fire on a **0.2 s** cadence from a **10-round** magazine. Reloading takes **3 s**;
-pressing **R** reloads early and discards the remaining rounds. Captains and soldiers are
-knife-only and carry no ammo at all. Rounds can hit **same-faction units**; AI shooters
-hold fire when a building, prop or ally is in the bullet path. Knives never hit allies.
+**Underbosses** carry it by default. **Bosses start with the knife and must buy it for
+$1,000** (buy menu **B** → **3**); the purchase includes **one loaded 10-round magazine**
+and equips it immediately. Fire with **LMB**, **Space** or the weapon button on a **0.2 s**
+cadence from a **10-round** magazine. Reloading takes **3 s**; pressing **R** reloads early
+and discards the remaining rounds. Captains and soldiers are knife-only and carry no ammo
+at all. Rounds can hit **same-faction units**; AI shooters hold fire when a building, prop
+or ally is in the bullet path. Knives never hit allies.
 
 Human bosses spend one **spare magazine** from a reserve on every reload (cap **20**).
 Bosses start with **0** spare magazines, so reserve ammo must be bought before the loaded
-magazine can be replaced.
+magazine can be replaced. A reload is tied to the gun that started it: switching to the
+knife or another gun does not cancel it, lose the magazine or discard the spare.
 
 | Distance | Damage | Hit chance |
 |---|---:|---:|
@@ -188,16 +194,16 @@ magazine can be replaced.
 ### MP9 submachine gun
 
 **Boss-only** one-time upgrade bought from the action bar for **$4,000** after the Glock 19.
-It is a second weapon slot: underbosses, captains and soldiers can never equip it, and
-**E** switches the boss between Glock and MP9 once owned. The purchase includes **one
-loaded 20-round magazine**.
+It is the third active weapon: underbosses, captains and soldiers can never equip it, and
+**E** cycles knife → Glock → MP9 → knife using only owned weapons. The purchase includes
+**one loaded 20-round magazine** and equips it immediately.
 
 | Value | Current |
 |---|---|
 | Damage | **50–80** (same as pistol) |
 | Knockback | **10–15** (same as pistol) |
 | Magazine | **20 rounds** |
-| Fire cadence | **0.1 s automatic** while RMB is held |
+| Fire cadence | **0.1 s automatic** while LMB is held |
 | Reload | **4 s** (R reloads early and discards the magazine) |
 | Range | **700 px** |
 | Accuracy 0–600 px | same bands as the pistol |
@@ -206,9 +212,10 @@ loaded 20-round magazine**.
 | Spare-magazine cap | **10** |
 | Included on purchase | **1 loaded magazine**, 0 spare |
 
-Hold right mouse to keep firing at the 0.1 s cadence; a single click still fires one round.
+Hold left mouse to keep firing at the 0.1 s cadence; a single click still fires one round.
 Pistol friendly fire applies unchanged, but AI shooters hold fire when an ally blocks the
-line. Buying it auto-equips the MP9 and cancels an in-progress reload.
+line. Buying it auto-equips the MP9; an in-progress reload of the other gun keeps running in
+the background and still refills its magazine.
 
 | Value | Current |
 |---|---|
@@ -220,7 +227,7 @@ line. Buying it auto-equips the MP9 and cancels an in-progress reload.
 | MP9 reserve cap | **10 magazines** |
 | Starting Glock reserve | **0 magazines** |
 | Reload cost | **1 spare magazine** |
-| Ammo purchase | **active weapon only** |
+| Ammo purchase | **active gun**, or the best owned gun while the knife is active |
 | Shop access | **boss rank only**, standing on **friendly turf** |
 | Shop menu | **B** toggles; purchases keep it open, any other key closes it |
 | Glock ammo bundle | **+2 magazines** (20 rounds) |
@@ -228,10 +235,10 @@ line. Buying it auto-equips the MP9 and cancels an in-progress reload.
 | Full reserve | purchase disabled; no cash is spent |
 
 The action-bar weapon badge shows **rounds left** and the **spare-magazine count**
-(`×3`) for the active weapon. Reloading subtracts one. Buying ammo always fills the
-**currently active** gun: Glock gets 2 magazines, MP9 gets 1. If its current magazine is
-empty, the purchase also starts the reload. Quick keys: **Q** buys armor, **T** buys
-ammo; the B menu exposes the same purchases as 1-4.
+(`×3`) for the active weapon. Reloading subtracts one. Buying ammo fills the **active gun**:
+Glock gets 2 magazines, MP9 gets 1. With the knife active it fills the best owned gun
+instead. If the gun's current magazine is empty, the purchase also starts the reload.
+Quick keys: **Q** buys armor, **T** buys ammo; the B menu exposes the same purchases as 1-4.
 
 ### Critical hits
 

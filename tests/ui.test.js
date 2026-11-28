@@ -118,8 +118,8 @@ test('ui: crew panel exposes switches, cap hit targets and tier accents', async 
 test('ui: action dock uses bottom keybinds and transform cooldown fills', async () => {
   const html = await fetchIndexHtml();
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  assertEqual(doc.querySelectorAll('#action-bar .action-key').length, 4);
-  assertEqual(doc.querySelectorAll('#action-bar .action-cooldown').length, 3);
+  assertEqual(doc.querySelectorAll('#action-bar .action-key').length, 3);
+  assertEqual(doc.querySelectorAll('#action-bar .action-cooldown').length, 2);
   assertEqual(doc.querySelectorAll('#action-bar .buy-cooldown').length, 1);
 
   const cssResponse = await fetch('../styles.css', { cache: 'no-store' });
@@ -398,15 +398,16 @@ test('ui: critical HUD values are tabular and bars are transform-driven', async 
 
 test('ui: action bar uses the position indicator, compact icons, larger keys and no Free text', async () => {
   const html = await fetchIndexHtml();
+  assert(html.includes('id="weapon-icon-knife"'), 'weapon button needs a knife icon');
   assert(html.includes('id="weapon-icon-pistol"'), 'weapon button needs a Glock icon');
   assert(html.includes('id="weapon-icon-mp9"'), 'weapon button needs the MP9 icon');
-  assert(html.includes('id="ammo-pistol"'), 'pistol should show bullets left');
+  assert(html.includes('id="ammo-weapon"'), 'weapon button should show bullets left');
   assert(html.includes('id="btn-buy-mp9"'), 'action bar needs an MP9 purchase button');
   assert(html.includes('id="action-status-mp9"'), 'MP9 button needs a cost/owned status');
   assert(html.includes('id="btn-buy-menu"'), 'action bar needs a Buy menu button');
   assert(html.includes('id="buy-menu"'), 'buy menu container missing');
   assert(html.includes('id="btn-buy-ammo"'), 'buy menu needs a 9mm ammo item');
-  assert(html.includes('id="mags-pistol"'), 'weapon button must show spare magazines');
+  assert(html.includes('id="mags-weapon"'), 'weapon button must show spare magazines');
   assert(!html.includes('>Free</span>'), 'Free action-bar labels should be removed');
 
   const cssResponse = await fetch('../styles.css', { cache: 'no-store' });

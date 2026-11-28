@@ -114,7 +114,7 @@ export function createGameState(config = {}) {
       slashAnimTimer: 0,
       muzzleFlashTimer: 0,
       hitFlashTimer: 0,
-      weapon: 'none',
+      weapon: 'knife',
       pistolOwned: false,
       ammo: 0,
       spareMags: 0,
@@ -124,6 +124,7 @@ export function createGameState(config = {}) {
       mp9Ammo: 0,
       mp9Mags: 0,
       reloadTimer: 0,
+      reloadWeapon: null,
     },
     camera: {
       x: playerSpawnX,
