@@ -200,6 +200,12 @@
     .hud-telemetry-cash .hud-telemetry-value { color: #fbbf24; }
     .hud-telemetry-cash .hud-telemetry-value.is-negative { color: #fb7185; }
     .hud-telemetry-hour .hud-telemetry-value { color: #38bdf8; }
+    .hud-weather-icon {
+      font-size: 12px;
+      line-height: 1;
+      filter: saturate(1.15);
+    }
+    .hud-weather-icon.hidden { display: none; }
     .hud-bar {
       position: relative;
       width: 64px;
@@ -576,10 +582,11 @@
       font-weight: 800;
       line-height: 1.2;
     }
-    .mgmt-total-net {
-      justify-content: center;
-      border-color: rgba(52, 211, 153, 0.32);
-      background: rgba(16, 185, 129, 0.06);
+    .mgmt-total-expenses {
+      grid-column: 1 / -1;
+    }
+    .mgmt-total-treasury .mgmt-total-value {
+      font-size: 14px;
     }
     .mgmt-total-head {
       display: flex;
@@ -592,17 +599,34 @@
       font-size: 8px;
       line-height: 1.3;
     }
-    .mgmt-total-corruption .mgmt-total-head {
-      gap: 4px;
+    .mgmt-kv {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      color: #a1a1aa;
+      font-size: 9px;
+      line-height: 1.3;
     }
-    .mgmt-total-corruption .mgmt-total-sub {
-      font-size: 7px;
+    .mgmt-kv > span:last-child {
+      color: #e4e4e7;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
       white-space: nowrap;
     }
-    .mgmt-total-corruption .mgmt-total-value { color: #fb923c; }
-    .mgmt-total-net .mgmt-total-value { font-size: 14px; }
+    .mgmt-kv-total {
+      margin-top: 2px;
+      padding-top: 3px;
+      border-top: 1px solid rgba(63, 63, 70, 0.7);
+      font-weight: 800;
+    }
+    #mgmt-total-cash { color: #fbbf24; }
+    #mgmt-total-cash.is-negative { color: #fb7185; }
     #mgmt-total-gross { color: #34d399; }
     #mgmt-total-upkeep { color: #fbbf24; }
+    #mgmt-crew-corruption,
+    #mgmt-turf-admin,
+    #mgmt-total-expenses { color: #fb923c; }
     #mgmt-total-net.is-positive { color: #34d399; }
     #mgmt-total-net.is-negative { color: #fb7185; }
     /* Keep Ko-fi's popup, but hide its floating launcher; the top-bar Tip me button opens it. */
@@ -1207,6 +1231,9 @@
     }
     .manual-card-icon-glock {
       color: #d4d4d8;
+      filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.9));
+    }
+    .manual-card-icon-knife {
       filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.9));
     }
     .manual-card-icon-mp9 {

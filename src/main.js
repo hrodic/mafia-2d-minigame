@@ -19,7 +19,6 @@ import * as combatFx from './render/combatFx.js';
 import * as recruitFx from './render/recruitFx.js';
 import * as territoryFx from './render/territoryFx.js';
 import { updateHUD, syncRecruitButtonLabels } from './ui/hud.js';
-import { resetWeather } from './render/weather.js';
 import {
   initMenus,
   showToast,
@@ -93,14 +92,14 @@ on('chunk:captured', updateHUD);
 on('faction:eliminated', (event) => {
   sfx.playFactionEliminated();
   const meta = FACTION_META[event.faction];
-  showToast(`${meta.name}'s ${meta.ranks.BOSS} killed! Their turf is now Neutral.`);
+  showToast(`${meta.ranks.BOSS} (${meta.name}) killed! Their turf is now Neutral.`);
 });
 on('faction:eliminated', updateHUD);
 on('match:victory', ({ faction, blocks, totalBlocks, cash, crew }) => {
   sfx.playVictory();
   const meta = FACTION_META[faction];
   showVictoryBanner(
-    `All rival Bosses have been eliminated! ${meta.name} (${meta.ranks.BOSS}) rules ` +
+    `All rival Bosses have been eliminated! ${meta.ranks.BOSS} (${meta.name}) rules ` +
       `${blocks}/${totalBlocks} neighborhoods with $${cash.toLocaleString()} in cash and ` +
       `${crew} surviving crew.`
   );
@@ -108,7 +107,6 @@ on('match:victory', ({ faction, blocks, totalBlocks, cash, crew }) => {
 on('match:defeat', () => showDefeatBanner());
 on('match:defeat', updateHUD);
 on('match:initialized', resetEffects);
-on('match:initialized', () => resetWeather(state.currentWorldSeed ?? 1));
 on('match:initialized', ({ tickDuration }) => resetMatchUI(tickDuration));
 on('match:initialized', ({ worldSeed }) => setWorldSeedDisplay(worldSeed));
 on('match:initialized', syncRecruitButtonLabels);

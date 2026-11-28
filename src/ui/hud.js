@@ -14,8 +14,9 @@ import {
 import { SPRINT_MAX_DURATION, SPRINT_COOLDOWN_DURATION } from '../config/constants.js';
 import { FACTION_META } from '../config/organizations.js';
 import { state, forEachUnit, getLocalFaction, getLocalBoss, isLocalBossAlive } from '../core/state.js';
+import { isDayHour, isRaining } from '../core/weather.js';
 import { clampPlayerSpawnCaps, getUnitCaps, getUnitCapMin } from '../sim/units.js';
-import { calculateFactionUpkeep, calculateCorruption, applyCorruption, recalculateHourlyIncome } from '../sim/economy.js';
+import { calculateEconomySummary } from '../sim/economy.js';
 
 
 function escapeHtml(value) {
@@ -32,6 +33,17 @@ function setBarFill(el, ratio) {
   if (!el) return;
   const value = Number.isFinite(ratio) ? Math.max(0, Math.min(1, ratio)) : 0;
   el.style.transform = `scaleX(${value})`;
+}
+
+/** One decimal at most; whole values stay clean (25%, 0.7%). */
+function formatPercent(value) {
+  const n = Number.isFinite(value) ? Math.round(value * 10) / 10 : 0;
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
+
+function formatPenalty(cost, percent) {
+  const money = cost > 0 ? `-$${cost.toLocaleString()}` : '$0';
+  return `${money} (${formatPercent(percent)}%)`;
 }
 
 function setCapButtonState(el, disabled) {
@@ -113,6 +125,8 @@ const hudEls = {
   hpText: document.getElementById('hp-text'),
   cashText: document.getElementById('cash-text'),
   hourText: document.getElementById('hour-text'),
+  hourIcon: document.getElementById('hour-icon'),
+  rainIcon: document.getElementById('rain-icon'),
   tickBarFill: document.getElementById('tick-bar-fill'),
   armorBox: document.getElementById('armor-hud-box'),
   armorBarFill: document.getElementById('armor-bar-fill'),
@@ -122,13 +136,15 @@ const hudEls = {
   factionBoard: document.getElementById('faction-board'),
   factionBoardBody: document.getElementById('faction-board-body'),
   factionCountLabel: document.getElementById('faction-count-label'),
-  totalTurf: document.getElementById('mgmt-total-turf'),
-  totalCrew: document.getElementById('mgmt-total-crew'),
+  totalCash: document.getElementById('mgmt-total-cash'),
+  incomeTurf: document.getElementById('mgmt-income-turf'),
   totalGross: document.getElementById('mgmt-total-gross'),
-  totalUpkeep: document.getElementById('mgmt-total-upkeep'),
-  totalCorruption: document.getElementById('mgmt-total-corruption'),
-  corruptionBreakdown: document.getElementById('mgmt-corruption-breakdown'),
   totalNet: document.getElementById('mgmt-total-net'),
+  expensesCrew: document.getElementById('mgmt-expenses-crew'),
+  totalUpkeep: document.getElementById('mgmt-total-upkeep'),
+  crewCorruption: document.getElementById('mgmt-crew-corruption'),
+  turfAdmin: document.getElementById('mgmt-turf-admin'),
+  totalExpenses: document.getElementById('mgmt-total-expenses'),
 };
 
 function syncRankAliveCounts() {
@@ -256,31 +272,67 @@ export function updateHUD() {
 
   const hourStr = String(state.gameHour).padStart(2, '0') + ':00';
   hudEls.hourText.textContent = hourStr;
+  const daytime = isDayHour(state.gameHour);
+  if (hudEls.hourIcon) {
+    hudEls.hourIcon.textContent = daytime ? '☀️' : '🌙';
+    hudEls.hourIcon.title = daytime ? 'Day' : 'Night';
+  }
+  if (hudEls.rainIcon) {
+    const raining = isRaining(state.weather);
+    hudEls.rainIcon.classList.toggle('hidden', !raining);
+    hudEls.rainIcon.setAttribute('aria-hidden', raining ? 'false' : 'true');
+  }
   setBarFill(hudEls.tickBarFill, state.tickTimer / (state.tickDuration || 1));
 
-  const incomeTotals = recalculateHourlyIncome();
-  const upkeepTotals = calculateFactionUpkeep();
-  const corruptionTotals = calculateCorruption();
-  const myCorruption = corruptionTotals[myFac] || { turf: 0, crew: 0, total: 0 };
-  const myEffectiveIncome = applyCorruption(incomeTotals[myFac] || 0, myCorruption.total);
-  const myCorruptionLoss = Math.max(0, (incomeTotals[myFac] || 0) - myEffectiveIncome);
-  if (hudEls.totalUpkeep) {
-    const upkeep = upkeepTotals[myFac] || 0;
-    hudEls.totalUpkeep.textContent = upkeep > 0
-      ? `-$${upkeep.toLocaleString()}/hr`
-      : '$0/hr';
+  const economy = calculateEconomySummary();
+  const myEconomy = economy.factions[myFac] || {
+    grossIncome: 0,
+    upkeep: 0,
+    turfCount: 0,
+    crewCount: 0,
+    crewCorruptionPercent: 0,
+    crewCorruptionCost: 0,
+    turfAdminPercent: 0,
+    turfAdminCost: 0,
+    totalExpenses: 0,
+    net: 0,
+  };
+  if (hudEls.totalCash) {
+    hudEls.totalCash.textContent = myCash < 0
+      ? `-$${Math.abs(myCash).toLocaleString()}`
+      : `$${myCash.toLocaleString()}`;
+    hudEls.totalCash.classList.toggle('is-negative', myCash < 0);
+  }
+  if (hudEls.incomeTurf) {
+    hudEls.incomeTurf.textContent = `${myEconomy.turfCount} turf`;
   }
   if (hudEls.totalGross) {
-    hudEls.totalGross.textContent = `+$${(incomeTotals[myFac] || 0).toLocaleString()}/hr`;
+    hudEls.totalGross.textContent = `+$${myEconomy.grossIncome.toLocaleString()}/hr`;
   }
-  if (hudEls.totalCorruption) {
-    hudEls.totalCorruption.textContent = myCorruptionLoss > 0
-      ? `-$${myCorruptionLoss.toLocaleString()} (${myCorruption.total}%)`
-      : `$0 (${myCorruption.total}%)`;
+  if (hudEls.expensesCrew) {
+    hudEls.expensesCrew.textContent = `${myEconomy.crewCount} crew`;
   }
-  if (hudEls.corruptionBreakdown) {
-    hudEls.corruptionBreakdown.textContent =
-      `Turf ${myCorruption.turf}% · Crew ${myCorruption.crew}%`;
+  if (hudEls.totalUpkeep) {
+    hudEls.totalUpkeep.textContent = myEconomy.upkeep > 0
+      ? `-$${myEconomy.upkeep.toLocaleString()}/hr`
+      : '$0/hr';
+  }
+  if (hudEls.crewCorruption) {
+    hudEls.crewCorruption.textContent = formatPenalty(
+      myEconomy.crewCorruptionCost,
+      myEconomy.crewCorruptionPercent
+    );
+  }
+  if (hudEls.turfAdmin) {
+    hudEls.turfAdmin.textContent = formatPenalty(
+      myEconomy.turfAdminCost,
+      myEconomy.turfAdminPercent
+    );
+  }
+  if (hudEls.totalExpenses) {
+    hudEls.totalExpenses.textContent = myEconomy.totalExpenses > 0
+      ? `-$${myEconomy.totalExpenses.toLocaleString()}/hr`
+      : '$0/hr';
   }
   const blockCounts = {
     [Faction.PLAYER]: 0,
@@ -305,22 +357,16 @@ export function updateHUD() {
   });
 
   const totalBlocks = Math.max(1, state.world.chunks.size);
-  const myNetIncome = myEffectiveIncome - (upkeepTotals[myFac] || 0);
+  const myNetIncome = myEconomy.net;
   const netText = myNetIncome < 0
     ? `-$${Math.abs(myNetIncome).toLocaleString()}/hr`
     : `+$${myNetIncome.toLocaleString()}/hr`;
-  if (hudEls.totalTurf) {
-    hudEls.totalTurf.textContent = `${blockCounts[myFac] || 0}/${totalBlocks}`;
-  }
-  if (hudEls.totalCrew) {
-    hudEls.totalCrew.textContent = `${crewCounts[myFac] || 0}`;
-  }
   if (hudEls.totalNet) {
     hudEls.totalNet.textContent = netText;
     hudEls.totalNet.classList.toggle('is-positive', myNetIncome >= 0);
     hudEls.totalNet.classList.toggle('is-negative', myNetIncome < 0);
   }
-  hudEls.statsBadge.textContent = `Turf: ${blockCounts[myFac] || 0}/${totalBlocks} | Crew: ${crewCounts[myFac] || 0} | Net: ${netText}`;
+  hudEls.statsBadge.textContent = `Turf: ${blockCounts[myFac] || 0}/${totalBlocks} | Crew: ${myEconomy.crewCount}/${economy.crewCap} | Net: ${netText}`;
 
   if (hudEls.factionCountLabel) {
     hudEls.factionCountLabel.textContent = `${state.activeFactions.length} syndicates`;
@@ -345,7 +391,7 @@ export function updateHUD() {
     const alive = state.factionAlive[f];
     const isMe = f === myFac;
     const alias = state.net && state.net.isActive() ? state.net.getAliasForFaction(f) : null;
-    const displayName = alias ? `${meta.short} · ${escapeHtml(alias)}` : meta.short;
+    const displayName = alias ? `${meta.name} · ${escapeHtml(alias)}` : meta.name;
     boardHtml += `
       <div class="grid grid-cols-[1fr_2.4rem_2.3rem_2.6rem] items-center gap-1 ${!alive ? 'opacity-45 line-through' : ''} ${isMe ? 'bg-amber-500/5 -mx-1 px-1 rounded' : ''}">
         <div class="flex items-center gap-1.5 min-w-0">

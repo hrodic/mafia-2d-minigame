@@ -133,7 +133,7 @@
       <button type="button" class="match-preset" data-preset="turbo" aria-pressed="false"></button>
       <button type="button" class="match-preset" data-preset="normal" aria-pressed="false"></button>
       <button type="button" class="match-preset" data-preset="long" aria-pressed="false"></button>
-      <input id="setup-cap-soldier" type="range" min="10" max="150" value="150" />
+      <input id="setup-cap-soldier" type="range" min="10" max="180" value="180" />
     <span id="setup-rank-soldier"></span>
     <span id="setup-rank-captain"></span>
     <span id="setup-rank-underboss"></span>
@@ -145,10 +145,12 @@
       <span id="setup-cap-soldier-ceiling"></span>
       <span id="setup-cap-captain-ceiling"></span>
       <span id="setup-cap-underboss-ceiling"></span>
+      <span id="setup-crew-total"></span>
       <div id="faction-slots-container"></div>
       <span id="stats-badge"></span>
       <div id="hp-bar-fill"></div><span id="hp-text"></span>
       <span id="cash-text"></span><span id="hour-text"></span>
+      <span id="hour-icon"></span><span id="rain-icon" class="hidden"></span>
       <div id="tick-bar-fill"></div>
       <div id="armor-hud-box"></div><div id="armor-bar-fill"></div><span id="armor-text"></span>
       <div id="faction-board">
@@ -159,8 +161,7 @@
         </div>
         <div id="faction-board-body"></div>
       </div>
-      <button id="btn-slash"><span id="cooldown-slash"></span><span id="action-status-slash"></span></button>
-      <button id="btn-pistol"><span id="cooldown-pistol"></span><span id="action-status-pistol"></span><span id="ammo-pistol"></span><span id="mags-pistol"></span><span id="action-label-pistol"></span></button>
+      <button id="btn-weapon"><span id="weapon-icon-knife"></span><span id="weapon-icon-pistol"></span><span id="weapon-icon-mp9"></span><span id="cooldown-weapon"></span><span id="action-status-weapon"></span><span id="ammo-weapon"></span><span id="mags-weapon"></span><span id="action-label-weapon"></span></button>
       <button id="btn-buy-menu"><span id="action-status-buy"></span></button>
       <button id="btn-buy-armor"><span id="cooldown-armor"></span><span id="action-status-armor"></span></button>
 <button id="btn-buy-ammo"><span id="action-status-ammo"></span></button>
@@ -186,13 +187,15 @@
       <button id="btn-cap-captain-min"></button><button id="btn-cap-captain-dec"></button><button id="btn-cap-captain-inc"></button><button id="btn-cap-captain-max"></button>
       <button id="btn-cap-underboss-min"></button><button id="btn-cap-underboss-dec"></button><button id="btn-cap-underboss-inc"></button><button id="btn-cap-underboss-max"></button>
       <span id="cap-soldier-label"></span><span id="cap-captain-label"></span><span id="cap-underboss-label"></span>
-      <span id="mgmt-total-upkeep"></span>
+      <span id="mgmt-total-cash"></span>
+      <span id="mgmt-income-turf"></span>
       <span id="mgmt-total-gross"></span>
-      <span id="mgmt-total-turf"></span>
-      <span id="mgmt-total-crew"></span>
-      <span id="mgmt-total-corruption"></span>
-      <span id="mgmt-corruption-breakdown"></span>
       <span id="mgmt-total-net"></span>
+      <span id="mgmt-expenses-crew"></span>
+      <span id="mgmt-total-upkeep"></span>
+      <span id="mgmt-crew-corruption"></span>
+      <span id="mgmt-turf-admin"></span>
+      <span id="mgmt-total-expenses"></span>
       <div id="toast"></div>
       <div id="defeat-banner" class="hidden"></div>
       <div id="victory-banner" class="hidden"></div>

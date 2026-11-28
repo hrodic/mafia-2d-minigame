@@ -72,6 +72,144 @@ export function drawDeadBody(body) {
   ctx.restore();
 }
 
+/** Sleeve and cuff from shoulder to weapon grip. */
+function drawWeaponArm(shoulderX, shoulderY, handX, handY, coatColor, accentColor) {
+  const dx = handX - shoulderX;
+  const dy = handY - shoulderY;
+  const len = Math.hypot(dx, dy) || 1;
+  const midX = (shoulderX + handX) * 0.5 - (dy / len) * 1.3;
+  const midY = (shoulderY + handY) * 0.5 + (dx / len) * 1.3;
+
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(shoulderX, shoulderY);
+  ctx.quadraticCurveTo(midX, midY, handX, handY);
+  ctx.strokeStyle = 'rgba(9, 9, 11, 0.4)';
+  ctx.lineWidth = 4.6;
+  ctx.stroke();
+  ctx.strokeStyle = coatColor;
+  ctx.lineWidth = 3.4;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.16)';
+  ctx.lineWidth = 1.3;
+  ctx.stroke();
+
+  // Cuff near the wrist.
+  const px = -dy / len;
+  const py = dx / len;
+  const cuffX = shoulderX + dx * 0.82;
+  const cuffY = shoulderY + dy * 0.82;
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(cuffX - px * 1.8, cuffY - py * 1.8);
+  ctx.lineTo(cuffX + px * 1.8, cuffY + py * 1.8);
+  ctx.stroke();
+}
+
+/** Hand wrapped around the weapon grip (drawn after the weapon). */
+function drawWeaponHand() {
+  ctx.fillStyle = '#f1c29b';
+  ctx.beginPath();
+  ctx.arc(0, 0, 1.9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(9, 9, 11, 0.35)';
+  ctx.lineWidth = 0.6;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(120, 80, 50, 0.5)';
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  ctx.moveTo(-1.2, -0.8);
+  ctx.lineTo(1, 0.8);
+  ctx.stroke();
+}
+
+/** Knife sprite: dark handle behind the hand, slim steel blade forward. */
+function drawKnifeSprite(length) {
+  // Handle, pommel, bolster and rivet.
+  ctx.fillStyle = '#3f1d12';
+  ctx.fillRect(-3, -1.4, 5.6, 2.8);
+  ctx.fillStyle = '#7c2d12';
+  ctx.fillRect(-3, -0.4, 5.6, 0.8);
+  ctx.fillStyle = '#a1a1aa';
+  ctx.fillRect(-3.4, -1.6, 0.8, 3.2);
+  ctx.fillRect(2.4, -2.2, 1.1, 4.4);
+  ctx.fillStyle = '#d6d3d1';
+  ctx.fillRect(-1.6, -0.4, 0.7, 0.8);
+
+  // Slim clip-point blade.
+  ctx.fillStyle = '#d4d4d8';
+  ctx.beginPath();
+  ctx.moveTo(3.5, -1.3);
+  ctx.lineTo(length - 1.5, -0.9);
+  ctx.lineTo(length, 0);
+  ctx.quadraticCurveTo(length - 3, 1.2, 3.5, 1.4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(24, 24, 27, 0.75)';
+  ctx.lineWidth = 0.6;
+  ctx.stroke();
+
+  // Spine shadow and bright cutting edge.
+  ctx.strokeStyle = 'rgba(39, 39, 42, 0.55)';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(3.8, -1.1);
+  ctx.lineTo(length - 1.8, -0.82);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.beginPath();
+  ctx.moveTo(4, 1.05);
+  ctx.quadraticCurveTo(length - 4, 1.15, length - 0.8, 0.1);
+  ctx.stroke();
+}
+
+/** Glock 19 or MP9 sprite in gun-local coordinates (grip near x = 0 after offset). */
+function drawGunSprite(type, isShooting) {
+  if (type === 'mp9') {
+    // Compact receiver, barrel, magazine and folded stock.
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(4, -1.6, 5, 3.2); // stock
+    ctx.fillRect(9, -2.8, 8, 5); // receiver
+    ctx.fillRect(17, -1.2, 6, 2.4); // barrel
+    ctx.fillStyle = '#3f3f46';
+    ctx.fillRect(10, -2.1, 6, 1.1); // top rail
+    ctx.fillRect(11.5, 2.2, 2.8, 4.2); // magazine
+    ctx.fillRect(17.2, 1.2, 1.8, 2.8); // foregrip
+    ctx.fillStyle = '#a1a1aa';
+    ctx.fillRect(18, -0.9, 4.8, 0.9); // barrel highlight
+    ctx.fillStyle = '#27272a';
+    ctx.fillRect(9, 1.8, 2.4, 2.6); // pistol grip
+  } else {
+    // Glock 19: slide, frame, grip and muzzle.
+    ctx.fillStyle = '#27272a';
+    ctx.fillRect(6, -2.2, 10, 3.2); // slide
+    ctx.fillStyle = '#3f3f46';
+    ctx.fillRect(7, -0.6, 6, 1.6); // frame
+    ctx.fillStyle = '#18181b';
+    ctx.beginPath(); // grip, angled back like a Glock
+    ctx.moveTo(7, 1);
+    ctx.lineTo(9.8, 1);
+    ctx.lineTo(8.8, 6.2);
+    ctx.lineTo(5.8, 6.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#71717a';
+    ctx.fillRect(13.4, -1.7, 0.9, 2.2); // rear serration
+    ctx.fillRect(15.1, -1.7, 0.9, 2.2);
+    ctx.fillRect(7.2, -1.3, 4.2, 0.8); // slide highlight
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(16, -1.3, 2.4, 1.4); // muzzle
+  }
+  if (isShooting) {
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(type === 'mp9' ? 24 : 19, 0, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 export function drawCharacter(x, y, config) {
   const {
     coatColor,
@@ -114,6 +252,11 @@ export function drawCharacter(x, y, config) {
   const bob = walking ? Math.abs(step) * 1.2 : 0;
   ctx.save();
   ctx.translate(0, -bob);
+  if (isAttacking) {
+    // A short visual lunge into the swing; world position is unchanged.
+    const lunge = Math.sin(slashProgress * Math.PI) * 1.6;
+    ctx.translate(Math.cos(facing) * lunge, Math.sin(facing) * lunge * 0.6);
+  }
 
   // Legs: alternate a small forward swing and foot lift while walking.
   const legSwing = walking ? step * 2.2 : 0;
@@ -211,94 +354,64 @@ export function drawCharacter(x, y, config) {
     ctx.fillRect(isBoss ? -6.5 : -5.5, -38.2, isBoss ? 13 : 11, 1.8);
   }
 
-  // Weapons: bosses carry their purchased gun; underbosses keep the 9mm pistol.
-  const hasPistolMain = (isBoss && weapon !== 'none') || isUnderboss;
+  // Active hand weapon. Guns belong to bosses/underbosses; everyone else has a blade.
+  const gunRank = isBoss || isUnderboss;
+  const mainWeapon = !gunRank
+    ? 'knife'
+    : weapon === 'mp9'
+      ? 'mp9'
+      : isUnderboss || weapon === 'pistol'
+        ? 'pistol'
+        : 'knife';
+  // In this side-view sprite the visible weapon hand is the right hand, which
+  // flips to the leading side when the character turns around.
+  const handSide = Math.cos(facing) >= 0 ? 1 : -1;
+  const shoulderX = handSide * 2.5;
+  const shoulderY = -21;
+  const knifeLength = isBoss ? 15 : 12;
+
   if (isAttacking) {
-    // Sweep the machete across the attacker's exact hit arc (facing ± halfArc).
+    // Swing the whole arm + blade through the exact hit cone (facing ± halfArc).
     const halfArc = Math.PI * slashArc;
-    const swingAngle = facing - halfArc + slashProgress * halfArc * 2;
-    ctx.save();
-    ctx.translate(0, -17);
-    ctx.rotate(swingAngle);
+    const startAngle = facing - halfArc;
+    const swingAngle = startAngle + slashProgress * halfArc * 2;
+    const armLen = isBoss ? 10 : 9;
+    const handX = shoulderX + Math.cos(swingAngle) * armLen;
+    const handY = shoulderY + Math.sin(swingAngle) * armLen;
 
-    // Subtle thin curved blade trail
-    ctx.strokeStyle = 'rgba(244, 63, 94, 0.52)';
-    ctx.lineWidth = 1.6;
+    // Annular motion blur behind the blade, centred on the shoulder.
+    const trailRadius = armLen + knifeLength * 0.92;
+    const innerRadius = armLen * 0.7;
+    ctx.fillStyle = 'rgba(244, 63, 94, 0.08)';
     ctx.beginPath();
-    ctx.arc(0, 0, 21, -0.55, 0.08);
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
-    ctx.lineWidth = 1.0;
-    ctx.beginPath();
-    ctx.arc(0, 0, 22.5, -0.45, 0.05);
-    ctx.stroke();
-
-    // Machete grip & broad steel blade
-    ctx.fillStyle = '#451a03';
-    ctx.fillRect(6, -1.5, 5, 3);
-    ctx.fillStyle = '#e4e4e7';
-    ctx.beginPath();
-    ctx.moveTo(11, -1.6);
-    ctx.lineTo(24, -2.4);
-    ctx.lineTo(26, 0.5);
-    ctx.lineTo(11, 1.6);
+    ctx.arc(shoulderX, shoulderY, trailRadius, startAngle, swingAngle);
+    ctx.arc(shoulderX, shoulderY, innerRadius, swingAngle, startAngle, true);
     ctx.closePath();
     ctx.fill();
-    ctx.restore();
-  } else if (hasPistolMain) {
+
+    drawWeaponArm(shoulderX, shoulderY, handX, handY, hitFlash ? '#ffffff' : coatColor, accentColor);
     ctx.save();
-    ctx.translate(0, -17);
-    ctx.rotate(facing);
-    if (weapon === 'mp9') {
-      // MP9 sprite: compact receiver, barrel, magazine and folded stock.
-      ctx.fillStyle = '#18181b';
-      ctx.fillRect(4, -1.6, 5, 3.2); // stock
-      ctx.fillRect(9, -2.8, 8, 5); // receiver
-      ctx.fillRect(17, -1.2, 6, 2.4); // barrel
-      ctx.fillStyle = '#3f3f46';
-      ctx.fillRect(10, -2.1, 6, 1.1); // top rail
-      ctx.fillRect(11.5, 2.2, 2.8, 4.2); // magazine
-      ctx.fillRect(17.2, 1.2, 1.8, 2.8); // foregrip
-      ctx.fillStyle = '#a1a1aa';
-      ctx.fillRect(18, -0.9, 4.8, 0.9); // barrel highlight
-      ctx.fillStyle = '#27272a';
-      ctx.fillRect(9, 1.8, 2.4, 2.6); // pistol grip
-    } else {
-      // Glock 19: slide, frame, grip and muzzle.
-      ctx.fillStyle = '#27272a';
-      ctx.fillRect(6, -2.2, 10, 3.2); // slide
-      ctx.fillStyle = '#3f3f46';
-      ctx.fillRect(7, -0.6, 6, 1.6); // frame
-      ctx.fillStyle = '#18181b';
-      ctx.beginPath(); // grip, angled back like a Glock
-      ctx.moveTo(7, 1);
-      ctx.lineTo(9.8, 1);
-      ctx.lineTo(8.8, 6.2);
-      ctx.lineTo(5.8, 6.2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#71717a';
-      ctx.fillRect(13.4, -1.7, 0.9, 2.2); // rear serration
-      ctx.fillRect(15.1, -1.7, 0.9, 2.2);
-      ctx.fillRect(7.2, -1.3, 4.2, 0.8); // slide highlight
-      ctx.fillStyle = '#18181b';
-      ctx.fillRect(16, -1.3, 2.4, 1.4); // muzzle
-    }
-    if (isShooting) {
-      ctx.fillStyle = '#fef08a';
-      ctx.beginPath();
-      ctx.arc(weapon === 'mp9' ? 24 : 19, 0, 4.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    ctx.translate(handX, handY);
+    ctx.rotate(swingAngle);
+    drawKnifeSprite(knifeLength);
+    drawWeaponHand();
     ctx.restore();
   } else {
-    // Switchblade / bat ready for Captains & Soldiers
+    // Idle ready pose: weapon hand at the character's right side.
+    const handX = handSide * 10;
+    const handY = -16.5;
+    drawWeaponArm(shoulderX, shoulderY, handX, handY, hitFlash ? '#ffffff' : coatColor, accentColor);
     ctx.save();
-    ctx.translate(0, -17);
+    ctx.translate(handX, handY);
     ctx.rotate(facing);
-    ctx.fillStyle = '#d4d4d8';
-    ctx.fillRect(7, -1.1, 8, 2.2);
+    if (mainWeapon === 'knife') {
+      drawKnifeSprite(knifeLength);
+    } else {
+      // Align the gun grip with the hand, then draw the gun forward.
+      ctx.translate(mainWeapon === 'mp9' ? -9 : -6, 0);
+      drawGunSprite(mainWeapon, isShooting);
+    }
+    drawWeaponHand();
     ctx.restore();
   }
 

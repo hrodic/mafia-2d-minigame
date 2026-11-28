@@ -9,7 +9,8 @@ import { on } from '../src/core/events.js';
 import { isSoundEnabled, setSoundEnabled } from '../src/audio/engine.js';
 import { resetEffects } from '../src/render/effects.js';
 import { update } from '../src/sim/simulation.js';
-import { updateGuest, updatePresentation } from '../src/render/presentation.js';
+import { calculateEconomySummary } from '../src/sim/economy.js';
+import { updateGuest, updatePresentation, computeLookAheadOffset } from '../src/render/presentation.js';
 
 const STATE_KEYS = [
   'world',
@@ -40,6 +41,7 @@ const STATE_KEYS = [
   'aimInside',
   'aimWorldX',
   'aimWorldY',
+  'mouse',
 ];
 
 function makeWorld(options = {}) {
@@ -91,7 +93,7 @@ function makePlayer(overrides = {}) {
     hp: 400,
     maxHp: 400,
     armor: 0,
-    maxArmor: 300,
+    maxArmor: 600,
     alive: true,
     facing: 0,
     speed: 225,
@@ -160,6 +162,7 @@ function withSimState(opts, fn) {
   state.aimInside = opts.aimInside ?? false;
   state.aimWorldX = opts.aimWorldX ?? 0;
   state.aimWorldY = opts.aimWorldY ?? 0;
+  state.mouse = { screenX: 0, screenY: 0, inside: false, ...(opts.mouse || {}) };
   state.camera = { x: 0, y: 0 };
   state.gameStarted = opts.gameStarted ?? true;
   state.gameOver = false;
@@ -205,6 +208,72 @@ test('simulation: host movement, timers and HUD cadence', () => {
     assert(state.player.attackCooldown < 0.5, 'timers should advance');
     updatePresentation(1 / 60);
     assert(state.camera.x > 0, 'camera should follow the boss during presentation');
+  });
+});
+
+test('camera look-ahead: normalized aim and movement use 0.8 / 0.2 weights', () => {
+  const aimOnly = computeLookAheadOffset(1, 0, 0, 0);
+  assertClose(aimOnly.x, 384, 1e-9);
+  assertClose(aimOnly.y, 0, 1e-9);
+
+  const nearAim = computeLookAheadOffset(1, 0, 0, 0, 0.25);
+  assertClose(nearAim.x, 96, 1e-9);
+
+  const farAim = computeLookAheadOffset(1, 0, 0, 0, 1);
+  assertClose(farAim.x, 384, 1e-9);
+
+  const diagonal = computeLookAheadOffset(1, 1, 0, 0);
+  assertClose(diagonal.x, 271.529, 0.01);
+  assertClose(diagonal.y, 271.529, 0.01);
+
+  const aligned = computeLookAheadOffset(1, 0, 1, 0);
+  assertClose(aligned.x, 480, 1e-9);
+
+  const opposite = computeLookAheadOffset(1, 0, -1, 0);
+  assertClose(opposite.x, 288, 1e-9);
+
+  const movementOnly = computeLookAheadOffset(0, 0, 0, 1);
+  assertClose(movementOnly.y, 96, 1e-9);
+
+  const still = computeLookAheadOffset(0, 0, 0, 0);
+  assertClose(still.x, 0, 1e-9);
+  assertClose(still.y, 0, 1e-9);
+});
+
+test('camera look-ahead: aim offset eases in and returns to center smoothly', () => {
+  withSimState(
+    {
+      player: makePlayer({ x: 100, y: 100, facing: 0 }),
+      mouse: { screenX: 500, screenY: 0, inside: true },
+    },
+    () => {
+      state.camera = { x: 100, y: 100 };
+      updatePresentation(1 / 60);
+      const firstX = state.camera.x;
+      assert(firstX > 100, 'camera should begin easing toward the aim offset');
+      assert(firstX < 484, 'camera must not snap directly to the full offset');
+      for (let i = 0; i < 180; i++) updatePresentation(1 / 60);
+      assertClose(state.camera.x, 484, 0.5);
+      assertClose(state.camera.y, 100, 0.5);
+
+      state.mouse.inside = false;
+      for (let i = 0; i < 180; i++) updatePresentation(1 / 60);
+      assertClose(state.camera.x, 484, 0.5, 'leaving the canvas keeps the last aim lead');
+      assertClose(state.camera.y, 100, 0.5);
+
+      state.mouse = { screenX: 0, screenY: 0, inside: true };
+      for (let i = 0; i < 180; i++) updatePresentation(1 / 60);
+      assertClose(state.camera.x, 100, 0.5, 'a centered cursor clears the aim lead');
+      assertClose(state.camera.y, 100, 0.5);
+    }
+  );
+});
+
+test('simulation: mouse facing stays independent from WASD movement', () => {
+  withSimState({ keys: ['w'], player: makePlayer({ facing: 0 }) }, () => {
+    update(SIM_DT);
+    assert(state.player.y < 100, 'holding W should move up');
+    assertEqual(state.player.facing, 0, 'movement must not override mouse facing');
   });
 });
 
@@ -269,10 +338,11 @@ test('simulation: hourly tick fires from update and pays income', () => {
       const ticks = [];
       const unsubscribe = on('hour:tick', (payload) => ticks.push(payload));
       try {
+        const before = calculateEconomySummary().factions[Faction.PLAYER];
         update(0.1);
         assertEqual(state.gameHour, 13);
         assert(state.tickTimer < 0.1, `tick timer should wrap, got ${state.tickTimer}`);
-        assertEqual(state.treasuries[Faction.PLAYER], 1000);
+        assertEqual(state.treasuries[Faction.PLAYER], before.net);
         assertEqual(ticks.length, 1, 'tick should emit hour:tick');
         assertEqual(ticks[0].hour, 13);
       } finally {

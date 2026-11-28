@@ -188,7 +188,7 @@ Capture progress advances while a non-retreating unit stands on a non-owned chun
 - **Neutral turf never resists**, even if enemies are standing on it.
 - **Enemy turf requires the chunk to be clear of living enemy units.**
 - Multiple friendly units stack capture points.
-- Capture points per tick: Boss/Underboss **1**, Captain **0.5**, Soldier **0.2**.
+- Capture points per tick: Boss/Underboss **1**, Captain **0.5**, Soldier **0.4**.
 - A retreating boss does not capture.
 - Units can keep capturing while fighting on the same chunk if the capture rule allows it.
 
@@ -230,27 +230,46 @@ Only boss-rank units shop. Shopping requires friendly turf.
 
 AI boss equipment shop, once per second:
 
-1. **Glock 19** first.
-2. First **20 rounds** when dry, then reload.
-3. **MP9** after **5 living units** and **3 owned blocks** if $4,000 is available.
+1. **Glock 19** first; it arrives with one loaded 10-round magazine.
+2. Buy **20 reserve rounds** when the active gun is dry and the reserve is empty, then reload.
+3. **MP9** after **5 living units** and **3 owned blocks** if $4,000 is available; it arrives loaded.
 
-Armor is a separate purchase: **Kevlar** when missing/low, affordable and off cooldown.
+Armor is a separate purchase: **Kevlar** when missing/low, affordable and off cooldown
+(**3 ticks**).
 
 Underbosses, captains and soldiers never shop.
 
 ### 8. Reinforce — safe owned block
 
-Under **Expand**, AI reinforcements spawn in a **random owned chunk**; player reinforcements
-prefer the boss's chunk when the boss is on owned turf.
+Every faction starts with a free **1 Underboss / 2 Captains / 12 Soldiers** opening squad,
+clamped by its caps. Each hourly tick then spends up to
+`max(4, floor(owned blocks / 4))` recruits, picking the most under-filled rank relative to
+its cap.
 
-Under **Global Defend**, reinforcements are placed on safe friendly turf near the threat:
+All stances build a frontier-first spawn queue and allocate recruits round-robin through
+it, so higher-priority blocks get first access but reinforcements are not dumped into one
+block. Safe blocks (fewer than **3 living enemies**) are ordered before unsafe blocks.
 
-1. the threatened owned block itself, if it holds fewer than **3** enemies,
-2. otherwise the nearest safe owned block to that threat,
-3. with no threat, the nearest owned border block to the boss.
+Under **Expand**, the queue is:
 
-A block holding **3+** enemies is avoided whenever a safe alternative exists. After spawning,
-the unit immediately follows the same independent patrol/engage directive.
+1. **neutral frontier** — owned blocks touching neutral turf, ranked by neutral neighbors,
+   income, friendly shortage and distance;
+2. **least-defended enemy frontier** — weakest adjacent enemy pressure first;
+3. **Boss turf**;
+4. remaining owned turf.
+
+Under **Global Defend**, the queue is:
+
+1. **threatened enemy frontier** — most enemies, highest capture pressure, fewest friendly
+   defenders, then distance;
+2. other enemy frontier;
+3. neutral frontier;
+4. Boss turf;
+5. remaining owned turf.
+
+If a block is full, the next candidate is tried. All fallbacks preserve the safe-before-
+unsafe rule. After spawning, the unit immediately follows the same independent
+patrol/engage directive.
 
 There is no “send reinforcements to the front” or “defend this block” order.
 
@@ -273,7 +292,7 @@ Defense happens only when an enemy happens to enter a unit's local aggro range.
 
 | Rank | Primary posture | Engagement | Survival | Shopping / armor |
 |---|---|---|---|---|
-| **AI Boss** | Expand locally; survive when in danger | Gun from melee reach to weapon range; healthy boss commits to melee inside 110 px; knife inside reach | Retreats while HP ≤ 35% or threat-aware outnumbered; armor does not cancel | Glock → ammo → MP9; buys armor |
+| **AI Boss** | Expand locally; survive when in danger | Gun from melee reach to weapon range; healthy boss commits to melee inside 110 px; knife inside reach | Retreats while HP ≤ 35% or threat-aware outnumbered; armor does not cancel | Glock (loaded) → reserve ammo when dry → MP9; buys armor |
 | **AI Underboss** | Expand locally; ranged skirmisher | Gun from melee reach to weapon range; fires while backing off below 110 px; knife inside 50 px | None | None |
 | **AI Captain** | Expand locally; melee | Knife only; 48 px, 2 targets | None | None |
 | **AI Soldier** | Expand locally; melee | Knife only; 46 px, 1 target | None | None |
@@ -299,9 +318,16 @@ in directive 3; combat behavior is otherwise unchanged.
 - **Focus debounce:** first focus and loss immediate; switches commit after **~0.5 s**.
 - **Attack danger collapse:** boss in danger → nearby Attack crews use the same Guard ring.
 - **Ranged fire band:** melee reach → weapon range. There is no 110 px minimum.
+- **Facing while moving:** units keep facing their target while strafing or backing off;
+  off-axis movement is **75%** speed. A retreating boss faces the target only while it can
+  still fight it (knife reach or a loaded gun in range); when dry or reloading it faces the
+  escape path so the sprint runs forward.
 - **Underboss close range:** below 110 px, fire while backing off (80 px step, 0.6 s).
 - **Boss close range:** healthy and not outnumbered → commit to melee inside 110 px.
 - **Boss survival:** threat-aware danger (melee 420 / pistol 600 / MP9 700, clear line; allies within 500) overrides melee commitment and kiting.
+- **Retreat fire:** a retreating boss does not go silent; it knives pursuers inside reach
+  while its gun is loaded and keeps shooting with a clear lane. When it is dry or reloading,
+  it turns away from the enemy and sprints forward instead of stopping to knife or backpedal.
 - **Knife:** takes over inside actual melee reach.
 - **Friendly fire:** AI holds gun fire when an ally is in the bullet path; knives never hit
   allies. Human players can still hit allies with guns.

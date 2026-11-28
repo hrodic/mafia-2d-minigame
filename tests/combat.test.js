@@ -1,11 +1,12 @@
 // Combat tests: damage/armor, slash/pistol, accuracy, raycast and armor purchases.
-import { test, assert, assertEqual, assertClose } from './harness.js';
+import { test, assert, assertEqual, assertDeepEqual, assertClose } from './harness.js';
 import { Faction, UnitRank, PropType } from '../src/config/enums.js';
 import { CHUNK_SIZE, TILE_SIZE, MAX_PISTOL_RANGE, MAX_MP9_RANGE, HIT_FLASH_DURATION } from '../src/config/constants.js';
 import {
   BOSS_MAX_HP,
   MAX_BOSS_ARMOR,
   COST_BOSS_ARMOR,
+  ARMOR_COOLDOWN_TICKS,
   PISTOL,
   MP9,
   CRITICAL,
@@ -39,6 +40,8 @@ import {
   traceBulletRay,
   getPistolAccuracyInfo,
   getWeaponAccuracyInfo,
+  getEnvironmentAccuracyPenalty,
+  getEffectiveFailChance,
   getPistolAim,
   performBossPistolShot,
   tickWeapon,
@@ -51,6 +54,10 @@ import {
   executeBuyAmmoForFaction,
   executeBuyGlockForFaction,
   executeBuyMp9ForFaction,
+  getOwnedBossWeapons,
+  switchBossWeapon,
+  getRearmWeaponKey,
+  isActiveWeaponReloading,
   buyBossArmor,
   tryBuyNpcBossArmor,
   tryBuyNpcBossEquipment,
@@ -199,6 +206,8 @@ const STATE_KEYS = [
   'spatialBuckets',
   'camera',
   'keys',
+  'gameHour',
+  'weather',
 ];
 
 const CAPTURED_EVENTS = [
@@ -240,6 +249,8 @@ function withCombatState(opts, fn) {
   state.spatialBuckets = new Map();
   state.camera = { x: 0, y: 0 };
   state.keys = new Set();
+  state.gameHour = opts.gameHour ?? 12;
+  state.weather = opts.weather || { raining: false };
   resetEffects();
 
   const events = [];
@@ -267,17 +278,57 @@ function withCombatState(opts, fn) {
 test('combat: accuracy bands follow distance falloff', () => {
   assertEqual(getPistolAccuracyInfo(MAX_PISTOL_RANGE + 1).failChance, 1);
   assertEqual(getPistolAccuracyInfo(MAX_PISTOL_RANGE + 1).dmgMult, 0);
-  assertEqual(getPistolAccuracyInfo(50).dmgMult, 0.8);
-  assertEqual(getPistolAccuracyInfo(100).dmgMult, 0.8);
-  assertEqual(getPistolAccuracyInfo(101).dmgMult, 0.9);
+  assertEqual(getPistolAccuracyInfo(50).dmgMult, 0.9);
+  assertEqual(getPistolAccuracyInfo(100).dmgMult, 0.9);
+  assertEqual(getPistolAccuracyInfo(101).dmgMult, 0.95);
   const mid = getPistolAccuracyInfo(200);
   assertEqual(mid.failChance, 0.2);
-  assertEqual(mid.dmgMult, 0.9);
+  assertEqual(mid.dmgMult, 0.95);
   assertEqual(getPistolAccuracyInfo(201).dmgMult, 1);
   assertEqual(getPistolAccuracyInfo(300).failChance, 0.3);
   assertEqual(getPistolAccuracyInfo(400).failChance, 0.4);
   assertEqual(getPistolAccuracyInfo(500).failChance, 0.5);
   assertEqual(getPistolAccuracyInfo(600).failChance, 0.6);
+});
+
+test('combat: day/night and rain add flat accuracy penalties and clamp at zero', () => {
+  assertEqual(getEnvironmentAccuracyPenalty(12, false), 0, 'clear day');
+  assertEqual(getEnvironmentAccuracyPenalty(23, false), 0.1, 'night');
+  assertEqual(getEnvironmentAccuracyPenalty(12, true), 0.1, 'rain');
+  assertEqual(getEnvironmentAccuracyPenalty(23, true), 0.2, 'night rain');
+  assertClose(getEffectiveFailChance(0.4, 0.2), 0.6, 1e-9);
+  assertEqual(getEffectiveFailChance(0.9, 0.2), 1, 'never below 0% hit chance');
+});
+
+test('combat: environment penalties are applied to real pistol shots', () => {
+  const makeTarget = () => makeNpc({ x: 200, y: 0, hp: 500, maxHp: 500, facing: Math.PI });
+
+  withCombatState(
+    { gameHour: 12, weather: { raining: false }, player: makePlayer(), npcs: [makeTarget()] },
+    ({ events }) => {
+      withFixedRandom(0.25, () => performBossPistolShot(state.player, true, 200, 0));
+      assert(state.npcs[0].hp < 500, 'clear day should use the base band');
+      assertEqual(eventsOf(events, 'shot:fired')[0].payload.missed, false);
+    }
+  );
+
+  withCombatState(
+    { gameHour: 23, weather: { raining: false }, player: makePlayer(), npcs: [makeTarget()] },
+    ({ events }) => {
+      withFixedRandom(0.25, () => performBossPistolShot(state.player, true, 200, 0));
+      assertEqual(state.npcs[0].hp, 500, 'night should add 10% miss chance');
+      assertEqual(eventsOf(events, 'shot:fired')[0].payload.missed, true);
+    }
+  );
+
+  withCombatState(
+    { gameHour: 23, weather: { raining: true }, player: makePlayer(), npcs: [makeTarget()] },
+    ({ events }) => {
+      withFixedRandom(0.35, () => performBossPistolShot(state.player, true, 200, 0));
+      assertEqual(state.npcs[0].hp, 500, 'night rain should add 20% miss chance');
+      assertEqual(eventsOf(events, 'shot:fired')[0].payload.missed, true);
+    }
+  );
 });
 
 test('combat: damage rolls stay inside the requested range', () => {
@@ -337,10 +388,10 @@ test('combat: pistol critical hits double the post-falloff damage', () => {
       withCritConfig({ chance: 1 }, () => {
         withFixedRandom(0.99, () => performBossPistolShot(state.player, true, 200, 0));
       });
-      // max roll 80 * .9 falloff = 72, doubled to 144
-      assertEqual(state.npcs[0].hp, 356);
+      // max roll 80 * .95 falloff = 76, doubled to 152
+      assertEqual(state.npcs[0].hp, 348);
       const hit = eventsOf(events, 'unit:damaged')[0];
-      assertEqual(hit.payload.amount, 144);
+      assertEqual(hit.payload.amount, 152);
       assertEqual(hit.payload.isCrit, true);
     }
   );
@@ -369,7 +420,7 @@ test('combat: back hits apply the extra critical chance with both weapons', () =
       withCritConfig({ chance: 0, backBonus: 1 }, () => {
         withFixedRandom(0.99, () => performBossPistolShot(state.player, true, 200, 0));
       });
-      assertEqual(state.npcs[0].hp, 356, 'pistol back hit should crit');
+      assertEqual(state.npcs[0].hp, 348, 'pistol back hit should crit');
     }
   );
 });
@@ -384,9 +435,9 @@ test('combat: pistol friendly fire hits allied units', () => {
       withFixedRandom(0.99, () => {
         assertEqual(performBossPistolShot(state.player, true, 200, 0), true);
       });
-      assertEqual(state.npcs[0].hp, 28, '80 max damage * .9 falloff = 72');
+      assertEqual(state.npcs[0].hp, 24, '80 max damage * .95 falloff = 76');
       const hit = eventsOf(events, 'unit:damaged')[0];
-      assertEqual(hit.payload.amount, 72);
+      assertEqual(hit.payload.amount, 76);
       assertEqual(hit.payload.isPlayer, false);
     }
   );
@@ -406,7 +457,7 @@ test('combat: knives never damage friendly units', () => {
   );
 });
 
-test('combat: manual reload discards the magazine, then refills after 4s', () => {
+test('combat: manual reload discards the magazine, then refills after 3s', () => {
   withCombatState({ player: makePlayer() }, () => {
     const p = state.player;
     p.ammo = 7;
@@ -647,7 +698,7 @@ test('combat: buying armor charges once and starts a cooldown', () => {
     assertEqual(executeBuyArmorForFaction(Faction.PLAYER), true);
     assertEqual(state.treasuries[Faction.PLAYER], 0);
     assertEqual(state.player.armor, MAX_BOSS_ARMOR);
-    assertEqual(state.player.armorCooldown, state.tickDuration);
+    assertEqual(state.player.armorCooldown, state.tickDuration * ARMOR_COOLDOWN_TICKS);
     assertEqual(executeBuyArmorForFaction(Faction.PLAYER), false);
 
     const equipped = eventsOf(events, 'armor:equipped');
@@ -669,7 +720,7 @@ test('combat: rival bosses can buy armor from their treasury', () => {
       const boss = state.npcs[0];
       assertEqual(executeBuyArmorForFaction(Faction.RIVAL_1), true);
       assertEqual(boss.armor, MAX_BOSS_ARMOR);
-      assertEqual(boss.armorCooldown, state.tickDuration);
+      assertEqual(boss.armorCooldown, state.tickDuration * ARMOR_COOLDOWN_TICKS);
       assertEqual(state.treasuries[Faction.RIVAL_1], 0);
 
       const equipped = eventsOf(events, 'armor:equipped');
@@ -687,7 +738,7 @@ test('combat: armor purchase failures explain themselves', () => {
     const toasts = eventsOf(events, 'ui:toast').map((entry) => entry.payload.message);
     assert(toasts.some((msg) => msg.includes('Need $2,000')), toasts.join(' | '));
   });
-  withCombatState({ treasuries: { [Faction.PLAYER]: COST_BOSS_ARMOR }, player: makePlayer({ armor: 300, maxArmor: 300 }) }, ({ events }) => {
+  withCombatState({ treasuries: { [Faction.PLAYER]: COST_BOSS_ARMOR }, player: makePlayer({ armor: MAX_BOSS_ARMOR, maxArmor: MAX_BOSS_ARMOR }) }, ({ events }) => {
     buyBossArmor();
     const toasts = eventsOf(events, 'ui:toast').map((entry) => entry.payload.message);
     assert(toasts.some((msg) => msg.includes('already at full capacity')), toasts.join(' | '));
@@ -858,8 +909,8 @@ test('combat: pistol tracer starts at the muzzle and points at the aim target', 
       const shot = eventsOf(events, 'shot:fired')[0].payload;
       assertClose(shot.x1, aim.muzzleX);
       assertClose(shot.y1, aim.muzzleY);
-      assertClose(shot.x2, 200, 1e-6);
-      assertClose(shot.y2, 0, 1e-6);
+      assertClose(shot.x2, 200, 1);
+      assertClose(shot.y2, 0, 1);
     }
   );
 });
@@ -902,7 +953,33 @@ test('combat: player pistol fires faster and damages rival units', () => {
   );
 });
 
-test('combat: pistol fires 10 rounds on a 0.2s cadence then reloads for 4s', () => {
+test('combat: bullets hit the drawn torso and head, not only the feet', () => {
+  withCombatState({ player: makePlayer({ x: 0, y: 0 }) }, () => {
+    const p = state.player;
+    p.weapon = 'pistol';
+    p.ammo = 10;
+    p.attackCooldown = 0;
+    const target = makeNpc({ x: 300, y: 0, hp: 100, maxHp: 100 });
+    state.npcs = [target];
+
+    withFixedRandom(0.99, () => performBossPistolShot(p, true, 300, -30));
+    assert(target.hp < target.maxHp, `upper-body shot should damage the target, hp=${target.hp}`);
+  });
+
+  withCombatState({ player: makePlayer({ x: 0, y: 0 }) }, () => {
+    const p = state.player;
+    p.weapon = 'pistol';
+    p.ammo = 10;
+    p.attackCooldown = 0;
+    const target = makeNpc({ x: 300, y: 0, hp: 100, maxHp: 100 });
+    state.npcs = [target];
+
+    withFixedRandom(0.99, () => performBossPistolShot(p, true, 300, -70));
+    assertEqual(target.hp, 100, 'a shot well above the hat should miss');
+  });
+});
+
+test('combat: pistol fires 10 rounds on a 0.2s cadence then reloads for 3s', () => {
   withCombatState({ player: makePlayer() }, () => {
     const p = state.player;
     const fire = () => performBossPistolShot(p, true, p.x + 300, p.y);
@@ -985,6 +1062,128 @@ test('combat: reloading consumes one spare magazine and blocks when empty', () =
   });
 });
 
+test('combat: E cycles knife, Glock and MP9 while preserving gun state', () => {
+  const boss = {
+    weapon: 'knife',
+    pistolOwned: false,
+    mp9Owned: false,
+    ammo: 0,
+    spareMags: 0,
+    pistolAmmo: 0,
+    pistolMags: 0,
+    mp9Ammo: 0,
+    mp9Mags: 0,
+    reloadTimer: 0,
+  };
+  assertDeepEqual(getOwnedBossWeapons(boss), ['knife']);
+  assertEqual(switchBossWeapon(boss), true);
+  assertEqual(boss.weapon, 'knife', 'knife-only cycles back to knife');
+
+  boss.pistolOwned = true;
+  assertDeepEqual(getOwnedBossWeapons(boss), ['knife', 'pistol']);
+  assertEqual(switchBossWeapon(boss), true);
+  assertEqual(boss.weapon, 'pistol');
+  boss.ammo = 7;
+  boss.spareMags = 2;
+  assertEqual(switchBossWeapon(boss), true);
+  assertEqual(boss.weapon, 'knife');
+  assertEqual(switchBossWeapon(boss), true);
+  assertEqual(boss.weapon, 'pistol');
+  assertEqual(boss.ammo, 7, 'Glock ammo restored');
+  assertEqual(boss.spareMags, 2, 'Glock reserve restored');
+
+  boss.mp9Owned = true;
+  assertEqual(switchBossWeapon(boss), true);
+  assertEqual(boss.weapon, 'mp9');
+  assertEqual(switchBossWeapon(boss), true);
+  assertEqual(boss.weapon, 'knife');
+  assertEqual(switchBossWeapon(boss), true);
+  assertEqual(boss.weapon, 'pistol');
+  assertEqual(switchBossWeapon(boss), true);
+  assertEqual(boss.weapon, 'mp9');
+  assertEqual(switchBossWeapon(boss, 'knife'), true);
+  assertEqual(switchBossWeapon(boss, 'mp9'), true);
+  assertEqual(switchBossWeapon(boss, 'pistol'), true);
+  assertEqual(switchBossWeapon(boss, 'rocket'), false, 'unknown weapons are rejected');
+});
+
+test('combat: switching to the knife mid-reload still finishes the gun reload', () => {
+  withCombatState({ player: makePlayer() }, () => {
+    const p = state.player;
+    p.weapon = 'pistol';
+    p.ammo = 2;
+    p.spareMags = 2;
+    p.pistolAmmo = 2;
+    p.pistolMags = 2;
+    assertEqual(startReload(p), true);
+    assertEqual(p.spareMags, 1, 'the reload spends one spare magazine');
+    assertEqual(p.reloadTimer, PISTOL.reloadTime);
+
+    assertEqual(switchBossWeapon(p, 'knife'), true);
+    assertEqual(p.weapon, 'knife');
+    assertEqual(p.reloadTimer, PISTOL.reloadTime, 'the reload keeps running in the background');
+    assertEqual(isActiveWeaponReloading(p), false, 'the knife itself is not reloading');
+
+    tickWeapon(p, PISTOL.reloadTime / 2);
+    assert(p.reloadTimer > 0, 'reload still in progress');
+    tickWeapon(p, PISTOL.reloadTime);
+    assertEqual(p.reloadTimer, 0);
+    assertEqual(p.reloadWeapon, null);
+    assertEqual(p.pistolAmmo, PISTOL.magazine, 'the holstered Glock magazine is refilled');
+
+    assertEqual(switchBossWeapon(p, 'pistol'), true);
+    assertEqual(p.ammo, PISTOL.magazine);
+    assertEqual(p.spareMags, 1, 'exactly one spare magazine was consumed');
+  });
+});
+
+test('combat: switching guns mid-reload does not block the new gun', () => {
+  withCombatState({ player: makePlayer() }, () => {
+    const p = state.player;
+    p.weapon = 'pistol';
+    p.ammo = 3;
+    p.spareMags = 2;
+    p.pistolAmmo = 3;
+    p.pistolMags = 2;
+    p.mp9Owned = true;
+    p.mp9Ammo = MP9.magazine;
+    p.mp9Mags = 1;
+    assertEqual(startReload(p), true);
+
+    assertEqual(switchBossWeapon(p, 'mp9'), true);
+    assertEqual(isActiveWeaponReloading(p), false, 'the MP9 is ready while the Glock reloads');
+    assertEqual(performBossPistolShot(p, true, p.x + 300, p.y), true, 'the MP9 fires normally');
+    assertEqual(p.ammo, MP9.magazine - 1);
+    assert(p.reloadTimer > 0, 'the Glock reload continues in the background');
+
+    tickWeapon(p, PISTOL.reloadTime);
+    assertEqual(p.pistolAmmo, PISTOL.magazine);
+    assertEqual(p.ammo, MP9.magazine - 1, 'the MP9 magazine was not clobbered');
+  });
+});
+
+test('combat: the ammo shop rearms the best owned gun with the knife out', () => {
+  withCombatState({ player: makePlayer({ weapon: 'knife', pistolOwned: false, mp9Owned: false }) }, () => {
+    state.treasuries[Faction.PLAYER] = 1000;
+    assertEqual(getRearmWeaponKey(state.player), null);
+    assertEqual(executeBuyAmmoForFaction(Faction.PLAYER), false, 'no gun, no ammo');
+    assertEqual(state.treasuries[Faction.PLAYER], 1000, 'no cash spent');
+  });
+
+  withCombatState({ player: makePlayer({ weapon: 'knife', pistolOwned: true, mp9Owned: false }) }, () => {
+    const p = state.player;
+    p.spareMags = 0;
+    p.pistolMags = 2;
+    p.pistolAmmo = 4;
+    state.treasuries[Faction.PLAYER] = 1000;
+
+    assertEqual(getRearmWeaponKey(p), 'pistol');
+    assertEqual(executeBuyAmmoForFaction(Faction.PLAYER), true);
+    assertEqual(p.pistolMags, 4, 'the Glock reserve grows while the knife is active');
+    assertEqual(p.reloadTimer, 0, 'no reload starts for a holstered gun');
+  });
+});
+
 test('combat: Glock then MP9 are one-time boss-only purchases', () => {
   withCombatState(
     {
@@ -996,14 +1195,14 @@ test('combat: Glock then MP9 are one-time boss-only purchases', () => {
       assertEqual(executeBuyGlockForFaction(Faction.PLAYER), true);
       assertEqual(state.player.pistolOwned, true);
       assertEqual(state.player.weapon, 'pistol');
-      assertEqual(state.player.ammo, 0, 'Glock starts unloaded');
+      assertEqual(state.player.ammo, PISTOL.magazine, 'Glock is sold with one loaded magazine');
       assertEqual(state.player.spareMags, 0);
       assertEqual(state.treasuries[Faction.PLAYER], 5000);
       assertEqual(executeBuyGlockForFaction(Faction.PLAYER), false, 'cannot buy twice');
 
       assertEqual(executeBuyMp9ForFaction(Faction.PLAYER), true);
       assertEqual(state.player.weapon, 'mp9');
-      assertEqual(state.player.ammo, 0, 'weapons are bought empty');
+      assertEqual(state.player.ammo, MP9.magazine, 'MP9 is sold with one loaded magazine');
       assertEqual(state.player.spareMags, 0);
       assertEqual(state.treasuries[Faction.PLAYER], 1000);
       assertEqual(executeBuyMp9ForFaction(Faction.PLAYER), false, 'cannot buy twice');
@@ -1084,10 +1283,10 @@ test('combat: AI boss buys Glock/ammo on home turf and MP9 after crew/turf growt
     () => {
       assertEqual(tryBuyNpcBossEquipment(boss), true);
       assertEqual(boss.pistolOwned, true);
-      assertEqual(boss.pistolMags, 1, 'first 20 rounds leave one spare after the auto reload');
+      assertEqual(boss.pistolMags, 0, 'the loaded Glock magazine means no reserve purchase yet');
       assertEqual(boss.mp9Owned, true, '5 crew and 3 blocks unlock the MP9 purchase');
       assertEqual(boss.weapon, 'mp9');
-      assertEqual(boss.ammo, 0, 'MP9 is bought empty');
+      assertEqual(boss.ammo, MP9.magazine, 'MP9 is bought with one loaded magazine');
     }
   );
 });

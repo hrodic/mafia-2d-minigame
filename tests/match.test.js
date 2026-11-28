@@ -36,6 +36,7 @@ const STATE_KEYS = [
   'factionDeaths',
   'playerSpawnCaps',
   'factionRecruitmentPrefs',
+  'matchUnitCaps',
   'player',
   'camera',
   'net',
@@ -140,13 +141,13 @@ test('match: the player boss is reset and spawns at the top-left corner', () => 
     assertEqual(state.isSpectating, false);
     assertEqual(state.gameHour, 19);
     assertEqual(state.tickTimer, 0);
-    assertEqual(state.nextNpcId, 1 + 3, 'three rival bosses should have spawned');
+    assertEqual(state.nextNpcId, 64, 'three rival bosses plus four 15-unit opening squads');
     assertEqual(state.camera.x, state.player.x);
     assertEqual(state.camera.y, state.player.y);
   });
 });
 
-test('match: every active rival gets exactly one boss at its corner', () => {
+test('match: every active rival gets exactly one boss', () => {
   withMatchState(() => {
     initWorld(5, false, 10, 'HIGH', 4, ['COSA_NOSTRA', 'BRATVA', 'TRIADS', 'CARTEL'], 31415);
     const bosses = state.npcs.filter((u) => u.rank === UnitRank.BOSS);
@@ -156,6 +157,73 @@ test('match: every active rival gets exactly one boss at its corner', () => {
       assert(boss, `missing boss for ${faction}`);
       assertEqual(boss.humanPeerId, null);
     }
+  });
+});
+
+test('match: faction count maps each rival boss to its exact starting corner', () => {
+  withMatchState(() => {
+    const roster = ['COSA_NOSTRA', 'BRATVA', 'TRIADS', 'CARTEL'];
+    const cases = [
+      [2, [[Faction.RIVAL_3, 4, 4]]],
+      [3, [[Faction.RIVAL_1, 4, 0], [Faction.RIVAL_2, 0, 4]]],
+      [4, [[Faction.RIVAL_1, 4, 0], [Faction.RIVAL_2, 0, 4], [Faction.RIVAL_3, 4, 4]]],
+    ];
+    for (const [count, expected] of cases) {
+      initWorld(5, false, 10, 'HIGH', count, roster, 1701 + count);
+      for (const [faction, cx, cy] of expected) {
+        const boss = state.npcs.find((u) => u.faction === faction && u.rank === UnitRank.BOSS);
+        assert(boss, `missing ${faction} boss for ${count} factions`);
+        const tile = state.world.worldToTile(boss.x, boss.y);
+        assertEqual(tile.cx, cx, `${faction} boss chunk x (${count} factions)`);
+        assertEqual(tile.cy, cy, `${faction} boss chunk y (${count} factions)`);
+      }
+    }
+  });
+});
+
+test('match: the player boss start is walkable for any seed', () => {
+  withMatchState(() => {
+    for (const seed of [1, 2, 3, 17, 99]) {
+      initWorld(15, false, 10, 'HIGH', 4, ['COSA_NOSTRA', 'BRATVA', 'TRIADS', 'CARTEL'], seed);
+      assert(
+        state.world.canMoveTo(state.player.x, state.player.y, state.player.bodyRadius),
+        `player start must be walkable for seed ${seed}`
+      );
+    }
+  });
+});
+
+test('match: each faction starts with the free 1/2/12 opening squad', () => {
+  withMatchState(() => {
+    initWorld(15, false, 10, 'HIGH', 2, ['COSA_NOSTRA', 'BRATVA'], 2468);
+    for (const faction of [Faction.PLAYER, Faction.RIVAL_3]) {
+      const crew = state.npcs.filter((unit) => unit.faction === faction && unit.rank !== UnitRank.BOSS);
+      assertEqual(crew.filter((unit) => unit.rank === UnitRank.UNDERBOSS).length, 1);
+      assertEqual(crew.filter((unit) => unit.rank === UnitRank.CAPTAIN).length, 2);
+      assertEqual(crew.filter((unit) => unit.rank === UnitRank.SOLDIER).length, 12);
+    }
+    assertEqual(state.treasuries[Faction.PLAYER], 5000, 'opening squad is free');
+  });
+});
+
+test('match: the opening squad respects lowered user caps', () => {
+  withMatchState(() => {
+    initWorld(
+      15,
+      false,
+      10,
+      'HIGH',
+      2,
+      ['COSA_NOSTRA', 'BRATVA'],
+      1357,
+      { maxSoldiers: 10, maxCaptains: 2, maxUnderbosses: 1 }
+    );
+    const crew = state.npcs.filter(
+      (unit) => unit.faction === Faction.PLAYER && unit.rank !== UnitRank.BOSS
+    );
+    assertEqual(crew.filter((unit) => unit.rank === UnitRank.UNDERBOSS).length, 1);
+    assertEqual(crew.filter((unit) => unit.rank === UnitRank.CAPTAIN).length, 2);
+    assertEqual(crew.filter((unit) => unit.rank === UnitRank.SOLDIER).length, 10);
   });
 });
 
@@ -177,7 +245,7 @@ test('match: initWorld clears stale entities and effects', () => {
     state.npcs.push({ id: 1 });
     state.floatingTexts.push({ text: 'old' });
     initWorld(5, false, 10, 'HIGH', 2, ['COSA_NOSTRA', 'BRATVA'], 5);
-    assertEqual(state.npcs.length, 1); // the freshly spawned rival boss only
+    assertEqual(state.npcs.length, 31); // one rival boss + two 15-unit opening squads
     assertEqual(state.floatingTexts.length, 0);
   });
 });
@@ -258,7 +326,7 @@ test('match: initWorld resets stale flags, timers, economy, caps and player stat
     assertEqual(state.gameHour, 19);
     assertEqual(state.hudUpdateTimer, 0);
     assertEqual(state.minimapCacheTimer, 1.0);
-    assertEqual(state.nextNpcId, 1 + 1, 'one active rival boss should have spawned');
+    assertEqual(state.nextNpcId, 32, 'one rival boss plus two 15-unit opening squads');
     assertEqual(state.astarBudgetThisFrame, 0);
 
     assertEqual(state.treasuries[Faction.PLAYER], 5000);
@@ -269,8 +337,8 @@ test('match: initWorld resets stale flags, timers, economy, caps and player stat
     assertEqual(state.factionAlive[Faction.RIVAL_1], false);
     assertEqual(state.factionKills[Faction.PLAYER], 0);
 
-    // 5x5 grid: 50 soldiers, 10 captains, 5 underbosses; humans start at the full ceiling too.
-    assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 50);
+    // 5x5 grid: 60 soldiers, 10 captains, 5 underbosses; humans start at the full ceiling too.
+    assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 60);
     assertEqual(state.playerSpawnCaps[UnitRank.CAPTAIN], 10);
     assertEqual(state.playerSpawnCaps[UnitRank.UNDERBOSS], 5);
 

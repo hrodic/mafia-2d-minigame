@@ -147,9 +147,65 @@ test('movement: only bosses can sprint', () => {
   });
 });
 
+test('movement: strafing and backpedaling move at 75% speed', () => {
+  const forward = makeMovableUnit({
+    id: 2,
+    faction: Faction.RIVAL_1,
+    rank: UnitRank.SOLDIER,
+    speed: 100,
+    x: 0,
+    y: 0,
+    facing: 0,
+  });
+  const side = makeMovableUnit({
+    id: 3,
+    faction: Faction.RIVAL_1,
+    rank: UnitRank.SOLDIER,
+    speed: 100,
+    x: 0,
+    y: 0,
+    facing: 0,
+  });
+  const back = makeMovableUnit({
+    id: 4,
+    faction: Faction.RIVAL_1,
+    rank: UnitRank.SOLDIER,
+    speed: 100,
+    x: 0,
+    y: 0,
+    facing: 0,
+  });
+  withState(basePatch({ player: { x: -1000, y: -1000, alive: false } }), () => {
+    const forwardResult = moveUnit(
+      forward,
+      { mx: 1, my: 0, ignorePlayer: true, ignoreNpcId: forward.id },
+      0.1
+    );
+    assertEqual(forwardResult.speed, 100, 'forward movement keeps full speed');
+    assertEqual(forward.x, 10);
+
+    const sideResult = moveUnit(
+      side,
+      { mx: 0, my: 1, ignorePlayer: true, ignoreNpcId: side.id },
+      0.1
+    );
+    assertEqual(sideResult.speed, 75, 'sideways movement is 25% slower');
+    assertEqual(side.y, 7.5);
+
+    const backResult = moveUnit(
+      back,
+      { mx: -1, my: 0, ignorePlayer: true, ignoreNpcId: back.id },
+      0.1
+    );
+    assertEqual(backResult.speed, 75, 'backpedaling is 25% slower');
+    assertEqual(back.x, -7.5);
+    assertEqual(back.facing, 0, 'movement must not turn the unit');
+  });
+});
+
 test('movement: unit sprint drains, triggers cooldown and returns the multiplier', () => {
   const boss = { sprintCooldown: 0, sprintTimer: 0, isSprinting: false };
-  assertEqual(updateUnitSprint(boss, true, SPRINT_MAX_DURATION * 0.5), 1.6);
+  assertEqual(updateUnitSprint(boss, true, SPRINT_MAX_DURATION * 0.5), 1.5);
   assertEqual(boss.isSprinting, true);
   assertEqual(updateUnitSprint(boss, true, SPRINT_MAX_DURATION * 0.5), 1.0);
   assertEqual(boss.isSprinting, false);
@@ -166,7 +222,7 @@ test('movement: releasing sprint early converts remaining burst into cooldown', 
   updateUnitSprint(boss, false, 0.1);
   assertEqual(boss.isSprinting, false);
   assertEqual(boss.sprintTimer, 0);
-  assertEqual(boss.sprintCooldown, SPRINT_COOLDOWN_DURATION * 0.5);
+  assertEqual(boss.sprintCooldown, SPRINT_COOLDOWN_DURATION * 0.25);
 });
 
 test('movement: standing still never starts a cooldown', () => {
@@ -193,7 +249,7 @@ function makeMovableUnit(overrides = {}) {
   };
 }
 
-test('movement: an ally is pushed slowly and separation is preserved', () => {
+test('movement: an ally is pushed without slowing and separation is preserved', () => {
   const mover = makeMovableUnit({
     id: 2,
     faction: Faction.RIVAL_1,
@@ -226,7 +282,7 @@ test('movement: an ally is pushed slowly and separation is preserved', () => {
         0.1
       );
       assertEqual(result.moved, true);
-      assertEqual(result.speed, 30, 'pushing speed should be 30%');
+      assertEqual(result.speed, 100, 'pushing should not slow the mover');
       assert(mover.x > 0, 'the pusher should advance');
       assert(ally.x > 12, 'the ally should be pushed forward');
       const separation = Math.hypot(ally.x - mover.x, ally.y - mover.y);
@@ -590,7 +646,7 @@ test('movement: depenetration never moves a human boss', () => {
   );
 });
 
-test('movement: human-controlled bosses are not pushed by allies', () => {
+test('movement: human-controlled bosses can be pushed by allies but are heavier', () => {
   const mover = makeMovableUnit({
     id: 2,
     faction: Faction.RIVAL_1,
@@ -615,13 +671,62 @@ test('movement: human-controlled bosses are not pushed by allies', () => {
       player: { x: -1000, y: -1000, alive: false },
     }),
     () => {
-      const result = moveUnit(
+      const first = moveUnit(
         mover,
         { mx: -1, my: 0, ignorePlayer: true, ignoreNpcId: mover.id },
         0.1
       );
-      assertEqual(result.moved, false);
-      assertEqual(humanBoss.x, 0, 'human-controlled boss must not be pushed');
+      assert(humanBoss.x < 0, 'human-controlled boss should be pushed');
+      assert(humanBoss.x > -12, 'boss push mass should make the shove slower');
+      const second = moveUnit(
+        mover,
+        { mx: -1, my: 0, ignorePlayer: true, ignoreNpcId: mover.id },
+        0.1
+      );
+      assert(first.moved || second.moved, 'the pusher should eventually get through');
+    }
+  );
+});
+
+test('movement: friendly NPCs push the local player boss out of the way', () => {
+  const mover = makeMovableUnit({
+    id: 2,
+    faction: Faction.PLAYER,
+    rank: UnitRank.SOLDIER,
+    bodyRadius: 11,
+    speed: 100,
+    x: 20,
+    y: 0,
+  });
+  const playerBoss = makeMovableUnit({
+    id: 0,
+    faction: Faction.PLAYER,
+    rank: UnitRank.BOSS,
+    bodyRadius: 13.5,
+    speed: 130,
+    x: 0,
+    y: 0,
+    alive: true,
+  });
+  withState(
+    basePatch({
+      spatialBuckets: npcBucket([mover]),
+      player: playerBoss,
+    }),
+    () => {
+      const first = moveUnit(
+        mover,
+        { mx: -1, my: 0, ignoreNpcId: mover.id },
+        0.1
+      );
+      assert(playerBoss.x < 0, 'local player boss should be pushed by a friendly NPC');
+      assert(playerBoss.x > -12, 'boss push mass should make the shove slower');
+      const second = moveUnit(
+        mover,
+        { mx: -1, my: 0, ignoreNpcId: mover.id },
+        0.1
+      );
+      assert(first.moved || second.moved, 'the friendly NPC should eventually get through');
     }
   );
 });
@@ -635,10 +740,10 @@ test('movement: moveUnit applies base speed, sprint and body radius to the boss'
       0.1
     );
     assertEqual(result.moved, true);
-    assertEqual(unit.x, 36);
+    assertEqual(unit.x, 33.75);
     assertEqual(unit.y, 0);
     assertEqual(unit.isSprinting, true);
-    assertEqual(result.sprintMult, 1.6);
+    assertEqual(result.sprintMult, 1.5);
   });
 });
 

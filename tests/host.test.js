@@ -63,6 +63,15 @@ test('host: HELLO admits a guest, seats it and broadcasts lobby state', () => {
   assert(calls.sent.some(([data, target]) => data.type === MSG.LOBBY_STATE && target === 'g1'));
 });
 
+test('host: unnamed guests get the Player<seat> default name', () => {
+  const { controller, calls } = makeHost();
+  controller.handleLobby({ v: GAME_VERSION, type: MSG.HELLO, payload: { name: '' } }, 'g1');
+
+  assertEqual(controller.getPeerForFaction(Faction.RIVAL_1), 'g1');
+  assertEqual(controller.getAliasForFaction(Faction.RIVAL_1), 'Player2');
+  assertDeepEqual(calls.notified, ['Player2 joined the lobby!']);
+});
+
 test('host: launch forwards crew limits to the world and guests', () => {
   const { controller, calls } = makeHost();
   const savedWorld = state.world;

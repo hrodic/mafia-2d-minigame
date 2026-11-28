@@ -82,8 +82,8 @@ test('territory: capture points are per tick and match the unit hierarchy', () =
   assertEqual(getCapturePerTick(UnitRank.BOSS), 1);
   assertEqual(getCapturePerTick(UnitRank.UNDERBOSS), 1);
   assertEqual(getCapturePerTick(UnitRank.CAPTAIN), 0.5);
-  assertEqual(getCapturePerTick(UnitRank.SOLDIER), 0.2);
-  assertEqual(getCapturePerTick('UNKNOWN'), 0.2);
+  assertEqual(getCapturePerTick(UnitRank.SOLDIER), 0.4);
+  assertEqual(getCapturePerTick('UNKNOWN'), 0.4);
 });
 
 test('territory: a full capture point takes one tick and flips the chunk', () => {
@@ -107,11 +107,11 @@ test('territory: a full capture point takes one tick and flips the chunk', () =>
 test('territory: capture points stack across units', () => {
   withTerritoryState({ tickDuration: 10 }, () => {
     const chunk = makeChunk(0, 0, Faction.NEUTRAL);
-    // Boss (1/tick) + soldier (0.2/tick) over half a tick = 0.6.
+    // Boss (1/tick) + soldier (0.4/tick) over half a tick = 0.7.
     progressCapture(chunk, Faction.PLAYER, 5, 1);
-    progressCapture(chunk, Faction.PLAYER, 5, 0.2);
-    assertEqual(chunk.captureProgress, 0.6);
-    // A boss for the remaining 0.4 of the tick finishes the capture.
+    progressCapture(chunk, Faction.PLAYER, 5, 0.4);
+    assertEqual(chunk.captureProgress, 0.7);
+    // A boss for the remaining 0.3 of the tick finishes the capture.
     assertEqual(progressCapture(chunk, Faction.PLAYER, 4, 1), true);
     assertEqual(chunk.faction, Faction.PLAYER);
   });

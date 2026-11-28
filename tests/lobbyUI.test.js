@@ -54,8 +54,8 @@ test('lobbyUI: host roster renders humans, AI slots and open slots', () => {
     assertEqual(roster.children.length, 4);
     assert(roster.textContent.includes('Host Boss'));
     assert(roster.textContent.includes('Guest Boss'));
-    assert(roster.textContent.includes('AI Syndicate'));
-    assert(roster.textContent.includes('Open Slot (Cartel)'));
+    assert(roster.textContent.includes('AI 1'));
+    assert(roster.textContent.includes('Open Slot (Mexican Cartel)'));
     assertEqual(count.textContent, '2/3 Humans · 1 AI');
     assertEqual(start.disabled, true);
     assert(start.textContent.includes('Waiting for Open Slots'));
@@ -143,12 +143,16 @@ test('lobbyUI: guest roster renders assignment and safe player names', () => {
       tickSeconds: 10,
       incomeTier: 'HIGH',
       orgRoster: CFG4.orgRoster,
+      unitCaps: { maxSoldiers: 180, maxCaptains: 30, maxUnderbosses: 15 },
     };
 
     renderGuestLobby({ roster, settings: guestSettings, me: guest });
 
-    assertEqual(assigned.textContent, 'Russian Bratva (Pakhan)');
-    assertEqual(settings.textContent, 'Map: 15×15 · Tick: 10s · Income: HIGH');
+    assertEqual(assigned.textContent, 'Pakhan (Russian Bratva)');
+    assertEqual(
+      settings.textContent,
+      'Map: 15×15 · Tick: 10s · Income: HIGH · Crew max: 180 Soldiers / 30 Captains / 15 Underbosses (225 total)'
+    );
     assertEqual(guestRoster.children.length, 3);
     assertEqual(guestRoster.querySelector('img'), null);
     assert(guestRoster.textContent.includes(malicious));

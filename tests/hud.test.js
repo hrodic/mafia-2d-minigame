@@ -30,6 +30,7 @@ const KEYS = [
   'playerSpawnCaps',
   'matchUnitCaps',
   'net',
+  'weather',
 ];
 
 function makeWorld() {
@@ -51,7 +52,7 @@ function makePlayer(overrides = {}) {
     hp: 200,
     maxHp: BOSS_MAX_HP,
     armor: 0,
-    maxArmor: 300,
+    maxArmor: 600,
     alive: true,
     sprintCooldown: 0,
     sprintTimer: 0,
@@ -81,6 +82,7 @@ function withHudState(opts, fn) {
   state.playerSpawnCaps = { ...saved.playerSpawnCaps, ...(opts.playerSpawnCaps || {}) };
   state.matchUnitCaps = opts.matchUnitCaps ? { ...opts.matchUnitCaps } : null;
   state.net = null;
+  state.weather = opts.weather || { raining: false };
 
   try {
     return fn();
@@ -106,27 +108,42 @@ test('hud: updateHUD writes HP, armor, cash, clock and territory stats', () => {
       assertEqual(document.getElementById('hp-bar-fill').style.width, '');
       assertEqual(document.getElementById('armor-text').textContent, '100');
       assert(!document.getElementById('armor-hud-box').classList.contains('hidden'));
-      assertEqual(document.getElementById('armor-bar-fill').style.transform, 'scaleX(0.333333)');
+      assertEqual(document.getElementById('armor-bar-fill').style.transform, 'scaleX(0.166667)');
       assertEqual(document.getElementById('cash-text').textContent, '$1,234');
       assertEqual(document.getElementById('hour-text').textContent, '05:00');
       assertEqual(document.getElementById('tick-bar-fill').style.transform, 'scaleX(0.5)');
       assertEqual(document.getElementById('tick-bar-fill').style.width, '');
       const stats = document.getElementById('stats-badge').textContent;
       assert(stats.includes('Turf: 1/2'), stats);
-      assert(stats.includes('Crew: 2'), stats);
-      assertEqual(document.getElementById('mgmt-total-upkeep').textContent, '-$50/hr');
+      assert(stats.includes('Crew: 1/75'), stats);
+      assertEqual(document.getElementById('mgmt-total-cash').textContent, '$1,234');
+      assertEqual(document.getElementById('mgmt-income-turf').textContent, '1 turf');
       assertEqual(document.getElementById('mgmt-total-gross').textContent, '+$1,000/hr');
-      assertEqual(document.getElementById('mgmt-total-turf').textContent, '1/2');
-      assertEqual(document.getElementById('mgmt-total-crew').textContent, '2');
-      assertEqual(document.getElementById('mgmt-total-corruption').textContent, '$0 (0%)');
-      assertEqual(document.getElementById('mgmt-corruption-breakdown').textContent, 'Turf 0% · Crew 0%');
-      assertEqual(document.getElementById('mgmt-total-net').textContent, '+$950/hr');
+      assertEqual(document.getElementById('mgmt-total-net').textContent, '+$753/hr');
+      assertEqual(document.getElementById('mgmt-expenses-crew').textContent, '1 crew');
+      assertEqual(document.getElementById('mgmt-total-upkeep').textContent, '-$40/hr');
+      assertEqual(document.getElementById('mgmt-crew-corruption').textContent, '-$7 (0.7%)');
+      assertEqual(document.getElementById('mgmt-turf-admin').textContent, '-$200 (20%)');
+      assertEqual(document.getElementById('mgmt-total-expenses').textContent, '-$247/hr');
       const board = document.getElementById('faction-board').textContent;
-      assert(board.includes('Cosa Nostra'), board);
+      assert(board.includes('American Mafia'), board);
       assert(board.includes('(You)'), board);
-      assert(board.includes('Bratva'), board);
+      assert(board.includes('Russian Bratva'), board);
     }
   );
+});
+
+test('hud: hour telemetry shows sun/moon and rain icons', () => {
+  withHudState({ gameHour: 12, weather: { raining: false } }, () => {
+    updateHUD();
+    assertEqual(document.getElementById('hour-icon').textContent, '☀️');
+    assert(document.getElementById('rain-icon').classList.contains('hidden'));
+  });
+  withHudState({ gameHour: 23, weather: { raining: true } }, () => {
+    updateHUD();
+    assertEqual(document.getElementById('hour-icon').textContent, '🌙');
+    assert(!document.getElementById('rain-icon').classList.contains('hidden'));
+  });
 });
 
 test('hud: leaderboard exposes turf, kills and deaths with clear labels', () => {
@@ -179,7 +196,7 @@ test('hud: faction leaderboard collapses to its header and restores', () => {
   });
 });
 
-test('hud: corruption breakdown combines turf and crew penalties', () => {
+test('hud: expenses split upkeep, crew corruption and turf administration', () => {
   const chunks = new Map();
   for (let i = 0; i < 10; i++) {
     chunks.set(`p${i}`, { faction: Faction.PLAYER, income: 100 });
@@ -195,13 +212,15 @@ test('hud: corruption breakdown combines turf and crew penalties', () => {
     },
     () => {
       updateHUD();
-      assertEqual(document.getElementById('mgmt-total-turf').textContent, '10/10');
-      assertEqual(document.getElementById('mgmt-total-crew').textContent, '25');
+      assertEqual(document.getElementById('mgmt-total-cash').textContent, '$5,000');
+      assertEqual(document.getElementById('mgmt-income-turf').textContent, '10 turf');
+      assertEqual(document.getElementById('mgmt-expenses-crew').textContent, '24 crew');
       assertEqual(document.getElementById('mgmt-total-gross').textContent, '+$1,000/hr');
-      assertEqual(document.getElementById('mgmt-total-upkeep').textContent, '-$1,200/hr');
-      assertEqual(document.getElementById('mgmt-total-corruption').textContent, '-$20 (2%)');
-      assertEqual(document.getElementById('mgmt-corruption-breakdown').textContent, 'Turf 1% · Crew 1%');
-      assertEqual(document.getElementById('mgmt-total-net').textContent, '-$220/hr');
+      assertEqual(document.getElementById('mgmt-total-upkeep').textContent, '-$960/hr');
+      assertEqual(document.getElementById('mgmt-crew-corruption').textContent, '-$160 (16%)');
+      assertEqual(document.getElementById('mgmt-turf-admin').textContent, '-$400 (40%)');
+      assertEqual(document.getElementById('mgmt-total-expenses').textContent, '-$1,520/hr');
+      assertEqual(document.getElementById('mgmt-total-net').textContent, '-$520/hr');
     }
   );
 });
@@ -219,7 +238,7 @@ test('hud: armor hides when depleted and sprint states are labelled', () => {
     updateHUD();
     assert(document.getElementById('armor-hud-box').classList.contains('hidden'));
     assertEqual(document.getElementById('sprint-text').textContent, '2.0s');
-    assertEqual(document.getElementById('sprint-bar-fill').style.transform, 'scaleX(0.5)');
+    assertEqual(document.getElementById('sprint-bar-fill').style.transform, 'scaleX(0.666667)');
     assertEqual(document.getElementById('sprint-bar-fill').style.width, '');
   });
   withHudState({ player: makePlayer({ isSprinting: true, sprintTimer: 1 }) }, () => {
@@ -278,7 +297,7 @@ test('hud: recruit labels reflect toggles and caps', () => {
       assert(soldier.classList.contains('is-on'));
       assertEqual(document.getElementById('mgmt-rank-soldier').textContent, 'Soldato');
       assertEqual(document.getElementById('mgmt-auto-soldier').textContent, 'ON');
-      assertEqual(document.getElementById('cap-soldier-label').textContent, '11/150');
+      assertEqual(document.getElementById('cap-soldier-label').textContent, '11/180');
       assertEqual(document.getElementById('cap-captain-label').textContent, '2/30');
       assertEqual(document.getElementById('cap-underboss-label').textContent, '1/15');
 
@@ -377,7 +396,7 @@ test('hud: crew cap shortcuts jump to min and max in one action', () => {
       assertEqual(document.getElementById('btn-cap-soldier-min').disabled, true);
 
       setRecruitCapMax(UnitRank.SOLDIER);
-      assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 150);
+      assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 180);
       assertEqual(document.getElementById('btn-cap-soldier-inc').disabled, true);
       assertEqual(document.getElementById('btn-cap-soldier-max').disabled, true);
     }

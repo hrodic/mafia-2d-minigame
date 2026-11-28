@@ -13,22 +13,38 @@ source module with esbuild (no bundling).
 
 - Procedural city of 5×5–25×25 district blocks (seeded, so multiplayer peers match).
 - 6 syndicate organizations, 2-4 per match, 4-rank hierarchy (Boss / Underboss /
-  Captain / Soldier) with per-syndicate titles (Don, Pakhan, Sottocapo …) and per-rank
+  Captain / Soldier) with per-syndicate titles (Boss, Pakhan, Sottocapo …) and per-rank
   costs, upkeep, caps and weapons.
-- Hourly economy: neighborhood income, crew upkeep, corruption penalties, negative cash,
-  auto-recruitment and treasury.
-- Combat: knife slash (arc, up to 3 targets), a purchasable Glock 19 9mm for bosses
-  (underbosses carry it), distance-based accuracy, a 10-round magazine, 4s reload,
-  friendly fire, distance falloff, kevlar armor, plus critical hits (5% base, 20% from
-  behind, 2× damage).
+- Hourly economy: neighborhood income, crew upkeep, linear crew corruption and turf
+  administration expenses, negative cash, auto-recruitment and treasury.
+- Reinforcements start with a free 1 Underboss / 2 Captains / 12 Soldiers squad, then
+  spend `max(4, floor(owned blocks / 4))` recruits per tick. Spawns use a frontier-first
+  queue (neutral or enemy frontier per stance), round-robin across the best blocks, and
+  refund only when every block is full.
+- Grid N×N has N² neighborhoods (225 at 15×15, 625 at 25×25). Hard crew caps are
+  N Underbosses / 2N Captains / 12N Soldiers; the full total is 15N (225 at 15×15,
+  375 at 25×25).
+- Friendly pushing separates units without slowing the mover; friendly units can push the
+  boss too, but his 1.25 mass makes each shove slower.
+- Combat: the knife is the default active weapon (arc, up to 3 targets), plus a
+  purchasable Glock 19 9mm for bosses (underbosses carry it), distance-based accuracy with
+  night/rain penalties, a 10-round magazine, 3s reload, body-sized bullet hitboxes, friendly
+  fire, distance falloff, kevlar armor, and critical hits (5% base, 20% from behind, 2× damage).
 - Boss-only MP9 SMG upgrade ($4,000, after the Glock): 20 rounds, 0.1s automatic fire
-  while right mouse is held, 700px reach (30% hit in the last 100px), same damage.
-- Buy menu (**B**): $2,000 armor, $20 for 20 rounds of active-weapon ammo, $1,000 Glock 19
-  and $4,000 MP9. Boss-only shop, friendly turf only; purchases keep the menu open. Finite
-  boss magazine reserves (20 pistol / 10 MP9); **E** switches Glock ↔ MP9.
+  while left mouse is held, 700px reach (30% hit in the last 100px), same damage.
+- Buy menu (**B**): $2,000 armor (+600, 3-tick cooldown), $20 for 20 rounds of
+  active-weapon ammo, $1,000 Glock 19 (one loaded magazine) and $4,000 MP9 (one loaded
+  magazine). Boss-only shop, friendly turf only; purchases keep the menu open. Buying a
+  gun equips it immediately. Finite boss magazine reserves (20 pistol / 10 MP9);
+  **E** cycles knife → Glock → MP9 → knife using only owned weapons.
 - Friendly-turf HP regeneration (Boss 5, Underboss 4, Captain 2, Soldier 1 per second)
   while not taking damage.
-- Boss-only sprint (1.6× for 2 s, 4 s cooldown).
+- Boss-only sprint (1.5× for 4 s, 6 s cooldown).
+- Weighted camera look-ahead: 0.8× aim + 0.2× movement, scaled to full at a 500 px cursor
+  radius, capped at 480 px, and holding its last aim lead while the cursor is over the HUD.
+- Boss identity: single-player defaults to `Player`, multiplayer humans to `Player1`–`Player4`
+  and AI seats to `AI 1`–`AI N`; world labels read `Boss <Name> (American Mafia)` or
+  `Patrón <Name> (Mexican Cartel)`.
 - Territory capture block by block; boss death eliminates a syndicate; victory/defeat
   with spectator mode.
 - Boss/economy HUD, crew management, bottom combat bar with cooldowns and a faction
@@ -45,19 +61,21 @@ Full tuning surface: [`BALANCE.md`](BALANCE.md).
 
 | Input | Action |
 |---|---|
-| WASD / Arrows | Move boss |
-| Left-click street / minimap | Move to waypoint (A* pathfinding) |
+| WASD / Arrows | Move boss; strafing and backpedaling are 25% slower |
+| Mouse | Aim/facing; movement never changes facing |
+| Left-click street | Attack with the active weapon (knife slash / gun shot) |
+| Right-click street / minimap | Move to waypoint (A* pathfinding) |
 | Shift or hold Sprint button | Sprint (boss only) |
-| Space / F or Slash button | Knife slash |
-| Right-click | Fire the active weapon; hold with the MP9 for 0.1s automatic fire |
-| E or weapon button | Switch Glock 19 ↔ MP9 once both are owned |
+| LMB / Space or weapon button | Attack with the active weapon; hold LMB with the MP9 for automatic fire |
+| E | Cycle knife → Glock 19 → MP9 → knife (owned weapons only) |
 | B or Buy button | Open the shop (1 armor · 2 ammo · 3 Glock 19 · 4 MP9) |
 | 1 / 2 / 3 / 4 (shop open) | Buy armor / 20 rounds for the active gun / Glock 19 / MP9 |
 | G (global orders) | Global stance: 1 Defend · 2 Expand (default Expand) |
 | L (local orders) | Local order: 1 Guard · 2 Attack (default Attack) |
 | Q or B → 1 | Quick-buy kevlar armor |
-| T or B → 2 | Quick-buy 20 rounds of 9mm ammo for the active weapon |
-| Crew Management panel | Recruit toggles/caps |
+| T or B → 2 | Quick-buy 20 rounds of 9mm ammo for the active gun (best owned gun with the knife out) |
+| Crew Management panel | Recruit toggles/caps, Treasury / Income / Expenses summary |
+| Single-player setup | Boss name defaults to `Player`; label reads `Boss <Name> (Syndicate)` |
 | Utility buttons | Music, SFX, Tip me (Ko-fi), New Game |
 
 ## Run locally
@@ -149,8 +167,10 @@ pushing every MINOR version bump** and confirm `PASS`.
 Gameplay and feel tuning is split by concern:
 
 - **`src/config/balance.js`** — `RANK_STATS` (HP, armor, damage, AI/human speed, radius,
-  capture points per tick, cost/upkeep), `UNIT_CAPS`, `SLASH` (`humanBoss`/`aiBoss`/`aiMelee`/`aiMeleeByRank`),
-  `PISTOL` (damage, knockback, magazine/reload, accuracy bands) and `INCOME_TIERS`.
+  capture points per tick, cost/upkeep), `UNIT_CAPS`, `SLASH`
+  (`humanBoss`/`aiBoss`/`aiMelee`/`aiMeleeByRank`), `PISTOL`/`MP9` (damage, knockback,
+  magazine/reload, accuracy bands), `ENVIRONMENT_ACCURACY`, `CREW_CORRUPTION_MAX_PERCENT`,
+  `TURF_ADMIN_MAX_PERCENT` and `INCOME_TIERS`.
 - **`src/config/constants.js`** — world/map defaults, sprint tuning, pistol range, hit-flash
   duration, fixed simulation step and catch-up limits.
 - **`src/config/organizations.js`** — syndicate names, colors and rank labels.

@@ -1,5 +1,7 @@
 // Screen-space noir rain. Kept deliberately small: a fixed pool of line segments
 // updated and drawn in one path, so the overlay stays cheap.
+// Weather decisions (day/night, rain schedule) live in core/weather.js so the
+// headless simulation can apply the same accuracy penalties.
 
 import { createMulberry32 } from '../core/rng.js';
 
@@ -9,18 +11,6 @@ let drops = [];
 let rainRng = createMulberry32(1);
 let rainWidth = 0;
 let rainHeight = 0;
-let lastHour = null;
-let rainActive = false;
-let scheduleRng = createMulberry32(1);
-
-export function isDayHour(hour) {
-  const h = ((Math.floor(hour) % 24) + 24) % 24;
-  return h >= 8 && h <= 21;
-}
-
-export function rainChanceForHour(hour) {
-  return isDayHour(hour) ? 0.25 : 0.5;
-}
 
 /** 0 during day, 1 during night, with one-hour fades across 07→08 and 21→22. */
 export function lampIntensityAt(hour) {
@@ -51,32 +41,6 @@ export function drawAmbientLight(ctx, width, height, hour) {
     ctx.fillRect(0, 0, width, height);
   }
   ctx.restore();
-}
-
-/** Decide rain only when the day/night period flips, not every hour. */
-export function updateRainSchedule(hour) {
-  const h = ((Math.floor(hour) % 24) + 24) % 24;
-  if (lastHour === null) {
-    rainActive = scheduleRng() < rainChanceForHour(h);
-    lastHour = h;
-    return rainActive;
-  }
-  if (h === lastHour) return rainActive;
-  if (isDayHour(lastHour) !== isDayHour(h)) {
-    rainActive = scheduleRng() < rainChanceForHour(h);
-  }
-  lastHour = h;
-  return rainActive;
-}
-
-export function isRaining() {
-  return rainActive;
-}
-
-export function resetWeather(seed = 1) {
-  lastHour = null;
-  rainActive = false;
-  scheduleRng = createMulberry32((seed ^ 0x85ebca6b) >>> 0);
 }
 
 function makeDrop(rng, width, height, initial) {

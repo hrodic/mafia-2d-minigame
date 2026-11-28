@@ -16,7 +16,7 @@ export const RANK_STATS = {
   [UnitRank.BOSS]: {
     hp: 800,
     startArmor: 0,
-    maxArmor: 300,
+    maxArmor: 600,
     minDmg: 30,
     maxDmg: 40,
     speedAi: 130,
@@ -30,12 +30,12 @@ export const RANK_STATS = {
   },
   [UnitRank.UNDERBOSS]: {
     hp: 800,
-    startArmor: 120,
-    maxArmor: 120,
+    startArmor: 200,
+    maxArmor: 200,
     minDmg: 25,
     maxDmg: 35,
-    speedAi: 135,
-    speedHuman: 135,
+    speedAi: 132,
+    speedHuman: 132,
     speedJitter: 0,
     radius: 12.8,
     capturePerTick: 1,
@@ -45,12 +45,12 @@ export const RANK_STATS = {
   },
   [UnitRank.CAPTAIN]: {
     hp: 600,
-    startArmor: 0,
-    maxArmor: 0,
+    startArmor: 100,
+    maxArmor: 100,
     minDmg: 20,
     maxDmg: 30,
-    speedAi: 140,
-    speedHuman: 140,
+    speedAi: 135,
+    speedHuman: 135,
     speedJitter: 0,
     radius: 12,
     capturePerTick: 0.5,
@@ -59,27 +59,29 @@ export const RANK_STATS = {
     upkeep: 150,
   },
   [UnitRank.SOLDIER]: {
-    hp: 300,
+    hp: 350,
     startArmor: 0,
     maxArmor: 0,
     minDmg: 15,
     maxDmg: 25,
-    speedAi: 150,
-    speedHuman: 150,
+    speedAi: 140,
+    speedHuman: 140,
     speedJitter: 0,
     radius: 11,
-    capturePerTick: 0.2,
+    capturePerTick: 0.4,
     regenPerSecond: 1,
-    cost: 500,
-    upkeep: 50,
+    cost: 400,
+    upkeep: 40,
   },
 };
 
-export const CORRUPTION = {
-  neighborhoodsPerStep: 10,
-  unitsPerStep: 25,
-  percentPerStep: 1,
-};
+// Crew corruption scales linearly with hired crew against the match crew cap.
+// 0 crew = 0%, full crew cap = 50%.
+export const CREW_CORRUPTION_MAX_PERCENT = 50;
+
+// Turf administration scales linearly with owned neighborhoods against the map.
+// 0 owned = 0%, full map = 40%.
+export const TURF_ADMIN_MAX_PERCENT = 40;
 
 export const AI_TACTICS = {
   bossRetreatHpFraction: 0.35,
@@ -104,12 +106,20 @@ export function getPushMass(rank) {
   return rank === UnitRank.BOSS ? 1.25 : 1;
 }
 
-export const PUSH_SPEED_FACTOR = 0.3;
+export const STARTING_SQUAD = Object.freeze({
+  [UnitRank.UNDERBOSS]: 1,
+  [UnitRank.CAPTAIN]: 2,
+  [UnitRank.SOLDIER]: 12,
+});
+
+/** Per-tick recruitment floors and ceilings. */
+export const RECRUIT_MIN_PER_TICK = 4;
+export const RECRUIT_TURF_DIVISOR = 4;
 
 export const UNIT_CAPS = {
   underbossPerSide: 1,
   captainPerSide: 2,
-  soldierPerSide: 10,
+  soldierPerSide: 12,
   minUnderbosses: 1,
   minCaptains: 2,
   minSoldiers: 10,
@@ -117,7 +127,7 @@ export const UNIT_CAPS = {
   humanCapFraction: 1,
 };
 
-/** Hard caps for a square city grid: underbosses ×1, captains ×2, soldiers ×10 per side. */
+/** Hard caps for a square city grid: underbosses ×1, captains ×2, soldiers ×12 per side. */
 export function getGridUnitCaps(gridSize) {
   const side = Math.max(5, Math.min(25, Math.floor(Number(gridSize) || 5)));
   return {
@@ -125,6 +135,18 @@ export function getGridUnitCaps(gridSize) {
     maxCaptains: Math.max(UNIT_CAPS.minCaptains, side * UNIT_CAPS.captainPerSide),
     maxSoldiers: Math.max(UNIT_CAPS.minSoldiers, side * UNIT_CAPS.soldierPerSide),
   };
+}
+
+/** Total neighborhoods on a square grid (side × side, 5..25). */
+export function getGridTurfTotal(gridSize) {
+  const side = Math.max(5, Math.min(25, Math.floor(Number(gridSize) || 5)));
+  return side * side;
+}
+
+/** Hard crew cap at full ceilings: soldiers + captains + underbosses. */
+export function getGridCrewCap(gridSize) {
+  const caps = getGridUnitCaps(gridSize);
+  return caps.maxSoldiers + caps.maxCaptains + caps.maxUnderbosses;
 }
 
 /** Default spawn caps at a fraction of each rank's hard cap, never below its minimum. */
@@ -207,7 +229,7 @@ export const PISTOL = {
   knockbackMax: 15,
   magazine: 10,
   fireCooldown: 0.2,
-  reloadTime: 4,
+  reloadTime: 3,
   range: MAX_PISTOL_RANGE,
   outOfRange: {
     failChance: 1,
@@ -216,8 +238,8 @@ export const PISTOL = {
     color: '#71717a',
   },
   accuracyBands: [
-    { maxDist: 100, inclusive: true, failChance: 0.1, dmgMult: 0.8, label: '90% chance', color: '#f97316' },
-    { maxDist: 200, inclusive: true, failChance: 0.2, dmgMult: 0.9, label: '80% chance', color: '#fb923c' },
+    { maxDist: 100, inclusive: true, failChance: 0.1, dmgMult: 0.9, label: '90% chance', color: '#f97316' },
+    { maxDist: 200, inclusive: true, failChance: 0.2, dmgMult: 0.95, label: '80% chance', color: '#fb923c' },
     { maxDist: 300, inclusive: true, failChance: 0.3, dmgMult: 1, label: '70% chance', color: '#a3e635' },
     { maxDist: 400, inclusive: true, failChance: 0.4, dmgMult: 1, label: '60% chance', color: '#fbbf24' },
     { maxDist: 500, inclusive: true, failChance: 0.5, dmgMult: 1, label: '50% chance', color: '#fb923c' },
@@ -272,7 +294,15 @@ export const CRITICAL = {
   multiplier: 2,
 };
 
+// Flat additions to every weapon's miss chance. Applies at every range; the
+// resulting chance is clamped at 100% miss (0% hit).
+export const ENVIRONMENT_ACCURACY = {
+  nightFailChanceBonus: 0.1,
+  rainFailChanceBonus: 0.1,
+};
+
 export const COST_BOSS_ARMOR = 2000;
+export const ARMOR_COOLDOWN_TICKS = 3;
 export const COST_BOSS_GLOCK = 1000;
 export const COST_BOSS_MP9 = 4000;
 export const COST_BOSS_AMMO = 20;

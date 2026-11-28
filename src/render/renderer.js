@@ -3,7 +3,13 @@
 import { CHUNK_PX, TILE_SIZE } from '../config/constants.js';
 import { Faction, UnitRank, PropType } from '../config/enums.js';
 import { SLASH } from '../config/balance.js';
-import { FACTION_META } from '../config/organizations.js';
+import {
+  DEFAULT_SINGLE_BOSS_NAME,
+  FACTION_META,
+  defaultAiBossName,
+  defaultHumanBossName,
+  sanitizeBossName,
+} from '../config/organizations.js';
 import { state, getLocalFaction, getLocalBoss, isLocalBossAlive } from '../core/state.js';
 import { getPistolAim, getWeaponAccuracyInfo, getWeaponStats } from '../sim/combat.js';
 import {
@@ -21,8 +27,44 @@ import { drawBuilding, drawProp, drawStreetlightGlows, createAsphaltGrainTile } 
 import { drawCharacter, drawDeadBody } from './characters.js';
 import { drawCityBackdrop } from './backdrop.js';
 import { renderMinimap } from './minimap.js';
-import { updateAndDrawRain, updateRainSchedule, isRaining, drawAmbientLight } from './weather.js';
+import { updateAndDrawRain, drawAmbientLight } from './weather.js';
+import { isRaining } from '../core/weather.js';
 
+
+/** Boss label format: title, name in angle brackets, then the full syndicate. */
+export function formatBossLabel(title, name, syndicate) {
+  return `${title} <${sanitizeBossName(name, 'Player')}> (${syndicate})`;
+}
+
+function netActive() {
+  return Boolean(state.net && state.net.isActive());
+}
+
+function aliasForFaction(faction) {
+  return netActive() ? state.net.getAliasForFaction(faction) : null;
+}
+
+/** Local player's display name: single-player input or the multiplayer seat name. */
+function localPlayerName(faction) {
+  if (!netActive()) {
+    return sanitizeBossName(state.playerBossName, DEFAULT_SINGLE_BOSS_NAME);
+  }
+  const slotIdx = Math.max(0, state.activeFactions.indexOf(faction));
+  return sanitizeBossName(aliasForFaction(faction), defaultHumanBossName(slotIdx));
+}
+
+/** Human alias when present, otherwise the 1-based AI seat name. */
+function npcBossName(faction) {
+  const alias = aliasForFaction(faction);
+  if (alias) return sanitizeBossName(alias);
+  let aiIndex = 0;
+  for (const f of state.activeFactions) {
+    const human = netActive() ? Boolean(aliasForFaction(f)) : f === Faction.PLAYER;
+    if (!human) aiIndex += 1;
+    if (f === faction) break;
+  }
+  return defaultAiBossName(aiIndex || 1);
+}
 
 export function resizeCanvas() {
   const parent = canvas.parentElement;
@@ -252,12 +294,12 @@ export function render(dt = 1 / 60) {
     } else if (item.type === 'prop') {
       drawProp(item);
     } else if (item.type === 'player') {
-      const pMeta = FACTION_META[Faction.PLAYER];
-      const hostName = state.net && state.net.isActive() ? state.net.getAliasForFaction(Faction.PLAYER) : null;
+      const localFaction = getLocalFaction();
+      const pMeta = FACTION_META[localFaction];
       drawCharacter(state.player.x, state.player.y, {
         coatColor: pMeta.coat,
         accentColor: pMeta.accent,
-        label: hostName ? `${hostName} (${pMeta.ranks.BOSS})` : `${pMeta.ranks.BOSS} (YOU)`,
+        label: formatBossLabel(pMeta.ranks.BOSS, localPlayerName(localFaction), pMeta.name),
         hp: state.player.hp,
         maxHp: state.player.maxHp,
         armor: state.player.armor,
@@ -280,15 +322,9 @@ export function render(dt = 1 / 60) {
       const slashProfile = isBoss
         ? SLASH.humanBoss
         : SLASH.aiMeleeByRank[u.rank] || SLASH.aiMelee;
-      const isMyRemoteBoss = isBoss && u.faction === getLocalFaction();
-      const alias = isBoss && state.net && state.net.isActive() ? state.net.getAliasForFaction(u.faction) : null;
       const rankName = meta.ranks[u.rank] || u.rank;
-      const label = isMyRemoteBoss
-        ? `${rankName} (YOU)`
-        : alias
-        ? `${alias} (${rankName})`
-        : isBoss
-        ? `${meta.short} ${rankName}`
+      const label = isBoss
+        ? formatBossLabel(rankName, npcBossName(u.faction), meta.name)
         : rankName;
 
       drawCharacter(u.x, u.y, {
@@ -446,7 +482,6 @@ export function render(dt = 1 / 60) {
   ctx.restore();
   const atmosphereHour = (state.gameHour || 0) + (state.tickTimer || 0) / (state.tickDuration || 15);
   drawAmbientLight(ctx, viewW, viewH, atmosphereHour);
-  updateRainSchedule(state.gameHour || 0);
-  updateAndDrawRain(ctx, viewW, viewH, dt, isRaining());
+  updateAndDrawRain(ctx, viewW, viewH, dt, isRaining(state.weather));
   renderMinimap(dt);
 }

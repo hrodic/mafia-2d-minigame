@@ -22,9 +22,13 @@ test('ui: top bar separates brand, critical telemetry and session controls', asy
   assert(left.textContent.includes('Tip me'), 'Tip me must be readable, not icon-only');
   assertEqual(doc.querySelector('.hud-brand-tag'), null, 'the 2D badge is removed');
   assert(center.contains(doc.getElementById('hp-text')), 'HP belongs in the center telemetry');
-  assert(center.contains(doc.getElementById('cash-text')), 'cash belongs in the center telemetry');
+  assert(center.contains(doc.getElementById('cash-text')), 'treasury belongs in the center telemetry');
+  assert(center.textContent.includes('Treasury'), 'top-bar cash label should read Treasury');
   assert(center.contains(doc.getElementById('hour-text')), 'hour belongs in the center telemetry');
   assert(center.contains(doc.getElementById('tick-bar-fill')), 'tick bar belongs in the center');
+  assert(center.contains(doc.getElementById('hour-icon')), 'day/night icon belongs in the hour telemetry');
+  assert(center.contains(doc.getElementById('rain-icon')), 'rain icon belongs in the hour telemetry');
+  assertEqual(doc.getElementById('hour-hud-box').lastElementChild.id, 'rain-icon', 'weather icons follow the hour bar');
   assert(right.contains(doc.getElementById('btn-toggle-music')), 'music belongs in session controls');
   assert(right.contains(doc.getElementById('btn-toggle-sound')), 'SFX belongs in session controls');
   assert(right.contains(doc.getElementById('btn-reset')), 'reset belongs in session controls');
@@ -114,8 +118,8 @@ test('ui: crew panel exposes switches, cap hit targets and tier accents', async 
 test('ui: action dock uses bottom keybinds and transform cooldown fills', async () => {
   const html = await fetchIndexHtml();
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  assertEqual(doc.querySelectorAll('#action-bar .action-key').length, 4);
-  assertEqual(doc.querySelectorAll('#action-bar .action-cooldown').length, 3);
+  assertEqual(doc.querySelectorAll('#action-bar .action-key').length, 3);
+  assertEqual(doc.querySelectorAll('#action-bar .action-cooldown').length, 2);
   assertEqual(doc.querySelectorAll('#action-bar .buy-cooldown').length, 1);
 
   const cssResponse = await fetch('../styles.css', { cache: 'no-store' });
@@ -175,6 +179,15 @@ test('ui: multiplayer guide is player-facing and lives in the Join tab', async (
   assertEqual(panel.querySelectorAll('.manual-step').length, 3);
 });
 
+test('ui: single-player setup has a boss name defaulting to Player', async () => {
+  const html = await fetchIndexHtml();
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const input = doc.getElementById('single-boss-name');
+  assert(input, 'single-player boss name input missing');
+  assertEqual(input.value, 'Player');
+  assertEqual(input.getAttribute('maxlength'), '16');
+});
+
 test('ui: hierarchy manual is a scannable rank table', async () => {
   const html = await fetchIndexHtml();
   const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -182,7 +195,7 @@ test('ui: hierarchy manual is a scannable rank table', async () => {
   assert(panel, 'field manual panel missing');
   const table = panel.querySelector('table.manual-rank-table');
   assert(table, 'hierarchy rank table missing');
-  assert(table.textContent.includes('Don · Pakhan'), 'rank table should keep per-syndicate titles');
+  assert(table.textContent.includes('Boss · Pakhan'), 'rank table should keep per-syndicate titles');
   assert(table.textContent.includes('Sottocapo · Avtoritet'), 'underboss titles missing');
   assert(panel.textContent.includes('Critical hits'), 'critical-hit explanation missing');
   assert(panel.textContent.includes('20%'), 'back-hit critical chance missing');
@@ -201,7 +214,7 @@ test('ui: hierarchy manual is a scannable rank table', async () => {
   }
 
   const text = table.textContent;
-  for (const value of ['$2,000', '$1,250', '$500', '800', '600', '300', '5/s', '4/s', '2/s', '1/s', '×1', '×2', '×10']) {
+  for (const value of ['$2,000', '$1,250', '$400', '800', '600', '350', '5/s', '4/s', '2/s', '1/s', '×1', '×2', '×12']) {
     assert(text.includes(value), `rank table should show ${value}`);
   }
 
@@ -219,7 +232,7 @@ test('ui: hierarchy manual is a scannable rank table', async () => {
   const css = await (await fetch('../styles.css', { cache: 'no-store' })).text();
   assert(/\.manual-table\s*\{[^}]*border-collapse/s.test(css), 'rank table styling missing');
   assert(/\.manual-table-wrap\s*\{[^}]*overflow-x:\s*auto/s.test(css), 'rank table needs horizontal fallback');
-  for (const value of ['Mobility & Capture', 'Attack Timing', '1 capture point/tick', '0.8s cooldown', '1.6× for 2.0s', 'MP9 SMG', '0.1s automatic fire', '601–700']) {
+  for (const value of ['Mobility & Capture', 'Attack Timing', '1 capture point/tick', '0.8s cooldown', '1.5× for 4.0s', 'MP9 SMG', '0.1s automatic fire', '601–700']) {
     assert(panel.textContent.includes(value), `manual should expose ${value}`);
   }
 });
@@ -346,22 +359,30 @@ test('ui: crew totals, collapsible leaderboard and expandable radar', async () =
 
   const totals = doc.querySelector('.mgmt-totals');
   assert(totals, 'crew totals missing');
-  for (const id of ['mgmt-total-turf', 'mgmt-total-crew', 'mgmt-total-gross', 'mgmt-total-upkeep', 'mgmt-total-corruption', 'mgmt-corruption-breakdown', 'mgmt-total-net']) {
+  for (const id of [
+    'mgmt-total-cash',
+    'mgmt-income-turf',
+    'mgmt-total-gross',
+    'mgmt-total-net',
+    'mgmt-expenses-crew',
+    'mgmt-total-upkeep',
+    'mgmt-crew-corruption',
+    'mgmt-turf-admin',
+    'mgmt-total-expenses',
+  ]) {
     assert(totals.querySelector(`#${id}`), `${id} missing`);
   }
-  assert(totals.textContent.includes('Gross'), 'gross total label missing');
-  assert(totals.textContent.includes('Corruption'), 'corruption total label missing');
-  const corruption = totals.querySelector('.mgmt-total-corruption');
-  const corruptionHead = corruption.querySelector('.mgmt-total-head').textContent;
-  assert(corruptionHead.includes('Turf 0% · Crew 0%'), 'corruption breakdown should sit beside the title');
-  assert(!corruptionHead.includes('$0 (0%)'), 'corruption money should not sit beside the title');
-  assertEqual(corruption.querySelector('#mgmt-total-corruption').textContent, '$0 (0%)');
+  assert(totals.textContent.includes('Gross'), 'gross income label missing');
+  assert(totals.textContent.includes('Net'), 'net income label missing');
+  assert(totals.textContent.includes('Crew corruption'), 'crew corruption row missing');
+  assert(totals.textContent.includes('Turf admin'), 'turf administration row missing');
+  assert(!totals.textContent.includes('in hand'), 'treasury widget should not show an in-hand hint');
   const labels = [...totals.querySelectorAll('.mgmt-total-label')].map((el) => el.textContent.trim());
-  assertDeepEqual(labels, ['Turf', 'Crew', 'Upkeep', 'Corruption', 'Gross', 'Net']);
+  assertDeepEqual(labels, ['Treasury', 'Income', 'Expenses']);
 
   const css = await (await fetch('../styles.css', { cache: 'no-store' })).text();
   assert(/#radar-panel\.is-expanded canvas/s.test(css), 'expanded radar sizing missing');
-  assert(!/\.mgmt-total-net\s*\{[^}]*grid-column/s.test(css), 'net total should share the last row');
+  assert(/\.mgmt-total-expenses\s*\{[^}]*grid-column/s.test(css), 'expenses widget should span the row');
 });
 
 test('ui: critical HUD values are tabular and bars are transform-driven', async () => {
@@ -386,15 +407,16 @@ test('ui: critical HUD values are tabular and bars are transform-driven', async 
 
 test('ui: action bar uses the position indicator, compact icons, larger keys and no Free text', async () => {
   const html = await fetchIndexHtml();
+  assert(html.includes('id="weapon-icon-knife"'), 'weapon button needs a knife icon');
   assert(html.includes('id="weapon-icon-pistol"'), 'weapon button needs a Glock icon');
   assert(html.includes('id="weapon-icon-mp9"'), 'weapon button needs the MP9 icon');
-  assert(html.includes('id="ammo-pistol"'), 'pistol should show bullets left');
+  assert(html.includes('id="ammo-weapon"'), 'weapon button should show bullets left');
   assert(html.includes('id="btn-buy-mp9"'), 'action bar needs an MP9 purchase button');
   assert(html.includes('id="action-status-mp9"'), 'MP9 button needs a cost/owned status');
   assert(html.includes('id="btn-buy-menu"'), 'action bar needs a Buy menu button');
   assert(html.includes('id="buy-menu"'), 'buy menu container missing');
   assert(html.includes('id="btn-buy-ammo"'), 'buy menu needs a 9mm ammo item');
-  assert(html.includes('id="mags-pistol"'), 'weapon button must show spare magazines');
+  assert(html.includes('id="mags-weapon"'), 'weapon button must show spare magazines');
   assert(!html.includes('>Free</span>'), 'Free action-bar labels should be removed');
 
   const cssResponse = await fetch('../styles.css', { cache: 'no-store' });

@@ -58,12 +58,7 @@ export function update(dt) {
       } else if (dist > 0.01) {
         moveX = dx / dist;
         moveY = dy / dist;
-        state.player.facing = Math.atan2(moveY, moveX);
       }
-    }
-
-    if (moveX !== 0 || moveY !== 0) {
-      state.player.facing = Math.atan2(moveY, moveX);
     }
 
     const wantsSprint = state.keys.has('shift') || state.sprintButtonHeld;
@@ -83,7 +78,7 @@ export function update(dt) {
     const pChunk = state.world.getChunk(pTile.cx, pTile.cy);
     progressCapture(pChunk, Faction.PLAYER, dt, getCapturePerTick(state.player.rank));
 
-    // MP9 is the only automatic weapon: hold RMB to keep firing at 0.1s cadence.
+    // MP9 is the only automatic weapon: hold LMB to keep firing at 0.1s cadence.
     if (state.player.weapon === 'mp9' && state.mouseFiring && state.aimInside) {
       performBossPistolShot(state.player, true, state.aimWorldX, state.aimWorldY);
     }

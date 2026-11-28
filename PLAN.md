@@ -25,30 +25,49 @@ architecture description here.
 - **Phase 5 — DONE (`0.4.22`):** quality gates and docs; tests/typecheck/build tooling
   documented and enforced; deploy/smoke guidance refreshed. Deployed Pages validation moved
   to the future ideas section by owner decision.
-- **Current work — `0.8.0` branch (in progress):** boss survival priority, no ranged/melee
-  dead zone, Glock/MP9 shop, economy/music/blood tuning, and the tactical command layer.
-  Command-layer steps 1–3 are live: faction global/local order state, Orders UI, commands,
-  snapshot sync, **Global Defend** (owned-turf patrol + safe reinforcement placement) and
-  **Local Guard** (scattered 50–150 px melee / 200–300 px gunner ring, focus debounce,
-  250 ms post cache, Attack danger collapse, self-defense, guard recall). Defaults
-  **Expand + Attack** preserve the pre-command behavior. A* quick wins are in:
-  binary heap, 16-tile LOS pre-check, optional perf counters; `scanNearby` now uses
-  squared distances and boss-only group counts. Collision safe pass is in: idle
-  `moveUnit` skips push/collision scans, body radii are cached, car rects are
-  precomputed per chunk, and `moveUnit` shares one 3×3 neighbourhood scan across
-  push and axis collision. Stage 1 push is in: same-faction units keep minimum
-  separation, a moving unit slowly pushes one ally, and a blocked ally blocks the
-  pusher. Stage 2 chain push is in: up to 3 allies are pushed as a chain with full
-  rollback if any link is blocked. Friendly NPC separation is halved for tighter
-  alleys, and AI units try a diagonal/pure side-step before pushing. Push speed is
-  30%; bosses have 1.25 push mass and resist pushes. Low-frequency depenetration
-  cleans stale overlaps. The push model is complete. The collision broad-phase now
-  uses a 64 px unit grid, cutting dense-fight candidate scans dramatically; the next
-  measured targets are `scanNearby` and `canMoveTo`.
-  Version stays `0.8.0` for the whole branch by owner decision.
+- **`0.8.0` — DONE:** boss survival priority, no ranged/melee dead zone, Glock/MP9
+  shop, economy/music/blood tuning, and the tactical command layer. Command-layer steps
+  1–3 are live: faction global/local order state, Orders UI, commands, snapshot sync,
+  **Global Defend** (owned-turf patrol + safe reinforcement placement) and **Local Guard**
+  (scattered 50–150 px melee / 200–300 px gunner ring, focus debounce, 250 ms post cache,
+  Attack danger collapse, self-defense, guard recall). Defaults **Expand + Attack** preserve
+  the pre-command behavior. A* quick wins, collision safe passes, chain push, 64 px
+  broad-phase collision and depenetration are complete.
+- **Current work — `refactor/0.8.1-balance`:** balance pass on armor, corruption, tier-1
+  economy/capture/caps, weapon handling and weather accuracy. Kevlar is now +600 on a
+  3-tick cooldown; Underboss armor 200 and Captain armor 100; Soldiers cost $400 / $40
+  upkeep, have 350 HP, capture 0.4/tick and cap at ×12 grid side. The economy now separates
+  crew upkeep, linear crew corruption (0–50% of the crew cap) and linear turf administration
+  (0–40% of the map) into a three-widget Treasury / Income / Expenses summary. The Glock/MP9
+  include one loaded magazine; Glock reload is 3 s; close-range damage multipliers are 90% / 95%; night and rain each add 10% miss chance.
+  Spawn pass is in: reachable cached spawn points, nearest-owned fallback when a block is
+  full, safe-block avoidance for every stance, free 1/2/12 opening squads clamped by caps,
+  cap-proportional recruitment with a `max(4, floor(owned / 4))` per-tick budget,
+  frontier-first spawn queues (neutral/enemy priority per stance) allocated round-robin,
+  faction-aware friendly separation, validated player start, exact corner/fallback tests
+  and corrected reinforcement docs. Friendly pushing no longer slows the mover, and
+  friendly units can push the boss (1.25 mass keeps him heavier to move). Mouse facing is
+  independent from WASD movement; strafing/backpedaling run at 75% speed while AI keeps
+  facing its target during retreats and backoffs. Sprint is 1.5× for 4 s with a 6 s
+  cooldown. Camera look-ahead weights aim 0.8 / movement 0.2 over a 480 px budget, reaches
+  full aim scale at 500 px cursor distance, holds its last aim lead while the cursor is over
+  the HUD, and eases in/out at `dt × 2.2`.
+  Weapons use one active slot: the knife is the default, **LMB**/**Space** attack with it,
+  **RMB** sets canvas/radar waypoints, **E** cycles knife → Glock → MP9 over owned guns,
+  purchases auto-equip, and a reload keeps running (and still refills its magazine) after
+  switching to the knife. **F** is retired. Bullets hit the visible body (legs, torso, head)
+  instead of only the feet circle, and retreating bosses keep knifing/firing while they can;
+  when dry or reloading they face the escape path so the sprint is forward speed. The active
+  weapon is drawn in the right hand (knife/Glock/MP9) and melee swings the whole arm
+  and blade through the hit arc. Boss identity is input in single-player (default
+  `Player`); multiplayer human seats default to `Player1`–`Player4` and AI seats to
+  `AI 1`–`AI N`. World labels read `Boss <Name> (American Mafia)`.
+  `BALANCE.md`, the field manual and locked tests are updated in the same change.
+  Version `0.8.1`.
 
-Phases 3, 4 and 5 are complete. `refactor/phase-5-quality` has merged into `master`. `0.8.0`
-is the active feature branch; future ideas and optional tasks are listed below.
+Phases 3, 4 and 5 are complete. `refactor/phase-5-quality` has merged into `master`.
+`0.8.0` has merged; `refactor/0.8.1-balance` is the active balance branch. Future ideas
+and optional tasks are listed below.
 
 ## Phase 3 — DONE (`0.4.11`)
 

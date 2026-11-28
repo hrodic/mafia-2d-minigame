@@ -4,7 +4,7 @@
 
 import { Faction } from '../config/enums.js';
 import { clampMatchUnitCaps } from '../config/balance.js';
-import { FACTION_META, ensureUniqueOrgs } from '../config/organizations.js';
+import { FACTION_META, defaultHumanBossName, ensureUniqueOrgs, sanitizeBossName } from '../config/organizations.js';
 import { state, getLocalBoss } from '../core/state.js';
 import { initWorld } from '../sim/match.js';
 import { showToast } from '../ui/menus.js';
@@ -178,8 +178,8 @@ export const mpNet = (() => {
       mode = 'HOST';
       roomCode = randomToken(4);
       roomSecret = randomToken(6);
-      const rawName = document.getElementById('mp-host-name')?.value?.trim();
-      const hostName = rawName ? rawName.slice(0, 16) : 'Host Boss';
+      const rawName = document.getElementById('mp-host-name')?.value;
+      const hostName = sanitizeBossName(rawName, defaultHumanBossName(0));
 
       const activeRoom = await connectSignalingRoom(roomCode, roomSecret);
       room = activeRoom;
@@ -232,8 +232,8 @@ export const mpNet = (() => {
       roomCode = parsedCode;
       roomSecret = parsedSecret;
 
-      const rawName = document.getElementById('mp-guest-name')?.value?.trim();
-      const guestName = rawName ? rawName.slice(0, 16) : 'Guest Boss';
+      const rawName = document.getElementById('mp-guest-name')?.value;
+      const guestName = sanitizeBossName(rawName);
 
       const activeRoom = await connectSignalingRoom(roomCode, roomSecret);
       room = activeRoom;
@@ -405,7 +405,7 @@ export const mpNet = (() => {
       const localBoss = getLocalBoss();
       state.camera.x = localBoss.x;
       state.camera.y = localBoss.y;
-      showToast(`Joined match as ${FACTION_META[localFaction].name} (${FACTION_META[localFaction].ranks.BOSS})!`);
+      showToast(`Joined match as ${FACTION_META[localFaction].ranks.BOSS} (${FACTION_META[localFaction].name})!`);
     },
     onHostDisconnected: () => handleHostDisconnected(),
   });

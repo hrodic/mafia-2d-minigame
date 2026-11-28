@@ -2,7 +2,7 @@
 // receives plain data and writes safe DOM nodes. Peer names are never inserted
 // through innerHTML.
 
-import { ORGANIZATIONS } from '../config/organizations.js';
+import { ORGANIZATIONS, defaultAiBossName } from '../config/organizations.js';
 
 function make(tag, className, text) {
   const el = document.createElement(tag);
@@ -35,14 +35,14 @@ function occupantRow(occupant, org) {
   return row;
 }
 
-function aiRow(idx, org, onToggleSlot) {
+function aiRow(idx, org, onToggleSlot, aiName = 'AI') {
   const row = make(
     'div',
     'flex items-center justify-between bg-zinc-900/70 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-[11px]'
   );
   const info = make('div', 'flex items-center gap-2 truncate');
   info.append(makeBadge(org));
-  info.append(make('span', 'font-semibold text-purple-300', 'AI Syndicate'));
+  info.append(make('span', 'font-semibold text-purple-300', aiName));
   info.append(make('span', 'text-zinc-400', `(${org.short})`));
   const btn = make(
     'button',
@@ -103,7 +103,7 @@ export function renderHostLobby({
       rosterEl.append(occupantRow(occupant, org));
     } else if (slotClosedAsAI[idx]) {
       aiCount++;
-      rosterEl.append(aiRow(idx, org, toggleSlot));
+      rosterEl.append(aiRow(idx, org, toggleSlot, defaultAiBossName(aiCount)));
     } else {
       rosterEl.append(openSlotRow(idx, org, toggleSlot));
     }
@@ -138,7 +138,7 @@ export function renderGuestLobby({ roster, settings, me }) {
     assignedEl.textContent = '';
     if (me && settings) {
       const org = ORGANIZATIONS[settings.orgRoster?.[me.slotIdx]] || ORGANIZATIONS.BRATVA;
-      const label = make('span', '', `${org.name} (${org.ranks.BOSS})`);
+      const label = make('span', '', `${org.ranks.BOSS} (${org.name})`);
       label.style.color = org.accent;
       assignedEl.append(label);
     } else {
@@ -148,8 +148,11 @@ export function renderGuestLobby({ roster, settings, me }) {
 
   if (settingsEl && settings) {
     const caps = settings.unitCaps;
+    const crewTotal = caps
+      ? caps.maxSoldiers + caps.maxCaptains + caps.maxUnderbosses
+      : 0;
     const capText = caps
-      ? ` · Crew max: ${caps.maxSoldiers} Soldiers / ${caps.maxCaptains} Captains / ${caps.maxUnderbosses} Underbosses`
+      ? ` · Crew max: ${caps.maxSoldiers} Soldiers / ${caps.maxCaptains} Captains / ${caps.maxUnderbosses} Underbosses (${crewTotal} total)`
       : '';
     settingsEl.textContent = `Map: ${settings.gridSize}×${settings.gridSize} · Tick: ${settings.tickSeconds}s · Income: ${settings.incomeTier}${capText}`;
   }

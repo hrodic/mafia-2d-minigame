@@ -8,9 +8,16 @@ import { CityMap } from '../src/world/city.js';
 import { ASPHALT_COLOR } from '../src/world/chunk.js';
 import { canvas, ctx, minimapCanvas } from '../src/render/canvas.js';
 import { resetEffects } from '../src/render/effects.js';
-import { resizeCanvas, render } from '../src/render/renderer.js';
+import { resizeCanvas, render, formatBossLabel } from '../src/render/renderer.js';
 import { drawBuilding, drawProp, drawStreetlightGlows, isWindowLit, windowLightAlpha } from '../src/render/world.js';
-import { updateAndDrawRain, updateRainSchedule, resetWeather, isRaining, isDayHour, rainChanceForHour, lampIntensityAt, sunIntensityAt, drawAmbientLight } from '../src/render/weather.js';
+import { updateAndDrawRain, lampIntensityAt, sunIntensityAt, drawAmbientLight } from '../src/render/weather.js';
+import {
+  createWeatherState,
+  updateWeatherForHour,
+  isRaining,
+  isDayHour,
+  rainChanceForHour,
+} from '../src/core/weather.js';
 import { drawCharacter, drawDeadBody } from '../src/render/characters.js';
 import { renderMinimap, setMinimapExpanded } from '../src/render/minimap.js';
 
@@ -27,6 +34,7 @@ const STATE_KEYS = [
   'gameHour',
   'tickTimer',
   'tickDuration',
+  'weather',
 ];
 const GENERATION = {
   seed: 5150,
@@ -80,6 +88,7 @@ function withRenderState(opts, fn) {
   state.gameHour = 12;
   state.tickTimer = 0;
   state.tickDuration = 15;
+  state.weather = opts.weather || { raining: false };
   resetEffects();
 
   try {
@@ -250,14 +259,14 @@ test('render: rain decisions happen only at day/night boundaries', () => {
 
   let changes = 0;
   for (let seed = 0; seed < 30; seed++) {
-    resetWeather(seed);
-    const day = updateRainSchedule(8);
-    assertEqual(updateRainSchedule(9), day);
-    assertEqual(updateRainSchedule(21), day);
-    const night = updateRainSchedule(22);
-    assertEqual(updateRainSchedule(23), night);
-    assertEqual(updateRainSchedule(7), night);
-    assertEqual(isRaining(), night);
+    const weather = createWeatherState(seed);
+    const day = updateWeatherForHour(weather, 8);
+    assertEqual(updateWeatherForHour(weather, 9), day);
+    assertEqual(updateWeatherForHour(weather, 21), day);
+    const night = updateWeatherForHour(weather, 22);
+    assertEqual(updateWeatherForHour(weather, 23), night);
+    assertEqual(updateWeatherForHour(weather, 7), night);
+    assertEqual(isRaining(weather), night);
     if (day !== night) changes++;
   }
   assert(changes > 0, 'night decisions should sometimes differ from day decisions');
@@ -297,12 +306,23 @@ test('render: rain overlay is capped and can be suppressed by the schedule flag'
   assertEqual(updateAndDrawRain(fakeCtx, 800, 600, 1 / 60, false), 0);
 });
 
+test('render: boss labels put the optional alias before the full syndicate', () => {
+  assertEqual(formatBossLabel('Boss', null, 'American Mafia'), 'Boss <Player> (American Mafia)');
+  assertEqual(formatBossLabel('Boss', 'Player', 'American Mafia'), 'Boss <Player> (American Mafia)');
+  assertEqual(formatBossLabel('Boss', 'Hrodic', 'American Mafia'), 'Boss <Hrodic> (American Mafia)');
+  assertEqual(formatBossLabel('Patrón', '', 'Mexican Cartel'), 'Patrón <Player> (Mexican Cartel)');
+  assertEqual(
+    formatBossLabel('Capofamiglia', 'Vito', 'Sicilian Mafia'),
+    'Capofamiglia <Vito> (Sicilian Mafia)'
+  );
+});
+
 test('render: characters draw in all visual states and corpses do not throw', () => {
   withRenderState({}, () => {
     const base = {
       coatColor: '#065f46',
       accentColor: '#34d399',
-      label: 'Don',
+      label: 'Boss',
       hp: 400,
       maxHp: 400,
       armor: 0,
@@ -316,8 +336,13 @@ test('render: characters draw in all visual states and corpses do not throw', ()
     };
     drawCharacter(100, 100, base);
     drawCharacter(100, 100, { ...base, facing: Math.PI / 2, isAttacking: true, slashProgress: 0.5 });
-    drawCharacter(100, 100, { ...base, isBoss: false, isUnderboss: true, armor: 120, isShooting: true });
+    drawCharacter(100, 100, { ...base, isBoss: false, isUnderboss: true, armor: 120, isShooting: true, weapon: 'pistol' });
     drawCharacter(100, 100, { ...base, isBoss: false, isCaptain: true, facing: -Math.PI / 2, hitFlash: true });
+    drawCharacter(100, 100, { ...base, weapon: 'knife' });
+    drawCharacter(100, 100, { ...base, weapon: 'knife', isAttacking: true, slashProgress: 0.35, facing: Math.PI / 2 });
+    drawCharacter(100, 100, { ...base, weapon: 'pistol', isShooting: true, facing: -Math.PI / 2 });
+    drawCharacter(100, 100, { ...base, weapon: 'mp9', facing: Math.PI });
+    drawCharacter(100, 100, { ...base, isBoss: false, isCaptain: true, weapon: 'knife', isAttacking: true, slashProgress: 0.8 });
     drawCharacter(100, 100, { ...base, isBoss: false, facing: Math.PI });
     drawCharacter(100, 100, { ...base, hp: 50, facing: -Math.PI });
     drawDeadBody({

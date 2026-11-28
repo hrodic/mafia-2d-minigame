@@ -58,7 +58,7 @@ export function createGuestController(deps) {
   }
 
   function setGuestName(name) {
-    guestName = name ? name.slice(0, 16) : 'Guest Boss';
+    guestName = name ? String(name).slice(0, 16) : '';
   }
 
   function sendHello(seq) {
@@ -161,6 +161,9 @@ export function createGuestController(deps) {
     if (!snap) return;
     state.gameHour = snap.gameHour ?? state.gameHour;
     state.tickTimer = snap.tickTimer ?? state.tickTimer;
+    if (snap.raining !== undefined && state.weather) {
+      state.weather.raining = Boolean(snap.raining);
+    }
 
     if (snap.treasuries) Object.assign(state.treasuries, snap.treasuries);
     if (snap.kills) Object.assign(state.factionKills, snap.kills);
@@ -201,7 +204,7 @@ export function createGuestController(deps) {
       if (pb.shoot) state.player.muzzleFlashTimer = 0.11;
       if (typeof pb.ammo === 'number') state.player.ammo = pb.ammo;
       state.player.reloadTimer = pb.reload || 0;
-      state.player.weapon = pb.weapon === 2 ? 'mp9' : pb.weapon === 1 ? 'pistol' : 'none';
+      state.player.weapon = pb.weapon === 2 ? 'mp9' : pb.weapon === 1 ? 'pistol' : 'knife';
       state.player.pistolOwned = Boolean(pb.pistol);
       state.player.mp9Owned = Boolean(pb.mp9);
       state.player.spareMags = typeof pb.mags === 'number' && pb.mags >= 0 ? pb.mags : null;
@@ -278,7 +281,7 @@ export function createGuestController(deps) {
             hitFlashTimer: 0,
             ...(rank === UnitRank.BOSS || rank === UnitRank.UNDERBOSS
               ? {
-                  weapon: weaponFlag === 2 ? 'mp9' : weaponFlag === 1 ? 'pistol' : 'none',
+                  weapon: weaponFlag === 2 ? 'mp9' : weaponFlag === 1 ? 'pistol' : 'knife',
                   pistolOwned: Boolean(pistolOwnedFlag),
                   mp9Owned: Boolean(mp9Flag),
                   ammo: ammo ?? 0,
@@ -308,7 +311,7 @@ export function createGuestController(deps) {
           if (rank === UnitRank.BOSS || rank === UnitRank.UNDERBOSS) {
             if (typeof ammo === 'number') unit.ammo = ammo;
             unit.reloadTimer = reload || 0;
-            unit.weapon = weaponFlag === 2 ? 'mp9' : weaponFlag === 1 ? 'pistol' : 'none';
+            unit.weapon = weaponFlag === 2 ? 'mp9' : weaponFlag === 1 ? 'pistol' : 'knife';
             unit.pistolOwned = Boolean(pistolOwnedFlag);
             unit.mp9Owned = Boolean(mp9Flag);
             unit.spareMags = typeof magsFlag === 'number' && magsFlag >= 0 ? magsFlag : null;

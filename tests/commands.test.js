@@ -77,7 +77,7 @@ function makePlayer(overrides = {}) {
     hp: 400,
     maxHp: 400,
     armor: 0,
-    maxArmor: 300,
+    maxArmor: 600,
     minDmg: 20,
     maxDmg: 40,
     facing: 0,
@@ -119,7 +119,7 @@ function makeBoss(overrides = {}) {
     hp: 400,
     maxHp: 400,
     armor: 0,
-    maxArmor: 300,
+    maxArmor: 600,
     minDmg: 20,
     maxDmg: 40,
     facing: 0,
@@ -246,7 +246,7 @@ test('commands: SHOOT routes the player and a remote faction boss', () => {
   );
 });
 
-test('commands: RELOAD starts a 4s reload for local and remote bosses', () => {
+test('commands: RELOAD starts a 3s Glock reload for local and remote bosses', () => {
   withCommandState({}, () => {
     state.player.ammo = 5;
     state.player.reloadTimer = 0;
@@ -270,7 +270,7 @@ test('commands: BUY_MP9 equips the boss and charges the treasury once', () => {
   withCommandState({ treasuries: { [Faction.PLAYER]: COST_BOSS_MP9 } }, () => {
     assertEqual(dispatchCommand(Faction.PLAYER, { cmd: 'BUY_MP9' }), true);
     assertEqual(state.player.weapon, 'mp9');
-    assertEqual(state.player.ammo, 0);
+    assertEqual(state.player.ammo, MP9.magazine);
     assertEqual(state.treasuries[Faction.PLAYER], 0);
     assertEqual(dispatchCommand(Faction.PLAYER, { cmd: 'BUY_MP9' }), true, 'handled as a no-op');
     assertEqual(state.treasuries[Faction.PLAYER], 0);
@@ -285,7 +285,7 @@ test('commands: BUY_MP9 equips the boss and charges the treasury once', () => {
     () => {
       assertEqual(dispatchCommand(Faction.RIVAL_1, { cmd: 'BUY_MP9' }), true);
       assertEqual(state.npcs[0].weapon, 'mp9');
-      assertEqual(state.npcs[0].ammo, 0);
+      assertEqual(state.npcs[0].ammo, MP9.magazine);
       assertEqual(state.treasuries[Faction.RIVAL_1], 0);
     }
   );
@@ -303,16 +303,22 @@ test('commands: BUY_AMMO fills only the active weapon; SWITCH_WEAPON swaps expli
   withCommandState({ treasuries: { [Faction.PLAYER]: 10000 } }, () => {
     assertEqual(dispatchCommand(Faction.PLAYER, { cmd: 'BUY_MP9' }), true);
     assertEqual(state.player.weapon, 'mp9');
+    assertEqual(state.player.ammo, MP9.magazine, 'MP9 arrives loaded');
     assertEqual(state.player.spareMags, 0);
 
     assertEqual(dispatchCommand(Faction.PLAYER, { cmd: 'BUY_AMMO' }), true);
-    assertEqual(state.player.ammo, 0);
-    assertEqual(state.player.mp9Mags, 0, 'the auto reload consumes the purchased magazine');
+    assertEqual(state.player.ammo, MP9.magazine, 'a loaded gun does not auto reload');
+    assertEqual(state.player.mp9Mags, 1);
     assertEqual(state.player.pistolMags, 3, 'pistol reserve untouched');
+    assertEqual(state.player.reloadTimer, 0);
+
+    state.player.ammo = 0;
+    assertEqual(dispatchCommand(Faction.PLAYER, { cmd: 'BUY_AMMO' }), true);
+    assertEqual(state.player.mp9Mags, 1, 'the auto reload consumes the purchased magazine');
     assertEqual(state.player.reloadTimer > 0, true);
     tickWeapon(state.player, 4);
     assertEqual(state.player.ammo, MP9.magazine);
-    assertEqual(state.player.spareMags, 0);
+    assertEqual(state.player.spareMags, 1);
 
     assertEqual(dispatchCommand(Faction.PLAYER, { cmd: 'SWITCH_WEAPON', weapon: 'pistol' }), true);
     assertEqual(state.player.weapon, 'pistol');
@@ -320,7 +326,7 @@ test('commands: BUY_AMMO fills only the active weapon; SWITCH_WEAPON swaps expli
     assertEqual(state.player.spareMags, 3);
     assertEqual(dispatchCommand(Faction.PLAYER, { cmd: 'BUY_AMMO' }), true);
     assertEqual(state.player.pistolMags, 5, 'pistol gets 2 mags while active');
-    assertEqual(state.player.mp9Mags, 0, 'MP9 reserve untouched');
+    assertEqual(state.player.mp9Mags, 1, 'MP9 reserve untouched');
 
     assertEqual(
       dispatchCommand(Faction.PLAYER, { cmd: 'SWITCH_WEAPON', weapon: 'pistol' }),
@@ -331,7 +337,7 @@ test('commands: BUY_AMMO fills only the active weapon; SWITCH_WEAPON swaps expli
     assertEqual(dispatchCommand(Faction.PLAYER, { cmd: 'SWITCH_WEAPON', weapon: 'mp9' }), true);
     assertEqual(state.player.weapon, 'mp9');
     assertEqual(state.player.ammo, MP9.magazine);
-    assertEqual(state.player.spareMags, 0);
+    assertEqual(state.player.spareMags, 1);
   });
 });
 
@@ -373,7 +379,7 @@ test('commands: BUY_GLOCK arms an unarmed boss before MP9', () => {
       assertEqual(dispatchCommand(Faction.PLAYER, { cmd: 'BUY_GLOCK' }), true);
       assertEqual(state.player.weapon, 'pistol');
       assertEqual(state.player.pistolOwned, true);
-      assertEqual(state.player.ammo, 0);
+      assertEqual(state.player.ammo, PISTOL.magazine, 'Glock arrives loaded');
       assertEqual(state.treasuries[Faction.PLAYER], 0);
     }
   );
@@ -400,7 +406,7 @@ test('commands: only boss-rank units can buy', () => {
 test('commands: BUY_ARMOR charges the player and remote factions', () => {
   withCommandState({ treasuries: { [Faction.PLAYER]: COST_BOSS_ARMOR } }, () => {
     assertEqual(dispatchCommand(Faction.PLAYER, { cmd: 'BUY_ARMOR' }), true);
-    assertEqual(state.player.armor, 300);
+    assertEqual(state.player.armor, 600);
     assertEqual(state.treasuries[Faction.PLAYER], 0);
   });
 
@@ -412,7 +418,7 @@ test('commands: BUY_ARMOR charges the player and remote factions', () => {
     },
     () => {
       assertEqual(dispatchCommand(Faction.RIVAL_1, { cmd: 'BUY_ARMOR' }), true);
-      assertEqual(state.npcs[0].armor, 300);
+      assertEqual(state.npcs[0].armor, 600);
       assertEqual(state.treasuries[Faction.RIVAL_1], 0);
     }
   );
@@ -438,8 +444,8 @@ test('commands: RECRUIT_PREF updates the player caps and remote faction prefs', 
     assertEqual(state.autoRecruitSoldier, false);
     assertEqual(state.autoRecruitCaptain, false);
     assertEqual(state.autoRecruitUnderboss, false);
-    // The test world has one chunk, so the 5x5 minimum grid applies: 50 soldiers, 10 captains, 5 underbosses.
-    assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 50);
+    // The test world has one chunk, so the 5x5 minimum grid applies: 60 soldiers, 10 captains, 5 underbosses.
+    assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 60);
     assertEqual(state.playerSpawnCaps[UnitRank.CAPTAIN], 10);
     assertEqual(state.playerSpawnCaps[UnitRank.UNDERBOSS], 5);
 
@@ -461,7 +467,7 @@ test('commands: RECRUIT_PREF updates the player caps and remote faction prefs', 
     assertEqual(prefs.autoSoldier, false);
     assertEqual(prefs.autoCaptain, true);
     assertEqual(prefs.autoUnderboss, false);
-    assertEqual(prefs.caps[UnitRank.SOLDIER], 50);
+    assertEqual(prefs.caps[UnitRank.SOLDIER], 60);
     assertEqual(prefs.caps[UnitRank.CAPTAIN], 10);
     assertEqual(prefs.caps[UnitRank.UNDERBOSS], 5);
   });
@@ -590,8 +596,8 @@ test('commands: local and remote human commands produce equivalent outcomes', ()
       remote = { armor: state.npcs[0].armor, treasury: state.treasuries[Faction.RIVAL_1] };
     }
   );
-  assertEqual(local.armor, 300);
-  assertEqual(remote.armor, 300);
+  assertEqual(local.armor, 600);
+  assertEqual(remote.armor, 600);
   assertEqual(local.treasury, remote.treasury);
 
   const payload = {

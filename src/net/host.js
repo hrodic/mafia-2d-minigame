@@ -5,7 +5,7 @@
 import { Faction, UnitRank } from '../config/enums.js';
 import { GAME_VERSION } from '../config/version.js';
 import { RANK_STATS } from '../config/balance.js';
-import { FACTION_META } from '../config/organizations.js';
+import { FACTION_META, sanitizeBossName } from '../config/organizations.js';
 import { state } from '../core/state.js';
 import { randomWorldSeed } from '../core/rng.js';
 import { dispatchCommand } from '../sim/commands.js';
@@ -144,10 +144,11 @@ export function createHostController(deps) {
         return;
       }
 
-      const guestName = String(env.payload?.name || 'Guest Boss').slice(0, 16);
+      const guestName = sanitizeBossName(env.payload?.name);
       peers.set(peerId, {
         peerId,
         name: guestName,
+        autoName: !guestName,
         faction: null,
         slotIdx: -1,
         isHost: false,
@@ -156,10 +157,11 @@ export function createHostController(deps) {
         lastCmdSeq: 0,
       });
       reassignHostSeats({ peers, selfPeerId: getSelfPeerId(), config, slotClosedAsAI });
+      const seatedName = peers.get(peerId)?.name || guestName;
       updateLobbyUI();
       sendLobbyStateToPeer(peerId);
       broadcastLobbyState();
-      notify(`${guestName} joined the lobby!`);
+      notify(`${seatedName || 'Guest'} joined the lobby!`);
     }
   }
 
@@ -178,7 +180,7 @@ export function createHostController(deps) {
         bossNpc.humanPeerId = null;
         bossNpc.speed = RANK_STATS[UnitRank.BOSS].speedAi;
       }
-      notify(`${leftName} disconnected. AI took control of ${FACTION_META[leftFaction].short}.`);
+      notify(`${leftName} disconnected. AI took control of ${FACTION_META[leftFaction].name}.`);
       return;
     }
 

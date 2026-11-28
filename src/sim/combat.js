@@ -1,9 +1,10 @@
 // Combat: shared damage/armor pipeline, melee slashes, pistol raycast and armor purchases.
 
 import { Faction, UnitRank, PropType } from '../config/enums.js';
-import { CHUNK_SIZE, TILE_SIZE, HIT_FLASH_DURATION } from '../config/constants.js';
+import { CHUNK_SIZE, TILE_SIZE, HIT_FLASH_DURATION, BULLET_BODY_LOW_OFFSET, BULLET_BODY_MID_OFFSET, BULLET_BODY_HIGH_OFFSET } from '../config/constants.js';
 import {
   COST_BOSS_ARMOR,
+  ARMOR_COOLDOWN_TICKS,
   COST_BOSS_GLOCK,
   COST_BOSS_MP9,
   COST_BOSS_AMMO,
@@ -19,11 +20,13 @@ import {
   MP9,
   WEAPONS,
   CRITICAL,
+  ENVIRONMENT_ACCURACY,
   SLASH,
 } from '../config/balance.js';
 import { FACTION_META } from '../config/organizations.js';
 import { getPropFootprint, rectContains } from '../world/geometry.js';
 import { state, forEachUnit } from '../core/state.js';
+import { isDayHour } from '../core/weather.js';
 import { emit } from '../core/events.js';
 import { canOccupyPosition, getEntityCollisionRadius } from './movement.js';
 import { eliminateFaction } from './territory.js';
@@ -284,12 +287,37 @@ export function traceBulletRay(x0, y0, angle, maxDist) {
 export function getWeaponStats(unitOrWeapon) {
   if (!unitOrWeapon) return PISTOL;
   const key = typeof unitOrWeapon === 'string' ? unitOrWeapon : unitOrWeapon.weapon;
-  if (key === 'none') return null;
+  if (key === 'none' || key === 'knife') return null;
   return WEAPONS[key] || PISTOL;
 }
 
 function activeMagsField(unit) {
   return unit && unit.weapon === 'mp9' ? 'mp9Mags' : 'pistolMags';
+}
+
+function gunAmmoField(gunKey) {
+  return gunKey === 'mp9' ? 'mp9Ammo' : 'pistolAmmo';
+}
+
+/**
+ * The gun whose reserve the shop refills: the active gun when armed, otherwise
+ * the best owned gun. Knife-only bosses have no rearm target.
+ */
+export function getRearmWeaponKey(unit) {
+  if (!unit) return null;
+  if (unit.weapon === 'pistol' || unit.weapon === 'mp9') return unit.weapon;
+  if (unit.mp9Owned) return 'mp9';
+  if (unit.pistolOwned) return 'pistol';
+  return null;
+}
+
+/**
+ * True while the active weapon's own magazine is being reloaded. A gun can keep
+ * reloading in the background after the boss switches to another weapon.
+ */
+export function isActiveWeaponReloading(unit) {
+  if (!unit || !((unit.reloadTimer || 0) > 0)) return false;
+  return (unit.reloadWeapon || unit.weapon) === unit.weapon;
 }
 
 export function getWeaponAccuracyInfo(dist, weapon = PISTOL) {
@@ -306,6 +334,19 @@ export function getPistolAccuracyInfo(dist) {
   return getWeaponAccuracyInfo(dist, PISTOL);
 }
 
+/** Flat environment miss-chance penalty: 10% at night, 10% more in rain. */
+export function getEnvironmentAccuracyPenalty(hour, raining) {
+  let penalty = 0;
+  if (!isDayHour(hour)) penalty += ENVIRONMENT_ACCURACY.nightFailChanceBonus;
+  if (raining) penalty += ENVIRONMENT_ACCURACY.rainFailChanceBonus;
+  return penalty;
+}
+
+/** Combine a band's base miss chance with environment penalties; never below 0% hit. */
+export function getEffectiveFailChance(failChance, environmentPenalty = 0) {
+  return Math.min(1, Math.max(0, (failChance || 0) + (environmentPenalty || 0)));
+}
+
 export function getPistolAim(shooterX, shooterY, targetX, targetY) {
   const centerAngle = Math.atan2(targetY - shooterY, targetX - shooterX);
   const muzzleX = shooterX + Math.cos(centerAngle) * 18;
@@ -314,6 +355,27 @@ export function getPistolAim(shooterX, shooterY, targetX, targetY) {
   const dy = targetY - muzzleY;
   const angle = dx * dx + dy * dy > 0.0001 ? Math.atan2(dy, dx) : centerAngle;
   return { angle, centerAngle, muzzleX, muzzleY };
+}
+
+const BODY_HIT_OFFSETS = [BULLET_BODY_LOW_OFFSET, BULLET_BODY_MID_OFFSET, BULLET_BODY_HIGH_OFFSET];
+
+/**
+ * Distance along a bullet ray where it reaches a unit's drawn body, or
+ * Infinity. The body is modelled as three overlapping circles above the feet
+ * (legs, torso, head) using the rank collision radius, so the visible sprite is
+ * hittable without changing movement collision. Three dot products per unit.
+ */
+function rayBodyHitDistance(muzzleX, muzzleY, cos, sin, unit, radius) {
+  let nearest = Infinity;
+  for (let i = 0; i < BODY_HIT_OFFSETS.length; i++) {
+    const rx = unit.x - muzzleX;
+    const ry = unit.y - BODY_HIT_OFFSETS[i] - muzzleY;
+    const proj = rx * cos + ry * sin;
+    if (proj < 0 || proj >= nearest) continue;
+    const perp = Math.abs(-rx * sin + ry * cos);
+    if (perp <= radius) nearest = proj;
+  }
+  return nearest;
 }
 
 /**
@@ -343,6 +405,7 @@ export function startReload(unit) {
     unit.spareMags = unit[field];
   }
   unit.ammo = 0;
+  unit.reloadWeapon = unit.weapon;
   unit.reloadTimer = weapon.reloadTime;
   return true;
 }
@@ -357,38 +420,54 @@ export function hasFriendlyInShotPath(shooter, targetX, targetY) {
 
   for (const unit of state.npcs) {
     if (!unit || unit === shooter || unit.faction !== shooter.faction || unit.hp <= 0) continue;
-    const rx = unit.x - muzzleX;
-    const ry = unit.y - muzzleY;
-    const proj = rx * cos + ry * sin;
-    if (proj < 0 || proj > dist) continue;
-    const perp = Math.abs(-rx * sin + ry * cos);
-    if (perp <= getEntityCollisionRadius(unit.rank) + 4) return true;
+    const hit = rayBodyHitDistance(
+      muzzleX,
+      muzzleY,
+      cos,
+      sin,
+      unit,
+      getEntityCollisionRadius(unit.rank)
+    );
+    if (hit <= dist) return true;
   }
 
   const player = state.player;
   if (player && player !== shooter && player.alive && player.faction === shooter.faction) {
-    const rx = player.x - muzzleX;
-    const ry = player.y - muzzleY;
-    const proj = rx * cos + ry * sin;
-    if (proj >= 0 && proj <= dist) {
-      const perp = Math.abs(-rx * sin + ry * cos);
-      if (perp <= getEntityCollisionRadius(UnitRank.BOSS) + 4) return true;
-    }
+    const hit = rayBodyHitDistance(
+      muzzleX,
+      muzzleY,
+      cos,
+      sin,
+      player,
+      player.bodyRadius ?? getEntityCollisionRadius(UnitRank.BOSS)
+    );
+    if (hit <= dist) return true;
   }
   return false;
 }
 
-/** Advance reload state; refills the magazine when the reload completes. */
+/**
+ * Advance reload state. The reload follows the gun that started it, so
+ * switching to the knife (or another gun) cannot cancel it or lose the
+ * magazine. Completion refills that gun even while it is holstered.
+ */
 export function tickWeapon(unit, dt) {
   if (!unit || !(unit.reloadTimer > 0)) return;
   const remaining = unit.reloadTimer - dt;
-  if (remaining <= 1e-6) {
-    unit.reloadTimer = 0;
-    const weapon = getWeaponStats(unit);
-    unit.ammo = weapon ? weapon.magazine : 0;
+  if (remaining > 1e-6) {
+    unit.reloadTimer = remaining;
     return;
   }
-  unit.reloadTimer = remaining;
+  unit.reloadTimer = 0;
+  const gunKey = unit.reloadWeapon || unit.weapon;
+  unit.reloadWeapon = null;
+  const weapon = getWeaponStats(gunKey);
+  if (!weapon) return;
+  if (gunKey === unit.weapon) {
+    unit.ammo = weapon.magazine;
+  } else {
+    unit[gunAmmoField(gunKey)] = weapon.magazine;
+  }
 }
 
 export function performBossPistolShot(shooter, isPlayerShooter, targetX, targetY) {
@@ -396,7 +475,7 @@ export function performBossPistolShot(shooter, isPlayerShooter, targetX, targetY
   const weapon = getWeaponStats(shooter);
   if (!weapon) return false;
   if (shooter.ammo == null) shooter.ammo = weapon.magazine;
-  if (shooter.ammo <= 0 || (shooter.reloadTimer || 0) > 0) return false;
+  if (shooter.ammo <= 0 || isActiveWeaponReloading(shooter)) return false;
 
   const { angle, muzzleX, muzzleY } = getPistolAim(shooter.x, shooter.y, targetX, targetY);
   shooter.facing = angle;
@@ -430,38 +509,43 @@ export function performBossPistolShot(shooter, isPlayerShooter, targetX, targetY
   for (let i = 0; i < state.npcs.length; i++) {
     const npc = state.npcs[i];
     if (npc === shooter) continue;
-    const rx = npc.x - muzzleX;
-    const ry = npc.y - muzzleY;
-    const proj = rx * cos + ry * sin;
-    if (proj < 0 || proj > bestProjDist) continue;
-    const perp = Math.abs(-rx * sin + ry * cos);
-    const hitRadius = getEntityCollisionRadius(npc.rank) + 4;
-    if (perp <= hitRadius) {
-      bestProjDist = proj;
-      bestTarget = npc;
-      bestTargetIsPlayer = false;
-    }
+    const proj = rayBodyHitDistance(
+      muzzleX,
+      muzzleY,
+      cos,
+      sin,
+      npc,
+      getEntityCollisionRadius(npc.rank)
+    );
+    if (proj === Infinity || proj > bestProjDist) continue;
+    bestProjDist = proj;
+    bestTarget = npc;
+    bestTargetIsPlayer = false;
   }
 
   if (!isPlayerShooter && state.player && state.player.alive) {
-    const rx = state.player.x - muzzleX;
-    const ry = state.player.y - muzzleY;
-    const proj = rx * cos + ry * sin;
-    if (proj >= 0 && proj <= bestProjDist) {
-      const perp = Math.abs(-rx * sin + ry * cos);
-      const hitRadius = getEntityCollisionRadius(UnitRank.BOSS) + 4;
-      if (perp <= hitRadius) {
-        bestProjDist = proj;
-        bestTarget = state.player;
-        bestTargetIsPlayer = true;
-      }
+    const proj = rayBodyHitDistance(
+      muzzleX,
+      muzzleY,
+      cos,
+      sin,
+      state.player,
+      state.player.bodyRadius ?? getEntityCollisionRadius(UnitRank.BOSS)
+    );
+    if (proj !== Infinity && proj <= bestProjDist) {
+      bestProjDist = proj;
+      bestTarget = state.player;
+      bestTargetIsPlayer = true;
     }
   }
 
+  const accuracy = getWeaponAccuracyInfo(bestProjDist, weapon);
+  const environmentPenalty = getEnvironmentAccuracyPenalty(state.gameHour, state.weather?.raining);
+  const effectiveFailChance = getEffectiveFailChance(accuracy.failChance, environmentPenalty);
+
   let shotMissed = false;
   if (bestTarget) {
-    const { failChance } = getWeaponAccuracyInfo(bestProjDist, weapon);
-    if (failChance > 0 && Math.random() < failChance) {
+    if (effectiveFailChance > 0 && Math.random() < effectiveFailChance) {
       shotMissed = true;
     }
   }
@@ -504,7 +588,7 @@ export function performBossPistolShot(shooter, isPlayerShooter, targetX, targetY
 
   if (bestTarget && !shotMissed) {
     let dmg = rollDamage(weapon.minDmg, weapon.maxDmg);
-    const { dmgMult } = getWeaponAccuracyInfo(bestProjDist, weapon);
+    const { dmgMult } = accuracy;
     if (dmgMult < 1) {
       dmg = Math.max(1, Math.round(dmg * dmgMult));
     }
@@ -541,31 +625,53 @@ export function damagePlayerBoss(dmg, textColor = '#f43f5e', suffix = '', hitAng
   return applyDamageToNpc(state.player, dmg, textColor, suffix, hitAngle, killerFaction, isCrit);
 }
 
-/** Set the boss's active ranged weapon. Explicit targets make the command idempotent. */
-export function switchBossWeapon(unit, targetWeapon = null) {
-  if (!unit || !unit.mp9Owned) return false;
-  const next =
-    targetWeapon === 'mp9' || targetWeapon === 'pistol'
-      ? targetWeapon
-      : unit.weapon === 'mp9'
-        ? 'pistol'
-        : 'mp9';
-  if (next === unit.weapon) return true;
+/** Active weapons this boss can cycle through, in E-key order. */
+export function getOwnedBossWeapons(unit) {
+  if (!unit) return ['knife'];
+  const owned = ['knife'];
+  if (unit.pistolOwned) owned.push('pistol');
+  if (unit.mp9Owned) owned.push('mp9');
+  return owned;
+}
 
-  if (next === 'pistol') {
-    unit.mp9Ammo = unit.ammo;
-    unit.mp9Mags = unit.spareMags;
-    unit.weapon = 'pistol';
-    unit.ammo = unit.pistolAmmo ?? PISTOL.magazine;
-    unit.spareMags = unit.pistolMags ?? START_PISTOL_MAGS;
-  } else {
+/** Store the active gun's ammo before leaving it. */
+function stashActiveGun(unit) {
+  if (unit.weapon === 'pistol') {
     unit.pistolAmmo = unit.ammo;
     unit.pistolMags = unit.spareMags;
-    unit.weapon = 'mp9';
+  } else if (unit.weapon === 'mp9') {
+    unit.mp9Ammo = unit.ammo;
+    unit.mp9Mags = unit.spareMags;
+  }
+}
+
+/**
+ * Set the boss's active weapon, or cycle to the next owned weapon when no
+ * target is supplied. Knife is always available; guns must be owned.
+ */
+export function switchBossWeapon(unit, targetWeapon = null) {
+  if (!unit) return false;
+  const owned = getOwnedBossWeapons(unit);
+  let next = targetWeapon;
+  if (!next) {
+    const current = owned.indexOf(unit.weapon);
+    next = owned[(current < 0 ? 0 : current + 1) % owned.length];
+  }
+  if (!owned.includes(next)) return false;
+  if (next === unit.weapon) return true;
+
+  stashActiveGun(unit);
+  unit.weapon = next;
+  if (next === 'knife') {
+    unit.ammo = 0;
+    unit.spareMags = 0;
+  } else if (next === 'pistol') {
+    unit.ammo = unit.pistolAmmo ?? PISTOL.magazine;
+    unit.spareMags = unit.pistolMags ?? START_PISTOL_MAGS;
+  } else if (next === 'mp9') {
     unit.ammo = unit.mp9Ammo ?? MP9.magazine;
     unit.spareMags = unit.mp9Mags ?? MP9_INCLUDED_MAGS;
   }
-  unit.reloadTimer = 0;
   return true;
 }
 
@@ -582,7 +688,7 @@ export function isOnFriendlyTurf(unit) {
   return Boolean(chunk && chunk.faction === unit.faction);
 }
 
-/** One-time boss-only Glock 19 purchase. Starts unloaded; ammo is bought separately. */
+/** One-time boss-only Glock 19 purchase. Includes one loaded magazine. */
 export function executeBuyGlockForFaction(faction) {
   if (!state.factionAlive[faction]) return false;
   const boss = getBossForFaction(faction);
@@ -593,9 +699,11 @@ export function executeBuyGlockForFaction(faction) {
   state.treasuries[faction] -= COST_BOSS_GLOCK;
   boss.pistolOwned = true;
   boss.weapon = 'pistol';
-  boss.ammo = 0;
+  boss.ammo = PISTOL.magazine;
+  boss.pistolAmmo = PISTOL.magazine;
   boss.spareMags = boss.pistolMags || 0;
   boss.reloadTimer = 0;
+  boss.reloadWeapon = null;
   return true;
 }
 
@@ -618,11 +726,11 @@ export function buyBossGlock() {
     return;
   }
   if (executeBuyGlockForFaction(Faction.PLAYER)) {
-    emit('ui:toast', { message: 'Glock 19 equipped! Buy 9mm ammo (B → 2), then reload.' });
+    emit('ui:toast', { message: 'Glock 19 equipped with one loaded magazine! Buy 9mm reserve ammo (B → 2).' });
   }
 }
 
-/** One-time boss-only MP9 purchase. Requires the Glock 19 first. */
+/** One-time boss-only MP9 purchase. Requires the Glock 19 first; one loaded magazine. */
 export function executeBuyMp9ForFaction(faction) {
   if (!state.factionAlive[faction]) return false;
   const boss = getBossForFaction(faction);
@@ -632,7 +740,7 @@ export function executeBuyMp9ForFaction(faction) {
 
   state.treasuries[faction] -= COST_BOSS_MP9;
   boss.mp9Owned = true;
-  boss.mp9Ammo = 0;
+  boss.mp9Ammo = MP9.magazine;
   boss.mp9Mags = 0;
   switchBossWeapon(boss, 'mp9');
   return true;
@@ -662,21 +770,23 @@ export function buyBossMp9() {
   }
 
   if (executeBuyMp9ForFaction(Faction.PLAYER)) {
-    emit('ui:toast', { message: 'MP9 equipped! Press E to switch weapons.' });
+    emit('ui:toast', { message: 'MP9 equipped with one loaded magazine! Press E to switch weapons.' });
   }
 }
 
-/** Buy one 20-round bundle for the active weapon: 2 pistol mags or 1 MP9 mag. */
+/** Buy one 20-round bundle for the active gun, or the best owned gun with the knife out. */
 export function executeBuyAmmoForFaction(faction) {
   if (!state.factionAlive[faction]) return false;
   const boss = getBossForFaction(faction);
   if (!boss || boss.spareMags == null) return false;
-  const weapon = getWeaponStats(boss);
+  const gunKey = getRearmWeaponKey(boss);
+  if (!gunKey) return false;
+  const weapon = getWeaponStats(gunKey);
   if (!weapon) return false;
   if (!isOnFriendlyTurf(boss)) return false;
   if (state.treasuries[faction] < COST_BOSS_AMMO) return false;
 
-  const isMp9 = boss.weapon === 'mp9';
+  const isMp9 = gunKey === 'mp9';
   const field = isMp9 ? 'mp9Mags' : 'pistolMags';
   const cap = isMp9 ? MP9_MAG_CAP : PISTOL_MAG_CAP;
   const current = Number.isFinite(boss[field]) ? boss[field] : boss.spareMags;
@@ -684,8 +794,8 @@ export function executeBuyAmmoForFaction(faction) {
 
   state.treasuries[faction] -= COST_BOSS_AMMO;
   boss[field] = Math.min(cap, current + (isMp9 ? 1 : 2));
-  boss.spareMags = boss[field];
-  if (boss.ammo <= 0 && (boss.reloadTimer || 0) <= 0) startReload(boss);
+  if (boss.weapon === gunKey) boss.spareMags = boss[field];
+  if (boss.weapon === gunKey && boss.ammo <= 0 && !isActiveWeaponReloading(boss)) startReload(boss);
   return true;
 }
 
@@ -699,7 +809,7 @@ export function buyBossAmmo() {
     emit('ui:toast', { message: 'You can only buy on friendly turf!' });
     return;
   }
-  if (!getWeaponStats(state.player)) {
+  if (!getRearmWeaponKey(state.player)) {
     emit('ui:toast', { message: 'Buy the Glock 19 first (B → 3).' });
     return;
   }
@@ -770,7 +880,7 @@ export function executeBuyArmorForFaction(faction) {
     if (state.treasuries[Faction.PLAYER] < COST_BOSS_ARMOR) return false;
     state.treasuries[Faction.PLAYER] -= COST_BOSS_ARMOR;
     state.player.armor = MAX_BOSS_ARMOR;
-    state.player.armorCooldown = state.tickDuration;
+    state.player.armorCooldown = state.tickDuration * ARMOR_COOLDOWN_TICKS;
     emit('armor:equipped', {
       unit: state.player,
       amount: MAX_BOSS_ARMOR,
@@ -785,7 +895,7 @@ export function executeBuyArmorForFaction(faction) {
     if (state.treasuries[faction] < COST_BOSS_ARMOR) return false;
     state.treasuries[faction] -= COST_BOSS_ARMOR;
     bossNpc.armor = MAX_BOSS_ARMOR;
-    bossNpc.armorCooldown = state.tickDuration;
+    bossNpc.armorCooldown = state.tickDuration * ARMOR_COOLDOWN_TICKS;
     emit('armor:equipped', {
       unit: bossNpc,
       amount: MAX_BOSS_ARMOR,
@@ -809,7 +919,7 @@ export function buyBossArmor() {
   }
   if (state.player.armorCooldown > 0) {
     emit('ui:toast', {
-      message: `Armor restock on cooldown (${state.player.armorCooldown.toFixed(1)}s until next tick)!`,
+      message: `Armor restock on cooldown (${state.player.armorCooldown.toFixed(1)}s until the 3-tick cooldown ends)!`,
     });
     return;
   }
@@ -828,7 +938,7 @@ export function buyBossArmor() {
 
   if (executeBuyArmorForFaction(Faction.PLAYER)) {
     emit('ui:toast', {
-      message: `Equipped Kevlar Armor! Next purchase available in ${state.tickDuration}s.`,
+      message: `Equipped Kevlar Armor! Next purchase available in ${state.tickDuration * ARMOR_COOLDOWN_TICKS}s (3 ticks).`,
     });
   }
 }
@@ -853,7 +963,7 @@ export function tryBuyNpcBossArmor(bossNpc, nearbyEnemies = 0, nearbyAllies = 0)
 
   state.treasuries[faction] -= COST_BOSS_ARMOR;
   bossNpc.armor = MAX_BOSS_ARMOR;
-  bossNpc.armorCooldown = state.tickDuration;
+  bossNpc.armorCooldown = state.tickDuration * ARMOR_COOLDOWN_TICKS;
   emit('armor:equipped', {
     unit: bossNpc,
     amount: MAX_BOSS_ARMOR,

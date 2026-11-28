@@ -24,20 +24,27 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 ## Quick smoke (~1 minute) — after EVERY commit
 
 - [ ] `http://localhost:8123/` loads with no console errors; setup modal renders.
-- [ ] Launch single player (default 15×15).
-- [ ] Move: WASD + click-to-move + minimap click.
-- [ ] While moving, click a new street point: the boss immediately switches to the new target.
-- [ ] Slash (Space/F) works.
-- [ ] Right-click gun fires (tracer + accuracy label); R reloads early.
-- [ ] Glock: bosses start unarmed; B → 3 buys it for $1,000, then B → 2 buys 20 rounds
-  and starts a reload. Underbosses already carry it.
-- [ ] MP9: B → 4 after the Glock ($4,000), auto-equips, E switches Glock/MP9, holding RMB
+- [ ] Launch single player (default 15×15). Check the setup preview: 225 neighborhoods,
+  180/30/15 rank ceilings and a 225 crew cap.
+- [ ] Select 25×25: the preview and match summary show 625 neighborhoods, 300/50/25 caps
+  and a 375 crew cap; the HUD shows `Crew: X/375`.
+- [ ] Move: WASD + right-click-to-move + minimap right-click.
+- [ ] Single-player setup has a Boss Name defaulting to `Player`; the label reads `Boss <Player> (American Mafia)`.
+- [ ] While moving, right-click a new street point: the boss immediately switches to the new target.
+- [ ] Attack with LMB or Space; the knife and gun buttons are merged into one active-weapon button.
+- [ ] Left-click gun fires (tracer + accuracy label); R reloads early.
+- [ ] Glock: bosses start with the knife; B → 3 buys the Glock for $1,000, equips it, then
+  B → 2 buys 20 rounds and starts a reload. Underbosses already carry it.
+- [ ] MP9: B → 4 after the Glock ($4,000), auto-equips, E cycles knife/Glock/MP9, holding LMB
   auto-fires at 0.1s, 600-700px shows 30% chance, reloads in 4s, non-boss ranks cannot buy it.
-- [ ] Ammo: B → 2 fills only the active gun (2 Glock mags or 1 MP9 mag); caps 20/10 and
-  no cash is spent when full.
+  Glock and MP9 arrive with one loaded magazine.
+- [ ] Reload then E to the knife: the reload keeps running, completes, and the gun has a full
+  magazine and one fewer spare when switched back.
+- [ ] Ammo: B → 2 fills the active gun (2 Glock mags or 1 MP9 mag); with the knife out it fills
+  the best owned gun; caps 20/10 and no cash is spent when full.
 - [ ] Shop opens only on friendly turf; purchases keep it open, B or any other key closes.
 - [ ] Capture one block (progress bar → tint change).
-- [ ] One economy tick fires (hour advances, income/upkeep applied).
+- [ ] One economy tick fires (hour advances, gross income, upkeep, crew corruption and turf admin applied).
 - [ ] `http://localhost:8123/tests/tests.html` → all tests green, title says `PASS`.
 
 ## Multiplayer quick check (two tabs) — any change touching sim/net/shared state
@@ -73,34 +80,47 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Boss HP/armor/cash/sprint/hour HUD values update correctly.
 - [ ] Movement: WASD, arrows, click street, minimap click; waypoint marker shows.
 - [ ] Collision: cannot walk through buildings/cars/dumpsters; doors/alley paths work.
-- [ ] Boss sprint: 1.6× burst 2 s, cooldown 4 s, HUD bar reflects state; non-boss ranks
+- [ ] Movement: mouse turns the boss while WASD moves independently; strafing/backpedaling is 25% slower.
+- [ ] Camera: aim lead scales to full at 500 px from center, eases toward the cursor, holds its last lead over HUD buttons, and clears on a centered cursor.
+- [ ] Boss sprint: 1.5× burst 4 s, cooldown 6 s, HUD bar reflects state; non-boss ranks
   never sprint even if the input flag is set.
 - [ ] Slash hits up to 3 enemies with knockback + blood + floating damage text.
 - [ ] Pistol: range ring, accuracy label, tracers, casings, ricochets, misses ("MISS!").
+- [ ] Shots on the visible legs, torso or hat connect; a shot clearly above the hat misses.
 - [ ] MP9 shows a longer SMG sprite, 700px ring, 20-round badge and 30% label in the tail.
-- [ ] Weapon badge shows rounds left and spare magazines; reload subtracts one magazine.
-- [ ] Armor: Q or B → 1 buys 300 armor ($2,000), absorbs damage, once per tick, HUD shows.
-- [ ] Ammo quick key: T buys 20 rounds for the active weapon, same as B → 2.
+- [ ] Weapon badge shows rounds left and spare magazines; reload subtracts one magazine; a
+  background reload survives switching to the knife.
+- [ ] The boss visibly holds the knife in the right hand when the knife is active; the
+  arm and blade swing through the arc on slash and the knife is visible for every rank.
+- [ ] Armor: Q or B → 1 buys 600 armor ($2,000), absorbs damage, 3-tick cooldown, HUD shows.
+- [ ] Ammo quick key: T buys 20 rounds for the active gun (or the best owned gun with the knife out), same as B → 2.
 - [ ] Rival AI bosses buy Glock first then ammo/MP9, buy armor, use gun/slash, capture blocks,
   recruit crew. Underbosses fire inside the old 110px band while backing off, then knife inside
   melee reach; shooters hold fire when a building or ally blocks the bullet path.
 - [ ] Wounded/outnumbered bosses buy armor but keep retreating while danger persists;
   healthy, non-outnumbered bosses commit to melee instead of kiting. Blocked shooters
   sidestep allies in the firing lane and knife at close range.
+- [ ] A retreating boss keeps firing while loaded and knifes pursuers in reach; when dry or
+  reloading it turns away from the enemy, runs forward and sprints.
 - [ ] Pistol rounds can damage allied units; knives never hit allies.
 - [ ] HP regens on friendly turf only, pauses while taking damage, and clamps at max.
 - [ ] Units visibly step/bob while walking on host and guest, and stand still when idle.
 - [ ] Territory: capture bar fills (per tick), block tint updates, minimap updates.
 - [ ] Contested turf: no capture progress while an enemy unit stands on enemy turf; neutral
   turf captures freely.
-- [ ] Economy: hourly tick adds income minus upkeep; treasury never negative.
-- [ ] Auto-recruit: toggles + caps work; units spawn near boss/owned turf; limits honored.
+- [ ] Economy: hourly tick adds gross income minus upkeep, crew corruption and turf admin; treasury can go negative.
+- [ ] Opening: every faction starts with 1 Underboss / 2 Captains / 12 Soldiers, clamped by caps.
+- [ ] Auto-recruit: toggles + caps work; each tick spends `max(4, floor(owned / 4))`, keeps ranks balanced, and spreads recruits frontier-first.
+- [ ] Frontier queues: Expand leads with neutral frontier, then weakest enemy frontier, then Boss turf; Defend leads with the most threatened enemy frontier.
+- [ ] Crowded/hostile blocks: safe blocks are preferred; recruits fall back to another owned block; cost refunds only when every owned block is full.
+- [ ] Pushing: a friendly unit ahead does not slow the unit behind; friendly units can push the boss; separation and chain pushes still work.
 - [ ] Build/border controls are gone (no Expand Ring, Click-Build or Borders buttons).
 - [ ] Outside the generated map, a subtle dark city backdrop is visible (not flat black).
 - [ ] City Radar is larger/readable and still shows player/boss/unit markers.
-- [ ] Bottom action bar: slash/weapon/sprint/Buy; B opens the shop and 1/2/3/4 buy; the
-  weapon badge counts rounds down and spare mags, swaps Glock/MP9 icons with E, R reloads early,
-  and the fill shows the 4s reload; armor shows a cooldown overlay; sprint works while holding.
+- [ ] Bottom action bar: weapon/sprint/Buy; B opens the shop and 1/2/3/4 buy; the single
+  weapon button attacks, counts rounds down and spare mags, swaps knife/Glock/MP9 icons with E,
+  R reloads early, and the fill shows the active reload (3s Glock / 4s MP9); armor shows a
+  cooldown overlay; sprint works while holding.
 - [ ] Leaderboard shows Turf / Crew / Kills with a readable rank order.
 - [ ] Kill a rival boss → toast + turf neutral; kill all → victory banner + summary.
 - [ ] Die → defeat banner → Spectate pans camera → spectator banner "Leave/New Game".
@@ -109,7 +129,8 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 
 ### Multiplayer (two tabs, same origin → local bus)
 - [ ] Host creates/room code copies invite link; invite URL auto-fills join panel.
-- [ ] Guest joins, gets assigned a syndicate and settings echo the host's.
+- [ ] Guest joins, gets assigned a syndicate and settings echo the host's; unnamed
+  humans get `Player2`/`Player3`/`Player4` by seat and AI seats show `AI 1`–`AI N`.
 - [ ] Human/AI slot toggles and org changes broadcast to the guest.
 - [ ] Version mismatch rejection works (simulate by editing `GAME_VERSION` in
   `src/config/version.js` in one tab).

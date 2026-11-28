@@ -8,7 +8,8 @@ import {
 } from '../config/organizations.js';
 import { state, createGameState, getLocalBoss } from '../core/state.js';
 import { emit } from '../core/events.js';
-import { resetDefaultPlayerSpawnCaps, spawnUnitInChunk } from './units.js';
+import { updateWeatherForHour } from '../core/weather.js';
+import { resetDefaultPlayerSpawnCaps, spawnStartingSquad, spawnUnitInChunk } from './units.js';
 
 
 export function initWorld(
@@ -56,7 +57,18 @@ export function initWorld(
     }
   }
 
+  const playerSpawn = state.world.findNearestWalkablePoint(
+    state.player.x,
+    state.player.y,
+    state.player.bodyRadius
+  );
+  if (playerSpawn) {
+    state.player.x = playerSpawn.x;
+    state.player.y = playerSpawn.y;
+  }
+
   resetDefaultPlayerSpawnCaps();
+  updateWeatherForHour(state.weather, state.gameHour);
 
   const last = state.currentGridSize - 1;
   const cornerCoords = {
@@ -72,6 +84,10 @@ export function initWorld(
     if (hq) {
       spawnUnitInChunk(slot, hq, UnitRank.BOSS);
     }
+  }
+
+  for (const slot of state.activeFactions) {
+    spawnStartingSquad(slot);
   }
 
   const localBoss = getLocalBoss();

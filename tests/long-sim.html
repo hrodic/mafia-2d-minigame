@@ -284,7 +284,7 @@
       }
 
       if ((player.armor || 0) < (player.maxArmor || 0)) {
-        if (executeBuyArmorForFaction(Faction.PLAYER)) recordPurchase(step, 'Kevlar +300');
+        if (executeBuyArmorForFaction(Faction.PLAYER)) recordPurchase(step, 'Kevlar +600');
       }
 
       if (!player.mp9Owned && step * SIM_DT >= MP9_BUY_AT_SECONDS) {

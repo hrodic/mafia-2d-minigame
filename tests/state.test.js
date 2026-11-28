@@ -90,7 +90,7 @@ test('state: match unit caps are clamped between tier minimums and the grid ceil
 });
 
 test('state: spawn caps and recruitment prefs are initialized', () => {
-  assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 150);
+  assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 180);
   assertEqual(state.playerSpawnCaps[UnitRank.CAPTAIN], 30);
   assertEqual(state.playerSpawnCaps[UnitRank.UNDERBOSS], 15);
   for (const faction of [Faction.PLAYER, Faction.RIVAL_1, Faction.RIVAL_2, Faction.RIVAL_3]) {
@@ -358,7 +358,7 @@ test('state factory: active factions get cash and inactive slots are zeroed', ()
 
 test('state factory: caps and recruitment preferences reset to defaults', () => {
   const fresh = createGameState();
-  assertEqual(fresh.playerSpawnCaps[UnitRank.SOLDIER], 150);
+  assertEqual(fresh.playerSpawnCaps[UnitRank.SOLDIER], 180);
   assertEqual(fresh.playerSpawnCaps[UnitRank.CAPTAIN], 30);
   assertEqual(fresh.playerSpawnCaps[UnitRank.UNDERBOSS], 15);
   for (const faction of [Faction.PLAYER, Faction.RIVAL_1, Faction.RIVAL_2, Faction.RIVAL_3]) {

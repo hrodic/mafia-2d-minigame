@@ -40,7 +40,7 @@ function withActionState(opts, fn) {
     hp: 400,
     maxHp: 400,
     armor: opts.armor ?? 0,
-    maxArmor: 300,
+    maxArmor: 600,
     attackCooldown: opts.attackCooldown ?? 0,
     armorCooldown: opts.armorCooldown ?? 0,
     sprintCooldown: opts.sprintCooldown ?? 0,
@@ -71,13 +71,10 @@ function progress(id) {
 test('action bar: cooling abilities use transform progress and cooldown state', () => {
   withActionState({ attackCooldown: 0.17, armorCooldown: 5, sprintCooldown: 2, cash: 0 }, () => {
     updateActionBar();
-    assert($('btn-slash').classList.contains('is-disabled'), 'slash should be cooling');
-    assert(progress('cooldown-slash') > 0, 'slash cooldown progress');
-    assertEqual($('cooldown-slash').style.height, '');
-    assertEqual($('btn-slash').dataset.state, 'cooldown');
-    assert(!$('btn-pistol').classList.contains('is-disabled'), 'weapon button stays clickable to switch');
-    assert(progress('cooldown-pistol') > 0, 'pistol cooldown progress');
-    assertEqual($('btn-pistol').dataset.state, 'cooldown');
+    assert($('btn-weapon').classList.contains('is-disabled'), 'active weapon should be cooling');
+    assert(progress('cooldown-weapon') > 0, 'weapon cooldown progress');
+    assertEqual($('cooldown-weapon').style.height, '');
+    assertEqual($('btn-weapon').dataset.state, 'cooldown');
     assert($('btn-buy-armor').classList.contains('is-disabled'), 'armor should be disabled');
     assert(progress('cooldown-armor') > 0, 'armor cooldown progress');
     assertEqual($('btn-buy-armor').dataset.state, 'cooldown');
@@ -90,12 +87,9 @@ test('action bar: cooling abilities use transform progress and cooldown state', 
 test('action bar: ready abilities clear progress, expose costs and affordable armor', () => {
   withActionState({ cash: 3500, armor: 0 }, () => {
     updateActionBar();
-    assert(!$('btn-slash').classList.contains('is-disabled'), 'slash ready');
-    assertEqual(progress('cooldown-slash'), 0);
-    assertEqual($('btn-slash').dataset.state, 'ready');
-    assert(!$('btn-pistol').classList.contains('is-disabled'), 'pistol ready');
-    assertEqual(progress('cooldown-pistol'), 0);
-    assertEqual($('btn-pistol').dataset.state, 'ready');
+    assert(!$('btn-weapon').classList.contains('is-disabled'), 'active weapon ready');
+    assertEqual(progress('cooldown-weapon'), 0);
+    assertEqual($('btn-weapon').dataset.state, 'ready');
     assert(!$('btn-buy-armor').classList.contains('is-disabled'), 'armor affordable');
     assertEqual($('btn-buy-armor').dataset.state, 'affordable');
     assert($('action-status-armor').textContent.includes('$2,000'));
@@ -108,28 +102,28 @@ test('action bar: ready abilities clear progress, expose costs and affordable ar
 test('action bar: pistol shows bullets left and the reload state', () => {
   withActionState({ ammo: 7 }, () => {
     updateActionBar();
-    assertEqual($('ammo-pistol').textContent, '7');
-    assertEqual($('action-status-pistol').textContent, 'READY');
-    assert(!$('btn-pistol').classList.contains('is-disabled'), 'pistol ready with ammo');
+    assertEqual($('ammo-weapon').textContent, '7');
+    assertEqual($('action-status-weapon').textContent, 'READY');
+    assert(!$('btn-weapon').classList.contains('is-disabled'), 'pistol ready with ammo');
   });
   withActionState({ ammo: 2 }, () => {
     updateActionBar();
-    assertEqual($('ammo-pistol').textContent, '2');
-    assert($('ammo-pistol').classList.contains('is-low'), 'low ammo should be highlighted');
+    assertEqual($('ammo-weapon').textContent, '2');
+    assert($('ammo-weapon').classList.contains('is-low'), 'low ammo should be highlighted');
   });
   withActionState({ ammo: 0, reloadTimer: 3 }, () => {
     updateActionBar();
-    assertEqual($('ammo-pistol').textContent, '0');
-    assert($('ammo-pistol').classList.contains('is-reloading'));
-    assertEqual($('action-label-pistol').textContent, 'RELOADING');
-    assertEqual($('action-status-pistol').textContent, '3.0s');
-    assert(progress('cooldown-pistol') > 0, 'reload progress should fill the button');
-    assertEqual($('btn-pistol').dataset.state, 'cooldown');
-    assert(!$('btn-pistol').classList.contains('is-disabled'), 'reloading still allows switching weapons');
+    assertEqual($('ammo-weapon').textContent, '0');
+    assert($('ammo-weapon').classList.contains('is-reloading'));
+    assertEqual($('action-label-weapon').textContent, 'RELOADING');
+    assertEqual($('action-status-weapon').textContent, '3.0s');
+    assert(progress('cooldown-weapon') > 0, 'reload progress should fill the button');
+    assertEqual($('btn-weapon').dataset.state, 'cooldown');
+    assert($('btn-weapon').classList.contains('is-disabled'), 'reloading disables attack');
   });
   withActionState({ ammo: 10 }, () => {
     updateActionBar();
-    assertEqual($('action-label-pistol').textContent, 'Glock 19');
+    assertEqual($('action-label-weapon').textContent, 'Glock 19');
   });
 });
 
@@ -139,7 +133,7 @@ test('action bar: armor is unaffordable below cost and full at max armor', () =>
     assertEqual($('btn-buy-armor').dataset.state, 'unaffordable');
     assert($('btn-buy-armor').classList.contains('is-disabled'));
   });
-  withActionState({ cash: 9999, armor: 300 }, () => {
+  withActionState({ cash: 9999, armor: 600 }, () => {
     updateActionBar();
     assertEqual($('btn-buy-armor').dataset.state, 'full');
   });
@@ -159,9 +153,9 @@ test('action bar: MP9 purchase button and equipped weapon state', () => {
   });
   withActionState({ cash: 0, weapon: 'mp9', mp9Owned: true, ammo: 20, spareMags: 2, mp9Mags: 2 }, () => {
     updateActionBar();
-    assertEqual($('action-label-pistol').textContent, 'MP9');
-    assertEqual($('ammo-pistol').textContent, '20');
-    assertEqual($('mags-pistol').textContent, '×2');
+    assertEqual($('action-label-weapon').textContent, 'MP9');
+    assertEqual($('ammo-weapon').textContent, '20');
+    assertEqual($('mags-weapon').textContent, '×2');
     assertEqual($('btn-buy-mp9').dataset.state, 'full');
     assertEqual($('action-status-mp9').textContent, 'OWNED');
     assert($('btn-buy-mp9').classList.contains('is-disabled'), 'owned MP9 disables purchase');
@@ -180,19 +174,20 @@ test('action bar: ammo shop shows 20-round bundles and hits the reserve caps', (
     assert($('btn-buy-ammo').classList.contains('is-disabled'), 'pistol reserve full');
     assertEqual($('btn-buy-ammo').dataset.state, 'full');
     assertEqual($('action-status-ammo').textContent, 'MAX');
-    assertEqual($('mags-pistol').textContent, '×20');
+    assertEqual($('mags-weapon').textContent, '×20');
   });
 });
 
-test('action bar: an unarmed boss shows no gun and locks the MP9 behind the Glock', () => {
+test('action bar: a knife-only boss shows the knife and locks the MP9 behind the Glock', () => {
   withActionState(
-    { cash: 1000, weapon: 'none', pistolOwned: false, mp9Owned: false, ammo: 0, spareMags: 0, pistolMags: 0 },
+    { cash: 1000, weapon: 'knife', pistolOwned: false, mp9Owned: false, ammo: 0, spareMags: 0, pistolMags: 0 },
     () => {
       updateActionBar();
-      assertEqual($('action-label-pistol').textContent, 'EMPTY');
-      assertEqual($('ammo-pistol').textContent, '0');
-      assertEqual($('mags-pistol').textContent, '×0');
-      assertEqual($('action-status-pistol').textContent, 'EMPTY');
+      assertEqual($('action-label-weapon').textContent, 'Knife');
+      assert($('ammo-weapon').classList.contains('hidden'), 'knife hides bullets');
+      assert($('mags-weapon').classList.contains('hidden'), 'knife hides magazines');
+      assertEqual($('action-status-weapon').textContent, 'READY');
+      assert(!$('btn-weapon').classList.contains('is-disabled'), 'knife can attack');
       assert(!$('btn-buy-glock').classList.contains('is-disabled'), 'Glock affordable');
       assertEqual($('btn-buy-glock').dataset.state, 'affordable');
       assert($('btn-buy-mp9').classList.contains('is-disabled'), 'MP9 locked');
@@ -205,7 +200,7 @@ test('action bar: an unarmed boss shows no gun and locks the MP9 behind the Gloc
     { cash: 0, weapon: 'pistol', pistolOwned: true, ammo: 0, spareMags: 0, pistolMags: 0 },
     () => {
       updateActionBar();
-      assertEqual($('action-label-pistol').textContent, 'Glock 19');
+      assertEqual($('action-label-weapon').textContent, 'Glock 19');
       assertEqual($('btn-buy-glock').dataset.state, 'full');
       assertEqual($('action-status-glock').textContent, 'OWNED');
       assertEqual($('btn-buy-mp9').dataset.state, 'unaffordable');
@@ -238,14 +233,14 @@ test('action bar: shops lock outside friendly turf', () => {
 });
 
 test('action bar: full armor and death disable actions', () => {
-  withActionState({ cash: 9999, armor: 300 }, () => {
+  withActionState({ cash: 9999, armor: 600 }, () => {
     updateActionBar();
     assert($('btn-buy-armor').classList.contains('is-disabled'), 'full armor disables purchase');
     assertEqual($('action-status-armor').textContent, 'FULL');
   });
   withActionState({ alive: false }, () => {
     updateActionBar();
-    for (const id of ['btn-slash', 'btn-pistol', 'btn-buy-menu', 'btn-buy-ammo', 'btn-buy-glock', 'btn-buy-mp9', 'btn-buy-armor', 'btn-sprint', 'btn-order-global', 'btn-order-local']) {
+    for (const id of ['btn-weapon', 'btn-buy-menu', 'btn-buy-ammo', 'btn-buy-glock', 'btn-buy-mp9', 'btn-buy-armor', 'btn-sprint', 'btn-order-global', 'btn-order-local']) {
       assert($(id).classList.contains('is-disabled'), `${id} disabled when dead`);
     }
   });
