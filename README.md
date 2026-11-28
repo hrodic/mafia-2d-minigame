@@ -17,6 +17,8 @@ source module with esbuild (no bundling).
   costs, upkeep, caps and weapons.
 - Hourly economy: neighborhood income, crew upkeep, linear crew corruption and turf
   administration expenses, negative cash, auto-recruitment and treasury.
+- Reinforcements spawn on owned turf: Boss block first, safe threat blocks under Defend,
+  then nearest owned blocks when crowded; failed spawns refund the hire cost.
 - Combat: knife slash (arc, up to 3 targets), a purchasable Glock 19 9mm for bosses
   (underbosses carry it), distance-based accuracy with night/rain penalties, a 10-round
   magazine, 3s reload, friendly fire, distance falloff, kevlar armor, plus critical hits

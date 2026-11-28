@@ -1,6 +1,6 @@
 // Unit caps, spawning and recruitment. Pure simulation logic (no DOM).
 
-import { Faction, UnitRank } from '../config/enums.js';
+import { Faction, UnitRank, TileType } from '../config/enums.js';
 import { CHUNK_SIZE, CHUNK_PX, TILE_SIZE } from '../config/constants.js';
 import { RANK_STATS, PISTOL, START_PISTOL_MAGS, UNIT_CAPS, clampMatchUnitCaps, defaultSpawnCaps } from '../config/balance.js';
 import { GLOBAL_STANCE } from '../config/tactics.js';
@@ -73,26 +73,80 @@ export function clampPlayerSpawnCaps() {
   }
 }
 
-export function spawnUnitInChunk(faction, chunk, rank = UnitRank.SOLDIER) {
-  const IN = CHUNK_SIZE - 2;
-  const MID = Math.floor(CHUNK_SIZE / 2);
-  const spots = [
-    [1, 1], [IN, 1], [1, IN], [IN, IN],
-    [MID, 1], [MID + 1, IN], [1, MID], [IN, MID + 1],
-    [1, 2], [IN, 2], [1, IN - 1], [IN, IN - 1],
-    [0, 1], [CHUNK_SIZE - 1, 1], [0, IN], [CHUNK_SIZE - 1, IN],
-    [1, 0], [IN, 0], [1, CHUNK_SIZE - 1], [IN, CHUNK_SIZE - 1],
-  ];
+/**
+ * Deterministic reachable spawn points for a chunk, cached on first use.
+ * A flood fill from the perimeter roads excludes enclosed courtyards and other
+ * walkable islands. Road/perimeter tiles come first, then inner tiles.
+ * The point list is radius-independent; `canOccupyPosition` does the final
+ * body-radius and unit-spacing check for each rank.
+ */
+function getChunkSpawnPoints(chunk) {
+  if (!chunk || !Array.isArray(chunk.ground)) return [];
+  if (Array.isArray(chunk.spawnPoints)) return chunk.spawnPoints;
 
+  const count = CHUNK_SIZE * CHUNK_SIZE;
+  const solid = chunk.solidMask;
+  const reachable = new Uint8Array(count);
+  if (solid && solid.length === count) {
+    const queue = new Int16Array(count);
+    let head = 0;
+    let tail = 0;
+    const seed = (lx, ly) => {
+      const idx = ly * CHUNK_SIZE + lx;
+      if (reachable[idx] || solid[idx]) return;
+      reachable[idx] = 1;
+      queue[tail++] = idx;
+    };
+    for (let i = 0; i < CHUNK_SIZE; i++) {
+      seed(i, 0);
+      seed(i, CHUNK_SIZE - 1);
+      seed(0, i);
+      seed(CHUNK_SIZE - 1, i);
+    }
+    while (head < tail) {
+      const idx = queue[head++];
+      const lx = idx % CHUNK_SIZE;
+      const ly = (idx - lx) / CHUNK_SIZE;
+      if (lx > 0) seed(lx - 1, ly);
+      if (lx < CHUNK_SIZE - 1) seed(lx + 1, ly);
+      if (ly > 0) seed(lx, ly - 1);
+      if (ly < CHUNK_SIZE - 1) seed(lx, ly + 1);
+    }
+  }
+
+  const edge = [];
+  const inner = [];
+  const last = CHUNK_SIZE - 1;
+  for (let ly = 0; ly < CHUNK_SIZE; ly++) {
+    for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+      const idx = ly * CHUNK_SIZE + lx;
+      if (solid && solid.length === count && !reachable[idx]) continue;
+      if (chunk.ground[ly][lx] === TileType.BUILDING) continue;
+      const point = {
+        x: chunk.cx * CHUNK_PX + (lx + 0.5) * TILE_SIZE,
+        y: chunk.cy * CHUNK_PX + (ly + 0.5) * TILE_SIZE,
+      };
+      if (lx === 0 || ly === 0 || lx === last || ly === last) edge.push(point);
+      else inner.push(point);
+    }
+  }
+  chunk.spawnPoints = edge.concat(inner);
+  return chunk.spawnPoints;
+}
+
+export function spawnUnitInChunk(faction, chunk, rank = UnitRank.SOLDIER) {
   const stats = RANK_STATS[rank] || RANK_STATS[UnitRank.SOLDIER];
   const bodyRadius = stats.radius;
+  const spawnPoints = getChunkSpawnPoints(chunk);
+  if (spawnPoints.length === 0) return null;
 
-  for (let attempt = 0; attempt < spots.length; attempt++) {
-    const [lx, ly] = spots[(attempt + state.nextNpcId) % spots.length];
-    const wx = chunk.cx * CHUNK_PX + (lx + 0.5) * TILE_SIZE;
-    const wy = chunk.cy * CHUNK_PX + (ly + 0.5) * TILE_SIZE;
+  const start = state.nextNpcId % spawnPoints.length;
+  for (let attempt = 0; attempt < spawnPoints.length; attempt++) {
+    const point = spawnPoints[(start + attempt) % spawnPoints.length];
+    const wx = point.x;
+    const wy = point.y;
 
-    if (canOccupyPosition(wx, wy, bodyRadius)) {
+    if (canOccupyPosition(wx, wy, bodyRadius, -1, false, faction)) {
       const assignedPeerId =
         rank === UnitRank.BOSS && state.net ? state.net.getPeerForFaction(faction) : null;
       const speed =
@@ -339,8 +393,29 @@ export function recruitUnit(faction, rank, silent = false, cachedCounts = null, 
     }
   }
 
+  const primaryX = (spawnChunk.cx + 0.5) * CHUNK_PX;
+  const primaryY = (spawnChunk.cy + 0.5) * CHUNK_PX;
+  const defending =
+    state.factionTactics &&
+    state.factionTactics[faction] &&
+    state.factionTactics[faction].globalStance === GLOBAL_STANCE.DEFEND;
+  const fallbackChunks = ownedChunks
+    .filter((chunk) => chunk !== spawnChunk)
+    .map((chunk) => ({
+      chunk,
+      unsafe:
+        defending && countLivingEnemiesOnChunk(chunk, faction) >= DEFEND_SPAWN_ENEMY_LIMIT ? 1 : 0,
+      distance: distanceToChunkPoint(chunk, primaryX, primaryY),
+    }))
+    .sort((a, b) => a.unsafe - b.unsafe || a.distance - b.distance || a.chunk.cy - b.chunk.cy || a.chunk.cx - b.chunk.cx)
+    .map((entry) => entry.chunk);
+
   state.treasuries[faction] -= cost;
-  const unit = spawnUnitInChunk(faction, spawnChunk, rank);
+  let unit = null;
+  for (const chunk of [spawnChunk, ...fallbackChunks]) {
+    unit = spawnUnitInChunk(faction, chunk, rank);
+    if (unit) break;
+  }
   if (unit) {
     if (cachedCounts) cachedCounts[faction][countKey]++;
     if (!silent) {

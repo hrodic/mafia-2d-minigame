@@ -39,8 +39,10 @@ architecture description here.
   upkeep, have 350 HP, capture 0.4/tick and cap at ×12 grid side. The economy now separates
   crew upkeep, linear crew corruption (0–50% of the crew cap) and linear turf administration
   (0–40% of the map) into a three-widget Treasury / Income / Expenses summary. The Glock/MP9
-  include one loaded magazine; Glock reload is 3 s;
-  close-range damage multipliers are 90% / 95%; night and rain each add 10% miss chance.
+  include one loaded magazine; Glock reload is 3 s; close-range damage multipliers are 90% / 95%; night and rain each add 10% miss chance.
+  Spawn phase 1 is in: cached walkable spawn points, nearest-owned fallback when a block is
+  full, faction-aware friendly separation, validated player start, exact corner/fallback
+  tests and corrected reinforcement docs.
   `BALANCE.md`, the field manual and locked tests are updated in the same change.
   Version `0.8.1`.
 

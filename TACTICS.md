@@ -241,8 +241,10 @@ Underbosses, captains and soldiers never shop.
 
 ### 8. Reinforce — safe owned block
 
-Under **Expand**, AI reinforcements spawn in a **random owned chunk**; player reinforcements
-prefer the boss's chunk when the boss is on owned turf.
+Under **Expand**, reinforcements prefer the acting Boss's current owned chunk (for the
+local player, that is the player Boss's chunk). If that chunk cannot place the unit, other
+owned chunks are tried nearest-first. A random owned chunk is only the fallback when the
+Boss is not standing on owned turf.
 
 Under **Global Defend**, reinforcements are placed on safe friendly turf near the threat:
 
@@ -250,8 +252,10 @@ Under **Global Defend**, reinforcements are placed on safe friendly turf near th
 2. otherwise the nearest safe owned block to that threat,
 3. with no threat, the nearest owned border block to the boss.
 
-A block holding **3+** enemies is avoided whenever a safe alternative exists. After spawning,
-the unit immediately follows the same independent patrol/engage directive.
+If the chosen block is full, Defend falls back through the remaining owned blocks with
+safe blocks ordered before unsafe ones. A block holding **3+** enemies is avoided whenever
+a safe alternative exists. After spawning, the unit immediately follows the same
+independent patrol/engage directive.
 
 There is no “send reinforcements to the front” or “defend this block” order.
 

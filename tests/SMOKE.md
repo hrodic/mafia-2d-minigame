@@ -96,6 +96,7 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   turf captures freely.
 - [ ] Economy: hourly tick adds gross income minus upkeep, crew corruption and turf admin; treasury can go negative.
 - [ ] Auto-recruit: toggles + caps work; units spawn near boss/owned turf; limits honored.
+- [ ] Crowded boss block: recruits fall back to another owned block; cost refunds only when every owned block is full.
 - [ ] Build/border controls are gone (no Expand Ring, Click-Build or Borders buttons).
 - [ ] Outside the generated map, a subtle dark city backdrop is visible (not flat black).
 - [ ] City Radar is larger/readable and still shows player/boss/unit markers.

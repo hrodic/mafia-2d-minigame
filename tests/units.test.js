@@ -1,6 +1,6 @@
 // Unit recruitment tests: caps, spawn stats, costs, treasury and recruit limits.
 import { test, assert, assertEqual, assertDeepEqual } from './harness.js';
-import { Faction, UnitRank } from '../src/config/enums.js';
+import { Faction, UnitRank, TileType, PropType } from '../src/config/enums.js';
 import {
   COST_SOLDIER,
   COST_CAPTAIN,
@@ -9,7 +9,7 @@ import {
   MAX_BOSS_ARMOR,
 } from '../src/config/balance.js';
 import { ALL_FACTION_SLOTS } from '../src/config/organizations.js';
-import { CHUNK_PX } from '../src/config/constants.js';
+import { CHUNK_PX, CHUNK_SIZE, TILE_SIZE } from '../src/config/constants.js';
 import { GLOBAL_STANCE, createFactionTactics } from '../src/config/tactics.js';
 import { state } from '../src/core/state.js';
 import { on } from '../src/core/events.js';
@@ -382,6 +382,123 @@ test('units: defend reinforcements without a threat spawn on the nearest owned b
     assertEqual(spawn.cy, 0);
   });
 });
+test('units: recruitment falls back to another owned chunk when the chosen chunk is full', () => {
+  withUnitsState({ treasuries: { [Faction.PLAYER]: 10000 } }, ({ map }) => {
+    const primary = ownedChunk(map, Faction.PLAYER, 0, 0);
+    primary.spawnPoints = [];
+    const fallback = ownedChunk(map, Faction.PLAYER, 1, 0);
+    state.player = {
+      ...state.player,
+      alive: true,
+      x: primary.cx * CHUNK_PX + CHUNK_PX / 2,
+      y: primary.cy * CHUNK_PX + CHUNK_PX / 2,
+    };
+
+    assertEqual(recruitUnit(Faction.PLAYER, UnitRank.SOLDIER), true);
+    const unit = state.npcs[state.npcs.length - 1];
+    const tile = map.worldToTile(unit.x, unit.y);
+    assertEqual(tile.cx, fallback.cx, 'fallback chunk x');
+    assertEqual(tile.cy, fallback.cy, 'fallback chunk y');
+  });
+});
+
+test('units: recruitment refunds only when every owned chunk is full', () => {
+  withUnitsState({ treasuries: { [Faction.PLAYER]: 10000 } }, ({ map }) => {
+    const primary = ownedChunk(map, Faction.PLAYER, 0, 0);
+    const fallback = ownedChunk(map, Faction.PLAYER, 1, 0);
+    primary.spawnPoints = [];
+    fallback.spawnPoints = [];
+    state.player = {
+      ...state.player,
+      alive: true,
+      x: primary.cx * CHUNK_PX + CHUNK_PX / 2,
+      y: primary.cy * CHUNK_PX + CHUNK_PX / 2,
+    };
+
+    assertEqual(recruitUnit(Faction.PLAYER, UnitRank.SOLDIER), false);
+    assertEqual(state.treasuries[Faction.PLAYER], 10000, 'failed spawn must refund');
+    assertEqual(state.npcs.length, 0);
+  });
+});
+
+test('units: spawn placement uses friendly separation for same-faction units', () => {
+  withUnitsState({}, ({ map }) => {
+    const chunk = ownedChunk(map, Faction.PLAYER, 0, 0);
+    const x = chunk.cx * CHUNK_PX + TILE_SIZE * 0.5;
+    const y = chunk.cy * CHUNK_PX + TILE_SIZE * 0.5;
+    chunk.spawnPoints = [{ x, y }];
+    const ally = {
+      id: 99,
+      faction: Faction.PLAYER,
+      rank: UnitRank.SOLDIER,
+      bodyRadius: 11,
+      x: x + 15,
+      y,
+      hp: 10,
+      maxHp: 10,
+    };
+    state.npcs.push(ally);
+    state.spatialBuckets.set(packChunkKey(0, 0), [ally]);
+
+    const unit = spawnUnitInChunk(Faction.PLAYER, chunk, UnitRank.SOLDIER);
+    assert(unit, 'friendly half-separation should allow the nearby spawn');
+    assertEqual(unit.x, x);
+    assertEqual(unit.y, y);
+  });
+});
+
+test('units: defend fallback still prefers safe blocks over closer unsafe blocks', () => {
+  withUnitsState({ treasuries: { [Faction.PLAYER]: 10000 } }, ({ map }) => {
+    const threatened = ownedChunk(map, Faction.PLAYER, 0, 0);
+    threatened.spawnPoints = [];
+    const unsafeNear = ownedChunk(map, Faction.PLAYER, 1, 0);
+    const safeFar = ownedChunk(map, Faction.PLAYER, 5, 5);
+    const enemies = [
+      enemyAt(201, CHUNK_PX + 100, 100),
+      enemyAt(202, CHUNK_PX + 120, 100),
+      enemyAt(203, CHUNK_PX + 140, 100),
+    ];
+    state.npcs.push(...enemies);
+    state.spatialBuckets.set(packChunkKey(1, 0), enemies);
+
+    const record = state.factionTactics[Faction.PLAYER];
+    record.globalStance = GLOBAL_STANCE.DEFEND;
+    record.threatenedChunks = [threatened];
+
+    assertEqual(recruitUnit(Faction.PLAYER, UnitRank.SOLDIER), true);
+    const unit = state.npcs[state.npcs.length - 1];
+    const spawn = map.worldToTile(unit.x, unit.y);
+    assertEqual(spawn.cx, safeFar.cx);
+    assertEqual(spawn.cy, safeFar.cy);
+    assertEqual(unsafeNear.faction, Faction.PLAYER, 'unsafe chunk still exists as a fallback');
+  });
+});
+
+test('units: spawn points exclude enclosed walkable courtyards', () => {
+  withUnitsState({}, ({ map }) => {
+    const chunk = ownedChunk(map, Faction.PLAYER, 0, 0);
+    for (let ly = 0; ly < CHUNK_SIZE; ly++) {
+      for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+        chunk.ground[ly][lx] = TileType.BUILDING;
+        chunk.solidMask[ly * CHUNK_SIZE + lx] = 1;
+        chunk.props[ly][lx] = PropType.NONE;
+      }
+    }
+    const openTile = (lx, ly) => {
+      chunk.ground[ly][lx] = TileType.PLAZA;
+      chunk.solidMask[ly * CHUNK_SIZE + lx] = 0;
+    };
+    openTile(0, 0);
+    openTile(7, 7);
+
+    const unit = spawnUnitInChunk(Faction.PLAYER, chunk, UnitRank.SOLDIER);
+    assert(unit, 'a unit should spawn on the reachable road tile');
+    const tile = map.worldToTile(unit.x, unit.y);
+    assertEqual(tile.lx, 0);
+    assertEqual(tile.ly, 0);
+  });
+});
+
 test('units: spawning immediately indexes the new unit in spatial buckets', () => {
   withUnitsState({}, ({ map }) => {
     const chunk = ownedChunk(map, Faction.RIVAL_1, 0, 0);

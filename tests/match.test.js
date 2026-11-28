@@ -146,7 +146,7 @@ test('match: the player boss is reset and spawns at the top-left corner', () => 
   });
 });
 
-test('match: every active rival gets exactly one boss at its corner', () => {
+test('match: every active rival gets exactly one boss', () => {
   withMatchState(() => {
     initWorld(5, false, 10, 'HIGH', 4, ['COSA_NOSTRA', 'BRATVA', 'TRIADS', 'CARTEL'], 31415);
     const bosses = state.npcs.filter((u) => u.rank === UnitRank.BOSS);
@@ -155,6 +155,39 @@ test('match: every active rival gets exactly one boss at its corner', () => {
       const boss = bosses.find((u) => u.faction === faction);
       assert(boss, `missing boss for ${faction}`);
       assertEqual(boss.humanPeerId, null);
+    }
+  });
+});
+
+test('match: faction count maps each rival boss to its exact starting corner', () => {
+  withMatchState(() => {
+    const roster = ['COSA_NOSTRA', 'BRATVA', 'TRIADS', 'CARTEL'];
+    const cases = [
+      [2, [[Faction.RIVAL_3, 4, 4]]],
+      [3, [[Faction.RIVAL_1, 4, 0], [Faction.RIVAL_2, 0, 4]]],
+      [4, [[Faction.RIVAL_1, 4, 0], [Faction.RIVAL_2, 0, 4], [Faction.RIVAL_3, 4, 4]]],
+    ];
+    for (const [count, expected] of cases) {
+      initWorld(5, false, 10, 'HIGH', count, roster, 1701 + count);
+      for (const [faction, cx, cy] of expected) {
+        const boss = state.npcs.find((u) => u.faction === faction && u.rank === UnitRank.BOSS);
+        assert(boss, `missing ${faction} boss for ${count} factions`);
+        const tile = state.world.worldToTile(boss.x, boss.y);
+        assertEqual(tile.cx, cx, `${faction} boss chunk x (${count} factions)`);
+        assertEqual(tile.cy, cy, `${faction} boss chunk y (${count} factions)`);
+      }
+    }
+  });
+});
+
+test('match: the player boss start is walkable for any seed', () => {
+  withMatchState(() => {
+    for (const seed of [1, 2, 3, 17, 99]) {
+      initWorld(15, false, 10, 'HIGH', 4, ['COSA_NOSTRA', 'BRATVA', 'TRIADS', 'CARTEL'], seed);
+      assert(
+        state.world.canMoveTo(state.player.x, state.player.y, state.player.bodyRadius),
+        `player start must be walkable for seed ${seed}`
+      );
     }
   });
 });

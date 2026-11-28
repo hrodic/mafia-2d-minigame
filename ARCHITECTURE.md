@@ -326,15 +326,42 @@ orchestration loop; presentation is separate.
 ### Units and recruitment
 `sim/units.js` owns per-rank caps scaled by the grid side (underbosses ×1, captains ×2,
 soldiers ×12; selectable minimums 1/2/10), unit stat tables (inline ternaries today),
-spawning near the boss/owned turf, and recruitment (cost, caps, treasury, cached counts).
-Setup lets the player lower each rank's maximum under the grid ceiling; `state.matchUnitCaps`
-carries that choice into the match and multiplayer host/guest init. Caps clamp player and
-remote-human preferences to the configured range; every faction (human or AI) starts at the
-full quota until the player lowers a slider. It emits `unit:recruited`;
-`render/recruitFx.js` draws the `+RANK ($cost)` text. Rival bosses controlled by a human
-peer have `humanPeerId`; all bosses use speed `130` (AI and human), while non-boss AI ranks
-use their per-rank speeds (`135` Underboss, `140` Captain, `150` Soldier). Same-faction units may push through each other (boss included); other factions
-always collide.
+spawn placement, and recruitment (cost, caps, treasury, cached counts). Setup lets the
+player lower each rank's maximum under the grid ceiling; `state.matchUnitCaps` carries that
+choice into the match and multiplayer host/guest init. Caps clamp player and remote-human
+preferences to the configured range; every faction (human or AI) starts at the full quota
+until the player lowers a slider. It emits `unit:recruited`; `render/recruitFx.js` draws the
+`+RANK ($cost)` text. Rival bosses controlled by a human peer have `humanPeerId`; all bosses
+use speed `130` (AI and human), while non-boss AI ranks use their per-rank speeds (`135`
+Underboss, `140` Captain, `150` Soldier). Same-faction units may push through each other
+(boss included); other factions always collide.
+
+**Match start:** the local Boss is resolved to the nearest walkable tile around the
+top-left start point, and every active rival gets one Boss on its corner: `RIVAL_1`
+top-right, `RIVAL_2` bottom-left, `RIVAL_3` bottom-right. The 2-faction preset keeps
+`PLAYER` + `RIVAL_3`, 3 factions use `PLAYER` + `RIVAL_1` + `RIVAL_2`, and 4 factions use
+all slots. No crew exists until the first hourly tick.
+
+**Hourly recruitment:** after income/expenses are applied, each living faction attempts
+Underbosses (up to 3), Captains (up to 4) and Soldiers (up to 8), spending as long as the
+treasury, rank cap and spawn space allow. Player and remote humans follow their toggles;
+AI factions always want all ranks. A blocked or unaffordable attempt stops that rank's loop.
+Success is charged only when a unit actually spawns; failure refunds the cost.
+
+**Spawn chunk:** Global Defend takes priority (threatened safe block → nearest safe block
+→ nearest owned border → nearest owned). Otherwise the local player's current owned chunk
+is preferred, then the faction Boss's owned chunk, then a random owned chunk. If the chosen
+chunk has no free position, `recruitUnit` falls back through other owned chunks ordered by
+distance to the primary chunk (Defend puts safe chunks first). Only when every owned chunk
+is full does the recruit fail and refund.
+
+**Spawn tile:** chunks lazily cache reachable tile centers (a flood fill from the perimeter
+roads excludes enclosed courtyards; perimeter first, then inner sidewalk/plaza/alley).
+`spawnUnitInChunk` starts at a rotating index derived from `nextNpcId`, walks the whole
+cached list and uses the first position that passes `canOccupyPosition` for the unit's
+radius and faction. Spawn placement therefore uses the same friendly half-separation as
+movement, checks the living player and nearby units, and immediately indexes the new unit
+in the spatial bucket so same-tick recruits cannot stack.
 
 ### Combat
 `sim/combat.js`: one armor→HP damage pipeline for units and the player

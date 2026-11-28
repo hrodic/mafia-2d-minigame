@@ -71,6 +71,26 @@ Crew Limits let the player lower each maximum inside that range. Changing grid s
 resets the sliders to the full ceiling. Human and AI factions both start at the full
 ceiling; lowering the sliders is an explicit choice.
 
+### Recruitment & reinforcement tempo
+
+Matches start with Bosses only. On every hourly tick, after income and expenses:
+
+1. each living faction tries up to **3 Underbosses**,
+2. then up to **4 Captains**,
+3. then up to **8 Soldiers**,
+
+stopping a rank as soon as cash, cap or spawn space runs out. Player and remote-human
+factions follow their auto-recruit toggles; AI always recruits every rank.
+
+Spawn location:
+
+- **Global Defend:** safe friendly block near the threat (fewer than 3 enemies preferred).
+- **Otherwise:** the local player Boss's owned chunk, then the faction Boss's owned chunk,
+  then a random owned chunk.
+- If the chosen block is full, other owned blocks are tried nearest-first; Defend puts safe
+  blocks first.
+- The cost is refunded only when every owned block is full.
+
 ## Combat
 
 ### Knife slash
