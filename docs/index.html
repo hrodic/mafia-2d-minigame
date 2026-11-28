@@ -195,33 +195,47 @@
           </div>
         </div>
 
-        <div class="mgmt-totals" aria-label="Crew totals">
-          <div class="mgmt-total">
-            <span class="mgmt-total-label">Turf</span>
-            <span id="mgmt-total-turf" class="mgmt-total-value hud-num">0/0</span>
+        <div class="mgmt-totals" aria-label="Economy summary">
+          <div class="mgmt-total mgmt-total-treasury">
+            <span class="mgmt-total-label">Treasury</span>
+            <span id="mgmt-total-cash" class="mgmt-total-value hud-num">$0</span>
+            <span class="mgmt-total-sub">in hand</span>
           </div>
-          <div class="mgmt-total">
-            <span class="mgmt-total-label">Crew</span>
-            <span id="mgmt-total-crew" class="mgmt-total-value hud-num">0</span>
-          </div>
-          <div class="mgmt-total">
-            <span class="mgmt-total-label">Upkeep</span>
-            <span id="mgmt-total-upkeep" class="mgmt-total-value hud-num">$0/hr</span>
-          </div>
-          <div class="mgmt-total mgmt-total-corruption">
+          <div class="mgmt-total mgmt-total-income">
             <div class="mgmt-total-head">
-              <span class="mgmt-total-label">Corruption</span>
-              <span id="mgmt-corruption-breakdown" class="mgmt-total-sub hud-num">Turf 0% · Crew 0%</span>
+              <span class="mgmt-total-label">Income</span>
+              <span id="mgmt-income-turf" class="mgmt-total-sub hud-num">0/0 turf</span>
             </div>
-            <span id="mgmt-total-corruption" class="mgmt-total-value hud-num">$0 (0%)</span>
+            <div class="mgmt-kv">
+              <span>Gross</span>
+              <span id="mgmt-total-gross" class="hud-num">+$0/hr</span>
+            </div>
+            <div class="mgmt-kv">
+              <span>Net</span>
+              <span id="mgmt-total-net" class="hud-num">+$0/hr</span>
+            </div>
           </div>
-          <div class="mgmt-total">
-            <span class="mgmt-total-label">Gross</span>
-            <span id="mgmt-total-gross" class="mgmt-total-value hud-num">+$0/hr</span>
-          </div>
-          <div class="mgmt-total mgmt-total-net">
-            <span class="mgmt-total-label">Net</span>
-            <span id="mgmt-total-net" class="mgmt-total-value hud-num">+$0/hr</span>
+          <div class="mgmt-total mgmt-total-expenses">
+            <div class="mgmt-total-head">
+              <span class="mgmt-total-label">Expenses</span>
+              <span id="mgmt-expenses-crew" class="mgmt-total-sub hud-num">0/0 crew</span>
+            </div>
+            <div class="mgmt-kv">
+              <span>Upkeep</span>
+              <span id="mgmt-total-upkeep" class="hud-num">$0/hr</span>
+            </div>
+            <div class="mgmt-kv">
+              <span>Crew corruption</span>
+              <span id="mgmt-crew-corruption" class="hud-num">-$0 (0%)</span>
+            </div>
+            <div class="mgmt-kv">
+              <span>Turf admin</span>
+              <span id="mgmt-turf-admin" class="hud-num">-$0 (0%)</span>
+            </div>
+            <div class="mgmt-kv mgmt-kv-total">
+              <span>Total</span>
+              <span id="mgmt-total-expenses" class="hud-num">$0/hr</span>
+            </div>
           </div>
         </div>
       </div>
@@ -1103,7 +1117,7 @@
               </div>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
-                Hire is one-time; upkeep is paid every hour. Rank is the shared structure; each syndicate uses its own title in-game (Don, Pakhan, Sottocapo …). Caps scale with the city grid: Underbosses ×1, Captains ×2, Soldiers ×12 (15×15 allows 15 / 30 / 180). Minimums are 1 / 2 / 10. Lower each rank's ceiling in Crew Limits before launch, then set your own target in Crew Management with MIN / − / + / MAX. Corruption accelerates: each 10 neighborhoods and each 25 living units add a step, and every later step is worth slightly more (about 12% at 10 turf steps and 9% at 8 crew steps). The Crew Management totals show the Turf, Crew and total percentages. Armor absorbs damage before HP. Captains carry 100 armor, Underbosses 200, and the Boss can buy 600. Bosses and Underbosses carry the Glock 19 (50-80 at up to 600px, 10-round magazine, 3s reload), but bosses must buy it first; Captains and Soldiers are knife-only. Bosses can then buy the MP9. Capture points are per tick and stack: Boss/Underboss 1, Captain 0.5, Soldier 0.4. You cannot capture enemy turf while any enemy unit is on it; neutral turf never resists. HP regenerates only on your own turf while not taking damage: Boss 5, Underboss 4, Captain 2, Soldier 1 per second. Night and rain each add 10% miss chance to every gun at every range.
+                Hire is one-time; upkeep is paid every hour. Rank is the shared structure; each syndicate uses its own title in-game (Don, Pakhan, Sottocapo …). Caps scale with the city grid: Underbosses ×1, Captains ×2, Soldiers ×12 (15×15 allows 15 / 30 / 180). Minimums are 1 / 2 / 10. Lower each rank's ceiling in Crew Limits before launch, then set your own target in Crew Management with MIN / − / + / MAX. The three economy widgets show Treasury, Income and Expenses. Crew corruption scales linearly from 0% at no crew to 50% at the crew cap (half cap = 25%). Turf administration scales linearly from 0% at no turf to 40% at full map ownership (half the map = 20%). Expenses are upkeep + crew corruption + turf admin, and Net is gross income minus all expenses. Armor absorbs damage before HP. Captains carry 100 armor, Underbosses 200, and the Boss can buy 600. Bosses and Underbosses carry the Glock 19 (50-80 at up to 600px, 10-round magazine, 3s reload), but bosses must buy it first; Captains and Soldiers are knife-only. Bosses can then buy the MP9. Capture points are per tick and stack: Boss/Underboss 1, Captain 0.5, Soldier 0.4. You cannot capture enemy turf while any enemy unit is on it; neutral turf never resists. HP regenerates only on your own turf while not taking damage: Boss 5, Underboss 4, Captain 2, Soldier 1 per second. Night and rain each add 10% miss chance to every gun at every range.
               </p>
 
               <div class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2 border-t border-zinc-800/80">

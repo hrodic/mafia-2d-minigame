@@ -38,7 +38,7 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   no cash is spent when full.
 - [ ] Shop opens only on friendly turf; purchases keep it open, B or any other key closes.
 - [ ] Capture one block (progress bar → tint change).
-- [ ] One economy tick fires (hour advances, income/upkeep applied).
+- [ ] One economy tick fires (hour advances, gross income, upkeep, crew corruption and turf admin applied).
 - [ ] `http://localhost:8123/tests/tests.html` → all tests green, title says `PASS`.
 
 ## Multiplayer quick check (two tabs) — any change touching sim/net/shared state
@@ -94,7 +94,7 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Territory: capture bar fills (per tick), block tint updates, minimap updates.
 - [ ] Contested turf: no capture progress while an enemy unit stands on enemy turf; neutral
   turf captures freely.
-- [ ] Economy: hourly tick adds income minus upkeep; treasury never negative.
+- [ ] Economy: hourly tick adds gross income minus upkeep, crew corruption and turf admin; treasury can go negative.
 - [ ] Auto-recruit: toggles + caps work; units spawn near boss/owned turf; limits honored.
 - [ ] Build/border controls are gone (no Expand Ring, Click-Build or Borders buttons).
 - [ ] Outside the generated map, a subtle dark city backdrop is visible (not flat black).

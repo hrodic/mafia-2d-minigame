@@ -261,25 +261,42 @@ lane, then fire as soon as it is clear.
 | Mid | $500-$1,000 |
 | High | $1,000-$1,500 |
 
-Income is paid every tick/hour; upkeep is charged at the same time. Net can push the
-treasury **negative**. Negative cash does not block movement, but all purchases and
-auto-recruitment require enough cash for their cost.
+Income is paid every tick/hour. Upkeep, crew corruption and turf administration are
+charged at the same time. Net can push the treasury **negative**. Negative cash does not
+block movement, but all purchases and auto-recruitment require enough cash for their cost.
 
-### Corruption
+### Income and expenses
 
-Every **10 controlled neighborhoods** completes one turf step. Every **25 living units**
-completes one crew step. Corruption is convex but not exponential: each later step adds
-slightly more than the previous one.
+The economy summary is three widgets in Crew Management:
+
+| Widget | Shows |
+|---|---|
+| **Treasury** | Current cash in hand |
+| **Income** | Owned turf / map turf, gross income, net income |
+| **Expenses** | Living crew / crew cap, upkeep, crew corruption %, turf administration %, total |
 
 ```text
-steps = floor(count / stepSize)
-percent(steps) = round(steps × 1 + 0.05 × steps × (steps − 1) / 2)
-effective income = round(gross income × (1 − (turf% + crew%) / 100))
+gross income      = sum of owned neighborhood income
+upkeep            = Σ hired crew upkeep
+crew corruption % = 50 × living crew / total crew cap       (0% → 50%)
+turf admin %      = 40 × owned turf / total map turf        (0% → 40%)
+crew corruption $ = round(gross × crew corruption % / 100)
+turf admin $      = round(gross × turf admin % / 100)
+total expenses    = upkeep + crew corruption $ + turf admin $
+net               = gross income − total expenses
 ```
 
-The arithmetic series is O(1) per faction and needs no per-unit loop beyond the existing
-counts. There is no cap. Examples: 10 turf steps = **12%**; 8 crew steps = **9%**; the
-Crew Management totals show Turf, Crew and combined percentages.
+Crew means hired Soldiers, Captains and Underbosses; the Boss is not counted and is not
+part of the crew cap. Both percentages scale linearly, so half the crew cap is **25%**
+corruption and half the map is **20%** administration.
+
+Examples on the default 15×15 map (225 turf, 225 crew cap at the full ceiling):
+
+- half the map → **20%** turf admin
+- full map → **40%** turf admin
+- half the crew cap → **25%** crew corruption
+- full crew cap → **50%** crew corruption
+- full map + full crew cap → 40% + 50% = **90%** of gross income in penalties before upkeep
 
 ### Setup presets
 

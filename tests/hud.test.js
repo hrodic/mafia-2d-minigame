@@ -114,13 +114,15 @@ test('hud: updateHUD writes HP, armor, cash, clock and territory stats', () => {
       const stats = document.getElementById('stats-badge').textContent;
       assert(stats.includes('Turf: 1/2'), stats);
       assert(stats.includes('Crew: 2'), stats);
-      assertEqual(document.getElementById('mgmt-total-upkeep').textContent, '-$40/hr');
+      assertEqual(document.getElementById('mgmt-total-cash').textContent, '$1,234');
+      assertEqual(document.getElementById('mgmt-income-turf').textContent, '1/2 turf');
       assertEqual(document.getElementById('mgmt-total-gross').textContent, '+$1,000/hr');
-      assertEqual(document.getElementById('mgmt-total-turf').textContent, '1/2');
-      assertEqual(document.getElementById('mgmt-total-crew').textContent, '2');
-      assertEqual(document.getElementById('mgmt-total-corruption').textContent, '$0 (0%)');
-      assertEqual(document.getElementById('mgmt-corruption-breakdown').textContent, 'Turf 0% · Crew 0%');
-      assertEqual(document.getElementById('mgmt-total-net').textContent, '+$960/hr');
+      assertEqual(document.getElementById('mgmt-total-net').textContent, '+$753/hr');
+      assertEqual(document.getElementById('mgmt-expenses-crew').textContent, '1/75 crew');
+      assertEqual(document.getElementById('mgmt-total-upkeep').textContent, '-$40/hr');
+      assertEqual(document.getElementById('mgmt-crew-corruption').textContent, '-$7 (0.7%)');
+      assertEqual(document.getElementById('mgmt-turf-admin').textContent, '-$200 (20%)');
+      assertEqual(document.getElementById('mgmt-total-expenses').textContent, '-$247/hr');
       const board = document.getElementById('faction-board').textContent;
       assert(board.includes('Cosa Nostra'), board);
       assert(board.includes('(You)'), board);
@@ -179,7 +181,7 @@ test('hud: faction leaderboard collapses to its header and restores', () => {
   });
 });
 
-test('hud: corruption breakdown combines turf and crew penalties', () => {
+test('hud: expenses split upkeep, crew corruption and turf administration', () => {
   const chunks = new Map();
   for (let i = 0; i < 10; i++) {
     chunks.set(`p${i}`, { faction: Faction.PLAYER, income: 100 });
@@ -195,13 +197,15 @@ test('hud: corruption breakdown combines turf and crew penalties', () => {
     },
     () => {
       updateHUD();
-      assertEqual(document.getElementById('mgmt-total-turf').textContent, '10/10');
-      assertEqual(document.getElementById('mgmt-total-crew').textContent, '25');
+      assertEqual(document.getElementById('mgmt-total-cash').textContent, '$5,000');
+      assertEqual(document.getElementById('mgmt-income-turf').textContent, '10/10 turf');
+      assertEqual(document.getElementById('mgmt-expenses-crew').textContent, '24/75 crew');
       assertEqual(document.getElementById('mgmt-total-gross').textContent, '+$1,000/hr');
       assertEqual(document.getElementById('mgmt-total-upkeep').textContent, '-$960/hr');
-      assertEqual(document.getElementById('mgmt-total-corruption').textContent, '-$20 (2%)');
-      assertEqual(document.getElementById('mgmt-corruption-breakdown').textContent, 'Turf 1% · Crew 1%');
-      assertEqual(document.getElementById('mgmt-total-net').textContent, '+$20/hr');
+      assertEqual(document.getElementById('mgmt-crew-corruption').textContent, '-$160 (16%)');
+      assertEqual(document.getElementById('mgmt-turf-admin').textContent, '-$400 (40%)');
+      assertEqual(document.getElementById('mgmt-total-expenses').textContent, '-$1,520/hr');
+      assertEqual(document.getElementById('mgmt-total-net').textContent, '-$520/hr');
     }
   );
 });

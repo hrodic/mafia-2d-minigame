@@ -15,8 +15,8 @@ source module with esbuild (no bundling).
 - 6 syndicate organizations, 2-4 per match, 4-rank hierarchy (Boss / Underboss /
   Captain / Soldier) with per-syndicate titles (Don, Pakhan, Sottocapo …) and per-rank
   costs, upkeep, caps and weapons.
-- Hourly economy: neighborhood income, crew upkeep, corruption penalties, negative cash,
-  auto-recruitment and treasury.
+- Hourly economy: neighborhood income, crew upkeep, linear crew corruption and turf
+  administration expenses, negative cash, auto-recruitment and treasury.
 - Combat: knife slash (arc, up to 3 targets), a purchasable Glock 19 9mm for bosses
   (underbosses carry it), distance-based accuracy with night/rain penalties, a 10-round
   magazine, 3s reload, friendly fire, distance falloff, kevlar armor, plus critical hits
@@ -58,7 +58,7 @@ Full tuning surface: [`BALANCE.md`](BALANCE.md).
 | L (local orders) | Local order: 1 Guard · 2 Attack (default Attack) |
 | Q or B → 1 | Quick-buy kevlar armor |
 | T or B → 2 | Quick-buy 20 rounds of 9mm ammo for the active weapon |
-| Crew Management panel | Recruit toggles/caps |
+| Crew Management panel | Recruit toggles/caps, Treasury / Income / Expenses summary |
 | Utility buttons | Music, SFX, Tip me (Ko-fi), New Game |
 
 ## Run locally
@@ -152,7 +152,8 @@ Gameplay and feel tuning is split by concern:
 - **`src/config/balance.js`** — `RANK_STATS` (HP, armor, damage, AI/human speed, radius,
   capture points per tick, cost/upkeep), `UNIT_CAPS`, `SLASH`
   (`humanBoss`/`aiBoss`/`aiMelee`/`aiMeleeByRank`), `PISTOL`/`MP9` (damage, knockback,
-  magazine/reload, accuracy bands), `ENVIRONMENT_ACCURACY` and `INCOME_TIERS`.
+  magazine/reload, accuracy bands), `ENVIRONMENT_ACCURACY`, `CREW_CORRUPTION_MAX_PERCENT`,
+  `TURF_ADMIN_MAX_PERCENT` and `INCOME_TIERS`.
 - **`src/config/constants.js`** — world/map defaults, sprint tuning, pistol range, hit-flash
   duration, fixed simulation step and catch-up limits.
 - **`src/config/organizations.js`** — syndicate names, colors and rank labels.

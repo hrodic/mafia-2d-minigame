@@ -36,8 +36,10 @@ architecture description here.
 - **Current work — `refactor/0.8.1-balance`:** balance pass on armor, corruption, tier-1
   economy/capture/caps, weapon handling and weather accuracy. Kevlar is now +600 on a
   3-tick cooldown; Underboss armor 200 and Captain armor 100; Soldiers cost $400 / $40
-  upkeep, have 350 HP, capture 0.4/tick and cap at ×12 grid side. Corruption uses convex
-  arithmetic steps; the Glock/MP9 include one loaded magazine; Glock reload is 3 s;
+  upkeep, have 350 HP, capture 0.4/tick and cap at ×12 grid side. The economy now separates
+  crew upkeep, linear crew corruption (0–50% of the crew cap) and linear turf administration
+  (0–40% of the map) into a three-widget Treasury / Income / Expenses summary. The Glock/MP9
+  include one loaded magazine; Glock reload is 3 s;
   close-range damage multipliers are 90% / 95%; night and rain each add 10% miss chance.
   `BALANCE.md`, the field manual and locked tests are updated in the same change.
   Version `0.8.1`.

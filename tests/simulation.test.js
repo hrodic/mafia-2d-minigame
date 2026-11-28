@@ -9,6 +9,7 @@ import { on } from '../src/core/events.js';
 import { isSoundEnabled, setSoundEnabled } from '../src/audio/engine.js';
 import { resetEffects } from '../src/render/effects.js';
 import { update } from '../src/sim/simulation.js';
+import { calculateEconomySummary } from '../src/sim/economy.js';
 import { updateGuest, updatePresentation } from '../src/render/presentation.js';
 
 const STATE_KEYS = [
@@ -269,10 +270,11 @@ test('simulation: hourly tick fires from update and pays income', () => {
       const ticks = [];
       const unsubscribe = on('hour:tick', (payload) => ticks.push(payload));
       try {
+        const before = calculateEconomySummary().factions[Faction.PLAYER];
         update(0.1);
         assertEqual(state.gameHour, 13);
         assert(state.tickTimer < 0.1, `tick timer should wrap, got ${state.tickTimer}`);
-        assertEqual(state.treasuries[Faction.PLAYER], 1000);
+        assertEqual(state.treasuries[Faction.PLAYER], before.net);
         assertEqual(ticks.length, 1, 'tick should emit hour:tick');
         assertEqual(ticks[0].hour, 13);
       } finally {

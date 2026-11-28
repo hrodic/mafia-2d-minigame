@@ -354,11 +354,13 @@ plays the combat SFX. The host's `shot:fired` subscriber broadcasts ephemeral tr
 guests.
 
 ### Economy
-`sim/economy.js`: income totals from owned chunks, accelerating corruption penalties
-(arithmetic steps over each 10 neighborhoods and each 25 living units), upkeep per unit, the hourly tick (pay effective
-income minus upkeep, auto-recruit underbosses/captains/soldiers within caps), skipping dead
-factions. It emits `hour:tick` with `{ hour, income, grossIncome, corruption, upkeep,
-treasuries }`; the HUD subscribes.
+`sim/economy.js`: income totals from owned chunks, upkeep per hired unit, linear crew
+corruption (0–50% of gross against the crew cap) and linear turf administration
+(0–40% of gross against the map), then the hourly tick pays `gross − upkeep − corruption −
+administration` and auto-recruits underbosses/captains/soldiers within caps. Dead
+factions are skipped. `calculateEconomySummary()` is the single snapshot used by the tick
+and the HUD; it emits `hour:tick` with `{ hour, grossIncome, upkeep, crewCorruption,
+turfAdmin, totalExpenses, net, treasuries }`. The HUD subscribes.
 
 ### Territory
 `sim/territory.js`: capture starts/resets/completes at rank-based points per tick
@@ -371,7 +373,7 @@ subscribe in `main.js`.
 
 ### Balance data
 `config/balance.js` is the gameplay tuning surface: `RANK_STATS` (HP, armor, damage,
-AI/human speed, radius, capture points per tick, regen per second, cost/upkeep), `UNIT_CAPS`, `CORRUPTION`, `SLASH`
+AI/human speed, radius, capture points per tick, regen per second, cost/upkeep), `UNIT_CAPS`, `CREW_CORRUPTION_MAX_PERCENT`, `TURF_ADMIN_MAX_PERCENT`, `SLASH`
 profiles, `PISTOL`/`MP9` stats + accuracy bands, `ENVIRONMENT_ACCURACY` (night/rain
 miss-chance bonuses) and armor purchase/cooldown constants. `config/constants.js` owns world/map defaults, sprint,
 pistol/MP9 ranges, hit flash, the fixed sim step and catch-up limits. Non-boss AI ranks use
@@ -475,7 +477,7 @@ distance from the camera.
 ## UI
 
 - `ui/hud.js`: primary boss/economy status, collapsible crew management panel (per-rank
-  living counts, caps, recruit costs, turf/crew/gross/upkeep/net totals), collapsible faction leaderboard
+  living counts, caps, recruit costs, Treasury / Income / Expenses widgets), collapsible faction leaderboard
   (turf, kills, deaths).
 - `ui/actionBar.js`: bottom-center combat bar. Slash/weapon/sprint/buy show ready/cooling
   states, cooldown overlays, costs and shortcuts; the separate **B** shop lists armor,

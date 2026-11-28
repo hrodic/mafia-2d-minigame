@@ -9,9 +9,10 @@ import { CityMap } from '../src/world/city.js';
 import { onUnitRecruited } from '../src/render/recruitFx.js';
 import {
   calculateFactionUpkeep,
-  calculateCorruption,
-  applyCorruption,
   recalculateHourlyIncome,
+  calculateEconomySummary,
+  crewCorruptionPercent,
+  turfAdminPercent,
   processHourlyTick,
 } from '../src/sim/economy.js';
 import { recruitUnit } from '../src/sim/units.js';
@@ -34,6 +35,7 @@ const STATE_KEYS = [
   'floatingTexts',
   'spatialBuckets',
   'player',
+  'matchUnitCaps',
 ];
 
 function withEconomyState(opts, fn) {
@@ -52,6 +54,7 @@ function withEconomyState(opts, fn) {
   state.npcs = opts.npcs ? opts.npcs.map((unit) => ({ ...unit })) : [];
   state.player = { ...saved.player, x: 0, y: 0, alive: false, ...(opts.player || {}) };
   state.playerSpawnCaps = { ...saved.playerSpawnCaps, ...(opts.playerSpawnCaps || {}) };
+  state.matchUnitCaps = opts.matchUnitCaps ? { ...opts.matchUnitCaps } : saved.matchUnitCaps;
   state.factionRecruitmentPrefs = JSON.parse(JSON.stringify(saved.factionRecruitmentPrefs));
   state.autoRecruitSoldier = opts.autoSoldier ?? false;
   state.autoRecruitCaptain = opts.autoCaptain ?? false;
@@ -87,45 +90,51 @@ function eventsOf(events, type) {
   return events.filter((entry) => entry.type === type);
 }
 
-test('economy: corruption scales every 10 neighborhoods and 25 units', () => {
+test('economy: crew corruption scales linearly from 0% to 50% of the crew cap', () => {
+  assertEqual(crewCorruptionPercent(0, 13), 0);
+  assertEqual(crewCorruptionPercent(6.5, 13), 25);
+  assertEqual(crewCorruptionPercent(13, 13), 50);
+  assertEqual(crewCorruptionPercent(20, 13), 50, 'never above the 50% ceiling');
+  assertEqual(crewCorruptionPercent(5, 0), 0, 'no cap means no crew corruption');
+});
+
+test('economy: turf administration scales linearly from 0% to 40% of the map', () => {
+  assertEqual(turfAdminPercent(0, 225), 0);
+  assertEqual(turfAdminPercent(112.5, 225), 20);
+  assertEqual(turfAdminPercent(225, 225), 40);
+  assertEqual(turfAdminPercent(300, 225), 40, 'never above the 40% ceiling');
+  assertEqual(turfAdminPercent(10, 0), 0, 'no map means no administration');
+});
+
+test('economy: summary charges upkeep, crew corruption and turf administration', () => {
   withEconomyState(
     {
+      matchUnitCaps: { maxSoldiers: 10, maxCaptains: 2, maxUnderbosses: 1 },
       prepareMap: (map) => {
         for (let i = 0; i < 10; i++) withChunk(map, i, 0, Faction.PLAYER, 100);
       },
-      treasuries: { [Faction.PLAYER]: 5000 },
-      player: { alive: true, faction: Faction.PLAYER },
-      npcs: Array.from({ length: 24 }, () => ({ faction: Faction.PLAYER, rank: UnitRank.SOLDIER })),
+      npcs: [
+        { faction: Faction.PLAYER, rank: UnitRank.BOSS },
+        ...Array.from({ length: 13 }, () => ({ faction: Faction.PLAYER, rank: UnitRank.SOLDIER })),
+      ],
     },
     () => {
-      const corruption = calculateCorruption()[Faction.PLAYER];
-      assertEqual(corruption.turf, 1);
-      assertEqual(corruption.crew, 1);
-      assertEqual(corruption.total, 2);
-      assertEqual(applyCorruption(1000, corruption.total), 980);
+      const summary = calculateEconomySummary();
+      const player = summary.factions[Faction.PLAYER];
+      assertEqual(summary.crewCap, 13);
+      assertEqual(summary.totalTurf, 10);
+      assertEqual(player.crewCount, 13, 'the boss is not part of hired crew');
+      assertEqual(player.crewCorruptionPercent, 50);
+      assertEqual(player.turfAdminPercent, 40);
+      assertEqual(player.grossIncome, 1000);
+      assertEqual(player.upkeep, UPKEEP_SOLDIER * 13);
+      assertEqual(player.crewCorruptionCost, 500);
+      assertEqual(player.turfAdminCost, 400);
+      assertEqual(player.totalExpenses, 1420);
+      assertEqual(player.net, -420);
 
       processHourlyTick();
-      assertEqual(state.treasuries[Faction.PLAYER], 5000 + 980 - UPKEEP_SOLDIER * 24);
-    }
-  );
-});
-
-test('economy: corruption accelerates by step instead of scaling linearly', () => {
-  withEconomyState(
-    {
-      prepareMap: (map) => {
-        for (let i = 0; i < 100; i++) withChunk(map, i, 0, Faction.PLAYER, 100);
-      },
-      npcs: Array.from({ length: 200 }, () => ({ faction: Faction.PLAYER, rank: UnitRank.SOLDIER })),
-    },
-    () => {
-      const corruption = calculateCorruption()[Faction.PLAYER];
-      // 10 turf steps: 10 + 0.05 * (10 * 9 / 2) = 12.25 -> 12%.
-      assertEqual(corruption.turf, 12);
-      // 8 crew steps: 8 + 0.05 * (8 * 7 / 2) = 9.4 -> 9%.
-      assertEqual(corruption.crew, 9);
-      assertEqual(corruption.total, 21);
-      assertEqual(applyCorruption(1000, corruption.total), 790);
+      assertEqual(state.treasuries[Faction.PLAYER], 5000 - 420);
     }
   );
 });
@@ -179,6 +188,7 @@ test('economy: hourly income sums owned neighborhoods only', () => {
 test('economy: the hourly tick advances the clock and pays net income', () => {
   withEconomyState(
     {
+      matchUnitCaps: { maxSoldiers: 10, maxCaptains: 2, maxUnderbosses: 1 },
       prepareMap: (map) => {
         withChunk(map, 0, 0, Faction.PLAYER, 1000);
         withChunk(map, 14, 0, Faction.RIVAL_1, 500);
@@ -195,24 +205,29 @@ test('economy: the hourly tick advances the clock and pays net income', () => {
       ],
     },
     ({ events }) => {
+      const before = calculateEconomySummary().factions;
       processHourlyTick();
       assertEqual(state.gameHour, 13);
-      assertEqual(state.treasuries[Faction.PLAYER], 400 + 1000 - UPKEEP_SOLDIER);
+      assertEqual(state.treasuries[Faction.PLAYER], 400 + before[Faction.PLAYER].net);
       // Rival AI also auto-recruits a $400 soldier after the payout.
-      assertEqual(state.treasuries[Faction.RIVAL_1], 400 + 500 - UPKEEP_CAPTAIN - COST_SOLDIER);
+      assertEqual(
+        state.treasuries[Faction.RIVAL_1],
+        400 + before[Faction.RIVAL_1].net - COST_SOLDIER
+      );
       assertEqual(state.treasuries[Faction.RIVAL_2], 0);
       assertEqual(state.minimapCacheTimer, 1.0);
 
       const ticks = eventsOf(events, 'hour:tick');
       assertEqual(ticks.length, 1);
       assertEqual(ticks[0].payload.hour, 13);
-      assertEqual(ticks[0].payload.income[Faction.PLAYER], 1000);
       assertEqual(ticks[0].payload.grossIncome[Faction.PLAYER], 1000);
-      assertEqual(ticks[0].payload.corruption[Faction.PLAYER].total, 0);
-      assertEqual(ticks[0].payload.income[Faction.RIVAL_1], 500);
       assertEqual(ticks[0].payload.upkeep[Faction.PLAYER], UPKEEP_SOLDIER);
       assertEqual(ticks[0].payload.upkeep[Faction.RIVAL_1], UPKEEP_CAPTAIN);
-      assertEqual(ticks[0].payload.treasuries[Faction.PLAYER], 400 + 1000 - UPKEEP_SOLDIER);
+      assertEqual(ticks[0].payload.crewCorruption[Faction.PLAYER].percent, 50 / 13);
+      assertEqual(ticks[0].payload.turfAdmin[Faction.PLAYER].percent, 20);
+      assertEqual(ticks[0].payload.totalExpenses[Faction.PLAYER], before[Faction.PLAYER].totalExpenses);
+      assertEqual(ticks[0].payload.net[Faction.PLAYER], before[Faction.PLAYER].net);
+      assertEqual(ticks[0].payload.treasuries[Faction.PLAYER], 400 + before[Faction.PLAYER].net);
     }
   );
 });
@@ -236,8 +251,9 @@ test('economy: dead factions are skipped by payment and recruitment', () => {
       autoSoldier: false,
     },
     () => {
+      const before = calculateEconomySummary().factions[Faction.PLAYER];
       processHourlyTick();
-      assertEqual(state.treasuries[Faction.PLAYER], 5000 + 1000);
+      assertEqual(state.treasuries[Faction.PLAYER], 5000 + before.net);
       assertEqual(state.treasuries[Faction.RIVAL_2], 100);
       assertEqual(state.npcs.filter((u) => u.faction === Faction.RIVAL_2).length, 0);
     }
@@ -250,14 +266,15 @@ test('economy: auto-recruit hires with tick income until funds run out', () => {
       prepareMap: (map) => {
         withChunk(map, 0, 0, Faction.PLAYER, 1000);
       },
-      treasuries: { [Faction.PLAYER]: 500 },
+      treasuries: { [Faction.PLAYER]: 900 },
       autoSoldier: true,
     },
     ({ events }) => {
+      const before = calculateEconomySummary().factions[Faction.PLAYER];
       processHourlyTick();
       assertEqual(state.npcs.length, 3);
       assertEqual(state.npcs[0].rank, UnitRank.SOLDIER);
-      assertEqual(state.treasuries[Faction.PLAYER], 500 + 1000 - COST_SOLDIER * 3);
+      assertEqual(state.treasuries[Faction.PLAYER], 900 + before.net - COST_SOLDIER * 3);
       assertEqual(state.floatingTexts.length, 3);
       assertEqual(eventsOf(events, 'hour:tick').length, 1);
     }
@@ -276,9 +293,10 @@ test('economy: disabled auto-recruit leaves the crew untouched', () => {
       autoUnderboss: false,
     },
     () => {
+      const before = calculateEconomySummary().factions[Faction.PLAYER];
       processHourlyTick();
       assertEqual(state.npcs.length, 0);
-      assertEqual(state.treasuries[Faction.PLAYER], 6000);
+      assertEqual(state.treasuries[Faction.PLAYER], 5000 + before.net);
     }
   );
 });
@@ -304,8 +322,9 @@ test('economy: upkeep can exceed shrinking income and push cash negative', () =>
       npcs: [{ faction: Faction.PLAYER, rank: UnitRank.UNDERBOSS }],
     },
     () => {
+      const before = calculateEconomySummary().factions[Faction.PLAYER];
       processHourlyTick();
-      assertEqual(state.treasuries[Faction.PLAYER], 100 - UPKEEP_UNDERBOSS);
+      assertEqual(state.treasuries[Faction.PLAYER], 0 + before.net);
       assert(state.treasuries[Faction.PLAYER] < 0, 'income below upkeep should push cash negative');
     }
   );

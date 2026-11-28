@@ -75,13 +75,13 @@ export const RANK_STATS = {
   },
 };
 
-export const CORRUPTION = {
-  neighborhoodsPerStep: 10,
-  unitsPerStep: 25,
-  percentPerStep: 1,
-  // Convex, arithmetic growth: each later step adds this many extra points.
-  stepAcceleration: 0.05,
-};
+// Crew corruption scales linearly with hired crew against the match crew cap.
+// 0 crew = 0%, full crew cap = 50%.
+export const CREW_CORRUPTION_MAX_PERCENT = 50;
+
+// Turf administration scales linearly with owned neighborhoods against the map.
+// 0 owned = 0%, full map = 40%.
+export const TURF_ADMIN_MAX_PERCENT = 40;
 
 export const AI_TACTICS = {
   bossRetreatHpFraction: 0.35,

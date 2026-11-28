@@ -346,22 +346,29 @@ test('ui: crew totals, collapsible leaderboard and expandable radar', async () =
 
   const totals = doc.querySelector('.mgmt-totals');
   assert(totals, 'crew totals missing');
-  for (const id of ['mgmt-total-turf', 'mgmt-total-crew', 'mgmt-total-gross', 'mgmt-total-upkeep', 'mgmt-total-corruption', 'mgmt-corruption-breakdown', 'mgmt-total-net']) {
+  for (const id of [
+    'mgmt-total-cash',
+    'mgmt-income-turf',
+    'mgmt-total-gross',
+    'mgmt-total-net',
+    'mgmt-expenses-crew',
+    'mgmt-total-upkeep',
+    'mgmt-crew-corruption',
+    'mgmt-turf-admin',
+    'mgmt-total-expenses',
+  ]) {
     assert(totals.querySelector(`#${id}`), `${id} missing`);
   }
-  assert(totals.textContent.includes('Gross'), 'gross total label missing');
-  assert(totals.textContent.includes('Corruption'), 'corruption total label missing');
-  const corruption = totals.querySelector('.mgmt-total-corruption');
-  const corruptionHead = corruption.querySelector('.mgmt-total-head').textContent;
-  assert(corruptionHead.includes('Turf 0% · Crew 0%'), 'corruption breakdown should sit beside the title');
-  assert(!corruptionHead.includes('$0 (0%)'), 'corruption money should not sit beside the title');
-  assertEqual(corruption.querySelector('#mgmt-total-corruption').textContent, '$0 (0%)');
+  assert(totals.textContent.includes('Gross'), 'gross income label missing');
+  assert(totals.textContent.includes('Net'), 'net income label missing');
+  assert(totals.textContent.includes('Crew corruption'), 'crew corruption row missing');
+  assert(totals.textContent.includes('Turf admin'), 'turf administration row missing');
   const labels = [...totals.querySelectorAll('.mgmt-total-label')].map((el) => el.textContent.trim());
-  assertDeepEqual(labels, ['Turf', 'Crew', 'Upkeep', 'Corruption', 'Gross', 'Net']);
+  assertDeepEqual(labels, ['Treasury', 'Income', 'Expenses']);
 
   const css = await (await fetch('../styles.css', { cache: 'no-store' })).text();
   assert(/#radar-panel\.is-expanded canvas/s.test(css), 'expanded radar sizing missing');
-  assert(!/\.mgmt-total-net\s*\{[^}]*grid-column/s.test(css), 'net total should share the last row');
+  assert(/\.mgmt-total-expenses\s*\{[^}]*grid-column/s.test(css), 'expenses widget should span the row');
 });
 
 test('ui: critical HUD values are tabular and bars are transform-driven', async () => {

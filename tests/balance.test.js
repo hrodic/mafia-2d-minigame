@@ -6,7 +6,8 @@ import { MAX_PISTOL_RANGE, MAX_MP9_RANGE } from '../src/config/constants.js';
 import {
   RANK_STATS,
   UNIT_CAPS,
-  CORRUPTION,
+  CREW_CORRUPTION_MAX_PERCENT,
+  TURF_ADMIN_MAX_PERCENT,
   INCOME_TIERS,
   SLASH,
   PISTOL,
@@ -183,18 +184,14 @@ test('balance: non-boss AI ranks use their rank speed, bosses use 130 for sprint
   }
 });
 
-test('balance: income tiers and corruption steps are locked', () => {
+test('balance: income tiers and economy penalty ceilings are locked', () => {
   assertDeepEqual(INCOME_TIERS, {
     LOW: { label: 'Low', min: 250, max: 500 },
     MID: { label: 'Mid', min: 500, max: 1000 },
     HIGH: { label: 'High', min: 1000, max: 1500 },
   });
-  assertDeepEqual(CORRUPTION, {
-    neighborhoodsPerStep: 10,
-    unitsPerStep: 25,
-    percentPerStep: 1,
-    stepAcceleration: 0.05,
-  });
+  assertEqual(CREW_CORRUPTION_MAX_PERCENT, 50);
+  assertEqual(TURF_ADMIN_MAX_PERCENT, 40);
 });
 
 test('balance: knife rules tier reach, targets, arcs and cooldowns', () => {
