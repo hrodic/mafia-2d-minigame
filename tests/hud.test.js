@@ -20,6 +20,7 @@ const KEYS = [
   'factionAlive',
   'factionKills',
   'factionDeaths',
+  'factionKillHeat',
   'activeFactions',
   'gameHour',
   'tickTimer',
@@ -72,6 +73,13 @@ function withHudState(opts, fn) {
   state.factionAlive = { ...saved.factionAlive, ...(opts.factionAlive || {}) };
   state.factionKills = { ...saved.factionKills, ...(opts.factionKills || {}) };
   state.factionDeaths = { ...saved.factionDeaths, ...(opts.factionDeaths || {}) };
+  state.factionKillHeat = {
+    [Faction.PLAYER]: 0,
+    [Faction.RIVAL_1]: 0,
+    [Faction.RIVAL_2]: 0,
+    [Faction.RIVAL_3]: 0,
+    ...(opts.factionKillHeat || {}),
+  };
   state.activeFactions = [Faction.PLAYER, Faction.RIVAL_1, Faction.RIVAL_2, Faction.RIVAL_3];
   state.gameHour = opts.gameHour ?? 5;
   state.tickTimer = opts.tickTimer ?? 5;
@@ -116,6 +124,7 @@ test('hud: updateHUD writes HP, armor, cash, clock and territory stats', () => {
       const stats = document.getElementById('stats-badge').textContent;
       assert(stats.includes('Turf: 1/2'), stats);
       assert(stats.includes('Crew: 1/75'), stats);
+      assert(stats.includes('Heat: 50%'), stats);
       assertEqual(document.getElementById('mgmt-total-cash').textContent, '$1,234');
       assertEqual(document.getElementById('mgmt-income-turf').textContent, '1 turf');
       assertEqual(document.getElementById('mgmt-total-gross').textContent, '+$1,000/hr');
@@ -151,6 +160,7 @@ test('hud: leaderboard exposes turf, kills and deaths with clear labels', () => 
     {
       factionKills: { [Faction.PLAYER]: 4, [Faction.RIVAL_1]: 2 },
       factionDeaths: { [Faction.PLAYER]: 1, [Faction.RIVAL_1]: 3 },
+      factionKillHeat: { [Faction.PLAYER]: 12 },
       npcs: [{ faction: Faction.PLAYER, rank: UnitRank.SOLDIER }],
     },
     () => {
@@ -160,6 +170,8 @@ test('hud: leaderboard exposes turf, kills and deaths with clear labels', () => 
       assert(board.includes('Turf'), board);
       assert(board.includes('Kills'), board);
       assert(board.includes('Deaths'), board);
+      assert(board.includes('Heat'), board);
+      assert(board.includes('62%'), board);
       assert(!board.includes('Crew'), 'leaderboard should not expose crew counts');
       assert(board.includes('4'), board);
       assert(board.includes('3'), board);

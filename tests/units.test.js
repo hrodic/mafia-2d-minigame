@@ -287,6 +287,43 @@ test('units: underbosses spawn with armor and higher damage', () => {
   });
 });
 
+test('units: cops spawn with a pistol, armor and no upkeep', () => {
+  withUnitsState({}, ({ map }) => {
+    const chunk = map.generateChunk(0, 0);
+    const cop = spawnUnitInChunk(Faction.POLICE, chunk, UnitRank.COP);
+    assertEqual(cop.faction, Faction.POLICE);
+    assertEqual(cop.rank, UnitRank.COP);
+    assertEqual(cop.hp, 450);
+    assertEqual(cop.armor, 100);
+    assertEqual(cop.maxArmor, 100);
+    assertEqual(cop.bodyRadius, 12);
+    assertEqual(cop.speed, 130);
+    assertEqual(cop.weapon, 'pistol');
+    assertEqual(cop.ammo, 10);
+    assertEqual(cop.reloadTimer, 0);
+    assertEqual(cop.spareMags, undefined, 'cops reload freely like other AI shooters');
+    assertEqual(cop.policeTarget, undefined, 'raid assignment is set by the police layer');
+  });
+});
+
+test('units: special forces spawn with double armor and an MP9', () => {
+  withUnitsState({}, ({ map }) => {
+    const chunk = map.generateChunk(0, 0);
+    const sf = spawnUnitInChunk(Faction.POLICE, chunk, UnitRank.SPECIAL_FORCE);
+    assertEqual(sf.faction, Faction.POLICE);
+    assertEqual(sf.rank, UnitRank.SPECIAL_FORCE);
+    assertEqual(sf.hp, 450);
+    assertEqual(sf.armor, 300);
+    assertEqual(sf.maxArmor, 300);
+    assertEqual(sf.bodyRadius, 12);
+    assertEqual(sf.speed, 125);
+    assertEqual(sf.weapon, 'mp9');
+    assertEqual(sf.ammo, 20);
+    assertEqual(sf.reloadTimer, 0);
+    assertEqual(sf.mp9Owned, true);
+  });
+});
+
 test('units: bosses spawn unarmed at 130 whether AI or human-controlled', () => {
   withUnitsState({}, ({ map }) => {
     const chunk = map.generateChunk(14, 0);

@@ -1,1 +1,1 @@
-import{getLocalFaction as r,state as t}from"../core/state.js";import{dispatchCommand as m}from"../sim/commands.js";function s(n,e=r()){return t.net&&t.net.isGuest()?(t.net.sendCommand(n),!0):m(e,n)}export{s as sendOrDispatchCommand};
+import{getLocalFaction as r,state as t}from"../core/state.js";import{dispatchCommand as i}from"../sim/commands.js";function s(e,n=r()){return t.isSpectating?!1:t.net&&t.net.isGuest()?(t.net.sendCommand(e),!0):i(n,e)}export{s as sendOrDispatchCommand};

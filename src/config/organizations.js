@@ -15,6 +15,10 @@ export const RANK_LABELS = Object.freeze({
 
 // Keys/IDs are stable internal identifiers (also used in lobby/save state);
 // `name`/`short` are the full display names shown throughout the UI.
+//
+// Faction palette: six widely separated hues and values. `coat` colors the unit
+// sprite, `accent` the tie/hat band/label, and `badge` the turf, minimap and UI
+// swatches. Keep all three cohesive and mutually distinct across organizations.
 export const ORGANIZATIONS = {
   COSA_NOSTRA: {
     id: 'COSA_NOSTRA',
@@ -27,11 +31,11 @@ export const ORGANIZATIONS = {
       CAPTAIN: 'Caporegime',
       SOLDIER: 'Soldato',
     },
-    tint: 'rgba(16, 185, 129, 0.14)',
-    border: 'rgba(16, 185, 129, 0.85)',
-    badge: '#10b981',
-    coat: '#065f46',
-    accent: '#34d399',
+    tint: 'rgba(132, 204, 22, 0.14)',
+    border: 'rgba(132, 204, 22, 0.85)',
+    badge: '#84cc16',
+    coat: '#3f6212',
+    accent: '#a3e635',
   },
   BRATVA: {
     id: 'BRATVA',
@@ -44,10 +48,10 @@ export const ORGANIZATIONS = {
       CAPTAIN: 'Brigadier',
       SOLDIER: 'Boyevik',
     },
-    tint: 'rgba(59, 130, 246, 0.14)',
-    border: 'rgba(59, 130, 246, 0.85)',
-    badge: '#3b82f6',
-    coat: '#1e3a8a',
+    tint: 'rgba(14, 165, 233, 0.14)',
+    border: 'rgba(14, 165, 233, 0.85)',
+    badge: '#0ea5e9',
+    coat: '#0369a1',
     accent: '#60a5fa',
   },
   YAKUZA: {
@@ -64,8 +68,8 @@ export const ORGANIZATIONS = {
     tint: 'rgba(244, 63, 94, 0.14)',
     border: 'rgba(244, 63, 94, 0.85)',
     badge: '#f43f5e',
-    coat: '#881337',
-    accent: '#fb7185',
+    coat: '#7f1d1d',
+    accent: '#fda4af',
   },
   TRIADS: {
     id: 'TRIADS',
@@ -78,10 +82,10 @@ export const ORGANIZATIONS = {
       CAPTAIN: 'Hung Kwan',
       SOLDIER: 'Sei Kau Tsai',
     },
-    tint: 'rgba(245, 158, 11, 0.14)',
-    border: 'rgba(245, 158, 11, 0.85)',
-    badge: '#f59e0b',
-    coat: '#78350f',
+    tint: 'rgba(234, 179, 8, 0.14)',
+    border: 'rgba(234, 179, 8, 0.85)',
+    badge: '#eab308',
+    coat: '#a16207',
     accent: '#fbbf24',
   },
   NDRANGHETA: {
@@ -98,7 +102,7 @@ export const ORGANIZATIONS = {
     tint: 'rgba(168, 85, 247, 0.14)',
     border: 'rgba(168, 85, 247, 0.85)',
     badge: '#a855f7',
-    coat: '#581c87',
+    coat: '#7e22ce',
     accent: '#c084fc',
   },
   CARTEL: {
@@ -112,11 +116,11 @@ export const ORGANIZATIONS = {
       CAPTAIN: 'Jefe de Plaza',
       SOLDIER: 'Sicario',
     },
-    tint: 'rgba(249, 115, 22, 0.14)',
-    border: 'rgba(249, 115, 22, 0.85)',
-    badge: '#f97316',
-    coat: '#7c2d12',
-    accent: '#fb923c',
+    tint: 'rgba(20, 184, 166, 0.14)',
+    border: 'rgba(20, 184, 166, 0.85)',
+    badge: '#14b8a6',
+    coat: '#0d9488',
+    accent: '#2dd4bf',
   },
 };
 
@@ -158,6 +162,23 @@ export const FACTION_META = {
   [Faction.RIVAL_1]: { ...ORGANIZATIONS.BRATVA },
   [Faction.RIVAL_2]: { ...ORGANIZATIONS.TRIADS },
   [Faction.RIVAL_3]: { ...ORGANIZATIONS.CARTEL },
+  [Faction.POLICE]: {
+    name: 'Police',
+    short: 'Police',
+    ranks: {
+      BOSS: 'Commissioner',
+      UNDERBOSS: 'Captain',
+      CAPTAIN: 'Sergeant',
+      SOLDIER: 'Officer',
+      COP: 'Cop',
+      SPECIAL_FORCE: 'Special Force',
+    },
+    tint: 'rgba(244, 244, 245, 0.05)',
+    border: 'rgba(244, 244, 245, 0.7)',
+    badge: '#f4f4f5',
+    coat: '#09090b',
+    accent: '#f4f4f5',
+  },
 };
 
 export const ALL_FACTION_SLOTS = [

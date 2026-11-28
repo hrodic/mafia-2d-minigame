@@ -2,7 +2,7 @@
 
 Status: the bus is implemented in `src/core/events.js` with tests in
 `tests/events.test.js`. Phase 2/3 migration is complete: combat, units, economy, territory,
-match and AI emit facts, `core/runtime.js` is gone, and `sim/` is fully headless.
+police, match and AI emit facts, `core/runtime.js` is gone, and `sim/` is fully headless.
 Presentation, guest smoothing and particles live in `render/`; commands use `sim/commands.js`.
 
 ## Bus API
@@ -46,9 +46,13 @@ Naming: `domain:pastTense` (`unit:damaged`, `chunk:captured`, `match:victory`).
 | `armor:equipped` | `{ unit, amount, faction, isPlayer, textOffset }` | combat |
 | `armor:broken` | `{ unit, isPlayer }` | combat |
 | `unit:recruited` | `{ unit, faction, rank, cost }` (silent recruits do not emit) | units/economy |
-| `hour:tick` | `{ hour, grossIncome, upkeep, crewCorruption, turfAdmin, totalExpenses, net, treasuries }` | economy |
+| `hour:tick` | `{ hour, grossIncome, upkeep, crewCorruption, turfAdmin, heat, totalExpenses, net, treasuries }` | economy |
+| `police:raid` | `{ faction, cops, perTurf, specialForces, specialPerTurf, turfs, heat, x, y }` | police |
+| `police:squad:cleared` | `{ faction }` | police |
+| `police:raid:alert` | `{ faction, cops, turfs, specialForces }` | guest controller (targeted local alert) |
 | `match:victory` | `{ faction, blocks, totalBlocks, cash, crew }` | territory |
 | `match:defeat` | `{ faction }` | territory |
+| `match:police-victory` | `{ faction }` | territory (no syndicate units remain) |
 | `ui:toast` | `{ message }` | any sim system |
 
 `shot:started` and `shot:fired` are split deliberately: cosmetic casing randomness runs
@@ -65,9 +69,11 @@ the simulation RNG sequence.
 | `render/territoryFx.js` | `chunk:captured` | `SHORT TURF` floating text + minimap refresh |
 | `main.js` → `updateHUD` | `chunk:captured`, `faction:eliminated`, `armor:equipped` (player), `hour:tick`, `match:defeat` | refresh HUD |
 | `main.js` → `showToast` | `ui:toast` | toast text |
+| `main.js` → `showPoliceRaidAlert` | `police:raid`, `police:raid:alert` | black-and-white 10 s raid warning for the targeted human |
+| `main.js` → `showPoliceVictoryNotice` | `match:police-victory` | persistent “Police cleaned the city!” notice |
 | `main.js` (presentation) | `faction:eliminated`, `match:victory`, `match:defeat` | elimination SFX/toast; victory/defeat banners |
 | `main.js` (match setup) | `match:initialized` | reset effects, setup UI, recruit labels, HUD |
-| `net/mpNet.js` (host, wired in `main.js`) | `shot:fired` | broadcast the ephemeral SHOT event to guests |
+| `net/mpNet.js` (host, wired in `main.js`) | `shot:fired`, `police:raid`, `match:police-victory` | broadcast the ephemeral SHOT tracer/miss/impact / POLICE_RAID alert / POLICE_VICTORY notice to guests |
 
 Snapshot state still comes from the host; events are only for ephemeral presentation.
 
@@ -180,6 +186,11 @@ Rules:
 - **Snapshots are the transport.** Do not turn routine events into network messages; they
   duplicate state and break late joiners. Only broadcast ephemeral facts that snapshots
   cannot express (e.g. a tracer), and throttle/coalesce them.
+- **Guest combat FX are state-derived.** Guests compare HP/armor deltas and slash flags
+  between snapshots to show damage numbers, blood, armor feedback, death text/corpses and
+  slash arcs for every unit, including friendly NPCs. The SHOT event is the exception for
+  per-shot timing: it carries the tracer plus miss/impact data for muzzle flashes, casings
+  and MISS text.
 - **Never emit per NPC while applying snapshots.** Guest presentation is derived from
   snapshotted state and interpolation, not from a replay of host events.
 - **Keep the host frame budget.** `emit` is inline: a slow subscriber delays the simulation

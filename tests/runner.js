@@ -19,6 +19,7 @@ import './effects.test.js';
 import './movement.test.js';
 import './units.test.js';
 import './economy.test.js';
+import './police.test.js';
 import './territory.test.js';
 import './combat.test.js';
 import './regen.test.js';

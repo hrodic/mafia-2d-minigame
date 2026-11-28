@@ -19,6 +19,7 @@ function makeState() {
     factionAlive: { PLAYER: true, RIVAL_1: false },
     factionKills: { PLAYER: 2 },
     factionDeaths: { PLAYER: 1, RIVAL_1: 4 },
+    factionKillHeat: { PLAYER: 0.6, RIVAL_1: 1.2 },
     activeFactions: ['PLAYER', 'RIVAL_1'],
     factionTactics: {
       PLAYER: { globalStance: 2, localOrder: 1 },
@@ -106,6 +107,8 @@ test('protocol: message constants are stable wire values', () => {
   assertEqual(MSG.CMD, 'CMD');
   assertEqual(MSG.EVENT, 'EVENT');
   assertEqual(EVENT_KIND.SHOT, 'SHOT');
+  assertEqual(EVENT_KIND.POLICE_RAID, 'POLICE_RAID');
+  assertEqual(EVENT_KIND.POLICE_VICTORY, 'POLICE_VICTORY');
 });
 
 test('protocol: envelope stamps the current game version', () => {
@@ -135,6 +138,7 @@ test('protocol: encodeSnapshot rounds and preserves the wire arrays', () => {
   assertDeepEqual(snap.factionAlive, { PLAYER: true, RIVAL_1: false });
   assertDeepEqual(snap.kills, { PLAYER: 2 });
   assertDeepEqual(snap.deaths, { PLAYER: 1, RIVAL_1: 4 });
+  assertDeepEqual(snap.killHeat, { PLAYER: 0.6, RIVAL_1: 1.2 });
   assertDeepEqual(snap.tactics, { PLAYER: [2, 1], RIVAL_1: [1, 2] });
 
   assertDeepEqual(snap.playerBoss, {

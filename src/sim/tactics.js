@@ -19,7 +19,7 @@ import { computeBossDanger } from './ai.js';
 import { hasLivingEnemyOnChunk } from './territory.js';
 
 function bossForFaction(faction) {
-  if (faction === Faction.PLAYER) {
+  if (faction === Faction.PLAYER && !state.spectatorMode) {
     return state.player && state.player.alive ? state.player : null;
   }
   for (let i = 0; i < state.npcs.length; i++) {

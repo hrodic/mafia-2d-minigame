@@ -10,6 +10,7 @@ import {
   UPKEEP_SOLDIER,
   UPKEEP_CAPTAIN,
   UPKEEP_UNDERBOSS,
+  POLICE_TUNING,
 } from '../config/balance.js';
 import { SPRINT_MAX_DURATION, SPRINT_COOLDOWN_DURATION } from '../config/constants.js';
 import { FACTION_META } from '../config/organizations.js';
@@ -294,6 +295,9 @@ export function updateHUD() {
     crewCorruptionCost: 0,
     turfAdminPercent: 0,
     turfAdminCost: 0,
+    baseHeat: 0,
+    killHeat: 0,
+    totalHeat: 0,
     totalExpenses: 0,
     net: 0,
   };
@@ -348,6 +352,10 @@ export function updateHUD() {
   };
   const killCounts = state.factionKills || {};
   const deathCounts = state.factionDeaths || {};
+  const heatCounts = {};
+  for (const faction of state.activeFactions) {
+    heatCounts[faction] = economy.factions[faction]?.totalHeat || 0;
+  }
 
   for (const chunk of state.world.chunks.values()) {
     if (blockCounts[chunk.faction] !== undefined) blockCounts[chunk.faction]++;
@@ -366,18 +374,19 @@ export function updateHUD() {
     hudEls.totalNet.classList.toggle('is-positive', myNetIncome >= 0);
     hudEls.totalNet.classList.toggle('is-negative', myNetIncome < 0);
   }
-  hudEls.statsBadge.textContent = `Turf: ${blockCounts[myFac] || 0}/${totalBlocks} | Crew: ${myEconomy.crewCount}/${economy.crewCap} | Net: ${netText}`;
+  hudEls.statsBadge.textContent = `Turf: ${blockCounts[myFac] || 0}/${totalBlocks} | Crew: ${myEconomy.crewCount}/${economy.crewCap} | Heat: ${Math.round(myEconomy.totalHeat || 0)}% | Net: ${netText}`;
 
   if (hudEls.factionCountLabel) {
     hudEls.factionCountLabel.textContent = `${state.activeFactions.length} syndicates`;
   }
 
   let boardHtml = `
-      <div class="grid grid-cols-[1fr_2.4rem_2.3rem_2.6rem] gap-1 mt-1 text-[9px] font-bold uppercase tracking-wider text-zinc-500">
+      <div class="grid grid-cols-[1fr_2.4rem_2.3rem_2.6rem_3.1rem] gap-1 mt-1 text-[9px] font-bold uppercase tracking-wider text-zinc-500">
         <span>Syndicate</span>
         <span class="text-right" title="Neighborhoods controlled">Turf</span>
         <span class="text-right" title="Enemy units killed">Kills</span>
         <span class="text-right" title="Units lost">Deaths</span>
+        <span class="text-right" title="Police attention">Heat</span>
       </div>
     `;
   const ranked = [...state.activeFactions].sort(
@@ -389,11 +398,18 @@ export function updateHUD() {
   ranked.forEach((f, index) => {
     const meta = FACTION_META[f];
     const alive = state.factionAlive[f];
-    const isMe = f === myFac;
+    const isMe = !state.spectatorMode && f === myFac;
     const alias = state.net && state.net.isActive() ? state.net.getAliasForFaction(f) : null;
     const displayName = alias ? `${meta.name} · ${escapeHtml(alias)}` : meta.name;
+    const heat = heatCounts[f] || 0;
+    const heatTone =
+      heat >= POLICE_TUNING.heatThreshold + POLICE_TUNING.copStepPercent
+        ? 'text-rose-300'
+        : heat >= POLICE_TUNING.heatThreshold
+          ? 'text-amber-300'
+          : 'text-zinc-500';
     boardHtml += `
-      <div class="grid grid-cols-[1fr_2.4rem_2.3rem_2.6rem] items-center gap-1 ${!alive ? 'opacity-45 line-through' : ''} ${isMe ? 'bg-amber-500/5 -mx-1 px-1 rounded' : ''}">
+      <div class="grid grid-cols-[1fr_2.4rem_2.3rem_2.6rem_3.1rem] items-center gap-1 ${!alive ? 'opacity-45 line-through' : ''} ${isMe ? 'bg-amber-500/5 -mx-1 px-1 rounded' : ''}">
         <div class="flex items-center gap-1.5 min-w-0">
           <span class="text-[9px] font-mono text-zinc-600 w-3">${index + 1}</span>
           <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${meta.badge}"></span>
@@ -402,6 +418,7 @@ export function updateHUD() {
         <span class="text-right font-mono text-[11px] text-zinc-300">${blockCounts[f] || 0}</span>
         <span class="text-right font-mono text-[11px] ${killCounts[f] ? 'text-emerald-300' : 'text-zinc-500'}">${killCounts[f] || 0}</span>
         <span class="text-right font-mono text-[11px] ${deathCounts[f] ? 'text-rose-300' : 'text-zinc-500'}">${deathCounts[f] || 0}</span>
+        <span class="text-right font-mono text-[11px] ${heatTone}" title="Police attention">${Math.round(heat)}%</span>
       </div>
     `;
   });

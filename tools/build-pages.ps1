@@ -1,6 +1,8 @@
 # Build the GitHub Pages artifact in docs/ from the zero-build source.
 # - Minifies each src/**/*.js in place; does not bundle modules.
 # - Copies index.html, styles.css and .nojekyll.
+# - Replaces only generated docs/src, index.html, styles.css and .nojekyll.
+# - Preserves docs/assets/ (static soundtrack/art assets) in place.
 # - Never copies tests or test pages.
 # Usage: powershell -ExecutionPolicy Bypass -File tools/build-pages.ps1
 
@@ -34,9 +36,20 @@ New-Item -ItemType Directory -Path $docsTmp | Out-Null
 $docsSrc = Join-Path $docsTmp 'src'
 New-Item -ItemType Directory -Path $docsSrc | Out-Null
 
-Copy-Item (Join-Path $root 'index.html') (Join-Path $docsTmp 'index.html')
+$indexSource = [IO.File]::ReadAllText((Join-Path $root 'index.html'))
+$indexSource = $indexSource -replace '(<meta\s+name="music-base"\s+content=")[^"]*(")', '${1}./assets/music/${2}'
+[IO.File]::WriteAllText(
+  (Join-Path $docsTmp 'index.html'),
+  $indexSource,
+  (New-Object System.Text.UTF8Encoding($false))
+)
 Copy-Item (Join-Path $root 'styles.css') (Join-Path $docsTmp 'styles.css')
 Copy-Item (Join-Path $root '.nojekyll') (Join-Path $docsTmp '.nojekyll')
+
+$syncMusic = Join-Path $PSScriptRoot 'sync-music.ps1'
+if (Test-Path $syncMusic -PathType Leaf) {
+  & $syncMusic -Root $root
+}
 
 $entries = @(Get-ChildItem $src -Recurse -Filter *.js | ForEach-Object { $_.FullName })
 if ($entries.Count -eq 0) { throw 'No source modules found under src/' }
@@ -60,8 +73,19 @@ foreach ($rel in $required) {
 if (Test-Path (Join-Path $docsTmp 'src/tests')) { throw 'tests must not be copied into docs/' }
 if (Get-ChildItem $docsTmp -Recurse -Filter *.test.js) { throw 'test files must not be copied into docs/' }
 
-if (Test-Path $docs) { Remove-Item -Recurse -Force $docs }
-Move-Item $docsTmp $docs
+if (-not (Test-Path $docs -PathType Container)) {
+  New-Item -ItemType Directory -Path $docs | Out-Null
+}
+$docsSrc = Join-Path $docs 'src'
+if (Test-Path $docsSrc -PathType Container) {
+  Remove-Item -Recurse -Force $docsSrc
+}
+Move-Item (Join-Path $docsTmp 'src') $docsSrc
+Copy-Item (Join-Path $docsTmp 'index.html') (Join-Path $docs 'index.html') -Force
+Copy-Item (Join-Path $docsTmp 'styles.css') (Join-Path $docs 'styles.css') -Force
+Copy-Item (Join-Path $docsTmp '.nojekyll') (Join-Path $docs '.nojekyll') -Force
+Remove-Item -Recurse -Force $docsTmp
 
 $jsCount = @(Get-ChildItem (Join-Path $docs 'src') -Recurse -Filter *.js).Count
-Write-Output "Built docs/: $jsCount minified modules + index.html + styles.css + .nojekyll"
+$assetNote = if (Test-Path (Join-Path $docs 'assets')) { ' + preserved assets' } else { '' }
+Write-Output "Built docs/: $jsCount minified modules + index.html + styles.css + .nojekyll$assetNote"

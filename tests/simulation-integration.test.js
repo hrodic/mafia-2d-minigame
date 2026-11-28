@@ -41,6 +41,7 @@ const STATE_KEYS = [
   'autoRecruitUnderboss',
   'gameStarted',
   'isSpectating',
+  'spectatorMode',
   'gameOver',
   'victoryShown',
   'tickTimer',
@@ -76,8 +77,8 @@ function withIntegrationState(fn) {
   }
 }
 
-function startIntegrationMatch(seed, factionCount = 4) {
-  initWorld(5, true, 10, 'HIGH', factionCount, ORGS, seed);
+function startIntegrationMatch(seed, factionCount = 4, spectatorMode = false) {
+  initWorld(5, true, 10, 'HIGH', factionCount, ORGS, seed, state.matchUnitCaps, spectatorMode);
   state.net = null;
   state.autoRecruitSoldier = false;
   state.autoRecruitCaptain = false;
@@ -128,6 +129,38 @@ test('integration: 600 fixed steps keep units valid, walkable and shop-active', 
     assert(Number.isFinite(state.tickTimer));
     assert(Math.abs(state.tickTimer - 5) < 0.05, `tickTimer=${state.tickTimer}`);
     assertEqual(state.gameHour, 19);
+    assertEqual(state.gameOver, false);
+  });
+});
+
+test('integration: spectator mode runs the player slot under AI for a full match tick', () => {
+  withIntegrationState(() => {
+    startIntegrationMatch(4242, 4, true);
+
+    assertEqual(state.spectatorMode, true);
+    assertEqual(state.player.alive, false, 'no human-controlled boss exists');
+    const playerBoss = state.npcs.find(
+      (unit) => unit.faction === Faction.PLAYER && unit.rank === UnitRank.BOSS
+    );
+    assert(playerBoss, 'the player slot must spawn as an AI boss');
+
+    for (let i = 0; i < 600; i++) update(SIM_DT);
+
+    assertEqual(
+      state.factionTactics[Faction.PLAYER].bossId,
+      playerBoss.id,
+      'tactics should track the player-slot AI boss'
+    );
+    assertEqual(playerBoss.weapon, 'pistol', 'the player-slot AI boss should buy the Glock');
+    assertEqual(playerBoss.pistolOwned, true);
+    assert(state.factionAlive[Faction.PLAYER], 'the player slot survives as an AI faction');
+    assertEqual(state.player.weapon, 'knife', 'the removed human boss never acts');
+    assertEqual(state.player.alive, false);
+    assertFiniteUnit(playerBoss);
+    assert(
+      state.world.isWalkable(playerBoss.x, playerBoss.y),
+      `player-slot boss left the walkable map at ${playerBoss.x},${playerBoss.y}`
+    );
     assertEqual(state.gameOver, false);
   });
 });

@@ -1,6 +1,6 @@
 # BALANCE.md — current tuning reference
 
-Snapshot for **0.8.2**. The executable source of truth is
+Snapshot for **0.9.0**. The executable source of truth is
 `src/config/balance.js` + `src/config/constants.js`; this file exists so the full
 stat surface can be read and compared in one place. Update it in the same commit as
 any intentional tuning change.
@@ -28,7 +28,7 @@ The table uses canonical rank names. In-game, each syndicate uses its own titles
 Pakhan / Oyabun / Shan Chu / Capofamiglia / Patrón); the field manual lists them.
 “Blade” is the per-hit melee damage range. “Capture/tick” is chunk progress per game
 tick, scaled automatically by the configured tick length; points from multiple units stack.
-Boss armor is bought separately; Underboss and Captain start with armor.
+Boss armor is bought separately; Underboss, Captain, Cop and Special Force start with armor.
 
 | Rank | HP | Armor | Blade dmg | Speed | Capture/tick | Regen/s | Radius | Hire | Upkeep/hr | Cap |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -36,6 +36,8 @@ Boss armor is bought separately; Underboss and Captain start with armor.
 | Underboss | 800 | 200 | 25–35 | 132 | 1 | 4 | 12.8 | $2,000 | $300 | ×1 grid side |
 | Captain | 600 | 100 | 20–30 | 135 | 0.5 | 2 | 12 | $1,250 | $150 | ×2 grid side |
 | Soldier | 350 | 0 | 15–25 | 140 | 0.4 | 1 | 11 | $400 | $40 | ×12 grid side |
+| Cop | 450 | 100 | 20–30 | 130 | 0.5 | 2 | 12 | — | — | police raids only |
+| Special Force | 450 | 300 | 20–30 | 125 | 0.8 | 4 | 12 | — | — | police raids only |
 
 Regen only runs while a unit is standing on its own faction's turf, is below max HP,
 and is not in the hit-flash window after taking damage. It is integrated into the existing
@@ -43,10 +45,15 @@ per-unit simulation loop and reuses `hitFlashTimer`, so there is no extra timer 
 
 Derived notes:
 
-- Capture alone: Boss/Underboss 1 tick · Captain 2 ticks · Soldier 2.5 ticks. At a 15s
-  default tick that is 15 / 15 / 30 / 37.5 seconds.
+- Capture alone: Boss/Underboss 1 tick · Special Force 1.25 ticks · Captain 2 ticks ·
+  Soldier 2.5 ticks · Cop 2 ticks. At a 15s default tick that is 15 / 18.75 / 30 / 37.5 /
+  30 seconds.
 - Enemy turf cannot be captured while any living enemy unit stands on it; neutral turf
   (including a defeated faction's former turf) never resists.
+- Cops and Special Force are non-playable police units: they never appear in recruitment,
+  cost no upkeep and are hostile to every syndicate. They never use a knife; they keep
+  firing their pistol/MP9. Cops regenerate **2/s** and Special Force **4/s** on neutral turf.
+  Police capture flips a syndicate block to **Neutral** instead of claiming it for the police.
 - HP per $1,000 hire: Soldier 875 · Captain 480 · Underboss 400.
 - Upkeep as % of hire per hour: Soldier 10% · Captain 12% · Underboss 15%.
 
@@ -170,9 +177,9 @@ use a gun at range; the active-slot cycle does not change AI behavior.
 ### Glock 19 9mm
 
 Base damage **50–80**, knockback **10–15**, max range **600 px**.
-**Underbosses** carry it by default. **Bosses start with the knife and must buy it for
-$1,000** (buy menu **B** → **3**); the purchase includes **one loaded 10-round magazine**
-and equips it immediately. Fire with **LMB**, **Space** or the weapon button on a **0.2 s**
+**Underbosses and cops** carry it by default; **Special Force** carries the MP9 instead.
+**Bosses start with the knife and must buy it for $1,000** (buy menu **B** → **3**); the
+purchase includes **one loaded 10-round magazine** and equips it immediately. Fire with **LMB**, **Space** or the weapon button on a **0.2 s**
 cadence from a **10-round** magazine. Reloading takes **3 s**; pressing **R** reloads early
 and discards the remaining rounds. Captains and soldiers are knife-only and carry no ammo
 at all. Rounds can hit **same-faction units**; AI shooters hold fire when a building, prop
@@ -201,8 +208,9 @@ three dot products per unit. A shot well above the hat still misses.
 ### MP9 submachine gun
 
 **Boss-only** one-time upgrade bought from the action bar for **$4,000** after the Glock 19.
-It is the third active weapon: underbosses, captains and soldiers can never equip it, and
-**E** cycles knife → Glock → MP9 → knife using only owned weapons. The purchase includes
+It is the third active weapon for bosses: underbosses, captains and soldiers can never equip
+it, and **E** cycles knife → Glock → MP9 → knife using only owned weapons. **Special Force**
+police units also carry the MP9. The purchase includes
 **one loaded 20-round magazine** and equips it immediately.
 
 | Value | Current |
@@ -288,15 +296,18 @@ See **`TACTICS.md`** for the full operational stance, directives and rules of en
 | Boss retreat HP | **≤ 35%** |
 | Boss retreat trigger | **HP ≤ 35%** or **≥ 3 actual threats with more threats than nearby allies** (armor does **not** cancel retreat) |
 | Boss threat scan | melee **420 px**, pistol **600 px**, MP9 **700 px**; ranged threats need ammo and a clear shot line; allies count within **500 px**; refreshed every **200 ms** |
-| Boss retreat | **2.2 s**, target 280 px away, sprint burst; repeats while the danger persists |
+| Boss retreat | **2.2 s** sprint legs of **~280 px**; targets the turf with the most friendly troops, or the nearby turf with fewest enemies when no allies exist; repeats while danger persists |
 | Boss retreat fire | knife in reach while the gun is loaded; otherwise keeps firing with a clear lane; when dry or reloading, faces the escape path so the sprint is forward speed |
 | Gun flank | **90 px** lateral sidestep, committed for **0.9 s** |
 | Flank fallback | back off 72 px when both sides are blocked |
 | Ranged fire band | **melee reach → weapon range** (no 110 px minimum) |
-| Ranged aggro | **weapon range + 100 px** (pistol **700 px**, MP9 **800 px**); unarmed ranks use melee aggro |
+| Ranged aggro | **weapon range + 100 px** (pistol **700 px**, MP9 **800 px**), multiplied by the stealth factor; unarmed ranks use melee aggro |
+| Ranged aggro stealth | **×1.0** day clear · **×0.8** night clear · **×0.9** day rain · **×0.7** night rain; ranged shooters only |
 | Melee aggro | **500 px** |
 | Underboss close-range gun | below **110 px**: fire while backing off; **80 px** step, **0.6 s** commits |
-| Boss close range | healthy and not outnumbered: commit to melee inside **110 px**, firing while closing |
+| Boss ranged priority | always keep distance and fire against other ranged units; backs off inside **110 px** instead of closing to melee |
+| Boss melee | only when the gun is not ready (no gun, empty magazine or reloading), or the enemy is melee and the boss has nearby allies or stands on own turf |
+| Boss support | when no allies are nearby, patrols toward the nearest friendly troops; if none exist, the nearest owned turf; normal patrol only when neither is available |
 | Boss survival priority | low HP or outnumbered: retreat even with armor; melee only when healthy and not overwhelmed |
 | Melee handoff | inside melee reach the knife takes over and cancels any backoff |
 | Close range | knife takes priority; knives never hit allies |
@@ -387,6 +398,69 @@ Examples on the default 15×15 map (225 turf, 225 crew cap at the full ceiling):
 On a 25×25 map the full ceilings are **625 turf** and a **375 crew cap**; the same
 50% corruption / 55% administration limits apply.
 
+### Police heat & raids
+
+Every syndicate carries a visible **heat** percentage in the faction leaderboard and the
+player's top-bar stats.
+
+```text
+heat tempo  = sqrt(clamp(15 / grid side, 0.5, 3))
+base heat   = owned turf / total map turf × 100
+kill heat   = +0.1 × tempo per enemy or police kill, −0.5 / tempo per hourly tick (floor 0)
+total heat  = clamp(base heat + kill heat, 0, 100)
+```
+
+| Grid | Tempo | Kill heat gain | Hourly decay |
+|---|---:|---:|---:|
+| 5×5 | 1.732 | +0.173 | −0.289 |
+| 10×10 | 1.225 | +0.122 | −0.408 |
+| 15×15 | 1.000 | +0.100 | −0.500 |
+| 20×20 | 0.866 | +0.087 | −0.577 |
+| 25×25 | 0.775 | +0.077 | −0.645 |
+
+Base heat is already a percentage of map ownership, so it needs no map-size factor. Kill
+heat uses the tempo so the steady-state contribution stays roughly map-neutral: smaller maps
+produce fewer kills but each kill matters more; larger maps produce more kills but each kill
+matters less and cools faster.
+
+- Police have **no bribe mechanic**; a squad can only be removed by killing all its cops.
+- **Raid trigger:** on an hourly tick, a living syndicate at **≥ 30%** heat with no active
+  police squad gets **2 cops per block**. Every additional 10% adds 2 cops: **40% → 4**,
+  **50% → 6**, **60% → 8**, **70% → 10**, up to **100% → 16**.
+- **Cadence:** after a horde spawns, that syndicate's next horde waits **2 × grid side**
+  hourly ticks: **5×5 → 10**, **10×10 → 20**, **15×15 → 30**, **20×20 → 40**,
+  **25×25 → 50**. Existing cops do not block the next spawn, so unresolved 30%+ heat keeps
+  stacking police until the syndicate cools down or dies.
+- **Alert:** the targeted human player sees a small black-and-white **POLICE** alert for
+  **10 seconds**.
+- **Targets:** a raid hits **`ceil(grid side / 5)`** distinct owned blocks, chosen from the
+  safest candidates (fewest living defenders, then lowest living enemy presence, random
+  among the safest pool). Every selected block receives the full cop count.
+
+  | Grid | Blocks hit per raid |
+  |---|---:|
+  | 5×5 or less | 1 |
+  | 6×6 – 10×10 | 2 |
+  | 11×11 – 15×15 | 3 |
+  | 16×16 – 20×20 | 4 |
+  | 21×21 – 25×25 | 5 |
+
+  At 70% heat that is **10 cops per block**: 20 total on 10×10, 30 on 15×15, 40 on 20×20
+  and 50 on 25×25. At 100% heat it is 16 per block.
+- **Cops:** 450 HP, 100 armor, speed 130, radius 12, **2/s regen on neutral turf**, pistol
+  with free AI reloads and **0.5 capture**. Never uses the knife. Black uniform with minimal
+  white trim. Hostile to every syndicate and to the player.
+- **Special Force:** 450 HP, **300 armor**, speed 125, radius 12, **4/s regen on neutral
+  turf**, **MP9** with free AI reloads and **0.8 capture**. Never uses the knife. More black
+  tactical gear and helmet. Starts at **60% heat** with **1 unit total**. From **70%** the
+  tier scales per selected block: **70% → 2 per block**, **80% → 3**, **90% → 4**,
+  **100% → 5**. At 70% on 10×10 that is 2 × 2 blocks = **4 Special Force**.
+- **Neutralize:** police capture flips syndicate turf to **Neutral**. Once the block is
+  neutral and clear, the squad paths to the nearest living syndicate block and repeats.
+- **Cleanup fallback:** after every syndicate turf is Neutral, police hunt any surviving
+  enemy unit anywhere on the map. If the last syndicate unit dies while police survive, the
+  match stops and shows **“Police cleaned the city!”**.
+
 ### Setup presets
 
 | Preset | Grid | Tick | Income |
@@ -400,6 +474,8 @@ On a 25×25 map the full ceilings are **625 turf** and a **375 crew cap**; the s
 - Day: **08:00–21:00**, rain chance **25%**. Night: **22:00–07:00**, rain chance **50%**.
 - Rain is re-decided only when the day/night period flips.
 - Night adds **10%** gun miss chance; rain adds another **10%** (night rain: **20%**).
+- Ranged AI aggro: **×1.0** day clear, **×0.8** night clear, **×0.9** day rain,
+  **×0.7** night rain. Melee aggro stays at 500 px.
 - Streetlamps fade off 07:00–08:00 and on 21:00–22:00; off during the day, on at night.
 - Night ambient overlay is darker than day; lamps and window lights are the main
   visibility aids.

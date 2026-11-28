@@ -1,6 +1,6 @@
 // Balance tables are the tuning surface. These tests lock the current gameplay values;
 // when a tuning change is intentional, update the expected values here in the same commit.
-import { test, assert, assertEqual, assertDeepEqual } from './harness.js';
+import { test, assert, assertEqual, assertDeepEqual, assertClose } from './harness.js';
 import { UnitRank } from '../src/config/enums.js';
 import { MAX_PISTOL_RANGE, MAX_MP9_RANGE } from '../src/config/constants.js';
 import {
@@ -22,6 +22,18 @@ import {
   COST_BOSS_AMMO,
   ARMOR_COOLDOWN_TICKS,
   ENVIRONMENT_ACCURACY,
+  RANGED_AGGRO_STEALTH,
+  POLICE_TUNING,
+  rangedAggroMultiplier,
+  totalHeat,
+  policeCopCount,
+  policeRaidTurfCount,
+  policeRaidIntervalTicks,
+  specialForceTier,
+  specialForceTotal,
+  heatTempoForGrid,
+  killHeatGainForGrid,
+  killHeatDecayForGrid,
   STARTING_SQUAD,
   RECRUIT_MIN_PER_TICK,
   RECRUIT_MAX_PER_TICK,
@@ -103,6 +115,36 @@ const EXPECTED_RANKS = {
     regenPerSecond: 1,
     cost: 400,
     upkeep: 40,
+  },
+  [UnitRank.COP]: {
+    hp: 450,
+    startArmor: 100,
+    maxArmor: 100,
+    minDmg: 20,
+    maxDmg: 30,
+    speedAi: 130,
+    speedHuman: 130,
+    speedJitter: 0,
+    radius: 12,
+    capturePerTick: 0.5,
+    regenPerSecond: 2,
+    cost: 0,
+    upkeep: 0,
+  },
+  [UnitRank.SPECIAL_FORCE]: {
+    hp: 450,
+    startArmor: 300,
+    maxArmor: 300,
+    minDmg: 20,
+    maxDmg: 30,
+    speedAi: 125,
+    speedHuman: 125,
+    speedJitter: 0,
+    radius: 12,
+    capturePerTick: 0.8,
+    regenPerSecond: 4,
+    cost: 0,
+    upkeep: 0,
   },
 };
 
@@ -189,6 +231,8 @@ test('balance: non-boss AI ranks use their rank speed, bosses use 130 for sprint
     [UnitRank.UNDERBOSS]: 132,
     [UnitRank.CAPTAIN]: 135,
     [UnitRank.SOLDIER]: 140,
+    [UnitRank.COP]: 130,
+    [UnitRank.SPECIAL_FORCE]: 125,
   };
   for (const rank of Object.values(UnitRank)) {
     const expected = speedByRank[rank];
@@ -301,4 +345,87 @@ test('balance: MP9 boss upgrade stats and tail accuracy are locked', () => {
   assertEqual(tail.maxDist, 700);
   assertEqual(tail.failChance, 0.7);
   assertEqual(tail.label, '30% chance');
+});
+
+test('balance: ranged aggro stealth scales by day/night and rain', () => {
+  assertDeepEqual(RANGED_AGGRO_STEALTH, {
+    dayClear: 1,
+    nightClear: 0.8,
+    dayRain: 0.9,
+    nightRain: 0.7,
+  });
+  assertEqual(rangedAggroMultiplier(true, false), 1, 'day clear');
+  assertEqual(rangedAggroMultiplier(false, false), 0.8, 'night clear');
+  assertEqual(rangedAggroMultiplier(true, true), 0.9, 'day rain');
+  assertEqual(rangedAggroMultiplier(false, true), 0.7, 'night rain');
+});
+
+test('balance: police heat and raid thresholds are locked', () => {
+  assertDeepEqual(POLICE_TUNING, {
+    heatMax: 100,
+    heatThreshold: 30,
+    copStepPercent: 10,
+    copsPerStep: 2,
+    killHeatGain: 0.1,
+    killHeatDecay: 0.5,
+    intervalTicksPerGridSide: 2,
+    targetCandidates: 3,
+  });
+  assertEqual(totalHeat(10, 5), 15);
+  assertEqual(totalHeat(95, 10), 100, 'heat is capped at 100');
+  assertEqual(totalHeat(0, -5), 0, 'heat never goes below zero');
+  assertEqual(policeCopCount(29.9), 0);
+  assertEqual(policeCopCount(30), 2);
+  assertEqual(policeCopCount(39.9), 2);
+  assertEqual(policeCopCount(40), 4);
+  assertEqual(policeCopCount(50), 6);
+  assertEqual(policeCopCount(60), 8);
+  assertEqual(policeCopCount(70), 10);
+  assertEqual(policeCopCount(80), 12);
+  assertEqual(policeCopCount(90), 14);
+  assertEqual(policeCopCount(100), 16);
+  assertEqual(policeRaidTurfCount(5), 1);
+  assertEqual(policeRaidTurfCount(6), 2);
+  assertEqual(policeRaidTurfCount(10), 2);
+  assertEqual(policeRaidTurfCount(11), 3);
+  assertEqual(policeRaidTurfCount(15), 3);
+  assertEqual(policeRaidTurfCount(20), 4);
+  assertEqual(policeRaidTurfCount(25), 5);
+  assertEqual(policeRaidTurfCount(0), 1);
+  assertEqual(policeRaidIntervalTicks(5), 10);
+  assertEqual(policeRaidIntervalTicks(10), 20);
+  assertEqual(policeRaidIntervalTicks(15), 30);
+  assertEqual(policeRaidIntervalTicks(20), 40);
+  assertEqual(policeRaidIntervalTicks(25), 50);
+  assertEqual(specialForceTier(59.9), 0);
+  assertEqual(specialForceTier(60), 1);
+  assertEqual(specialForceTier(70), 2);
+  assertEqual(specialForceTier(80), 3);
+  assertEqual(specialForceTier(90), 4);
+  assertEqual(specialForceTier(100), 5);
+  assertEqual(specialForceTotal(60, 1), 1, '60% sends one special force total');
+  assertEqual(specialForceTotal(60, 5), 1, '60% does not multiply across turfs');
+  assertEqual(specialForceTotal(70, 2), 4, '70% on 10x10 = 2 per turf x 2');
+  assertEqual(specialForceTotal(80, 3), 9);
+  assertEqual(specialForceTotal(100, 5), 25);
+});
+
+test('balance: map-size heat tempo keeps kill heat roughly map-neutral', () => {
+  assertClose(heatTempoForGrid(15), 1, 1e-9, '15x15 is the reference');
+  assertClose(heatTempoForGrid(5), Math.sqrt(3), 1e-9, '5x5 tempo');
+  assertClose(heatTempoForGrid(10), Math.sqrt(1.5), 1e-9, '10x10 tempo');
+  assertClose(heatTempoForGrid(20), Math.sqrt(0.75), 1e-9, '20x20 tempo');
+  assertClose(heatTempoForGrid(25), Math.sqrt(0.6), 1e-9, '25x25 tempo');
+
+  assertClose(killHeatGainForGrid(5), 0.173205, 1e-6, '5x5 gain');
+  assertClose(killHeatGainForGrid(10), 0.122474, 1e-6, '10x10 gain');
+  assertClose(killHeatGainForGrid(15), 0.1, 1e-9, '15x15 gain');
+  assertClose(killHeatGainForGrid(20), 0.086603, 1e-6, '20x20 gain');
+  assertClose(killHeatGainForGrid(25), 0.07746, 1e-6, '25x25 gain');
+
+  assertClose(killHeatDecayForGrid(5), 0.288675, 1e-6, '5x5 decay');
+  assertClose(killHeatDecayForGrid(10), 0.408248, 1e-6, '10x10 decay');
+  assertClose(killHeatDecayForGrid(15), 0.5, 1e-9, '15x15 decay');
+  assertClose(killHeatDecayForGrid(20), 0.57735, 1e-6, '20x20 decay');
+  assertClose(killHeatDecayForGrid(25), 0.645497, 1e-6, '25x25 decay');
 });

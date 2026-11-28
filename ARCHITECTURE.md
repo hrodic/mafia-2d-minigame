@@ -19,15 +19,16 @@ code is organized, how the main systems interact, and where to add features safe
 ```
 index.html                 markup shell (HUD, canvases, modals, banners)
 styles.css                 custom CSS (Tailwind remains on its CDN)
+docs/assets/music/         preserved static soundtrack files + generated playlist.json
 src/
   main.js                  thin composition root: net bridge, event wiring, loop, bootstrap
   config/
     constants.js           tile/chunk sizes, tick/sprint/pistol/MP9 tuning
     version.js             GAME_VERSION single source (title/labels/net handshake)
     enums.js               TileType, PropType, Faction, UnitRank
-    balance.js             RANK_STATS, UNIT_CAPS, SLASH, PISTOL, MP9, income/cost tables
+    balance.js             RANK_STATS, UNIT_CAPS, SLASH, PISTOL, MP9, income/cost + police tuning
     tactics.js             global stance / local order codes, aura radii, record factory
-    organizations.js       6 organizations, FACTION_META, slot helpers, ensureUniqueOrgs
+    organizations.js       6 organizations, FACTION_META (incl. Police), slot helpers, ensureUniqueOrgs
   core/
     rng.js                 mulberry32, chunk seed hashing, explicit per-chunk RNG
     weather.js             pure day/night + rain schedule shared by sim and render
@@ -50,9 +51,10 @@ src/
     movement.js            moveUnit/sprint, collision, remote-human boss, waypoint steering
     units.js               caps, spawning, recruitment
     combat.js              damage/armor, slashes, Glock/MP9 raycast, weapon purchases
-    regen.js               friendly-turf HP regeneration, suppressed by hit flash
+    regen.js               friendly-turf HP regeneration; police regen on neutral turf
     territory.js           capture progress, elimination, victory
-    economy.js             upkeep, income, hourly tick and auto-recruitment
+    economy.js             upkeep, income, heat decay, hourly tick and auto-recruitment
+    police.js              police heat, safe-turf raid targeting and squad cooldowns
     commands.js            dispatchCommand: local + remote action entry point
   net/
     transport.js           Trystero 0.27 loader + curated Nostr relays + local bus
@@ -78,7 +80,7 @@ src/
     interpolation.js       guest-side position smoothing + animation timer decay
     presentation.js        guest frame step, local aim, camera/spectate, particles
   audio/
-    engine.js              AudioContext, gains, procedural noir music scheduler
+    engine.js              AudioContext/master gain, playlist music playback
     sfx.js                 synthesized SFX with distance attenuation
     combatSfx.js           event subscribers: combat facts -> SFX
   ui/
@@ -194,7 +196,8 @@ exported singleton with `Object.assign` — importers keep the same identity, an
 The match state holds:
 
 - world/entities: `world`, `npcs`, `floatingTexts`, `spatialBuckets`, `nextNpcId`
-- factions/economy: `treasuries`, `factionAlive`, `factionKills`, `factionDeaths`
+- factions/economy: `treasuries`, `factionAlive`, `factionKills`, `factionDeaths`,
+  `factionKillHeat`, `policeRaids`
 - local boss: `player` (unit identity fields `id`/`faction`/`rank`/`control`/`bodyRadius`),
   `camera`, `mouse`, `keys`
 - match config: `activeFactions`, `selectedFactionOrgs`, `activeFactionCount`,
@@ -214,6 +217,14 @@ player. `playerBoss` remains the single player channel on the wire.
 bosses and positions the camera. At the end it emits `match:initialized`
 (`{ tickDuration, worldSeed }`); `main.js` subscribers reset effects, setup UI, recruit
 labels, seed display and HUD.
+
+**Spectator matches** (`initWorld(..., spectatorMode = true)`) keep the normal faction
+roster but set `spectatorMode`/`isSpectating`, leave `state.player.alive` false, and spawn
+the player-slot boss as a regular NPC. `getLocalBoss`/`isLocalBossAlive` resolve that AI
+boss, economy/tactics/boss purchasing treat the slot as AI, `updatePresentation` pans the
+camera instead of following, and `ui/commandBridge.js` refuses every command while
+spectating. Elimination of the player-slot faction emits `faction:eliminated` (never
+`match:defeat`) and the normal victory check names the surviving faction.
 
 ## World
 
@@ -314,17 +325,27 @@ squared distances, and counts are only computed for bosses that use them),
 a one-second boss equipment shop (Glock first with its loaded magazine, reserve ammo when
 dry, then MP9 once the syndicate has 5 living units and 3 blocks), boss armor purchase,
 melee for every rank and
-weapon fire for bosses/underbosses from **melee reach to weapon range** when the bullet
+weapon fire for bosses/underbosses/cops from **melee reach to weapon range** when the bullet
 path is clear (`hasClearShot`) and no ally is in the way (`hasFriendlyInShotPath`);
-underbosses fire while backing off inside **110 px**, while healthy bosses commit to melee;
+ranged aggro is `(weapon range + 100 px) × stealth` where stealth is **1.0 day clear,
+0.8 night clear, 0.9 day rain, 0.7 night rain**; melee aggro stays 500 px;
+underbosses fire while backing off inside **110 px**, while bosses keep their gun against
+ranged enemies and back off instead of closing to melee; a boss only knifes when its gun is
+not ready, or against a melee enemy while supported or standing on own turf;
 the knife takes over inside melee reach; an MP9-equipped boss keeps its 0.1 s automatic
 cadence through the shared weapon cooldown; a retreating boss still knives in reach while
 its gun is loaded and fires with a clear lane, and when dry/reloading it faces the retreat
 path so the sprint is forward speed instead of the 75% backpedal.
 `choosePatrolChunk` (nearest non-owned chunk with
-a global fallback), A* path following/steering, obstacle dodge and capture. Wounded or
+a global fallback), `chooseBossPatrolChunk` (when no allies are nearby, nearest friendly
+troops then nearest owned turf), `choosePolicePatrolChunk` (nearest living syndicate block;
+after all turf is Neutral it hunts the nearest enemy-occupied block), A* path following/steering, obstacle
+dodge and capture. Police are excluded from the knife branch and keep firing their pistol/MP9
+even at point-blank range. Wounded or
 threat-outnumbered bosses buy armor when possible but still sprint to a retreat point while
-the danger persists; healthy, non-outnumbered bosses commit to melee instead of kiting, and
+the danger persists; the retreat destination prefers the turf with the most living friendly
+troops, then the nearby turf with the fewest enemies; healthy, non-outnumbered bosses commit to
+melee instead of kiting, and
 blocked gun shooters sidestep their firing lane, back off when both flanks are blocked,
 and always knife at close range (knives have no friendly-fire restriction). `updateNpcAi(u,
 dt)` is headless; remote-human bosses bypass it. `simulation.js` remains the fixed-step
@@ -343,8 +364,10 @@ preferences to the configured range; every faction (human or AI) starts at the f
 until the player lowers a slider. It emits `unit:recruited`; `render/recruitFx.js` draws the
 `+RANK ($cost)` text. Rival bosses controlled by a human peer have `humanPeerId`; all bosses
 use speed `130` (AI and human), while non-boss AI ranks use their per-rank speeds (`132`
-Underboss, `135` Captain, `140` Soldier). Same-faction units may push through each other
-(boss included); other factions always collide.
+Underboss, `135` Captain, `140` Soldier, `130` Cop, `125` Special Force). Cops and Special
+Force are police-only: they are not in `activeFactions`, never count toward crew/upkeep, and
+spawn from raids instead of recruitment. Same-faction units may push through each other (boss
+included); other factions always collide.
 
 **Match start:** the local Boss is resolved to the nearest walkable tile around the
 top-left start point, and every active rival gets one Boss on its corner: `RIVAL_1`
@@ -402,29 +425,43 @@ guests.
 
 ### Economy
 `sim/economy.js`: income totals from owned chunks, upkeep per hired unit, linear crew
-corruption (0–50% of gross against the crew cap) and power-curve turf administration
-(`55 × (owned / total)^1.6`, 0–55% of gross), then the hourly tick pays `gross − upkeep −
-corruption − administration` and auto-recruits underbosses/captains/soldiers within caps. Dead
-factions are skipped. `calculateEconomySummary()` is the single snapshot used by the tick
-and the HUD; it emits `hour:tick` with `{ hour, grossIncome, upkeep, crewCorruption,
-turfAdmin, totalExpenses, net, treasuries }`. The HUD subscribes.
+corruption (0–50% of gross against the crew cap), power-curve turf administration
+(`55 × (owned / total)^1.6`, 0–55% of gross) and police heat (turf share + kill heat,
+with map-size-scaled gain and cooling), then the hourly tick pays
+`gross − upkeep − corruption − administration`, runs police raids and
+auto-recruits underbosses/captains/soldiers within caps. Dead factions are skipped.
+`calculateEconomySummary()` is the single snapshot used by the tick and the HUD; it emits
+`hour:tick` with `{ hour, grossIncome, upkeep, crewCorruption, turfAdmin, heat,
+totalExpenses, net, treasuries }`. The HUD subscribes.
+`sim/police.js` owns raid thresholds (30% → 2 cops per block, scaling by +2 cops per 10%
+heat to 16 at 100%), multi-block targeting (`ceil(grid side / 5)` distinct safest blocks, each
+receiving the full cop count), Special Force escalation (1 unit total at 60% heat, then
+2/3/4/5 per block from 70/80/90/100%), and per-faction spawn intervals of
+**2 × grid side** ticks. Hordes stack while heat stays at 30%+; existing cops do not block
+the next spawn. A raid also broadcasts an ephemeral `POLICE_RAID` event so the
+targeted remote human can show the local 10-second police alert. Police never use knives,
+regenerate on neutral turf, and switch to an enemy-hunt fallback after all syndicate turf is
+Neutral.
 
 ### Territory
 `sim/territory.js`: capture starts/resets/completes at rank-based points per tick
-(Boss/Underboss 1 → Captain .5 → Soldier .2, scaled by the configured tick length and
+(Boss/Underboss/Cop 1 → Captain .5 → Soldier .4, scaled by the configured tick length and
 stacked across units), blocks capture while living enemies stand on enemy turf, neutralizes
 a dead faction's turf, and emits `chunk:captured`, `faction:eliminated`, `match:victory` or
-`match:defeat`.
+`match:defeat`. Police capture takes a syndicate block to **Neutral** and never claims
+neutral ground. When the last syndicate unit dies while police survive,
+`checkPoliceVictoryCondition` stops the match on **match:police-victory**.
 `render/territoryFx.js` draws the turf label/radar refresh; HUD, banners, SFX and toasts
 subscribe in `main.js`.
 
 ### Balance data
 `config/balance.js` is the gameplay tuning surface: `RANK_STATS` (HP, armor, damage,
-AI/human speed, radius, capture points per tick, regen per second, cost/upkeep), `UNIT_CAPS`, `CREW_CORRUPTION_MAX_PERCENT`, `TURF_ADMIN_MAX_PERCENT`, `SLASH`
+AI/human speed, radius, capture points per tick, regen per second, cost/upkeep), `UNIT_CAPS`, `CREW_CORRUPTION_MAX_PERCENT`, `TURF_ADMIN_MAX_PERCENT`, `RANGED_AGGRO_STEALTH`, `POLICE_TUNING`, `SLASH`
 profiles, `PISTOL`/`MP9` stats + accuracy bands, `ENVIRONMENT_ACCURACY` (night/rain
 miss-chance bonuses) and armor purchase/cooldown constants. `config/constants.js` owns world/map defaults, sprint,
 pistol/MP9 ranges, hit flash, the fixed sim step and catch-up limits. Non-boss AI ranks use
-their rank speed (Underboss `132`, Captain `135`, Soldier `140`); bosses use `130` for both AI and human control, so sprint is the boss
+their rank speed (Underboss `132`, Captain `135`, Soldier `140`, Cop `130`, Special Force
+`125`); bosses use `130` for both AI and human control, so sprint is the boss
 mobility advantage. Local and remote humans and AI bosses share one `SLASH.humanBoss`/`SLASH.aiBoss`
 rule set; crew melee reads `SLASH.aiMeleeByRank` for per-rank reach, arc and cooldown. The local player's HP, damage, speed and
 radius derive from `RANK_STATS.BOSS`. Systems read the tables at spawn/attack time and copy
@@ -443,8 +480,9 @@ controllers live in their own modules):
   reverse-domain namespace (`io.github.hrodic.mafia2d`); short invite codes are parsed by
   `net/invite.js` and secrets travel in the URL fragment, never the HTTP query.
 - **Protocol (`net/protocol.js`):** message type constants, the versioned envelope/version
-  gate, and snapshot encode/decode. The wire shape is unchanged; the module has no state
-  mutation or presentation imports.
+  gate, and snapshot encode/decode. Snapshots carry `factionKillHeat` beside kills/deaths so
+  guest HUD heat stays authoritative; the module has no state mutation or presentation
+  imports.
 - **Lobby rules (`net/lobby.js`):** UI-agnostic host seat assignment, human capacity,
   roster snapshots and guest seat lookup.
 - **Lobby UI (`ui/lobbyUI.js`):** host/guest roster rendering, AI/open-slot controls and
@@ -452,8 +490,10 @@ controllers live in their own modules):
   parsed as HTML.
 - **Guest controller (`net/guest.js`):** join HELLO retry, lobby/init/snapshot/event
   handling, authoritative snapshot application, input/command streaming and host-disconnect
-  detection. It receives channel getters and UI callbacks from `mpNet.js` instead of
-  importing it.
+  detection. It derives damage numbers, blood, armor feedback, death text/corpses and slash
+  arcs from snapshot HP/armor/timer deltas, so those effects work for every unit (including
+  friendly NPCs) without per-hit network messages. It receives channel getters and UI
+  callbacks from `mpNet.js` instead of importing it.
 - **Host controller (`net/host.js`):** lobby admission/rejection, seats and AI slots, match
   launch and INIT_MATCH, snapshot/event broadcast, remote input/command handling and
   peer-leave AI takeover. It receives channel getters, config and UI callbacks from
@@ -476,8 +516,10 @@ controllers live in their own modules):
   Peer input older than 500 ms is treated as neutral (no ghost movement). Disconnects
   hand the boss back to AI.
 - **Events vs state:** snapshots are authoritative. Events are ephemeral host facts and are
-  not replayed on guests; guests derive presentation from snapshots/interpolation. Never
-  emit per NPC while applying a snapshot.
+  not replayed on guests; guests derive presentation from snapshots/interpolation. Damage,
+  blood, armor, death and slash feedback are reconstructed from snapshot deltas; the SHOT
+  event carries the tracer plus miss/impact data for muzzle flashes, casings and MISS text.
+  Never emit per NPC while applying a snapshot.
 - **Determinism:** the world seed is sent in `INIT_MATCH`; guests generate the same city.
 
 Known net limitations: full-state snapshots. A hidden host now has a timer-driven fixed-step
@@ -504,7 +546,11 @@ blade through the exact hit cone, lunge 1.6 px into the strike and leave a faint
 blade trail; no extra simulation state is added. Boss labels use `formatBossLabel`:
 `Title <Name> (Syndicate)`. Single-player uses the setup name (default `Player`);
 multiplayer humans default to `Player1`–`Player4` by seat and AI seats to `AI 1`–`AI N`
-in non-human seat order (`config/organizations.js` owns the name helpers). Static ground is cached per visible chunk in an LRU of
+in non-human seat order (`config/organizations.js` owns the name helpers). Faction identity
+uses the same organization palette everywhere: `coat` fills the sprite torso, `accent`
+colors the tie, hat band and rank label, and `badge` colors turf tint, minimap territory
+and HUD/lobby swatches. Armored syndicate units wear a translucent neutral vest so the
+faction coat stays readable. Static ground is cached per visible chunk in an LRU of
 offscreen canvases (asphalt grain, curbs, markings); building walls/roofs/roof props are
 cached per building sprite and drawn in the same depth order, with dynamically lit facade
 windows layered on top. `core/weather.js` owns the authoritative day/night and rain
@@ -522,9 +568,12 @@ default and expands to 336px.
 
 ## Audio
 
-`audio/engine.js` owns the AudioContext, master/music gains and a procedural noir music
-scheduler (two tracks; per-context noise buffer cache). SFX start enabled at **100%**
-master volume; music starts **off** and uses **50%** volume when the player enables it. `audio/sfx.js` synthesizes all
+`audio/engine.js` owns the SFX AudioContext and master gain, plus the static soundtrack
+player. Music files live directly in `docs/assets/music/`, the single published static asset
+location. `tools/sync-music.ps1` generates `playlist.json` there; the Pages build replaces
+only generated HTML/CSS/JS and preserves `docs/assets/`, so audio is not duplicated. Music
+starts **off**, plays at **50%** volume when enabled, advances in natural filename order on
+`ended`, and loops the playlist forever until turned off. `audio/sfx.js` synthesizes all
 SFX (slash, gunshot, ricochet, armor, death, elimination, victory) and attenuates by
 distance from the camera.
 
@@ -532,7 +581,7 @@ distance from the camera.
 
 - `ui/hud.js`: primary boss/economy status, collapsible crew management panel (per-rank
   living counts, caps, recruit costs, Treasury / Income / Expenses widgets), collapsible faction leaderboard
-  (turf, kills, deaths).
+  (turf, kills, deaths, police heat).
 - `ui/actionBar.js`: bottom-center combat bar. Weapon/sprint/buy show ready/cooling
   states, cooldown overlays, costs and shortcuts; the separate **B** shop lists armor,
   20-round active-gun ammo, the Glock 19 and the MP9 with owned/locked/max states. The

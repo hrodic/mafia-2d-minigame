@@ -40,11 +40,34 @@ test('regen: rates match the rank hierarchy', () => {
   assertEqual(RANK_STATS[UnitRank.UNDERBOSS].regenPerSecond, 4);
   assertEqual(RANK_STATS[UnitRank.CAPTAIN].regenPerSecond, 2);
   assertEqual(RANK_STATS[UnitRank.SOLDIER].regenPerSecond, 1);
+  assertEqual(RANK_STATS[UnitRank.COP].regenPerSecond, 2);
+  assertEqual(RANK_STATS[UnitRank.SPECIAL_FORCE].regenPerSecond, 4);
   assertEqual(getRegenPerSecond(UnitRank.BOSS), 5);
   assertEqual(getRegenPerSecond(UnitRank.UNDERBOSS), 4);
   assertEqual(getRegenPerSecond(UnitRank.CAPTAIN), 2);
   assertEqual(getRegenPerSecond(UnitRank.SOLDIER), 1);
+  assertEqual(getRegenPerSecond(UnitRank.COP), 2);
+  assertEqual(getRegenPerSecond(UnitRank.SPECIAL_FORCE), 4);
   assertEqual(getRegenPerSecond('UNKNOWN'), 1);
+});
+
+test('regen: police heal on neutral turf only', () => {
+  withTerritory(Faction.NEUTRAL, () => {
+    const cop = makeUnit(UnitRank.COP, { faction: Faction.POLICE });
+    assertClose(regenUnit(cop, 1), 2, 1e-9);
+    assertClose(cop.hp, 102, 1e-9);
+    const sf = makeUnit(UnitRank.SPECIAL_FORCE, { faction: Faction.POLICE });
+    assertClose(regenUnit(sf, 1), 4, 1e-9);
+    assertClose(sf.hp, 104, 1e-9);
+  });
+  withTerritory(Faction.PLAYER, () => {
+    const cop = makeUnit(UnitRank.COP, { faction: Faction.POLICE });
+    assertEqual(regenUnit(cop, 1), 0, 'police do not heal on syndicate turf');
+  });
+  withTerritory(Faction.NEUTRAL, () => {
+    const soldier = makeUnit(UnitRank.SOLDIER, { faction: Faction.PLAYER });
+    assertEqual(regenUnit(soldier, 1), 0, 'syndicates do not heal on neutral turf');
+  });
 });
 
 test('regen: only friendly turf heals', () => {

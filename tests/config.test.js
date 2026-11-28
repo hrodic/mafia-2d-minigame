@@ -100,8 +100,34 @@ test('config: every organization is complete', () => {
     assertEqual(org.id, id);
     assertEqual(org.short, org.name, `${id} should use the full syndicate name everywhere`);
     assert(org.name && org.short && org.badge && org.coat && org.accent);
-    for (const rank of Object.values(UnitRank)) {
+    for (const rank of [UnitRank.BOSS, UnitRank.UNDERBOSS, UnitRank.CAPTAIN, UnitRank.SOLDIER]) {
       assert(org.ranks[rank], `${id} is missing rank name ${rank}`);
+    }
+  }
+});
+
+test('config: faction palettes are visually distinct', () => {
+  const rgb = (value) => {
+    const raw = String(value).replace('#', '');
+    return [
+      parseInt(raw.slice(0, 2), 16),
+      parseInt(raw.slice(2, 4), 16),
+      parseInt(raw.slice(4, 6), 16),
+    ];
+  };
+  const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+  for (const key of ['coat', 'accent', 'badge']) {
+    for (let i = 0; i < ALL_ORG_IDS.length; i++) {
+      for (let j = i + 1; j < ALL_ORG_IDS.length; j++) {
+        const a = ALL_ORG_IDS[i];
+        const b = ALL_ORG_IDS[j];
+        const d = distance(rgb(ORGANIZATIONS[a][key]), rgb(ORGANIZATIONS[b][key]));
+        assert(
+          d >= 45,
+          `${a} and ${b} ${key} colors are too close (RGB distance ${d.toFixed(1)})`
+        );
+      }
     }
   }
 });
@@ -126,6 +152,18 @@ test('config: faction meta covers neutral and every faction slot', () => {
     assert(meta.ranks.BOSS && meta.badge && meta.coat && meta.accent);
   }
   assertEqual(ALL_FACTION_SLOTS.length, 4);
+});
+
+test('config: police faction has its own meta and cop rank', () => {
+  const meta = FACTION_META[Faction.POLICE];
+  assert(meta, 'police meta missing');
+  assertEqual(meta.name, 'Police');
+  assertEqual(meta.ranks[UnitRank.COP], 'Cop');
+  assertEqual(meta.ranks[UnitRank.SPECIAL_FORCE], 'Special Force');
+  assert(meta.badge && meta.coat && meta.accent);
+  assertEqual(Faction.POLICE, 'POLICE');
+  assertEqual(UnitRank.COP, 'COP');
+  assertEqual(UnitRank.SPECIAL_FORCE, 'SPECIAL_FORCE');
 });
 
 test('organizations: ensureUniqueOrgs returns 4 unique valid orgs', () => {

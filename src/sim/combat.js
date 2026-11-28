@@ -22,6 +22,7 @@ import {
   CRITICAL,
   ENVIRONMENT_ACCURACY,
   SLASH,
+  killHeatGainForGrid,
 } from '../config/balance.js';
 import { FACTION_META } from '../config/organizations.js';
 import { getPropFootprint, rectContains } from '../world/geometry.js';
@@ -29,7 +30,7 @@ import { state, forEachUnit } from '../core/state.js';
 import { isDayHour } from '../core/weather.js';
 import { emit } from '../core/events.js';
 import { canOccupyPosition, getEntityCollisionRadius } from './movement.js';
-import { eliminateFaction } from './territory.js';
+import { eliminateFaction, checkPoliceVictoryCondition } from './territory.js';
 
 
 export function rollDamage(min, max) {
@@ -55,6 +56,14 @@ function applyCriticalDamage(dmg, isCrit) {
 function creditKill(killerFaction, victimFaction) {
   if (!killerFaction || killerFaction === victimFaction) return;
   if (state.factionKills[killerFaction] !== undefined) state.factionKills[killerFaction]++;
+  // Killing rivals and police draws heat; police themselves never gain heat.
+  if (
+    killerFaction !== Faction.POLICE &&
+    state.factionKillHeat &&
+    state.factionKillHeat[killerFaction] !== undefined
+  ) {
+    state.factionKillHeat[killerFaction] += killHeatGainForGrid(state.currentGridSize);
+  }
 }
 
 function creditDeath(victimFaction) {
@@ -135,6 +144,7 @@ export function applyDamageToNpc(
     if (wasBoss) {
       eliminateFaction(deadFaction);
     }
+    checkPoliceVictoryCondition();
   }
   return isKill;
 }
@@ -233,7 +243,7 @@ export function performSlash(attacker, params = {}) {
 }
 
 export function executeBossSlashForFaction(faction) {
-  if (faction === Faction.PLAYER) return performKnifeSlash();
+  if (faction === Faction.PLAYER && !state.spectatorMode) return performKnifeSlash();
   const bossNpc = state.npcs.find((n) => n.faction === faction && n.rank === UnitRank.BOSS);
   if (!bossNpc) return false;
   return performSlash(bossNpc, { profile: SLASH.humanBoss });
@@ -676,7 +686,9 @@ export function switchBossWeapon(unit, targetWeapon = null) {
 }
 
 function getBossForFaction(faction) {
-  if (faction === Faction.PLAYER) return state.player.alive ? state.player : null;
+  if (faction === Faction.PLAYER && !state.spectatorMode) {
+    return state.player.alive ? state.player : null;
+  }
   return state.npcs.find((n) => n.faction === faction && n.rank === UnitRank.BOSS) || null;
 }
 

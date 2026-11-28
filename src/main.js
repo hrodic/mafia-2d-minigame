@@ -8,7 +8,7 @@ import {
   MAX_SIM_STEPS,
 } from './config/constants.js';
 import { FACTION_META } from './config/organizations.js';
-import { state } from './core/state.js';
+import { state, getLocalFaction } from './core/state.js';
 import { on } from './core/events.js';
 import { advanceFixedStep } from './core/fixedStep.js';
 import { createHiddenSim } from './core/hiddenSim.js';
@@ -27,6 +27,8 @@ import {
   resetMatchUI,
   showVictoryBanner,
   showDefeatBanner,
+  showPoliceRaidAlert,
+  showPoliceVictoryNotice,
   setWorldSeedDisplay,
   setSetupTab,
 } from './ui/menus.js';
@@ -82,9 +84,40 @@ on('shot:fired', (event) => {
     x2: Math.round(event.x2),
     y2: Math.round(event.y2),
     color: event.color,
+    missed: Boolean(event.missed),
+    targetX: event.targetX == null ? null : Math.round(event.targetX),
+    targetY: event.targetY == null ? null : Math.round(event.targetY),
+    impact: event.impact
+      ? {
+          blocked: Boolean(event.impact.blocked),
+          x: event.impact.x == null ? null : Math.round(event.impact.x),
+          y: event.impact.y == null ? null : Math.round(event.impact.y),
+        }
+      : null,
   });
 });
 on('ui:toast', ({ message }) => showToast(message));
+on('police:raid', ({ faction, cops, turfs, specialForces }) => {
+  if (state.net && state.net.isHost()) {
+    state.net.broadcastEvent({
+      kind: 'POLICE_RAID',
+      faction,
+      cops,
+      turfs,
+      specialForces,
+    });
+  }
+  if (faction === getLocalFaction()) showPoliceRaidAlert(cops, turfs, specialForces);
+});
+on('police:raid:alert', ({ cops, turfs, specialForces }) =>
+  showPoliceRaidAlert(cops, turfs, specialForces)
+);
+on('match:police-victory', () => {
+  if (state.net && state.net.isHost()) {
+    state.net.broadcastEvent({ kind: 'POLICE_VICTORY' });
+  }
+  showPoliceVictoryNotice();
+});
 on('unit:recruited', recruitFx.onUnitRecruited);
 on('hour:tick', updateHUD);
 on('chunk:captured', territoryFx.onChunkCaptured);

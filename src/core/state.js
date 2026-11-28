@@ -61,6 +61,16 @@ export function createGameState(config = {}) {
     factionDeaths[faction] = 0;
     factionTactics[faction] = createFactionTactics();
   }
+  factionAlive[Faction.POLICE] = true;
+  factionKills[Faction.POLICE] = 0;
+  factionDeaths[Faction.POLICE] = 0;
+
+  const factionKillHeat = {};
+  const policeRaids = {};
+  for (const faction of activeFactions) {
+    factionKillHeat[faction] = 0;
+    policeRaids[faction] = { cooldown: 0, wasActive: false };
+  }
 
   const playerSpawnX = 1.5 * TILE_SIZE;
   const playerSpawnY = 1.5 * TILE_SIZE;
@@ -84,6 +94,8 @@ export function createGameState(config = {}) {
     factionKills,
     factionDeaths,
     factionTactics,
+    factionKillHeat,
+    policeRaids,
 
     // --- local player boss --------------------------------------------------
     player: {
@@ -110,7 +122,7 @@ export function createGameState(config = {}) {
       isSprinting: false,
       minDmg: bossStats.minDmg,
       maxDmg: bossStats.maxDmg,
-      alive: true,
+      alive: !config.spectatorMode,
       attackCooldown: 0,
       slashAnimTimer: 0,
       muzzleFlashTimer: 0,
@@ -171,9 +183,11 @@ export function createGameState(config = {}) {
 
     // --- match / UI flags & timers -----------------------------------------
     gameStarted: Boolean(config.autoStart),
-    isSpectating: false,
+    isSpectating: Boolean(config.spectatorMode),
+    spectatorMode: Boolean(config.spectatorMode),
     gameOver: false,
     victoryShown: false,
+    policeVictoryShown: false,
     tickTimer: 0,
     gameHour: 19,
     weather: createWeatherState(config.seed ?? 1),
@@ -246,7 +260,7 @@ export function getLocalFaction() {
 
 export function getLocalBoss() {
   const faction = getLocalFaction();
-  if (faction === Faction.PLAYER) return state.player;
+  if (faction === Faction.PLAYER && !state.spectatorMode) return state.player;
   const bossNpc = state.npcs.find((n) => n.faction === faction && n.rank === UnitRank.BOSS);
   if (bossNpc) return bossNpc;
   deadLocalBoss.x = state.camera.x;
@@ -256,6 +270,9 @@ export function getLocalBoss() {
 
 export function isLocalBossAlive() {
   const faction = getLocalFaction();
-  if (faction === Faction.PLAYER) return state.player.alive;
-  return state.factionAlive[faction] && state.npcs.some((n) => n.faction === faction && n.rank === UnitRank.BOSS);
+  if (faction === Faction.PLAYER && !state.spectatorMode) return state.player.alive;
+  return Boolean(
+    state.factionAlive[faction] &&
+      state.npcs.some((n) => n.faction === faction && n.rank === UnitRank.BOSS)
+  );
 }

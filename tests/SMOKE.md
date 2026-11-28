@@ -30,6 +30,9 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   and a 375 crew cap; the HUD shows `Crew: X/375`.
 - [ ] Move: WASD + right-click-to-move + minimap right-click.
 - [ ] Single-player setup has a Boss Name defaulting to `Player`; the label reads `Boss <Player> (American Mafia)`.
+- [ ] Single-player setup -> **Spectate an AI-only match**: no human boss spawns, the spectator
+  banner shows, the action bar/management panel hide, WASD/arrows and minimap right-click pan
+  the camera, and gameplay commands do nothing.
 - [ ] While moving, right-click a new street point: the boss immediately switches to the new target.
 - [ ] Attack with LMB or Space; the knife and gun buttons are merged into one active-weapon button.
 - [ ] Left-click gun fires (tracer + accuracy label); R reloads early.
@@ -45,6 +48,8 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Shop opens only on friendly turf; purchases keep it open, B or any other key closes.
 - [ ] Capture one block (progress bar → tint change).
 - [ ] One economy tick fires (hour advances, gross income, upkeep, crew corruption and turf admin applied).
+- [ ] Heat is visible in the top-bar stats and faction leaderboard; raising it past 30% spawns
+  cops on your least-defended turf at the next hourly tick.
 - [ ] `http://localhost:8123/tests/tests.html` → all tests green, title says `PASS`.
 
 ## Multiplayer quick check (two tabs) — any change touching sim/net/shared state
@@ -97,9 +102,17 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Rival AI bosses buy Glock first then ammo/MP9, buy armor, use gun/slash, capture blocks,
   recruit crew. Underbosses fire inside the old 110px band while backing off, then knife inside
   melee reach; shooters hold fire when a building or ally blocks the bullet path.
-- [ ] Wounded/outnumbered bosses buy armor but keep retreating while danger persists;
-  healthy, non-outnumbered bosses commit to melee instead of kiting. Blocked shooters
-  sidestep allies in the firing lane and knife at close range.
+- [ ] Night/rain stealth: a ranged unit engages visibly closer at night (0.8×), in daytime rain
+  (0.9×) and at night in rain (0.7×); melee soldiers still engage at 500 px.
+- [ ] Wounded/outnumbered bosses buy armor but keep retreating while danger persists.
+  Bosses keep their gun and back off from other ranged units; they do not voluntarily
+  close to melee. Melee is a last resort when the gun is not ready or the enemy is melee
+  and the boss is supported/on own turf. Blocked shooters sidestep allies in the firing lane.
+- [ ] Lone bosses with no nearby allies patrol toward the nearest friendly troops; if none
+  exist, toward the nearest owned turf.
+- [ ] Boss retreat destination: the turf with the most living friendly troops; if none,
+  the nearby turf with the fewest enemies, away from the threat. Legs stay ~280 px and
+  re-evaluate while danger persists.
 - [ ] A retreating boss keeps firing while loaded and knifes pursuers in reach; when dry or
   reloading it turns away from the enemy, runs forward and sprints.
 - [ ] Pistol rounds can damage allied units; knives never hit allies.
@@ -118,6 +131,24 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   none can spawn the boss-nearest owned block is used (unit spacing is ignored as a last
   resort). Recruitment only fails with no owned turf.
 - [ ] Frontier queues: Expand leads with neutral frontier, then enemy frontier, then safe support, then Boss turf; Defend leads with safe threatened frontier, then safe support, then other enemy frontier.
+- [ ] Police heat: base heat tracks owned/total turf. Kill heat gain and decay scale with the
+  grid side: at 15×15 +0.1 per kill / −0.5 per tick, at 5×5 +0.173 / −0.289, at 25×25
+  +0.077 / −0.645. totalHeat is clamped 0–100 in the leaderboard.
+- [ ] Police raid: at 30%+ heat 2 cops spawn per selected block; every +10% heat adds 2 more
+  (40% → 4, 50% → 6, 60% → 8, 70% → 10). Each raid hits `ceil(grid side / 5)` distinct turfs
+  (1 at 5×5, 2 at 10×10, 3 at 15×15, 4 at 20×20, 5 at 25×25), each with the full cop count.
+  Hordes arrive every 2 × grid side ticks (10/20/30/40/50) and stack while heat stays 30%+;
+  existing cops do not block the next horde. The targeted human sees the POLICE alert for
+  10 seconds.
+- [ ] Special Force: 1 total at 60% heat, then 2/3/4/5 per block at 70/80/90/100%. They have
+  300 armor, an MP9, speed 125 and black tactical gear with a helmet. At 70% on 10×10 expect 4.
+- [ ] Police never use a knife; they keep firing their pistol/MP9 even at point-blank range.
+  Cops regen 2/s and Special Force 4/s on neutral turf.
+- [ ] Police are hostile to every syndicate, carry guns with free reloads, neutralize
+  captured turf to Neutral, then path to the nearest living syndicate block. After all turf
+  is Neutral they hunt surviving enemies anywhere.
+- [ ] Kill every syndicate unit while police survive → simulation stops and
+  “Police cleaned the city!” is shown.
 - [ ] Pushing: a friendly unit ahead does not slow the unit behind; friendly units can push the boss; separation and chain pushes still work.
 - [ ] Build/border controls are gone (no Expand Ring, Click-Build or Borders buttons).
 - [ ] Outside the generated map, a subtle dark city backdrop is visible (not flat black).
@@ -126,10 +157,11 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   weapon button attacks, counts rounds down and spare mags, swaps knife/Glock/MP9 icons with E,
   R reloads early, and the fill shows the active reload (3s Glock / 4s MP9); armor shows a
   cooldown overlay; sprint works while holding.
-- [ ] Leaderboard shows Turf / Crew / Kills with a readable rank order.
+- [ ] Leaderboard shows Turf / Kills / Deaths / Heat with a readable rank order.
 - [ ] Kill a rival boss → toast + turf neutral; kill all → victory banner + summary.
 - [ ] Die → defeat banner → Spectate pans camera → spectator banner "Leave/New Game".
-- [ ] Music starts OFF; clicking cycles Noir I → Noir II → OFF. SFX is ON by default.
+- [ ] Music starts OFF; turning it ON plays `assets/music/` in filename order, advances on
+  track end and loops the collection. Turning it OFF pauses/stops playback. SFX is ON by default.
 - [ ] New Game returns to setup and next match starts clean (no stale units/turf/timers).
 
 ### Multiplayer (two tabs, same origin → local bus)

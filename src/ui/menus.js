@@ -36,6 +36,39 @@ export function showToast(msg) {
   }, 2400);
 }
 
+let policeAlertTimeout = null;
+
+/** Small top-center warning for the human player whose turf is being raided. */
+export function showPoliceRaidAlert(cops, turfs = 1, specialForces = 0) {
+  const el = document.getElementById('police-alert');
+  if (!el) return;
+  const count = Math.max(0, Number(cops) || 0);
+  const special = Math.max(0, Number(specialForces) || 0);
+  const blocks = Math.max(1, Number(turfs) || 1);
+  const text = document.getElementById('police-alert-text');
+  if (text) {
+    const parts = [];
+    if (count > 0) parts.push(`${count} ${count === 1 ? 'cop' : 'cops'}`);
+    if (special > 0) parts.push(`${special} Special Force`);
+    const force = parts.length > 0 ? parts.join(' + ') : 'Police';
+    const verb = count + special === 1 ? 'is' : 'are';
+    const target = blocks > 1 ? `${blocks} of your blocks` : 'your turf';
+    text.textContent = `${force} ${verb} hitting ${target}`;
+  }
+  el.classList.remove('hidden');
+  clearTimeout(policeAlertTimeout);
+  policeAlertTimeout = setTimeout(() => {
+    el.classList.add('hidden');
+  }, 10000);
+}
+
+/** Clear the raid alert immediately (also used by tests to cancel the timer). */
+export function hidePoliceRaidAlert() {
+  clearTimeout(policeAlertTimeout);
+  policeAlertTimeout = null;
+  document.getElementById('police-alert')?.classList.add('hidden');
+}
+
 function readRequestedSeed() {
   const input = document.getElementById('world-seed-input');
   return parseWorldSeed(input ? input.value : null);
@@ -325,9 +358,12 @@ export function setSetupTab(tab) {
   if (settings) settings.classList.toggle('hidden', next === 'join');
   if (cta) cta.classList.toggle('hidden', next === 'manual' || next === 'join');
   if (scroller) scroller.scrollTop = 0;
-  if (start && next === 'single') {
-    start.disabled = false;
-    start.textContent = 'Launch Turf War';
+  if (start) {
+    if (next === 'single') start.disabled = false;
+    start.textContent =
+      next === 'single' && document.getElementById('single-spectator')?.checked
+        ? 'Spectate AI War'
+        : 'Launch Turf War';
   }
 }
 
@@ -355,14 +391,20 @@ export function updateMapSizePreview(val) {
   renderSetupCapControls();
 }
 
+function setSpectatorChrome(active) {
+  document.body.classList.toggle('spectating', Boolean(active));
+}
+
 function openSetupMenu() {
   state.net.cleanup(true);
   state.net.setMode('SINGLE');
   state.gameStarted = false;
+  setSpectatorChrome(false);
   document.getElementById('defeat-banner').classList.add('hidden');
   document.getElementById('victory-banner').classList.add('hidden');
   document.getElementById('spectator-banner').classList.add('hidden');
   document.getElementById('disconnect-banner').classList.add('hidden');
+  document.getElementById('police-victory-notice')?.classList.add('hidden');
   document.getElementById('setup-modal').classList.remove('hidden');
   setWorldSeedDisplay();
   renderSetupCapControls();
@@ -374,6 +416,8 @@ export function resetMatchUI(tickSeconds) {
   document.getElementById('defeat-banner').classList.add('hidden');
   document.getElementById('victory-banner').classList.add('hidden');
   document.getElementById('spectator-banner').classList.add('hidden');
+  document.getElementById('police-victory-notice')?.classList.add('hidden');
+  setSpectatorChrome(state.spectatorMode);
   document.getElementById('hour-hud-box').title =
     `Every ${tickSeconds} seconds an hour passes: blocks pay & toggled units spawn`;
 }
@@ -385,6 +429,22 @@ export function showVictoryBanner(summary) {
 
 export function showDefeatBanner() {
   document.getElementById('defeat-banner').classList.remove('hidden');
+}
+
+export function showSpectatorBanner() {
+  setSpectatorChrome(true);
+  document.getElementById('spectator-banner')?.classList.remove('hidden');
+}
+
+export function showPoliceVictoryNotice() {
+  document.getElementById('victory-banner')?.classList.add('hidden');
+  document.getElementById('defeat-banner')?.classList.add('hidden');
+  document.getElementById('spectator-banner')?.classList.add('hidden');
+  document.getElementById('police-victory-notice')?.classList.remove('hidden');
+}
+
+export function hidePoliceVictoryNotice() {
+  document.getElementById('police-victory-notice')?.classList.add('hidden');
 }
 
 export function initMenus() {
@@ -502,6 +562,18 @@ document.getElementById('btn-mp-leave-lobby').addEventListener('click', () => {
   document.getElementById('mp-join-status').textContent = 'Disconnected';
 });
 
+const singleSpectator = document.getElementById('single-spectator');
+if (singleSpectator) {
+  singleSpectator.addEventListener('change', () => {
+    const nameInput = document.getElementById('single-boss-name');
+    if (nameInput) nameInput.disabled = singleSpectator.checked;
+    const start = document.getElementById('btn-start-game');
+    if (start && (!state.net || state.net.mode === 'SINGLE')) {
+      start.textContent = singleSpectator.checked ? 'Spectate AI War' : 'Launch Turf War';
+    }
+  });
+}
+
 document.getElementById('btn-start-game').addEventListener('click', () => {
   getAudioCtx();
   const gridSize = Number(document.getElementById('map-size-slider').value) || 15;
@@ -529,6 +601,7 @@ document.getElementById('btn-start-game').addEventListener('click', () => {
   document.getElementById('setup-modal').classList.add('hidden');
   const singleNameInput = document.getElementById('single-boss-name');
   const singleBossName = sanitizeBossName(singleNameInput?.value, DEFAULT_SINGLE_BOSS_NAME);
+  const spectatorMode = Boolean(document.getElementById('single-spectator')?.checked);
   initWorld(
     gridSize,
     true,
@@ -537,9 +610,11 @@ document.getElementById('btn-start-game').addEventListener('click', () => {
     state.activeFactionCount,
     state.selectedFactionOrgs,
     worldSeed,
-    unitCaps
+    unitCaps,
+    spectatorMode
   );
-  state.playerBossName = singleBossName;
+  state.playerBossName = spectatorMode ? 'Spectator' : singleBossName;
+  if (spectatorMode) showSpectatorBanner();
   setWorldSeedDisplay(worldSeed);
 });
 
@@ -559,7 +634,7 @@ setSetupTab('manual');
 document.getElementById('btn-spectate-match').addEventListener('click', () => {
   state.isSpectating = true;
   document.getElementById('defeat-banner').classList.add('hidden');
-  document.getElementById('spectator-banner').classList.remove('hidden');
+  showSpectatorBanner();
 });
 }
 

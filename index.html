@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="music-base" content="./docs/assets/music/" />
   <title>Hrodic's Mafia 2D</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="./styles.css" />
@@ -69,8 +70,8 @@
 
     <div id="hud-zone-right" class="hud-zone hud-zone-right">
       <button id="btn-toggle-music" class="hud-util-btn hud-util-music"
-              title="Cycle Dark Noir Mafia Music Tracks (OFF by default; click for Track 1 / Track 2)">
-        🎷 Music: OFF
+              title="Toggle the soundtrack (OFF by default; tracks auto-advance and loop)">
+        Music: OFF
       </button>
       <button id="btn-toggle-sound" class="hud-util-btn" title="Toggle Sound Effects">
         🔊 SFX: ON
@@ -376,6 +377,21 @@
       </div>
     </div>
 
+    <!-- Police Raid Alert (targeted at the human player being raided) -->
+    <div id="police-alert" class="police-alert hidden pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-40" role="status" aria-live="polite">
+      <span class="police-alert-badge">POLICE</span>
+      <span id="police-alert-text">Raid incoming</span>
+    </div>
+
+    <!-- Police city sweep notice -->
+    <div id="police-victory-notice" class="police-victory hidden fixed inset-0 z-50 flex items-center justify-center pointer-events-none" role="status" aria-live="assertive">
+      <div class="police-victory-card">
+        <span class="police-victory-badge">POLICE</span>
+        <h2>Police cleaned the city!</h2>
+        <p>Every syndicate unit has been eliminated.</p>
+      </div>
+    </div>
+
     <!-- Spectator Mode Pill (Shown when spectating after defeat) -->
     <div id="spectator-banner" class="hud-interactive hidden glass-panel fixed top-16 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full border border-amber-500/60 flex items-center gap-3 text-xs z-20">
       <span class="flex items-center gap-1.5 font-bold text-amber-400 uppercase tracking-wider">
@@ -477,6 +493,13 @@
               <p class="text-[10px] text-zinc-500">
                 Shown as <span class="font-mono text-zinc-300">Boss &lt;Player&gt; (Syndicate)</span>.
               </p>
+              <label class="flex items-start gap-2 rounded-lg border border-zinc-800 bg-zinc-900/60 px-2.5 py-2 cursor-pointer">
+                <input id="single-spectator" type="checkbox" class="mt-0.5 accent-emerald-500" />
+                <span class="text-[10px] leading-relaxed text-zinc-400">
+                  <span class="font-bold text-zinc-200">Spectate an AI-only match</span><br />
+                  All 2–4 factions are controlled by AI. You only watch and pan the camera.
+                </span>
+              </label>
             </div>
 
             <!-- HOST MULTIPLAYER LOBBY PANEL -->
@@ -1056,7 +1079,7 @@
               </p>
               <p class="manual-crit-note">
                 <span class="manual-crit-title">Weather</span>
-                Night (22:00–07:00) adds <span class="text-white">10%</span> miss chance to every gun at every range; rain adds another <span class="text-white">10%</span>. Night rain is therefore <span class="text-white">20%</span> less accurate, and hit chance never drops below <span class="text-white">0%</span>.
+                Night (22:00–07:00) adds <span class="text-white">10%</span> miss chance to every gun at every range; rain adds another <span class="text-white">10%</span>. Night rain is therefore <span class="text-white">20%</span> less accurate, and hit chance never drops below <span class="text-white">0%</span>. Ranged AI aggro also shrinks: <span class="text-white">×0.8</span> at night, <span class="text-white">×0.9</span> in daytime rain and <span class="text-white">×0.7</span> at night in rain. Melee aggro stays at 500 px.
               </p>
             </div>
 
@@ -1154,6 +1177,10 @@
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
                 <b class="text-zinc-300">Reinforcements:</b> every faction starts with a free 1 Underboss / 2 Captains / 12 Soldiers squad, clamped by caps. Each hourly tick then spends up to clamp(floor(sqrt(owned) × 1.4), 4, 16) recruits, picking the most under-filled rank. All stances build a frontier-first queue and allocate round-robin, so blocks get reinforcements in turn. A spawn block must be owned, contain no living enemies and have no active capture progress; contested blocks are skipped and safe support one block back is preferred. Expand prioritizes neutral frontier, then enemy frontier, then safe support, then Boss turf; Defend prioritizes safe threatened frontier, then safe support, then other enemy frontier, then neutral frontier, then Boss turf. If a block is full or contested, the next one is tried; if no clean block can spawn, the owned block closest to the boss is used (even if contested), ignoring unit spacing as a last resort. Recruitment only fails when the faction owns no turf.
+              </p>
+
+              <p class="text-[10px] text-zinc-500 leading-relaxed">
+                <b class="text-zinc-300">Police heat:</b> each syndicate's heat is base turf share (owned / total × 100) plus map-scaled kill heat. Kill heat gain/decay use a tempo of sqrt(clamp(15 / grid side, 0.5, 3)): at 15×15 that is +0.1 per kill and −0.5 per hourly tick; 5×5 is +0.173 / −0.289 and 25×25 is +0.077 / −0.645. Heat is clamped to 0–100 and shown in the top-bar stats and the faction leaderboard. At 30%+ heat the next hourly tick sends 2 cops per selected block; every +10% heat adds 2 more (40% → 4, 50% → 6, 60% → 8, 70% → 10, up to 16 at 100%). A raid hits ceil(grid side / 5) distinct owned turfs (1 at 5×5, 2 at 10×10, 3 at 15×15, 4 at 20×20, 5 at 25×25), each receiving the full cop count. From 60% heat the raid also sends Special Force units (450 HP, 300 armor, MP9, speed 125, 0.8 capture, 4/s neutral regen): 1 total at 60%, then 2/3/4/5 per block at 70/80/90/100% — at 70% on 10×10 that is 4. Hordes then spawn every 2 × grid side ticks (5x5 → 10, 10x10 → 20, 15x15 → 30, 20x20 → 40, 25x25 → 50) and stack while heat stays at 30%+; existing cops do not block the next horde. The targeted human player sees a black-and-white POLICE alert for 10 seconds. There is no bribe. Cops have 450 HP, 100 armor, speed 130, a pistol with unlimited AI reloads, 0.5 capture and 2/s neutral regen; Special Force wears heavier black gear and a helmet. Neither uses a knife — they keep firing at any range. Both are hostile to every syndicate. Police capture flips turf to Neutral, then the squad moves to the nearest living syndicate block. After all turf is Neutral, police hunt any surviving enemy unit; if the last syndicate unit dies while police survive, the match stops with “Police cleaned the city!”.
               </p>
 
               <div class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2 border-t border-zinc-800/80">

@@ -13,6 +13,8 @@ export const CAPTURE_PER_TICK = {
   [UnitRank.UNDERBOSS]: RANK_STATS[UnitRank.UNDERBOSS].capturePerTick,
   [UnitRank.CAPTAIN]: RANK_STATS[UnitRank.CAPTAIN].capturePerTick,
   [UnitRank.SOLDIER]: RANK_STATS[UnitRank.SOLDIER].capturePerTick,
+  [UnitRank.COP]: RANK_STATS[UnitRank.COP].capturePerTick,
+  [UnitRank.SPECIAL_FORCE]: RANK_STATS[UnitRank.SPECIAL_FORCE].capturePerTick,
 };
 
 export function getCapturePerTick(rank) {
@@ -60,6 +62,42 @@ export function hasLivingEnemyOnChunk(chunk, faction) {
   return countLivingEnemiesOnChunk(chunk, faction) > 0;
 }
 
+/** Count living units of one faction standing on the chunk. */
+export function countLivingFactionUnitsOnChunk(chunk, faction) {
+  let count = 0;
+  const buckets = state.spatialBuckets;
+  if (buckets && typeof buckets.get === 'function') {
+    const bucket = buckets.get(packChunkKey(chunk.cx, chunk.cy));
+    if (bucket) {
+      for (const unit of bucket) {
+        if (unit.hp > 0 && unit.faction === faction) count++;
+      }
+    }
+  } else {
+    for (const unit of state.npcs) {
+      if (!unit || unit.hp <= 0 || unit.faction !== faction) continue;
+      if (
+        Math.floor(unit.x / CHUNK_PX) === chunk.cx &&
+        Math.floor(unit.y / CHUNK_PX) === chunk.cy
+      ) {
+        count++;
+      }
+    }
+  }
+
+  const player = state.player;
+  if (
+    player &&
+    player.alive &&
+    player.faction === faction &&
+    Math.floor(player.x / CHUNK_PX) === chunk.cx &&
+    Math.floor(player.y / CHUNK_PX) === chunk.cy
+  ) {
+    count++;
+  }
+  return count;
+}
+
 /**
  * Advance capture progress for a faction; returns true when the chunk flips.
  * `pointsPerTick` is scaled by the current tick duration, so a unit worth 1
@@ -70,6 +108,9 @@ export function hasLivingEnemyOnChunk(chunk, faction) {
 export function progressCapture(chunk, faction, dt, pointsPerTick) {
   if (!chunk || chunk.faction === faction) return false;
   if (!state.factionAlive[faction]) return false;
+  const isPolice = faction === Faction.POLICE;
+  // Police neutralize syndicate turf; they never claim neutral ground.
+  if (isPolice && chunk.faction === Faction.NEUTRAL) return false;
 
   if (chunk.faction !== Faction.NEUTRAL && hasLivingEnemyOnChunk(chunk, faction)) {
     chunk.captureProgress = 0;
@@ -84,16 +125,37 @@ export function progressCapture(chunk, faction, dt, pointsPerTick) {
   const tickSeconds = Math.max(1, Number(state.tickDuration) || 1);
   chunk.captureProgress += (pointsPerTick * dt) / tickSeconds;
   if (chunk.captureProgress >= 1) {
-    chunk.faction = faction;
+    const nextFaction = isPolice ? Faction.NEUTRAL : faction;
+    chunk.faction = nextFaction;
     chunk.captureProgress = 0;
     chunk.capturingFaction = null;
-    emit('chunk:captured', { chunk, faction });
+    emit('chunk:captured', { chunk, faction: nextFaction, neutralized: isPolice });
     return true;
   }
   return false;
 }
 
 export function checkVictoryCondition() {
+  if (state.spectatorMode) {
+    if (state.victoryShown || state.gameOver) return;
+    const alive = state.activeFactions.filter((f) => state.factionAlive[f]);
+    if (alive.length !== 1) return;
+    const winner = alive[0];
+    state.victoryShown = true;
+    const winnerBlocks = Array.from(state.world.chunks.values()).filter(
+      (c) => c.faction === winner
+    ).length;
+    const survivingCrew = state.npcs.filter((n) => n.faction === winner).length;
+    emit('match:victory', {
+      faction: winner,
+      blocks: winnerBlocks,
+      totalBlocks: state.world.chunks.size,
+      cash: state.treasuries[winner],
+      crew: survivingCrew,
+    });
+    return;
+  }
+
   const myFac = getLocalFaction();
   if (state.victoryShown || state.gameOver || !state.factionAlive[myFac]) return;
   const anyRivalAlive = state.activeFactions.some((f) => f !== myFac && state.factionAlive[f]);
@@ -110,6 +172,39 @@ export function checkVictoryCondition() {
       crew: survivingCrew,
     });
   }
+}
+
+/** Living units belonging to the active syndicates (police excluded). */
+export function countLivingSyndicateUnits() {
+  let count = 0;
+  if (
+    state.player &&
+    state.player.alive &&
+    state.activeFactions.includes(state.player.faction)
+  ) {
+    count++;
+  }
+  for (let i = 0; i < state.npcs.length; i++) {
+    const unit = state.npcs[i];
+    if (!unit || unit.hp <= 0) continue;
+    if (unit.faction === Faction.POLICE) continue;
+    if (state.activeFactions.includes(unit.faction)) count++;
+  }
+  return count;
+}
+
+/** Police win when the last syndicate unit dies while at least one cop survives. */
+export function checkPoliceVictoryCondition() {
+  if (!state.gameStarted || state.policeVictoryShown) return;
+  if (countLivingSyndicateUnits() > 0) return;
+  const policeAlive = state.npcs.some(
+    (unit) => unit && unit.hp > 0 && unit.faction === Faction.POLICE
+  );
+  if (!policeAlive) return;
+  state.policeVictoryShown = true;
+  state.gameOver = true;
+  state.gameStarted = false;
+  emit('match:police-victory', { faction: Faction.POLICE });
 }
 
 export function eliminateFaction(faction) {
@@ -133,7 +228,7 @@ export function eliminateFaction(faction) {
     state.player.alive = false;
   }
 
-  if (faction === getLocalFaction()) {
+  if (faction === getLocalFaction() && !state.spectatorMode) {
     state.gameOver = true;
     emit('match:defeat', { faction });
   } else {

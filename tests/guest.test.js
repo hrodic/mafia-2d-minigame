@@ -1,9 +1,19 @@
 // Guest controller tests: lobby handshake, rejection, init and hello routing.
 import { test, assert, assertEqual, assertDeepEqual } from './harness.js';
 import { state } from '../src/core/state.js';
+import { on } from '../src/core/events.js';
 import { createGuestController } from '../src/net/guest.js';
-import { MSG } from '../src/net/protocol.js';
+import { MSG, EVENT_KIND } from '../src/net/protocol.js';
 import { createFactionTactics } from '../src/config/tactics.js';
+import {
+  bloodParticles,
+  bulletTracers,
+  deadBodies,
+  muzzleFlashes,
+  resetEffects,
+  shellCasings,
+  slashArcs,
+} from '../src/render/effects.js';
 
 function makeController() {
   const calls = {
@@ -27,6 +37,7 @@ function makeController() {
     getMatchStarted: () => matchStarted,
     setMatchStarted: (started) => { matchStarted = started; },
     setLocalFaction: (faction) => { localFaction = faction; },
+    getLocalFaction: () => localFaction,
     getSendLobby: () => (data, target) => calls.hello.push([data, target]),
     getSendInput: () => () => {},
     getSendCmd: () => () => {},
@@ -42,6 +53,7 @@ function makeController() {
     calls,
     getState: () => ({ mode, selfPeerId, matchStarted, localFaction }),
     setMatchStarted: (started) => { matchStarted = started; },
+    setLocalFaction: (faction) => { localFaction = faction; },
   };
 }
 
@@ -53,11 +65,15 @@ const SNAPSHOT_STATE_KEYS = [
   'treasuries',
   'factionKills',
   'factionDeaths',
+  'factionKillHeat',
   'factionAlive',
   'gameHour',
   'tickTimer',
   'minimapCacheTimer',
   'factionTactics',
+  'gameStarted',
+  'gameOver',
+  'policeVictoryShown',
 ];
 
 function withSnapshotState(fn) {
@@ -86,6 +102,7 @@ function withSnapshotState(fn) {
   state.treasuries = {};
   state.factionKills = {};
   state.factionDeaths = {};
+  state.factionKillHeat = {};
   state.factionAlive = { PLAYER: true, RIVAL_1: true };
   state.gameHour = 1;
   state.tickTimer = 0;
@@ -103,6 +120,10 @@ function withSnapshotState(fn) {
 
 function npcRow(id, rank, x, y) {
   return [id, 'RIVAL_1', rank, x, y, 0, 50, 100, 0, 0, 0, 0, ''];
+}
+
+function combatRow(id, rank, x, y, hp, maxHp, armor, maxArmor, slash = 0, shoot = 0) {
+  return [id, 'RIVAL_1', rank, x, y, 0, hp, maxHp, armor, maxArmor, slash, shoot, ''];
 }
 
 test('guest: lobby state updates roster, settings, self id and host peer', () => {
@@ -205,6 +226,156 @@ test('guest: snapshot apply reuses existing units, creates new ones and removes 
   });
 });
 
+test('guest: snapshot HP/armor drops show damage text and blood', () => {
+  withSnapshotState(() => {
+    resetEffects();
+    const { controller, setMatchStarted } = makeController();
+    controller.handleLobby({ type: MSG.LOBBY_STATE, payload: {} }, 'host');
+    setMatchStarted(true);
+
+    controller.handleSnapshot(
+      {
+        type: MSG.SNAPSHOT,
+        seq: 1,
+        payload: { npcs: [combatRow('u1', 'SOLDIER', 10, 20, 100, 100, 50, 50)] },
+      },
+      'host'
+    );
+    resetEffects();
+
+    controller.handleSnapshot(
+      {
+        type: MSG.SNAPSHOT,
+        seq: 2,
+        payload: { npcs: [combatRow('u1', 'SOLDIER', 10, 20, 60, 100, 20, 50)] },
+      },
+      'host'
+    );
+
+    assert(bloodParticles.length > 0, 'guest should spawn blood from HP loss');
+    assert(
+      state.floatingTexts.some((entry) => entry.text.includes('-30') && entry.text.includes('-40')),
+      state.floatingTexts.map((entry) => entry.text).join(' | ')
+    );
+
+    resetEffects();
+    controller.handleSnapshot(
+      {
+        type: MSG.SNAPSHOT,
+        seq: 3,
+        payload: { npcs: [combatRow('u1', 'SOLDIER', 10, 20, 60, 100, 0, 50)] },
+      },
+      'host'
+    );
+    assert(
+      state.floatingTexts.some((entry) => entry.text.includes('ARMOR BROKEN')),
+      state.floatingTexts.map((entry) => entry.text).join(' | ')
+    );
+  });
+});
+
+test('guest: snapshot removal shows a corpse and death text', () => {
+  withSnapshotState(() => {
+    resetEffects();
+    const { controller, setMatchStarted } = makeController();
+    controller.handleLobby({ type: MSG.LOBBY_STATE, payload: {} }, 'host');
+    setMatchStarted(true);
+
+    controller.handleSnapshot(
+      {
+        type: MSG.SNAPSHOT,
+        seq: 1,
+        payload: { npcs: [combatRow('u1', 'CAPTAIN', 10, 20, 100, 100, 0, 0)] },
+      },
+      'host'
+    );
+    resetEffects();
+    controller.handleSnapshot({ type: MSG.SNAPSHOT, seq: 2, payload: { npcs: [] } }, 'host');
+
+    assertEqual(deadBodies.length, 1);
+    assert(bloodParticles.length > 0);
+    assert(
+      state.floatingTexts.some((entry) => entry.text.includes('ELIMINATED')),
+      state.floatingTexts.map((entry) => entry.text).join(' | ')
+    );
+  });
+});
+
+test('guest: snapshot slash flags spawn arcs once per swing', () => {
+  withSnapshotState(() => {
+    resetEffects();
+    const { controller, setMatchStarted } = makeController();
+    controller.handleLobby({ type: MSG.LOBBY_STATE, payload: {} }, 'host');
+    setMatchStarted(true);
+
+    controller.handleSnapshot(
+      {
+        type: MSG.SNAPSHOT,
+        seq: 1,
+        payload: { npcs: [combatRow('u1', 'SOLDIER', 10, 20, 100, 100, 0, 0, 0, 0)] },
+      },
+      'host'
+    );
+    controller.handleSnapshot(
+      {
+        type: MSG.SNAPSHOT,
+        seq: 2,
+        payload: { npcs: [combatRow('u1', 'SOLDIER', 10, 20, 100, 100, 0, 0, 1, 0)] },
+      },
+      'host'
+    );
+    assertEqual(slashArcs.length, 1);
+
+    // The same swing can appear in the next snapshot; it must not double-spawn.
+    controller.handleSnapshot(
+      {
+        type: MSG.SNAPSHOT,
+        seq: 3,
+        payload: { npcs: [combatRow('u1', 'SOLDIER', 10, 20, 100, 100, 0, 0, 1, 0)] },
+      },
+      'host'
+    );
+    assertEqual(slashArcs.length, 1);
+  });
+});
+
+test('guest: SHOT events spawn tracer, casing, muzzle flash and MISS text', () => {
+  withSnapshotState(() => {
+    resetEffects();
+    const { controller, setMatchStarted } = makeController();
+    controller.handleLobby({ type: MSG.LOBBY_STATE, payload: {} }, 'host');
+    setMatchStarted(true);
+
+    controller.handleEvent(
+      {
+        type: MSG.EVENT,
+        seq: 1,
+        payload: {
+          kind: EVENT_KIND.SHOT,
+          x1: 10,
+          y1: 20,
+          x2: 110,
+          y2: 20,
+          color: '#fde047',
+          missed: true,
+          targetX: 100,
+          targetY: 20,
+          impact: null,
+        },
+      },
+      'host'
+    );
+
+    assertEqual(bulletTracers.length, 1);
+    assertEqual(shellCasings.length, 1);
+    assertEqual(muzzleFlashes.length, 1);
+    assert(
+      state.floatingTexts.some((entry) => entry.text === 'MISS!'),
+      state.floatingTexts.map((entry) => entry.text).join(' | ')
+    );
+  });
+});
+
 test('guest: non-host, stale and malformed snapshots are ignored', () => {
   withSnapshotState(() => {
     const { controller, setMatchStarted } = makeController();
@@ -269,6 +440,105 @@ test('guest: snapshot chunks generate unknown chunks and refresh the radar', () 
     assertEqual(chunk.captureProgress, 0.42);
     assertEqual(chunk.capturingFaction, 'PLAYER');
     assertEqual(state.minimapCacheTimer, 1.0);
+  });
+});
+
+test('guest: snapshot applies kill heat and cop weapon loadout', () => {
+  withSnapshotState(() => {
+    const { controller, setMatchStarted } = makeController();
+    controller.handleLobby({ type: MSG.LOBBY_STATE, payload: {} }, 'host');
+    setMatchStarted(true);
+
+    const copRow = ['c1', 'POLICE', 'COP', 10, 20, 0, 450, 450, 100, 100, 0, 0, '', 9, 0, 1, 0, 0, -1, -1, -1];
+    const sfRow = ['sf1', 'POLICE', 'SPECIAL_FORCE', 30, 40, 0, 450, 450, 300, 300, 0, 0, '', 20, 0, 2, 0, 1, -1, -1, -1];
+    controller.handleSnapshot(
+      {
+        type: MSG.SNAPSHOT,
+        seq: 1,
+        payload: { npcs: [copRow, sfRow], killHeat: { PLAYER: 3.5, RIVAL_1: 0.2 } },
+      },
+      'host'
+    );
+
+    const cop = state.npcs.find((unit) => unit.id === 'c1');
+    assert(cop, 'cop should be created from the snapshot');
+    assertEqual(cop.faction, 'POLICE');
+    assertEqual(cop.rank, 'COP');
+    assertEqual(cop.weapon, 'pistol');
+    assertEqual(cop.ammo, 9);
+    assertEqual(cop.spareMags, null, 'the -1 wire flag means free AI reloads');
+    const sf = state.npcs.find((unit) => unit.id === 'sf1');
+    assert(sf, 'special force should be created from the snapshot');
+    assertEqual(sf.rank, 'SPECIAL_FORCE');
+    assertEqual(sf.weapon, 'mp9');
+    assertEqual(sf.ammo, 20);
+    assertEqual(sf.armor, 300);
+    assertEqual(state.factionKillHeat.PLAYER, 3.5);
+    assertEqual(state.factionKillHeat.RIVAL_1, 0.2);
+  });
+});
+
+test('guest: POLICE_RAID alerts only the targeted local human faction', () => {
+  const { controller, setMatchStarted, setLocalFaction } = makeController();
+  controller.handleLobby({ type: MSG.LOBBY_STATE, payload: {} }, 'host');
+  setMatchStarted(true);
+
+  const alerts = [];
+  const unsubscribe = on('police:raid:alert', (payload) => alerts.push(payload));
+  try {
+    setLocalFaction('PLAYER');
+    controller.handleEvent(
+      {
+        type: MSG.EVENT,
+        seq: 1,
+        payload: { kind: EVENT_KIND.POLICE_RAID, faction: 'RIVAL_1', cops: 6, turfs: 2 },
+      },
+      'host'
+    );
+    assertEqual(alerts.length, 0, 'other factions must not alert the local player');
+
+    setLocalFaction('RIVAL_1');
+    controller.handleEvent(
+      {
+        type: MSG.EVENT,
+        seq: 2,
+        payload: { kind: EVENT_KIND.POLICE_RAID, faction: 'RIVAL_1', cops: 6, turfs: 2 },
+      },
+      'host'
+    );
+    assertEqual(alerts.length, 1);
+    assertEqual(alerts[0].faction, 'RIVAL_1');
+    assertEqual(alerts[0].cops, 6);
+    assertEqual(alerts[0].turfs, 2);
+  } finally {
+    unsubscribe();
+  }
+});
+
+test('guest: POLICE_VICTORY stops the match and emits the local notice', () => {
+  withSnapshotState(() => {
+    const { controller, setMatchStarted } = makeController();
+    controller.handleLobby({ type: MSG.LOBBY_STATE, payload: {} }, 'host');
+    setMatchStarted(true);
+    state.gameStarted = true;
+    state.gameOver = false;
+    state.policeVictoryShown = false;
+
+    const notices = [];
+    const unsubscribe = on('match:police-victory', (payload) => notices.push(payload));
+    try {
+      controller.handleEvent(
+        { type: MSG.EVENT, seq: 1, payload: { kind: EVENT_KIND.POLICE_VICTORY } },
+        'host'
+      );
+      assertEqual(state.gameStarted, false);
+      assertEqual(state.gameOver, true);
+      assertEqual(state.policeVictoryShown, true);
+      assertEqual(notices.length, 1);
+      assertEqual(notices[0].faction, 'POLICE');
+    } finally {
+      unsubscribe();
+    }
   });
 });
 

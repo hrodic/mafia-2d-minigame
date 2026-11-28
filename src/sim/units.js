@@ -5,6 +5,7 @@ import { CHUNK_SIZE, CHUNK_PX, TILE_SIZE } from '../config/constants.js';
 import {
   RANK_STATS,
   PISTOL,
+  MP9,
   START_PISTOL_MAGS,
   STARTING_SQUAD,
   UNIT_CAPS,
@@ -66,7 +67,8 @@ export function resetDefaultPlayerSpawnCaps() {
   }
   for (const f of ALL_FACTION_SLOTS) {
     const isHumanRemote = f !== Faction.PLAYER && state.net && state.net.isHumanFaction(f);
-    const defaults = f === Faction.PLAYER || isHumanRemote ? playerDefaults : aiDefaults;
+    const isLocalHuman = f === Faction.PLAYER && !state.spectatorMode;
+    const defaults = isLocalHuman || isHumanRemote ? playerDefaults : aiDefaults;
     state.factionRecruitmentPrefs[f] = {
       autoSoldier: true,
       autoCaptain: true,
@@ -99,7 +101,7 @@ export function getFactionRankLimit(faction, rank) {
       : maxSoldiers;
   const hardMin = getUnitCapMin(rank);
   let limit = hardLimit;
-  if (faction === Faction.PLAYER) {
+  if (faction === Faction.PLAYER && !state.spectatorMode) {
     limit = Math.max(hardMin, Math.min(hardLimit, state.playerSpawnCaps[rank] || hardLimit));
   } else if (state.net && state.net.isHumanFaction(faction)) {
     const prefCap = state.factionRecruitmentPrefs[faction]?.caps?.[rank];
@@ -271,8 +273,11 @@ export function spawnUnitInChunk(faction, chunk, rank = UnitRank.SOLDIER, forced
       slashAnimTimer: 0,
       muzzleFlashTimer: 0,
       hitFlashTimer: 0,
-      ...(rank === UnitRank.UNDERBOSS
+      ...(rank === UnitRank.UNDERBOSS || rank === UnitRank.COP
         ? { weapon: 'pistol', ammo: PISTOL.magazine, reloadTimer: 0, mp9Owned: false }
+        : {}),
+      ...(rank === UnitRank.SPECIAL_FORCE
+        ? { weapon: 'mp9', ammo: MP9.magazine, reloadTimer: 0, mp9Owned: true }
         : {}),
       ...(rank === UnitRank.BOSS
         ? {
@@ -389,6 +394,13 @@ function findLooseSpawnPoint(chunk, radius) {
       ? state.world.findNearestWalkablePoint(centerX, centerY, radius)
       : null;
   return snapped || { x: centerX, y: centerY };
+}
+
+/** Spawn on a chunk while ignoring unit spacing (used by police raids). */
+export function spawnLooseUnitInChunk(faction, chunk, rank = UnitRank.SOLDIER) {
+  const stats = RANK_STATS[rank] || RANK_STATS[UnitRank.SOLDIER];
+  const point = findLooseSpawnPoint(chunk, stats.radius);
+  return spawnUnitInChunk(faction, chunk, rank, point);
 }
 
 function countLivingFactionUnitsOnChunk(chunk, faction) {

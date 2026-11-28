@@ -168,8 +168,9 @@ clears.
 
 A unit engages when an enemy is inside its aggro range:
 
-- ranged ranks: **weapon range + 100 px** (pistol **700 px**, MP9 **800 px**); unarmed ranks use melee aggro
-- melee ranks: **500 px**
+- ranged ranks: **(weapon range + 100 px) × stealth** (pistol **700 px**, MP9 **800 px**);
+  stealth is **1.0** day clear, **0.8** night clear, **0.9** day rain, **0.7** night rain
+- melee ranks: **500 px**, unaffected by night or rain
 
 It always targets the **nearest** enemy. It does not prioritize:
 
@@ -188,9 +189,11 @@ Capture progress advances while a non-retreating unit stands on a non-owned chun
 - **Neutral turf never resists**, even if enemies are standing on it.
 - **Enemy turf requires the chunk to be clear of living enemy units.**
 - Multiple friendly units stack capture points.
-- Capture points per tick: Boss/Underboss **1**, Captain **0.5**, Soldier **0.4**.
+- Capture points per tick: Boss/Underboss/Cop **1**, Captain **0.5**, Soldier **0.4**.
 - A retreating boss does not capture.
 - Units can keep capturing while fighting on the same chunk if the capture rule allows it.
+- Police capture neutralizes a syndicate block to **Neutral** instead of claiming it, and
+  police never capture neutral turf.
 
 ### 6. Survive — boss only
 
@@ -208,13 +211,21 @@ Danger is:
 
 Turf ownership does not decide danger; it only biases the retreat destination. The AI boss refreshes its danger check every **200 ms**.
 
+- Against other ranged units the boss keeps its gun and backs off below **110 px**; it does
+  not voluntarily close to melee.
+- When no allies are nearby, the boss patrols toward the nearest friendly troops; if none
+  exist, toward the nearest owned turf. Normal patrol resumes only when neither is available.
+
 When in danger:
 
-- the boss retreats for **2.2 s** toward a point about **280 px** away,
-- prefers own turf when selecting the retreat point,
+- the boss retreats for **2.2 s** in a **~280 px** leg,
+- **destination priority:** the turf with the most living friendly troops, so the boss can
+  regroup; if no friendly troops exist anywhere, the nearby turf with the fewest enemies,
+  preferring a direction away from the current threat and friendly/neutral turf,
+- the chosen turf sets the direction; each sprint leg stays short and re-commits while the
+  danger persists,
 - uses the boss sprint,
-- **armor does not cancel the retreat**,
-- the retreat re-commits while the danger persists.
+- **armor does not cancel the retreat**.
 
 When healthy and not outnumbered:
 
@@ -222,7 +233,7 @@ When healthy and not outnumbered:
 - it may still fire while closing,
 - the knife takes over inside melee reach.
 
-Underbosses, captains and soldiers have no survival retreat. They fight until dead.
+Underbosses, captains, soldiers and cops have no survival retreat. They fight until dead.
 
 ### 7. Buy — boss only
 
@@ -237,7 +248,7 @@ AI boss equipment shop, once per second:
 Armor is a separate purchase: **Kevlar** when missing/low, affordable and off cooldown
 (**3 ticks**).
 
-Underbosses, captains and soldiers never shop.
+Underbosses, captains, soldiers and cops never shop.
 
 ### 8. Reinforce — safe owned block
 
@@ -278,6 +289,39 @@ spawning, the unit immediately follows the same independent patrol/engage direct
 
 There is no “send reinforcements to the front” or “defend this block” order.
 
+### Police raids — hostile to everyone
+
+Police are a non-playable faction. There is no bribe; cops leave only when killed.
+
+- **Heat:** `base = owned / total map × 100`. Kill heat uses a map-size tempo:
+  `tempo = sqrt(clamp(15 / grid side, 0.5, 3))`, gain **+0.1 × tempo** per enemy/police
+  kill, decay **−0.5 / tempo** per hourly tick, clamped to **0–100**. At 15×15 that is the
+  familiar +0.1 / −0.5; 5×5 is +0.173 / −0.289 and 25×25 is +0.077 / −0.645.
+- **Trigger:** at **≥30%** heat an hourly tick sends **2 cops per block**. Every +10% adds
+  2 more: **40% → 4**, **50% → 6**, **60% → 8**, **70% → 10**, up to **100% → 16**.
+- **Cadence:** after a horde spawns, the next one waits **2 × grid side** ticks:
+  **5×5 → 10**, **10×10 → 20**, **15×15 → 30**, **20×20 → 40**, **25×25 → 50**.
+  Existing cops do not block the next horde. If the syndicate stays at 30%+ heat, police
+  keep stacking until dealt with or the heat drops.
+- **Alert:** the targeted human player sees a black-and-white **POLICE** alert for 10 seconds.
+- **Targets:** the raid hits **`ceil(grid side / 5)`** distinct owned blocks:
+  **1** at 5×5 or less, **2** at 6×6–10×10, **3** at 11×11–15×15, **4** at 16×16–20×20 and
+  **5** at 21×21–25×25. Each selected block gets the full cop count, so 70% heat on 10×10
+  sends 10 × 2 = **20 cops**; 15×15 sends **30**, 20×20 **40** and 25×25 **50**.
+- **Special Force:** 450 HP, **200 armor**, speed 135, radius 12, 0 regen, **MP9** with free
+  reloads and **1.0 capture**. Starts at **60% heat** with **1 unit total**. From **70%** it
+  scales per selected block: **70% → 2 per block**, **80% → 3**, **90% → 4**, **100% → 5**.
+  At 70% on 10×10 that is 2 × 2 blocks = **4 Special Force**.
+- **Engagement:** police units are hostile to every syndicate and the player. They never use
+  the knife; they keep firing their pistol/MP9 even at point-blank range. Cops have a pistol
+  with free AI reloads, 100 armor, 450 HP, speed 130, **2/s neutral-turf regen** and
+  **0.5 capture**. Special Force wears more black tactical gear and a helmet, has 300 armor,
+  speed 125, **4/s neutral-turf regen**, **0.8 capture** and an MP9.
+- **Objective:** capture a syndicate block to **Neutral**, then path to the nearest living
+  syndicate block and repeat. After all syndicate turf is Neutral, police hunt any surviving
+  enemy unit anywhere on the map. If the last syndicate unit dies while police survive, the
+  match stops with **“Police cleaned the city!”**.
+
 ### 9. Garrison defense — incidental only
 
 Global Defend changes **where distant allies go and where reinforcements spawn**, but there is
@@ -297,10 +341,12 @@ Defense happens only when an enemy happens to enter a unit's local aggro range.
 
 | Rank | Primary posture | Engagement | Survival | Shopping / armor |
 |---|---|---|---|---|
-| **AI Boss** | Expand locally; survive when in danger | Gun from melee reach to weapon range; healthy boss commits to melee inside 110 px; knife inside reach | Retreats while HP ≤ 35% or threat-aware outnumbered; armor does not cancel | Glock (loaded) → reserve ammo when dry → MP9; buys armor |
+| **AI Boss** | Expand locally; regroup when alone; survive when in danger | Gun from melee reach to weapon range; keeps range against ranged enemies; melee only when the gun is not ready or the enemy is melee and the boss is supported/on own turf | Retreats while HP ≤ 35% or threat-aware outnumbered; armor does not cancel | Glock (loaded) → reserve ammo when dry → MP9; buys armor |
 | **AI Underboss** | Expand locally; ranged skirmisher | Gun from melee reach to weapon range; fires while backing off below 110 px; knife inside 50 px | None | None |
 | **AI Captain** | Expand locally; melee | Knife only; 48 px, 2 targets | None | None |
 | **AI Soldier** | Expand locally; melee | Knife only; 46 px, 1 target | None | None |
+| **Cop** | Police raid; neutralize syndicate turf | Pistol at any range; never knife; hostile to all | Neutral-turf regen 2/s | None |
+| **Special Force** | Police raid; neutralize syndicate turf | MP9 at any range; never knife; hostile to all | Neutral-turf regen 4/s | None |
 | **Local human Boss** | Player-controlled | Player aim and fire; point-blank allowed | Player decides | Manual shop |
 | **Remote human Boss** | Player-controlled over the network | Guest input; AI takes over on disconnect | Player decides | Manual shop |
 
@@ -312,6 +358,8 @@ in directive 3; combat behavior is otherwise unchanged.
 ## Rules of engagement
 
 - **Target selection:** nearest enemy only.
+- **Ranged stealth:** ranged aggro ×1.0 day clear, ×0.8 night clear, ×0.9 day rain,
+  ×0.7 night rain; melee aggro unchanged.
 - **Defend destinations:** owned turf only (threatened, then border, then nearest owned); capture stays automatic.
 - **Guard ring:** Soldiers/Captains **50–150 px**; Underbosses **200–300 px**; scattered all-around slots.
 - **Guard posts:** stable slot; **14 px** idle deadzone; chase up to **1000 px** from the boss, then return.
@@ -328,7 +376,11 @@ in directive 3; combat behavior is otherwise unchanged.
   still fight it (knife reach or a loaded gun in range); when dry or reloading it faces the
   escape path so the sprint runs forward.
 - **Underboss close range:** below 110 px, fire while backing off (80 px step, 0.6 s).
-- **Boss close range:** healthy and not outnumbered → commit to melee inside 110 px.
+- **Boss close range:** keeps its gun against ranged enemies and backs off below **110 px**.
+  Melee is a last resort: only when the gun is not ready, or against a melee enemy while
+  supported by nearby allies or standing on own turf.
+- **Boss support:** when no allies are nearby, the boss patrols toward the nearest friendly
+  troops; if none exist, toward the nearest owned turf; normal patrol only if neither exists.
 - **Boss survival:** threat-aware danger (melee 420 / pistol 600 / MP9 700, clear line; allies within 500) overrides melee commitment and kiting.
 - **Retreat fire:** a retreating boss does not go silent; it knives pursuers inside reach
   while its gun is loaded and keeps shooting with a clear lane. When it is dry or reloading,

@@ -6,10 +6,20 @@ import { state } from '../src/core/state.js';
 import { on } from '../src/core/events.js';
 import { packChunkKey } from '../src/world/city.js';
 import { CHUNK_PX } from '../src/config/constants.js';
-import { scanNearby, choosePatrolChunk, chooseDefendChunk, updateNpcAi } from '../src/sim/ai.js';
+import { scanNearby, choosePatrolChunk, chooseDefendChunk, choosePolicePatrolChunk, updateNpcAi } from '../src/sim/ai.js';
 import { GLOBAL_STANCE, LOCAL_ORDER, TACTICS, createFactionTactics } from '../src/config/tactics.js';
 
-const STATE_KEYS = ['world', 'player', 'npcs', 'spatialBuckets', 'treasuries', 'factionTactics'];
+const STATE_KEYS = [
+  'world',
+  'player',
+  'npcs',
+  'spatialBuckets',
+  'treasuries',
+  'factionTactics',
+  'factionAlive',
+  'gameHour',
+  'weather',
+];
 
 function defaultTactics() {
   return {
@@ -29,6 +39,17 @@ function withAiState(opts, fn) {
   state.spatialBuckets = opts.spatialBuckets || new Map();
   state.factionTactics = defaultTactics();
   state.treasuries = saved.treasuries;
+  state.factionAlive = {
+    ...saved.factionAlive,
+    [Faction.PLAYER]: true,
+    [Faction.RIVAL_1]: true,
+    [Faction.RIVAL_2]: true,
+    [Faction.RIVAL_3]: true,
+    [Faction.POLICE]: true,
+    ...(opts.factionAlive || {}),
+  };
+  state.gameHour = opts.gameHour ?? 12;
+  state.weather = opts.weather || { raining: false };
   if (opts.treasuries) {
     state.treasuries = { ...saved.treasuries, ...opts.treasuries };
   }
@@ -277,8 +298,8 @@ function madeBoss(overrides = {}) {
   });
 }
 
-test('ai: only bosses and underbosses fire the pistol', () => {
-  for (const rank of [UnitRank.BOSS, UnitRank.UNDERBOSS]) {
+test('ai: only bosses, underbosses and cops fire the pistol', () => {
+  for (const rank of [UnitRank.BOSS, UnitRank.UNDERBOSS, UnitRank.COP]) {
     const unit = remoteUnit(rank);
     if (rank === UnitRank.BOSS) {
       Object.assign(unit, {
@@ -420,7 +441,7 @@ test('ai: healthy bosses commit to melee instead of backing off', () => {
   });
   withAiState(
     {
-      world: pistolTestWorld(),
+      world: pistolTestWorld(Faction.RIVAL_1),
       player: pistolTestPlayer({ x: 80, y: 0 }),
       npcs: [boss],
       spatialBuckets: new Map([[packChunkKey(0, 0), [boss]]]),
@@ -1486,6 +1507,385 @@ test('ai: Attack collapses to the boss when he is in danger', () => {
         dist >= TACTICS.guardMeleeMinDistance - 1 &&
           dist <= TACTICS.guardMeleeMaxDistance + 1,
         `Attack danger collapse should use the melee guard ring, got ${dist}`
+      );
+    }
+  );
+});
+
+function rangedStealthCase({ gameHour, raining }) {
+  const shooter = remoteUnit(UnitRank.UNDERBOSS, 900);
+  shooter.x = 0;
+  shooter.y = 0;
+  shooter.weapon = 'pistol';
+  shooter.ammo = 10;
+  const enemy = npc({ id: 901, x: 575, y: 0, faction: Faction.RIVAL_2, hp: 400 });
+  withAiState(
+    {
+      world: pistolTestWorld(),
+      player: pistolTestPlayer({ x: -1000, y: -1000 }),
+      npcs: [shooter, enemy],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [shooter, enemy]]]),
+      gameHour,
+      weather: { raining },
+    },
+    () => {
+      updateNpcAi(shooter, 0.016);
+      return shooter.ammo;
+    }
+  );
+  return shooter.ammo;
+}
+
+test('ai: ranged aggro shrinks at night and in rain', () => {
+  assertEqual(rangedStealthCase({ gameHour: 12, raining: false }), 9, 'day clear fires at 575 px');
+  assertEqual(rangedStealthCase({ gameHour: 2, raining: false }), 10, 'night clear holds fire at 575 px');
+  assertEqual(rangedStealthCase({ gameHour: 12, raining: true }), 9, 'day rain still fires at 575 px');
+  assertEqual(rangedStealthCase({ gameHour: 2, raining: true }), 10, 'night rain holds fire at 575 px');
+});
+
+test('ai: melee aggro is unchanged by night and rain', () => {
+  const soldier = npc({ id: 902, x: 0, y: 0, aiTimer: 1, goalX: 0, goalY: 0 });
+  const enemy = npc({ id: 903, x: 490, y: 0, faction: Faction.RIVAL_2, hp: 400 });
+  withAiState(
+    {
+      world: defendWorld([{ cx: 0, cy: 0, faction: Faction.RIVAL_1 }]),
+      player: { id: 0, faction: Faction.PLAYER, alive: true, x: -5000, y: -5000, hp: 400, maxHp: 400 },
+      npcs: [soldier, enemy],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [soldier, enemy]]]),
+      gameHour: 2,
+      weather: { raining: true },
+    },
+    () => {
+      updateNpcAi(soldier, 0.016);
+      assertEqual(soldier.goalX, 490, 'melee soldiers still engage at 490 px at night in rain');
+    }
+  );
+});
+
+test('ai: police patrol targets the nearest living syndicate turf', () => {
+  const chunks = [
+    { cx: 0, cy: 0, faction: Faction.POLICE },
+    { cx: 1, cy: 0, faction: Faction.NEUTRAL },
+    { cx: 2, cy: 0, faction: Faction.RIVAL_1 },
+    { cx: 3, cy: 0, faction: Faction.RIVAL_2 },
+  ];
+  const map = new Map(chunks.map((c) => [`${c.cx},${c.cy}`, c]));
+  const cop = npc({ x: 100, y: 100, faction: Faction.POLICE, rank: UnitRank.COP });
+  withAiState(
+    {
+      world: {
+        chunks: map,
+        getChunk: (cx, cy) => map.get(`${cx},${cy}`) || null,
+      },
+    },
+    () => {
+      const target = choosePolicePatrolChunk(cop);
+      assertEqual(target.cx, 2);
+      assertEqual(target.cy, 0);
+
+      state.factionAlive[Faction.RIVAL_1] = false;
+      const next = choosePolicePatrolChunk(cop);
+      assertEqual(next.cx, 3, 'dead syndicates are skipped');
+    }
+  );
+});
+
+test('ai: police hunt surviving enemies after all turf turns neutral', () => {
+  const chunks = [
+    { cx: 0, cy: 0, faction: Faction.NEUTRAL },
+    { cx: 1, cy: 0, faction: Faction.NEUTRAL },
+    { cx: 2, cy: 0, faction: Faction.NEUTRAL },
+  ];
+  const map = new Map(chunks.map((c) => [`${c.cx},${c.cy}`, c]));
+  const copChunk = chunks[0];
+  const cop = npc({
+    x: (copChunk.cx + 0.5) * CHUNK_PX,
+    y: (copChunk.cy + 0.5) * CHUNK_PX,
+    faction: Faction.POLICE,
+    rank: UnitRank.COP,
+  });
+  const enemy = npc({
+    id: 2,
+    x: (chunks[2].cx + 0.5) * CHUNK_PX,
+    y: (chunks[2].cy + 0.5) * CHUNK_PX,
+    faction: Faction.RIVAL_1,
+    rank: UnitRank.SOLDIER,
+    hp: 100,
+  });
+  withAiState(
+    {
+      world: {
+        chunks: map,
+        getChunk: (cx, cy) => map.get(`${cx},${cy}`) || null,
+      },
+      player: { faction: Faction.PLAYER, alive: false, x: -5000, y: -5000 },
+      npcs: [cop, enemy],
+    },
+    () => {
+      const target = choosePolicePatrolChunk(cop);
+      assertEqual(target.cx, 2, 'police fall back to the nearest enemy-occupied block');
+    }
+  );
+});
+
+test('ai: police keep shooting at point blank instead of using the knife', () => {
+  for (const [rank, weapon, ammo] of [
+    [UnitRank.COP, 'pistol', 10],
+    [UnitRank.SPECIAL_FORCE, 'mp9', 20],
+  ]) {
+    const shooter = remoteUnit(rank, 950);
+    shooter.faction = Faction.POLICE;
+    shooter.weapon = weapon;
+    shooter.ammo = ammo;
+    const slashes = [];
+    const unsubscribe = on('slash:performed', (payload) => slashes.push(payload));
+    try {
+      withAiState(
+        {
+          world: pistolTestWorld(),
+          player: pistolTestPlayer({ x: 20, y: 0 }),
+          npcs: [shooter],
+          spatialBuckets: new Map([[packChunkKey(0, 0), [shooter]]]),
+        },
+        () => {
+          updateNpcAi(shooter, 0.016);
+          assertEqual(slashes.length, 0, `${rank} must not use the knife`);
+          assertEqual(shooter.ammo, ammo - 1, `${rank} should fire its gun at point blank`);
+          assertEqual(shooter.attackCooldown, weapon === 'mp9' ? 0.1 : 0.2);
+        }
+      );
+    } finally {
+      unsubscribe();
+    }
+  }
+});
+
+test('ai: bosses keep firing at point blank instead of knifing a ranged boss', () => {
+  const boss = madeBoss({
+    x: 0,
+    y: 0,
+    hp: 800,
+    armor: 300,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 10,
+    shopTimer: 10,
+  });
+  const enemyBoss = pistolTestPlayer({
+    x: 40,
+    y: 0,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 10,
+  });
+  const slashes = [];
+  const unsubscribe = on('slash:performed', (payload) => slashes.push(payload));
+  try {
+    withAiState(
+      {
+        world: pistolTestWorld(Faction.RIVAL_1),
+        player: enemyBoss,
+        npcs: [boss],
+        spatialBuckets: new Map([[packChunkKey(0, 0), [boss]]]),
+        treasuries: { [Faction.RIVAL_1]: 0 },
+      },
+      () => {
+        updateNpcAi(boss, 0.016);
+        assertEqual(slashes.length, 0, 'boss must not knife a ranged boss');
+        assertEqual(boss.ammo, 9, 'boss should fire its pistol at point blank');
+        assertEqual(boss.attackCooldown, 0.2);
+      }
+    );
+  } finally {
+    unsubscribe();
+  }
+});
+
+test('ai: bosses back off from a ranged enemy instead of closing to melee', () => {
+  const boss = madeBoss({
+    x: 0,
+    y: 0,
+    hp: 800,
+    armor: 300,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 10,
+    shopTimer: 10,
+  });
+  const enemyBoss = pistolTestPlayer({
+    x: 80,
+    y: 0,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 10,
+  });
+  withAiState(
+    {
+      world: pistolTestWorld(Faction.RIVAL_1),
+      player: enemyBoss,
+      npcs: [boss],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assert(boss.backoffTimer > 0, 'boss should keep its ranged spacing');
+      assert(boss.goalX < boss.x, `boss should back away, goalX=${boss.goalX}`);
+      assertEqual(boss.ammo, 9);
+    }
+  );
+});
+
+test('ai: unsupported bosses stay ranged against melee units', () => {
+  const boss = madeBoss({
+    x: 0,
+    y: 0,
+    hp: 800,
+    armor: 300,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 10,
+    shopTimer: 10,
+  });
+  const enemy = npc({ id: 2, x: 80, y: 0, faction: Faction.RIVAL_2, rank: UnitRank.SOLDIER, hp: 100 });
+  withAiState(
+    {
+      world: pistolTestWorld(),
+      player: { id: 0, faction: Faction.PLAYER, alive: false, x: -5000, y: -5000 },
+      npcs: [boss, enemy],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss, enemy]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assert(boss.backoffTimer > 0, 'unsupported boss should kite a melee unit');
+      assert(boss.goalX < boss.x, `boss should back away, goalX=${boss.goalX}`);
+      assertEqual(boss.ammo, 9);
+    }
+  );
+});
+
+test('ai: lone bosses patrol toward friendly troops', () => {
+  const boss = madeBoss({
+    x: 500,
+    y: 500,
+    hp: 800,
+    armor: 0,
+    armorCooldown: 0,
+    aiTimer: 0,
+    shopTimer: 10,
+  });
+  const allies = [
+    npc({ id: 2, x: 400, y: 1400, hp: 100 }),
+    npc({ id: 3, x: 500, y: 1500, hp: 100 }),
+    npc({ id: 4, x: 600, y: 1600, hp: 100 }),
+  ];
+  withAiState(
+    {
+      world: defendWorld([
+        { cx: 0, cy: 0, faction: Faction.RIVAL_1 },
+        { cx: 0, cy: 1, faction: Faction.RIVAL_1 },
+      ]),
+      player: { id: 0, faction: Faction.PLAYER, alive: false, x: -5000, y: -5000 },
+      npcs: [boss, ...allies],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assertEqual(Math.floor(boss.goalX / CHUNK_PX), 0);
+      assertEqual(
+        Math.floor(boss.goalY / CHUNK_PX),
+        1,
+        'boss should move toward the friendly chunk'
+      );
+    }
+  );
+});
+
+test('ai: lone bosses without allies patrol toward owned turf', () => {
+  const boss = madeBoss({
+    x: 500,
+    y: 500,
+    hp: 800,
+    armor: 0,
+    armorCooldown: 0,
+    aiTimer: 0,
+    shopTimer: 10,
+  });
+  withAiState(
+    {
+      world: defendWorld([
+        { cx: 0, cy: 0, faction: Faction.NEUTRAL },
+        { cx: 0, cy: 1, faction: Faction.RIVAL_1 },
+      ]),
+      player: { id: 0, faction: Faction.PLAYER, alive: false, x: -5000, y: -5000 },
+      npcs: [boss],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assertEqual(Math.floor(boss.goalX / CHUNK_PX), 0);
+      assertEqual(
+        Math.floor(boss.goalY / CHUNK_PX),
+        1,
+        'boss should prefer its own turf when alone'
+      );
+    }
+  );
+});
+
+test('ai: retreating bosses seek the turf with the most friendly troops', () => {
+  const boss = madeBoss({ hp: 100, armor: 0, armorCooldown: 0, x: 500, y: 500, shopTimer: 10 });
+  const allies = [
+    npc({ id: 2, x: 400, y: 1400, hp: 100 }),
+    npc({ id: 3, x: 500, y: 1500, hp: 100 }),
+    npc({ id: 4, x: 600, y: 1600, hp: 100 }),
+  ];
+  const player = pistolTestPlayer({ x: 600, y: 500 });
+  withAiState(
+    {
+      world: pistolTestWorld(Faction.RIVAL_1),
+      player,
+      npcs: [boss, ...allies],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assert(boss.retreatTimer > 0, 'wounded boss should retreat');
+      assertEqual(boss.goalX, 500, 'retreat should aim at the friendly turf');
+      assert(
+        boss.goalY > 700 && boss.goalY < 900,
+        `retreat leg should head toward the friendly chunk, goalY=${boss.goalY}`
+      );
+    }
+  );
+});
+
+test('ai: retreating bosses without allies pick the nearby turf with fewest enemies', () => {
+  const boss = madeBoss({ hp: 100, armor: 0, armorCooldown: 0, x: 500, y: 500, shopTimer: 10 });
+  const player = pistolTestPlayer({ x: 600, y: 500 });
+  const enemy = npc({ id: 2, x: 500, y: 1500, faction: Faction.RIVAL_2, hp: 100 });
+  withAiState(
+    {
+      world: pistolTestWorld(Faction.RIVAL_1),
+      player,
+      npcs: [boss, enemy],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assert(boss.retreatTimer > 0, 'wounded boss should retreat');
+      assert(
+        boss.goalX < 400,
+        `retreat should head toward the enemy-free turf, goalX=${boss.goalX}`
+      );
+      assert(
+        Math.abs(boss.goalY - boss.y) < 10,
+        `retreat should stay on the away vector, goalY=${boss.goalY}`
       );
     }
   );

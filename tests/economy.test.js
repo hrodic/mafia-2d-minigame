@@ -1,7 +1,7 @@
 // Economy tests: faction upkeep, neighborhood income and the hourly tick.
 import { test, assert, assertEqual, assertClose } from './harness.js';
 import { Faction, UnitRank } from '../src/config/enums.js';
-import { UPKEEP_SOLDIER, UPKEEP_CAPTAIN, UPKEEP_UNDERBOSS, COST_SOLDIER } from '../src/config/balance.js';
+import { UPKEEP_SOLDIER, UPKEEP_CAPTAIN, UPKEEP_UNDERBOSS, COST_SOLDIER, POLICE_TUNING, killHeatDecayForGrid } from '../src/config/balance.js';
 import { ALL_FACTION_SLOTS } from '../src/config/organizations.js';
 import { state } from '../src/core/state.js';
 import { on } from '../src/core/events.js';
@@ -11,6 +11,7 @@ import {
   calculateFactionUpkeep,
   recalculateHourlyIncome,
   calculateEconomySummary,
+  calculateFactionHeat,
   crewCorruptionPercent,
   turfAdminPercent,
   processHourlyTick,
@@ -36,6 +37,9 @@ const STATE_KEYS = [
   'spatialBuckets',
   'player',
   'matchUnitCaps',
+  'factionKillHeat',
+  'policeRaids',
+  'weather',
 ];
 
 function withEconomyState(opts, fn) {
@@ -62,9 +66,19 @@ function withEconomyState(opts, fn) {
   state.gameHour = opts.gameHour ?? 12;
   state.minimapCacheTimer = 0;
   state.net = opts.net || null;
-  state.currentGridSize = 15;
+  state.currentGridSize = opts.currentGridSize ?? 15;
   state.floatingTexts = [];
   state.spatialBuckets = new Map();
+  state.factionKillHeat = { ...saved.factionKillHeat, ...(opts.factionKillHeat || {}) };
+  state.policeRaids = { ...saved.policeRaids, ...(opts.policeRaids || {}) };
+  // Economy tests are not police tests: park every raid on a long cooldown
+  // unless the case explicitly overrides it.
+  if (!opts.policeRaids) {
+    for (const faction of ALL_FACTION_SLOTS) {
+      state.policeRaids[faction] = { cooldown: 999, wasActive: false };
+    }
+  }
+  state.weather = opts.weather || saved.weather;
 
   const events = [];
   const unsubscribers = [
@@ -106,6 +120,79 @@ test('economy: turf administration follows the 55 × ratio^1.6 power curve', () 
   assertEqual(turfAdminPercent(225, 225), 55);
   assertEqual(turfAdminPercent(300, 225), 55, 'never above the 55% ceiling');
   assertEqual(turfAdminPercent(10, 0), 0, 'no map means no administration');
+});
+
+test('economy: police heat combines turf share and kill heat, clamped to 100', () => {
+  assertEqual(calculateFactionHeat(0, 100, 0), 0);
+  assertEqual(calculateFactionHeat(10, 100, 5), 15);
+  assertEqual(calculateFactionHeat(50, 100, 0), 50);
+  assertEqual(calculateFactionHeat(100, 100, 20), 100, 'heat caps at 100');
+  assertEqual(calculateFactionHeat(10, 0, 5), 5, 'no map leaves only kill heat');
+  assertEqual(calculateFactionHeat(10, 100, -20), 0, 'heat never goes negative');
+});
+
+test('economy: summary exposes base, kill and total police heat per faction', () => {
+  withEconomyState(
+    {
+      prepareMap: (map) => {
+        for (let i = 0; i < 10; i++) {
+          withChunk(map, i, 0, i < 3 ? Faction.PLAYER : Faction.NEUTRAL, 0);
+        }
+      },
+      factionKillHeat: { [Faction.PLAYER]: 7 },
+    },
+    () => {
+      const row = calculateEconomySummary().factions[Faction.PLAYER];
+      assertEqual(row.baseHeat, 30);
+      assertEqual(row.killHeat, 7);
+      assertEqual(row.totalHeat, 37);
+    }
+  );
+});
+
+test('economy: the hourly tick cools kill heat and reports it', () => {
+  withEconomyState(
+    {
+      prepareMap: (map) => {
+        for (let i = 0; i < 10; i++) {
+          withChunk(map, i, 0, i < 3 ? Faction.PLAYER : Faction.NEUTRAL, 0);
+        }
+      },
+      factionKillHeat: { [Faction.PLAYER]: 7 },
+    },
+    ({ events }) => {
+      processHourlyTick();
+      assertEqual(state.factionKillHeat[Faction.PLAYER], 7 - POLICE_TUNING.killHeatDecay);
+      const ticks = eventsOf(events, 'hour:tick');
+      assertEqual(ticks.length, 1);
+      assertEqual(ticks[0].payload.heat[Faction.PLAYER], 36.5);
+    }
+  );
+});
+
+test('economy: kill heat decay scales with the map side', () => {
+  for (const gridSize of [5, 10, 15, 20, 25]) {
+    withEconomyState(
+      {
+        currentGridSize: gridSize,
+        prepareMap: (map) => {
+          for (let i = 0; i < 10; i++) {
+            withChunk(map, i, 0, i < 3 ? Faction.PLAYER : Faction.NEUTRAL, 0);
+          }
+        },
+        factionKillHeat: { [Faction.PLAYER]: 7 },
+      },
+      () => {
+        processHourlyTick();
+        assertClose(
+          state.factionKillHeat[Faction.PLAYER],
+          7 - killHeatDecayForGrid(gridSize),
+          1e-9,
+          `${gridSize}x${gridSize} heat decay`
+        );
+      }
+    );
+  }
 });
 
 test('economy: summary charges upkeep, crew corruption and turf administration', () => {

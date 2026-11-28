@@ -223,6 +223,8 @@ export function drawCharacter(x, y, config) {
     isBoss = false,
     isUnderboss = false,
     isCaptain = false,
+    isCop = false,
+    isSpecialForce = false,
     isAttacking = false,
     slashProgress = 0,
     slashArc = 150 / 360,
@@ -272,10 +274,16 @@ export function drawCharacter(x, y, config) {
   ctx.roundRect(-9.5, -26, 19, 18, 5);
   ctx.fill();
 
-  // Kevlar vest overlay if armored
+  // Kevlar / tactical vest overlay if armored
   if (armor > 0) {
-    ctx.fillStyle = 'rgba(14, 165, 233, 0.35)';
-    ctx.strokeStyle = '#38bdf8';
+    const vestFill = isSpecialForce
+      ? 'rgba(0, 0, 0, 0.82)'
+      : isCop
+        ? 'rgba(24, 24, 27, 0.7)'
+        : 'rgba(9, 9, 11, 0.35)';
+    const vestStroke = isCop || isSpecialForce ? 'rgba(244, 244, 245, 0.8)' : 'rgba(226, 232, 240, 0.7)';
+    ctx.fillStyle = vestFill;
+    ctx.strokeStyle = vestStroke;
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.roundRect(-8.5, -25, 17, 14, 3);
@@ -339,8 +347,8 @@ export function drawCharacter(x, y, config) {
     ctx.fill();
   }
 
-  // Fedora Hat (Bosses & Underbosses)
-  if (isBoss || isUnderboss || isCaptain) {
+  // Fedora Hat (Bosses, Underbosses & Captains)
+  if (!isCop && (isBoss || isUnderboss || isCaptain)) {
     ctx.fillStyle = isBoss ? '#09090b' : '#18181b';
     ctx.beginPath();
     ctx.ellipse(0, -36.5, isBoss ? 11.5 : 10, 3.6, 0, 0, Math.PI * 2);
@@ -354,13 +362,39 @@ export function drawCharacter(x, y, config) {
     ctx.fillRect(isBoss ? -6.5 : -5.5, -38.2, isBoss ? 13 : 11, 1.8);
   }
 
-  // Active hand weapon. Guns belong to bosses/underbosses; everyone else has a blade.
-  const gunRank = isBoss || isUnderboss;
+  // Police cap: black crown with minimal white trim and badge.
+  if (isCop) {
+    ctx.fillStyle = coatColor;
+    ctx.beginPath();
+    ctx.roundRect(-7.5, -39, 15, 6.5, 3);
+    ctx.fill();
+    ctx.fillStyle = accentColor;
+    ctx.fillRect(-8.5, -34.2, 17, 2.4);
+    ctx.beginPath();
+    ctx.arc(0, -36.2, 2.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Special-force helmet: all-black shell with a minimal white visor line.
+  if (isSpecialForce) {
+    ctx.fillStyle = '#000000';
+    ctx.beginPath();
+    ctx.arc(0, -31.5, 7.4, Math.PI, 0);
+    ctx.fill();
+    ctx.fillRect(-7.4, -32.4, 14.8, 4.6);
+    ctx.fillStyle = accentColor;
+    ctx.fillRect(-5.6, -31.7, 11.2, 1.3);
+    ctx.fillRect(-7.4, -28.4, 1.6, 3.2);
+    ctx.fillRect(5.8, -28.4, 1.6, 3.2);
+  }
+
+  // Active hand weapon. Guns belong to bosses, underbosses, cops and special forces.
+  const gunRank = isBoss || isUnderboss || isCop || isSpecialForce;
   const mainWeapon = !gunRank
     ? 'knife'
     : weapon === 'mp9'
       ? 'mp9'
-      : isUnderboss || weapon === 'pistol'
+      : isUnderboss || isCop || isSpecialForce || weapon === 'pistol'
         ? 'pistol'
         : 'knife';
   // In this side-view sprite the visible weapon hand is the right hand, which

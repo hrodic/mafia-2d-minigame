@@ -33,7 +33,7 @@ architecture description here.
   Attack danger collapse, self-defense, guard recall). Defaults **Expand + Attack** preserve
   the pre-command behavior. A* quick wins, collision safe passes, chain push, 64 px
   broad-phase collision and depenetration are complete.
-- **Current work — `refactor/0.8.2-balance`:** balance pass on armor, corruption, tier-1
+- **Previous balance pass — `0.8.2`:** balance pass on armor, corruption, tier-1
   economy/capture/caps, weapon handling and weather accuracy. Kevlar is now +600 on a
   3-tick cooldown; Underboss armor 200 and Captain armor 100; Soldiers cost $400 / $40
   upkeep, have 350 HP, capture 0.4/tick and cap at ×12 grid side. The economy now separates
@@ -70,10 +70,63 @@ architecture description here.
   `clamp(floor(sqrt(owned) × 1.4), 4, 16)`.
   `BALANCE.md`, the field manual and locked tests are updated in the same change.
   Version `0.8.2`.
+- **Current work — `refactor/0.9.0-anti-snowball`:** anti-snowball pass.
+  - **Night/rain stealth:** ranged AI aggro is scaled by **1.0** day clear, **0.8** night
+    clear, **0.9** day rain and **0.7** night rain; melee aggro stays 500 px.
+  - **Police faction:** non-playable `POLICE` with pistol-armed `COP` units (450 HP, 100
+    armor, speed 130, radius 12, 2/s neutral regen, 0.5 capture) and MP9-armed
+    `SPECIAL_FORCE` units (450 HP, 300 armor, speed 125, 4/s neutral regen, 0.8 capture,
+    more black gear). Neither uses a knife.
+  - **Heat:** `base = owned / total map × 100`. Kill heat uses a map-size tempo
+    (`sqrt(clamp(15 / gridSide, 0.5, 3))`): gain `+0.1 × tempo` per enemy/police kill and
+    decay `−0.5 / tempo` per hourly tick. At 15×15 this is +0.1 / −0.5; 5×5 is +0.173 /
+    −0.289 and 25×25 is +0.077 / −0.645. Clamped 0–100 and exposed in the top-bar stats and
+    faction leaderboard.
+  - **Raids:** at **≥30%** heat send **2 cops per block**, then **+2 per 10%** heat
+    (40% → 4, 50% → 6, 60% → 8, 70% → 10, up to 16 at 100%); each raid hits
+    **`ceil(grid side / 5)`** distinct owned blocks (**1/2/3/4/5** at 5/10/15/20/25 side),
+    each with the full cop count.
+  - **Special Force:** 1 unit total at **60%** heat, then **2/3/4/5 per block** at
+    70/80/90/100%. At 70% on 10×10 that is 2 × 2 = **4 Special Force**.
+    Hordes spawn every **2 × grid side** ticks and stack while heat stays at 30%+; existing
+    cops do not block the next spawn. Targets are random among the safest owned blocks.
+  - **Police alert:** the targeted human player gets a black-and-white top-center POLICE
+    warning for 10 seconds; guests receive it through an ephemeral `POLICE_RAID` event.
+  - **Police objective:** neutralize syndicate turf to **Neutral**, then path to the nearest
+    living syndicate block. After all turf is Neutral, hunt any surviving enemy unit. If the
+    last syndicate unit dies while police survive, stop the match and show **“Police cleaned
+    the city!”**. Cops are hostile to every syndicate and cannot be bribed.
+  - Snapshots carry `factionKillHeat`; guest HUD heat stays host-authoritative.
+  - **Multiplayer FX parity:** guests derive damage numbers, blood, armor feedback, death
+    text/corpses and slash arcs from snapshot HP/armor/timer deltas, including friendly NPCs.
+    SHOT events now also carry miss/impact data for muzzle flashes, casings and MISS text.
+  - **Boss combat posture:** bosses keep their gun and back off from other ranged units
+    instead of closing to melee. Melee is a last resort: gun not ready, or a melee enemy
+    while supported/allied or on own turf. A boss with no nearby allies patrols toward the
+    nearest friendly troops, then the nearest owned turf.
+  - **Boss retreat targeting:** retreating bosses now choose the turf with the most living
+    friendly troops to regroup; when no allies exist they pick the nearby turf with the
+    fewest enemies, preferring a direction away from the threat. Each sprint leg remains
+    ~280 px and re-evaluates while danger persists.
+  - **Soundtrack:** replaced the two procedural tracks with a static music playlist from
+    `docs/assets/music/`. `tools/sync-music.ps1` generates `playlist.json`; the Pages build
+    replaces only generated HTML/CSS/JS and preserves `docs/assets/`, so audio is not
+    duplicated. Music toggles ON/OFF, auto-advances in natural filename order and loops
+    while ON.
+  - **Spectator mode:** single-player setup offers **Spectate an AI-only match**. All 2–4
+    factions (including the former player slot) run under AI, no player boss spawns, and the
+    camera pans with WASD/arrows or minimap right-click. Gameplay controls are hidden and
+    command dispatch is blocked; victory and police-victory notices name the winning faction.
+  - **Faction palette:** every syndicate now has widely separated coat/accent/badge colors:
+    American Mafia lime-green, Russian Bratva ocean blue, Yakuza crimson, Chinese Triads
+    gold, Sicilian Mafia violet, and Mexican Cartel turquoise. Turf tint, minimap swatches,
+    lobby/HUD badges and sprite ties/hat bands all use the same faction colors, and armored
+    syndicate units keep their coat visible under a translucent neutral vest.
+  Version `0.10.1`.
 
 Phases 3, 4 and 5 are complete. `refactor/phase-5-quality` has merged into `master`.
-`0.8.0` has merged; `refactor/0.8.2-balance` is the active balance branch. Future ideas
-and optional tasks are listed below.
+`0.8.0` and `0.8.2` have merged; `refactor/0.9.0-anti-snowball` is the active branch.
+Future ideas and optional tasks are listed below.
 
 ## Phase 3 — DONE (`0.4.11`)
 

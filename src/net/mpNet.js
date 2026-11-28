@@ -356,6 +356,7 @@ export const mpNet = (() => {
     getMatchStarted: () => matchStarted,
     setMatchStarted: (started) => { matchStarted = started; },
     setLocalFaction: (faction) => { localFaction = faction; },
+    getLocalFaction: () => localFaction,
     getSendLobby: () => sendLobby,
     getSendInput: () => sendInput,
     getSendCmd: () => sendCmd,

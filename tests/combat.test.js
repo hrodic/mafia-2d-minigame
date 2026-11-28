@@ -11,6 +11,8 @@ import {
   MP9,
   CRITICAL,
   SLASH,
+  POLICE_TUNING,
+  killHeatGainForGrid,
 } from '../src/config/balance.js';
 import { FACTION_META } from '../src/config/organizations.js';
 import { state } from '../src/core/state.js';
@@ -196,6 +198,7 @@ const STATE_KEYS = [
   'factionAlive',
   'factionKills',
   'factionDeaths',
+  'factionKillHeat',
   'gameOver',
   'victoryShown',
   'activeFactions',
@@ -208,6 +211,7 @@ const STATE_KEYS = [
   'keys',
   'gameHour',
   'weather',
+  'currentGridSize',
 ];
 
 const CAPTURED_EVENTS = [
@@ -239,6 +243,13 @@ function withCombatState(opts, fn) {
   state.factionAlive = { ...saved.factionAlive, ...(opts.factionAlive || {}) };
   state.factionKills = { ...saved.factionKills, ...(opts.factionKills || {}) };
   state.factionDeaths = { ...saved.factionDeaths, ...(opts.factionDeaths || {}) };
+  state.factionKillHeat = {
+    [Faction.PLAYER]: 0,
+    [Faction.RIVAL_1]: 0,
+    [Faction.RIVAL_2]: 0,
+    [Faction.RIVAL_3]: 0,
+    ...(opts.factionKillHeat || {}),
+  };
   state.gameOver = false;
   state.victoryShown = false;
   state.activeFactions = [Faction.PLAYER, Faction.RIVAL_1, Faction.RIVAL_2, Faction.RIVAL_3];
@@ -251,6 +262,7 @@ function withCombatState(opts, fn) {
   state.keys = new Set();
   state.gameHour = opts.gameHour ?? 12;
   state.weather = opts.weather || { raining: false };
+  state.currentGridSize = opts.currentGridSize ?? 15;
   resetEffects();
 
   const events = [];
@@ -587,6 +599,36 @@ test('combat: kills credit the attacking faction', () => {
     assertEqual(state.factionDeaths[Faction.RIVAL_1], 1);
     assertEqual(state.factionDeaths[Faction.PLAYER], 0);
   });
+});
+
+test('combat: kills add police heat but police kills do not', () => {
+  withCombatState({}, () => {
+    const enemy = makeNpc({ hp: 10, faction: Faction.RIVAL_1 });
+    state.npcs = [enemy];
+    applyDamageToNpc(enemy, 50, '#fbbf24', '', null, Faction.PLAYER);
+    assertEqual(state.factionKillHeat[Faction.PLAYER], POLICE_TUNING.killHeatGain);
+
+    const cop = makeNpc({ id: 999, hp: 10, faction: Faction.POLICE, rank: UnitRank.COP });
+    state.npcs = [cop];
+    applyDamageToNpc(cop, 50, '#fbbf24', '', null, Faction.RIVAL_1);
+    assertEqual(state.factionKillHeat[Faction.RIVAL_1], POLICE_TUNING.killHeatGain);
+    assertEqual(state.factionKillHeat[Faction.POLICE], undefined, 'police do not build heat');
+  });
+});
+
+test('combat: kill heat per kill scales with the map side', () => {
+  for (const gridSize of [5, 10, 15, 20, 25]) {
+    withCombatState({ currentGridSize: gridSize }, () => {
+      const enemy = makeNpc({ hp: 10, faction: Faction.RIVAL_1 });
+      state.npcs = [enemy];
+      applyDamageToNpc(enemy, 50, '#fbbf24', '', null, Faction.PLAYER);
+      assertEqual(
+        state.factionKillHeat[Faction.PLAYER],
+        killHeatGainForGrid(gridSize),
+        `${gridSize}x${gridSize} kill heat`
+      );
+    });
+  }
 });
 
 test('combat: killing a boss eliminates the syndicate', () => {
