@@ -120,6 +120,29 @@ turns the unit.
 - Applies to every unit, including player Boss, AI Boss and crew.
 - Sprint remains a Boss-only burst on top of the movement multiplier.
 
+### Camera look-ahead
+
+The camera follows a weighted look-ahead target:
+
+```text
+aim lead     = normalized aim × aimScale
+aimScale     = clamp((cursorDistance − 24 px) / (500 px − 24 px), 0, 1)
+offset       = 480 px × (0.8 × aim lead + 0.2 × normalized movement)
+camera       += (target − camera) × min(1, dt × 3)
+```
+
+- Aim comes from the Boss facing (mouse on host, streamed facing on guest).
+- Aim lead grows smoothly with cursor distance: near the player it is short; at **500 px
+  or more** from the screen center it reaches the full 0.8 weight. This is
+  resolution-independent.
+- Movement comes from the local Boss's frame-to-frame displacement.
+- Aim within **24 px** of screen center is a valid “no lead” state and eases the camera
+  back to center.
+- Moving the cursor out of the canvas (for example onto HUD buttons) keeps the last valid
+  aim lead; returning a valid cursor eases to the new lead.
+- With no aim and no movement, the target is the Boss position.
+- Maximum offset is 480 px.
+
 ### Knife slash
 
 | Unit | Reach | Targets | Arc | Knockback | Cooldown |

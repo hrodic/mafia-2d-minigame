@@ -269,8 +269,12 @@ labels, seed display and HUD.
 - **Guest `updateGuest(renderDt)`:** streams input (`net.updateGuest`), runs guest
   presentation (`stepGuestPresentation`: interpolate `netX/netY`, decay animation timers),
   advances the HUD timer bar, then calls `updatePresentation`.
-- **`updatePresentation(renderDt)`:** camera follow/spectate and visual particles. It runs
-  once per rendered frame on host and guest, never inside the fixed sim loop.
+- **`updatePresentation(renderDt)`:** camera follow/spectate and visual particles. The
+  camera uses a 480 px weighted look-ahead, `0.8 × normalized aim + 0.2 × normalized
+  movement`, eased at `dt × 3`; a 24 px screen-center deadzone clears aim lead and the aim
+  weight reaches full at a 500 px cursor radius. Leaving the canvas keeps the last valid
+  lead until a valid cursor returns. It runs once per rendered frame on host and guest,
+  never inside the fixed sim loop.
 
 `initWorld` builds a fresh match; `update` is the only per-frame simulator entry point.
 Per-frame presentation stays state-driven: combat/capture/economy emit discrete events on

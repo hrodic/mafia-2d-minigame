@@ -36,6 +36,8 @@ source module with esbuild (no bundling).
 - Friendly-turf HP regeneration (Boss 5, Underboss 4, Captain 2, Soldier 1 per second)
   while not taking damage.
 - Boss-only sprint (1.5× for 4 s, 6 s cooldown).
+- Weighted camera look-ahead: 0.8× aim + 0.2× movement, scaled to full at a 500 px cursor
+  radius, capped at 480 px, and holding its last aim lead while the cursor is over the HUD.
 - Territory capture block by block; boss death eliminates a syndicate; victory/defeat
   with spectator mode.
 - Boss/economy HUD, crew management, bottom combat bar with cooldowns and a faction
