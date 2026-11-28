@@ -98,6 +98,14 @@ function threatWeapon(unit) {
   return getWeaponStats(unit);
 }
 
+/** True when this unit can threaten from range (currently armed or owns a gun). */
+function enemyUsesRangedWeapon(unit) {
+  if (!unit) return false;
+  if (unit.weapon === 'pistol' || unit.weapon === 'mp9') return true;
+  if (unit === state.player) return Boolean(unit.pistolOwned || unit.mp9Owned);
+  return false;
+}
+
 function threatRange(weapon) {
   return weapon ? weapon.range : AI_TACTICS.bossMeleeThreatRange;
 }
@@ -188,6 +196,38 @@ export function choosePatrolChunk(u, uCx, uCy) {  let targetChunk = null;
     }
   }
   return targetChunk;
+}
+
+/**
+ * Boss patrol fallback when no allies are nearby. Prefer joining friendly
+ * troops anywhere on the map, then the nearest owned block, then normal patrol.
+ */
+export function chooseBossPatrolChunk(u, uCx, uCy) {
+  const { friends } = countBossRetreatUnits(u);
+  let best = null;
+  let bestDist = Infinity;
+  for (const entry of friends.values()) {
+    const chunk = state.world.getChunk(entry.cx, entry.cy);
+    if (!chunk) continue;
+    const d = chunkCenterDistance(u, chunk);
+    if (d < bestDist) {
+      bestDist = d;
+      best = chunk;
+    }
+  }
+  if (best) return best;
+
+  let owned = null;
+  let ownedDist = Infinity;
+  for (const chunk of state.world.chunks.values()) {
+    if (chunk.faction !== u.faction) continue;
+    const d = chunkCenterDistance(u, chunk);
+    if (d < ownedDist) {
+      ownedDist = d;
+      owned = chunk;
+    }
+  }
+  return owned || choosePatrolChunk(u, uCx, uCy);
 }
 
 /**
@@ -864,8 +904,17 @@ export function updateNpcAi(u, dt) {
       }
     }
   } else if (nearestEnemy && nearestEnemyDist <= aggroRange) {
+    const bossChunk = state.world.getChunk(uCx, uCy);
+    const bossSupported =
+      nearbyAllyCount > 0 || Boolean(bossChunk && bossChunk.faction === u.faction);
+    const enemyRanged = enemyUsesRangedWeapon(nearestEnemy.entity);
+    const bossMeleeAllowed =
+      u.rank !== UnitRank.BOSS ||
+      !canFireNow ||
+      (!bossInDanger && !enemyRanged && bossSupported);
     const bossWantsMelee =
       u.rank === UnitRank.BOSS &&
+      bossMeleeAllowed &&
       !bossInDanger &&
       nearestEnemyDist <= AI_TACTICS.bossMeleeCommitDistance;
     const tooClose =
@@ -899,7 +948,11 @@ export function updateNpcAi(u, dt) {
       u.goalY = nearestEnemy.y;
     }
 
-    if (nearestEnemyDist <= melee.reach && u.faction !== Faction.POLICE) {
+    if (
+      nearestEnemyDist <= melee.reach &&
+      u.faction !== Faction.POLICE &&
+      (u.rank !== UnitRank.BOSS || bossMeleeAllowed)
+    ) {
       // Knives have no friendly-fire restriction: always take the free hit.
       u.flankTimer = 0;
       u.backoffTimer = 0;
@@ -962,9 +1015,11 @@ export function updateNpcAi(u, dt) {
     const targetChunk =
       u.faction === Faction.POLICE
         ? choosePolicePatrolChunk(u)
-        : defending
-          ? chooseDefendChunk(u)
-          : choosePatrolChunk(u, uCx, uCy);
+        : u.rank === UnitRank.BOSS && nearbyAllyCount === 0
+          ? chooseBossPatrolChunk(u, uCx, uCy)
+          : defending
+            ? chooseDefendChunk(u)
+            : choosePatrolChunk(u, uCx, uCy);
     if (targetChunk) {
       const gx =
         targetChunk.cx * CHUNK_PX +

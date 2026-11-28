@@ -100,6 +100,10 @@ architecture description here.
   - **Multiplayer FX parity:** guests derive damage numbers, blood, armor feedback, death
     text/corpses and slash arcs from snapshot HP/armor/timer deltas, including friendly NPCs.
     SHOT events now also carry miss/impact data for muzzle flashes, casings and MISS text.
+  - **Boss combat posture:** bosses keep their gun and back off from other ranged units
+    instead of closing to melee. Melee is a last resort: gun not ready, or a melee enemy
+    while supported/allied or on own turf. A boss with no nearby allies patrols toward the
+    nearest friendly troops, then the nearest owned turf.
   - **Boss retreat targeting:** retreating bosses now choose the turf with the most living
     friendly troops to regroup; when no allies exist they pick the nearby turf with the
     fewest enemies, preferring a direction away from the threat. Each sprint leg remains

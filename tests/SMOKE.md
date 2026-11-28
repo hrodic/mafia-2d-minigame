@@ -101,9 +101,12 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   melee reach; shooters hold fire when a building or ally blocks the bullet path.
 - [ ] Night/rain stealth: a ranged unit engages visibly closer at night (0.8×), in daytime rain
   (0.9×) and at night in rain (0.7×); melee soldiers still engage at 500 px.
-- [ ] Wounded/outnumbered bosses buy armor but keep retreating while danger persists;
-  healthy, non-outnumbered bosses commit to melee instead of kiting. Blocked shooters
-  sidestep allies in the firing lane and knife at close range.
+- [ ] Wounded/outnumbered bosses buy armor but keep retreating while danger persists.
+  Bosses keep their gun and back off from other ranged units; they do not voluntarily
+  close to melee. Melee is a last resort when the gun is not ready or the enemy is melee
+  and the boss is supported/on own turf. Blocked shooters sidestep allies in the firing lane.
+- [ ] Lone bosses with no nearby allies patrol toward the nearest friendly troops; if none
+  exist, toward the nearest owned turf.
 - [ ] Boss retreat destination: the turf with the most living friendly troops; if none,
   the nearby turf with the fewest enemies, away from the threat. Legs stay ~280 px and
   re-evaluate while danger persists.

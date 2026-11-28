@@ -211,6 +211,11 @@ Danger is:
 
 Turf ownership does not decide danger; it only biases the retreat destination. The AI boss refreshes its danger check every **200 ms**.
 
+- Against other ranged units the boss keeps its gun and backs off below **110 px**; it does
+  not voluntarily close to melee.
+- When no allies are nearby, the boss patrols toward the nearest friendly troops; if none
+  exist, toward the nearest owned turf. Normal patrol resumes only when neither is available.
+
 When in danger:
 
 - the boss retreats for **2.2 s** in a **~280 px** leg,
@@ -336,7 +341,7 @@ Defense happens only when an enemy happens to enter a unit's local aggro range.
 
 | Rank | Primary posture | Engagement | Survival | Shopping / armor |
 |---|---|---|---|---|
-| **AI Boss** | Expand locally; survive when in danger | Gun from melee reach to weapon range; healthy boss commits to melee inside 110 px; knife inside reach | Retreats while HP ≤ 35% or threat-aware outnumbered; armor does not cancel | Glock (loaded) → reserve ammo when dry → MP9; buys armor |
+| **AI Boss** | Expand locally; regroup when alone; survive when in danger | Gun from melee reach to weapon range; keeps range against ranged enemies; melee only when the gun is not ready or the enemy is melee and the boss is supported/on own turf | Retreats while HP ≤ 35% or threat-aware outnumbered; armor does not cancel | Glock (loaded) → reserve ammo when dry → MP9; buys armor |
 | **AI Underboss** | Expand locally; ranged skirmisher | Gun from melee reach to weapon range; fires while backing off below 110 px; knife inside 50 px | None | None |
 | **AI Captain** | Expand locally; melee | Knife only; 48 px, 2 targets | None | None |
 | **AI Soldier** | Expand locally; melee | Knife only; 46 px, 1 target | None | None |
@@ -371,7 +376,11 @@ in directive 3; combat behavior is otherwise unchanged.
   still fight it (knife reach or a loaded gun in range); when dry or reloading it faces the
   escape path so the sprint runs forward.
 - **Underboss close range:** below 110 px, fire while backing off (80 px step, 0.6 s).
-- **Boss close range:** healthy and not outnumbered → commit to melee inside 110 px.
+- **Boss close range:** keeps its gun against ranged enemies and backs off below **110 px**.
+  Melee is a last resort: only when the gun is not ready, or against a melee enemy while
+  supported by nearby allies or standing on own turf.
+- **Boss support:** when no allies are nearby, the boss patrols toward the nearest friendly
+  troops; if none exist, toward the nearest owned turf; normal patrol only if neither exists.
 - **Boss survival:** threat-aware danger (melee 420 / pistol 600 / MP9 700, clear line; allies within 500) overrides melee commitment and kiting.
 - **Retreat fire:** a retreating boss does not go silent; it knives pursuers inside reach
   while its gun is loaded and keeps shooting with a clear lane. When it is dry or reloading,

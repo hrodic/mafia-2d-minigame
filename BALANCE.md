@@ -305,7 +305,9 @@ See **`TACTICS.md`** for the full operational stance, directives and rules of en
 | Ranged aggro stealth | **×1.0** day clear · **×0.8** night clear · **×0.9** day rain · **×0.7** night rain; ranged shooters only |
 | Melee aggro | **500 px** |
 | Underboss close-range gun | below **110 px**: fire while backing off; **80 px** step, **0.6 s** commits |
-| Boss close range | healthy and not outnumbered: commit to melee inside **110 px**, firing while closing |
+| Boss ranged priority | always keep distance and fire against other ranged units; backs off inside **110 px** instead of closing to melee |
+| Boss melee | only when the gun is not ready (no gun, empty magazine or reloading), or the enemy is melee and the boss has nearby allies or stands on own turf |
+| Boss support | when no allies are nearby, patrols toward the nearest friendly troops; if none exist, the nearest owned turf; normal patrol only when neither is available |
 | Boss survival priority | low HP or outnumbered: retreat even with armor; melee only when healthy and not overwhelmed |
 | Melee handoff | inside melee reach the knife takes over and cancels any backoff |
 | Close range | knife takes priority; knives never hit allies |

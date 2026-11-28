@@ -321,14 +321,17 @@ weapon fire for bosses/underbosses/cops from **melee reach to weapon range** whe
 path is clear (`hasClearShot`) and no ally is in the way (`hasFriendlyInShotPath`);
 ranged aggro is `(weapon range + 100 px) × stealth` where stealth is **1.0 day clear,
 0.8 night clear, 0.9 day rain, 0.7 night rain**; melee aggro stays 500 px;
-underbosses fire while backing off inside **110 px**, while healthy bosses commit to melee;
+underbosses fire while backing off inside **110 px**, while bosses keep their gun against
+ranged enemies and back off instead of closing to melee; a boss only knifes when its gun is
+not ready, or against a melee enemy while supported or standing on own turf;
 the knife takes over inside melee reach; an MP9-equipped boss keeps its 0.1 s automatic
 cadence through the shared weapon cooldown; a retreating boss still knives in reach while
 its gun is loaded and fires with a clear lane, and when dry/reloading it faces the retreat
 path so the sprint is forward speed instead of the 75% backpedal.
 `choosePatrolChunk` (nearest non-owned chunk with
-a global fallback), `choosePolicePatrolChunk` (nearest living syndicate block; after all turf
-is Neutral it hunts the nearest enemy-occupied block), A* path following/steering, obstacle
+a global fallback), `chooseBossPatrolChunk` (when no allies are nearby, nearest friendly
+troops then nearest owned turf), `choosePolicePatrolChunk` (nearest living syndicate block;
+after all turf is Neutral it hunts the nearest enemy-occupied block), A* path following/steering, obstacle
 dodge and capture. Police are excluded from the knife branch and keep firing their pistol/MP9
 even at point-blank range. Wounded or
 threat-outnumbered bosses buy armor when possible but still sprint to a retreat point while
