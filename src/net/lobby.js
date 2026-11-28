@@ -2,7 +2,7 @@
 // UI-agnostic lobby rules: host seat assignment, human capacity, roster snapshots
 // and guest seat lookup. DOM rendering lives in ui/lobbyUI.js.
 
-import { ORGANIZATIONS, getActiveFactionSlots } from '../config/organizations.js';
+import { defaultAiBossName, defaultHumanBossName, getActiveFactionSlots } from '../config/organizations.js';
 
 /**
  * @typedef {Object} LobbyPeer
@@ -11,6 +11,7 @@ import { ORGANIZATIONS, getActiveFactionSlots } from '../config/organizations.js
  * @property {string|null} faction
  * @property {number} slotIdx
  * @property {boolean} isHost
+ * @property {boolean} [autoName]
  */
 
 /**
@@ -69,6 +70,7 @@ export function reassignHostSeats({ peers, selfPeerId, config, slotClosedAsAI })
       const slotIdx = availableSlotIndices[i];
       gp.slotIdx = slotIdx;
       gp.faction = slots[slotIdx];
+      if (gp.autoName) gp.name = defaultHumanBossName(slotIdx);
     } else {
       gp.slotIdx = -1;
       gp.faction = null;
@@ -102,6 +104,7 @@ export function buildLobbyRosterSnapshot({ config, peers, slotClosedAsAI }) {
   const slots = getActiveFactionSlots(config.factionCount);
   const seatedPeers = getSeatedPeers(peers);
   const roster = [];
+  let aiIndex = 0;
 
   for (let idx = 0; idx < config.factionCount; idx++) {
     const slotFaction = slots[idx];
@@ -116,10 +119,10 @@ export function buildLobbyRosterSnapshot({ config, peers, slotClosedAsAI }) {
         isAI: false,
       });
     } else if (idx > 0 && slotClosedAsAI[idx]) {
-      const org = ORGANIZATIONS[config.orgRoster[idx]];
+      aiIndex += 1;
       roster.push({
         peerId: `AI_${idx}`,
-        name: `AI (${org.ranks.BOSS})`,
+        name: defaultAiBossName(aiIndex),
         faction: slotFaction,
         slotIdx: idx,
         isHost: false,

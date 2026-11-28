@@ -109,12 +109,12 @@ test('lobby: roster snapshot mixes seated humans and AI slots', () => {
   assertEqual(roster[1].isAI, false);
 
   assertEqual(roster[2].peerId, 'AI_2');
-  assertEqual(roster[2].name, 'AI (Shan Chu)');
+  assertEqual(roster[2].name, 'AI 1');
   assertEqual(roster[2].faction, slots[2]);
   assertEqual(roster[2].isAI, true);
 
   assertEqual(roster[3].peerId, 'AI_3');
-  assertEqual(roster[3].name, 'AI (Patrón)');
+  assertEqual(roster[3].name, 'AI 2');
   assertEqual(roster[3].faction, slots[3]);
   assertEqual(roster[3].isAI, true);
 });

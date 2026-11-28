@@ -13,7 +13,7 @@ source module with esbuild (no bundling).
 
 - Procedural city of 5×5–25×25 district blocks (seeded, so multiplayer peers match).
 - 6 syndicate organizations, 2-4 per match, 4-rank hierarchy (Boss / Underboss /
-  Captain / Soldier) with per-syndicate titles (Don, Pakhan, Sottocapo …) and per-rank
+  Captain / Soldier) with per-syndicate titles (Boss, Pakhan, Sottocapo …) and per-rank
   costs, upkeep, caps and weapons.
 - Hourly economy: neighborhood income, crew upkeep, linear crew corruption and turf
   administration expenses, negative cash, auto-recruitment and treasury.
@@ -21,6 +21,9 @@ source module with esbuild (no bundling).
   spend `max(4, floor(owned blocks / 4))` recruits per tick. Spawns use a frontier-first
   queue (neutral or enemy frontier per stance), round-robin across the best blocks, and
   refund only when every block is full.
+- Grid N×N has N² neighborhoods (225 at 15×15, 625 at 25×25). Hard crew caps are
+  N Underbosses / 2N Captains / 12N Soldiers; the full total is 15N (225 at 15×15,
+  375 at 25×25).
 - Friendly pushing separates units without slowing the mover; friendly units can push the
   boss too, but his 1.25 mass makes each shove slower.
 - Combat: the knife is the default active weapon (arc, up to 3 targets), plus a
@@ -39,6 +42,9 @@ source module with esbuild (no bundling).
 - Boss-only sprint (1.5× for 4 s, 6 s cooldown).
 - Weighted camera look-ahead: 0.8× aim + 0.2× movement, scaled to full at a 500 px cursor
   radius, capped at 480 px, and holding its last aim lead while the cursor is over the HUD.
+- Boss identity: single-player defaults to `Player`, multiplayer humans to `Player1`–`Player4`
+  and AI seats to `AI 1`–`AI N`; world labels read `Boss <Name> (American Mafia)` or
+  `Patrón <Name> (Mexican Cartel)`.
 - Territory capture block by block; boss death eliminates a syndicate; victory/defeat
   with spectator mode.
 - Boss/economy HUD, crew management, bottom combat bar with cooldowns and a faction
@@ -69,6 +75,7 @@ Full tuning surface: [`BALANCE.md`](BALANCE.md).
 | Q or B → 1 | Quick-buy kevlar armor |
 | T or B → 2 | Quick-buy 20 rounds of 9mm ammo for the active gun (best owned gun with the knife out) |
 | Crew Management panel | Recruit toggles/caps, Treasury / Income / Expenses summary |
+| Single-player setup | Boss name defaults to `Player`; label reads `Boss <Name> (Syndicate)` |
 | Utility buttons | Music, SFX, Tip me (Ko-fi), New Game |
 
 ## Run locally

@@ -334,7 +334,8 @@ orchestration loop; presentation is separate.
 
 ### Units and recruitment
 `sim/units.js` owns per-rank caps scaled by the grid side (underbosses ×1, captains ×2,
-soldiers ×12; selectable minimums 1/2/10), unit stat tables (inline ternaries today),
+soldiers ×12; total crew cap = 15 × side; selectable minimums 1/2/10), unit stat tables
+(inline ternaries today),
 spawn placement, and recruitment (cost, caps, treasury, cached counts). Setup lets the
 player lower each rank's maximum under the grid ceiling; `state.matchUnitCaps` carries that
 choice into the match and multiplayer host/guest init. Caps clamp player and remote-human
@@ -493,7 +494,14 @@ longer-lived floor pools keep the scene readable; kill pools and corpses last tw
 as before. Character walk animation is distance-driven: `moveUnit`
 and guest interpolation advance `walkPhase`/`isMoving`, and `drawCharacter` uses one sine
 per visible moving unit for foot swing and a small body bob (no new timers or per-unit
-render state). Static ground is cached per visible chunk in an LRU of
+render state). The active hand weapon is drawn in the character's right hand (the leading
+side of the side-view sprite): a knife for the knife, a Glock 19 or MP9 for armed
+bosses/underbosses, with a short sleeve and cuff. Melee attacks swing the whole arm and
+blade through the exact hit cone, lunge 1.6 px into the strike and leave a faint annular
+blade trail; no extra simulation state is added. Boss labels use `formatBossLabel`:
+`Title <Name> (Syndicate)`. Single-player uses the setup name (default `Player`);
+multiplayer humans default to `Player1`–`Player4` by seat and AI seats to `AI 1`–`AI N`
+in non-human seat order (`config/organizations.js` owns the name helpers). Static ground is cached per visible chunk in an LRU of
 offscreen canvases (asphalt grain, curbs, markings); building walls/roofs/roof props are
 cached per building sprite and drawn in the same depth order, with dynamically lit facade
 windows layered on top. `core/weather.js` owns the authoritative day/night and rain

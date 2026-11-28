@@ -391,7 +391,7 @@ export function updateHUD() {
     const alive = state.factionAlive[f];
     const isMe = f === myFac;
     const alias = state.net && state.net.isActive() ? state.net.getAliasForFaction(f) : null;
-    const displayName = alias ? `${meta.short} · ${escapeHtml(alias)}` : meta.short;
+    const displayName = alias ? `${meta.name} · ${escapeHtml(alias)}` : meta.name;
     boardHtml += `
       <div class="grid grid-cols-[1fr_2.4rem_2.3rem_2.6rem] items-center gap-1 ${!alive ? 'opacity-45 line-through' : ''} ${isMe ? 'bg-amber-500/5 -mx-1 px-1 rounded' : ''}">
         <div class="flex items-center gap-1.5 min-w-0">

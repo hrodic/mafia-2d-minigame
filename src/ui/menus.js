@@ -1,8 +1,23 @@
 // Setup modal, lobby buttons, banners, toasts and map-size controls.
 
 import { UnitRank } from '../config/enums.js';
-import { INCOME_TIERS, UNIT_CAPS, clampMatchUnitCaps, defaultMatchUnitCaps, getGridUnitCaps } from '../config/balance.js';
-import { ORGANIZATIONS, ALL_ORG_IDS, RANK_LABELS, ensureUniqueOrgs } from '../config/organizations.js';
+import {
+  INCOME_TIERS,
+  UNIT_CAPS,
+  clampMatchUnitCaps,
+  defaultMatchUnitCaps,
+  getGridCrewCap,
+  getGridTurfTotal,
+  getGridUnitCaps,
+} from '../config/balance.js';
+import {
+  ORGANIZATIONS,
+  ALL_ORG_IDS,
+  DEFAULT_SINGLE_BOSS_NAME,
+  RANK_LABELS,
+  ensureUniqueOrgs,
+  sanitizeBossName,
+} from '../config/organizations.js';
 import { state } from '../core/state.js';
 import { parseWorldSeed, randomWorldSeed } from '../core/rng.js';
 import { getAudioCtx } from '../audio/engine.js';
@@ -97,7 +112,7 @@ export function renderFactionSlotsUI() {
     let optionsHtml = '';
     for (const id of ALL_ORG_IDS) {
       const o = ORGANIZATIONS[id];
-      optionsHtml += `<option value="${id}" ${id === currentOrgId ? 'selected' : ''}>${o.name} (${o.ranks.BOSS})</option>`;
+      optionsHtml += `<option value="${id}" ${id === currentOrgId ? 'selected' : ''}>${o.ranks.BOSS} (${o.name})</option>`;
     }
     html += `
       <div class="flex items-center justify-between gap-2 bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5">
@@ -233,6 +248,14 @@ function renderSetupCapControls() {
     const ceilingEl = document.getElementById(`setup-cap-${rank.key}-ceiling`);
     if (ceilingEl) ceilingEl.textContent = `grid max ${max}`;
   }
+  const crewTotalEl = document.getElementById('setup-crew-total');
+  if (crewTotalEl) {
+    crewTotalEl.textContent = String(
+      state.matchUnitCaps.maxSoldiers +
+        state.matchUnitCaps.maxCaptains +
+        state.matchUnitCaps.maxUnderbosses
+    );
+  }
   updateMatchImpactSummary();
 }
 
@@ -253,8 +276,9 @@ export function updateMatchImpactSummary() {
   if (!el) return;
   const sizeSlider = document.getElementById('map-size-slider');
   const n = Math.max(5, Math.min(25, Number(sizeSlider ? sizeSlider.value : 15) || 15));
-  const total = n * n;
+  const total = getGridTurfTotal(n);
   const caps = clampMatchUnitCaps(n, state.matchUnitCaps || {});
+  const crewTotal = caps.maxSoldiers + caps.maxCaptains + caps.maxUnderbosses;
   const tickSlider = document.getElementById('tick-speed-slider');
   const tick = Math.max(10, Math.min(30, Number(tickSlider ? tickSlider.value : 10) || 10));
   const income = INCOME_TIERS[state.currentIncomeTier] || INCOME_TIERS.HIGH;
@@ -263,7 +287,7 @@ export function updateMatchImpactSummary() {
   textEl.textContent =
     `${total} neighborhoods · ${plural(caps.maxSoldiers, 'Soldier', 'Soldiers')} · ` +
     `${plural(caps.maxCaptains, 'Captain', 'Captains')} · ` +
-    `${plural(caps.maxUnderbosses, 'Underboss', 'Underbosses')} · ` +
+    `${plural(caps.maxUnderbosses, 'Underboss', 'Underbosses')} · ${crewTotal} crew · ` +
     `${tick}s ticks · $${income.min.toLocaleString()}–$${income.max.toLocaleString()}/tick`;
   syncPresetButtons();
 }
@@ -285,6 +309,7 @@ export function setSetupTab(tab) {
 
   const manualPanel = document.getElementById('setup-panel-manual');
   const playPanel = document.getElementById('setup-panel-play');
+  const singleNameCard = document.getElementById('single-player-name-card');
   const hostPanel = document.getElementById('mp-host-panel');
   const joinPanel = document.getElementById('mp-join-panel');
   const settings = document.getElementById('match-settings-wrapper');
@@ -294,6 +319,7 @@ export function setSetupTab(tab) {
 
   if (manualPanel) manualPanel.classList.toggle('hidden', next !== 'manual');
   if (playPanel) playPanel.classList.toggle('hidden', next === 'manual');
+  if (singleNameCard) singleNameCard.classList.toggle('hidden', next !== 'single');
   if (hostPanel) hostPanel.classList.toggle('hidden', next !== 'host');
   if (joinPanel) joinPanel.classList.toggle('hidden', next !== 'join');
   if (settings) settings.classList.toggle('hidden', next === 'join');
@@ -309,14 +335,15 @@ export function updateMapSizePreview(val) {
   const n = Math.max(5, Math.min(25, Number(val) || 15));
   document.getElementById('map-size-slider').value = n;
   document.getElementById('map-size-display').textContent = n === 15 ? '15×15 (Default)' : `${n}×${n}`;
-  const total = n * n;
+  const total = getGridTurfTotal(n);
   const caps = getGridUnitCaps(n);
+  const crewTotal = getGridCrewCap(n);
   const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
   document.getElementById('map-cap-preview').innerHTML =
     `<span>${total} neighborhoods</span>` +
     `<span class="font-mono text-emerald-400">Max: ${plural(caps.maxSoldiers, 'Soldier', 'Soldiers')} · ` +
     `${plural(caps.maxCaptains, 'Captain', 'Captains')} · ` +
-    `${plural(caps.maxUnderbosses, 'Underboss', 'Underbosses')}</span>`;
+    `${plural(caps.maxUnderbosses, 'Underboss', 'Underbosses')} · ${crewTotal} crew</span>`;
 
   document.querySelectorAll('.size-preset-btn').forEach((btn) => {
     const active = Number(btn.getAttribute('data-size')) === n;
@@ -500,6 +527,8 @@ document.getElementById('btn-start-game').addEventListener('click', () => {
   const worldSeed = requestedSeed ?? randomWorldSeed();
   state.net.cleanup(true);
   document.getElementById('setup-modal').classList.add('hidden');
+  const singleNameInput = document.getElementById('single-boss-name');
+  const singleBossName = sanitizeBossName(singleNameInput?.value, DEFAULT_SINGLE_BOSS_NAME);
   initWorld(
     gridSize,
     true,
@@ -510,6 +539,7 @@ document.getElementById('btn-start-game').addEventListener('click', () => {
     worldSeed,
     unitCaps
   );
+  state.playerBossName = singleBossName;
   setWorldSeedDisplay(worldSeed);
 });
 

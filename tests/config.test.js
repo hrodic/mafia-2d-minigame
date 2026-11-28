@@ -18,11 +18,15 @@ import { TileType, PropType, Faction, UnitRank } from '../src/config/enums.js';
 import {
   ORGANIZATIONS,
   ALL_ORG_IDS,
+  DEFAULT_SINGLE_BOSS_NAME,
   FACTION_META,
   ALL_FACTION_SLOTS,
   RANK_LABELS,
+  defaultAiBossName,
+  defaultHumanBossName,
   ensureUniqueOrgs,
   getActiveFactionSlots,
+  sanitizeBossName,
   clampFactionCount,
 } from '../src/config/organizations.js';
 
@@ -82,18 +86,36 @@ test('config: every organization is complete', () => {
     CAPTAIN: 'Captain',
     SOLDIER: 'Soldier',
   });
-  assertEqual(ORGANIZATIONS.COSA_NOSTRA.ranks.BOSS, 'Don');
+  assertEqual(ORGANIZATIONS.COSA_NOSTRA.name, 'American Mafia');
+  assertEqual(ORGANIZATIONS.COSA_NOSTRA.ranks.BOSS, 'Boss');
   assertEqual(ORGANIZATIONS.BRATVA.ranks.BOSS, 'Pakhan');
   assertEqual(ORGANIZATIONS.TRIADS.ranks.BOSS, 'Shan Chu');
+  assertEqual(ORGANIZATIONS.NDRANGHETA.name, 'Sicilian Mafia');
+  assertEqual(ORGANIZATIONS.NDRANGHETA.ranks.BOSS, 'Capofamiglia');
+  assertEqual(ORGANIZATIONS.CARTEL.name, 'Mexican Cartel');
+  assertEqual(ORGANIZATIONS.CARTEL.ranks.BOSS, 'Patrón');
   for (const id of ALL_ORG_IDS) {
     const org = ORGANIZATIONS[id];
     assert(org, `missing organization ${id}`);
     assertEqual(org.id, id);
+    assertEqual(org.short, org.name, `${id} should use the full syndicate name everywhere`);
     assert(org.name && org.short && org.badge && org.coat && org.accent);
     for (const rank of Object.values(UnitRank)) {
       assert(org.ranks[rank], `${id} is missing rank name ${rank}`);
     }
   }
+});
+
+test('config: boss name defaults and sanitizing', () => {
+  assertEqual(DEFAULT_SINGLE_BOSS_NAME, 'Player');
+  assertEqual(defaultHumanBossName(0), 'Player1');
+  assertEqual(defaultHumanBossName(1), 'Player2');
+  assertEqual(defaultHumanBossName(3), 'Player4');
+  assertEqual(defaultAiBossName(1), 'AI 1');
+  assertEqual(defaultAiBossName(3), 'AI 3');
+  assertEqual(sanitizeBossName('  <Vito>  '), 'Vito');
+  assertEqual(sanitizeBossName('', 'Player'), 'Player');
+  assertEqual(sanitizeBossName('A'.repeat(30)).length, 16);
 });
 
 test('config: faction meta covers neutral and every faction slot', () => {

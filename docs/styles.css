@@ -687,11 +687,6 @@
       height: 19px;
       display: block;
     }
-    .weapon-emoji {
-      font-size: 19px;
-      line-height: 1;
-    }
-    .weapon-emoji.hidden { display: none; }
     .action-icon-svg svg.hidden {
       display: none;
     }
@@ -1236,6 +1231,9 @@
     }
     .manual-card-icon-glock {
       color: #d4d4d8;
+      filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.9));
+    }
+    .manual-card-icon-knife {
       filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.9));
     }
     .manual-card-icon-mp9 {

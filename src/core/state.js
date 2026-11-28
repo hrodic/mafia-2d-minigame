@@ -20,6 +20,7 @@ import {
 import { DEFAULT_GRID_SIZE, DEFAULT_TICK_DURATION, TILE_SIZE } from '../config/constants.js';
 import {
   ALL_FACTION_SLOTS,
+  DEFAULT_SINGLE_BOSS_NAME,
   clampFactionCount,
   ensureUniqueOrgs,
   getActiveFactionSlots,
@@ -145,6 +146,7 @@ export function createGameState(config = {}) {
     sprintButtonHeld: false,
 
     // --- match configuration ------------------------------------------------
+    playerBossName: config.playerBossName ?? DEFAULT_SINGLE_BOSS_NAME,
     activeFactions,
     selectedFactionOrgs,
     activeFactionCount,

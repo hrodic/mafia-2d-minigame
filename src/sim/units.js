@@ -10,6 +10,7 @@ import {
   UNIT_CAPS,
   clampMatchUnitCaps,
   defaultSpawnCaps,
+  getGridTurfTotal,
 } from '../config/balance.js';
 import { GLOBAL_STANCE } from '../config/tactics.js';
 import { ALL_FACTION_SLOTS } from '../config/organizations.js';
@@ -28,7 +29,7 @@ export function getUnitCaps() {
     : Math.max(5, Math.min(25, state.currentGridSize || 15));
   const caps = clampMatchUnitCaps(gridSize, state.matchUnitCaps || {});
   return {
-    totalNeighborhoods: Math.max(25, gridSize * gridSize),
+    totalNeighborhoods: getGridTurfTotal(gridSize),
     ...caps,
   };
 }

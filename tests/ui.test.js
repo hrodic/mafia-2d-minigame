@@ -179,6 +179,15 @@ test('ui: multiplayer guide is player-facing and lives in the Join tab', async (
   assertEqual(panel.querySelectorAll('.manual-step').length, 3);
 });
 
+test('ui: single-player setup has a boss name defaulting to Player', async () => {
+  const html = await fetchIndexHtml();
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const input = doc.getElementById('single-boss-name');
+  assert(input, 'single-player boss name input missing');
+  assertEqual(input.value, 'Player');
+  assertEqual(input.getAttribute('maxlength'), '16');
+});
+
 test('ui: hierarchy manual is a scannable rank table', async () => {
   const html = await fetchIndexHtml();
   const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -186,7 +195,7 @@ test('ui: hierarchy manual is a scannable rank table', async () => {
   assert(panel, 'field manual panel missing');
   const table = panel.querySelector('table.manual-rank-table');
   assert(table, 'hierarchy rank table missing');
-  assert(table.textContent.includes('Don · Pakhan'), 'rank table should keep per-syndicate titles');
+  assert(table.textContent.includes('Boss · Pakhan'), 'rank table should keep per-syndicate titles');
   assert(table.textContent.includes('Sottocapo · Avtoritet'), 'underboss titles missing');
   assert(panel.textContent.includes('Critical hits'), 'critical-hit explanation missing');
   assert(panel.textContent.includes('20%'), 'back-hit critical chance missing');

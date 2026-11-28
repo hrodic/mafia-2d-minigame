@@ -137,6 +137,18 @@ export function getGridUnitCaps(gridSize) {
   };
 }
 
+/** Total neighborhoods on a square grid (side × side, 5..25). */
+export function getGridTurfTotal(gridSize) {
+  const side = Math.max(5, Math.min(25, Math.floor(Number(gridSize) || 5)));
+  return side * side;
+}
+
+/** Hard crew cap at full ceilings: soldiers + captains + underbosses. */
+export function getGridCrewCap(gridSize) {
+  const caps = getGridUnitCaps(gridSize);
+  return caps.maxSoldiers + caps.maxCaptains + caps.maxUnderbosses;
+}
+
 /** Default spawn caps at a fraction of each rank's hard cap, never below its minimum. */
 export function defaultSpawnCaps(caps, fraction) {
   const scale = (max, min) => Math.min(max, Math.max(min, Math.round(max * fraction)));

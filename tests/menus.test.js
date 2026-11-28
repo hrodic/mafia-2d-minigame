@@ -101,6 +101,7 @@ test('menus: setup tabs toggle panels, CTA and the Play shortcut target', () => 
     'setup-cta-bar',
     'btn-start-game',
     'setup-scroll',
+    'single-player-name-card',
   ];
   const els = ids.map((id) => {
     const el = document.createElement('div');
@@ -125,6 +126,7 @@ test('menus: setup tabs toggle panels, CTA and the Play shortcut target', () => 
     assert(!els[0].classList.contains('hidden'), 'manual panel visible');
     assert(els[1].classList.contains('hidden'), 'play panel hidden on manual');
     assert(els[5].classList.contains('hidden'), 'CTA hidden on manual');
+    assert(els[8].classList.contains('hidden'), 'single name hidden on manual');
     assertEqual(tabs[0].getAttribute('aria-selected'), 'true');
     els[7].scrollTop = 100;
 
@@ -133,6 +135,7 @@ test('menus: setup tabs toggle panels, CTA and the Play shortcut target', () => 
     assert(!els[1].classList.contains('hidden'), 'play panel visible on single');
     assert(!els[4].classList.contains('hidden'), 'settings visible on single');
     assert(!els[5].classList.contains('hidden'), 'CTA visible on single');
+    assert(!els[8].classList.contains('hidden'), 'single name visible on single');
     assertEqual(els[6].textContent, 'Launch Turf War');
     assertEqual(els[7].scrollTop, 0, 'tab switch should reset the scroll position');
     assertEqual(tabs[1].getAttribute('aria-selected'), 'true');
@@ -141,6 +144,7 @@ test('menus: setup tabs toggle panels, CTA and the Play shortcut target', () => 
     assert(!els[2].classList.contains('hidden'), 'host panel visible on host');
     assert(els[3].classList.contains('hidden'), 'join panel hidden on host');
     assert(!els[4].classList.contains('hidden'), 'settings visible on host');
+    assert(els[8].classList.contains('hidden'), 'single name hidden on host');
 
     setSetupTab('join');
     assert(els[2].classList.contains('hidden'), 'host panel hidden on join');
@@ -165,6 +169,7 @@ test('menus: match impact summary follows grid, tick and income choices', () => 
     assert(summary.includes('120 Soldiers'), summary);
     assert(summary.includes('20 Captains'), summary);
     assert(summary.includes('10 Underbosses'), summary);
+    assert(summary.includes('150 crew'), summary);
     assert(summary.includes('10s ticks'), summary);
     assert(summary.includes('$1,500'), summary);
 
@@ -190,6 +195,7 @@ test('menus: crew limits follow the grid ceiling and can be lowered', () => {
     setSetupUnitCap('soldier', 140);
     assertEqual(state.matchUnitCaps.maxSoldiers, 140);
     assertEqual(document.getElementById('setup-cap-soldier-value').textContent, '140');
+    assertEqual(document.getElementById('setup-crew-total').textContent, '185');
     assert(document.getElementById('match-impact-summary').textContent.includes('140 Soldiers'));
 
     updateMapSizePreview(5);
@@ -200,6 +206,7 @@ test('menus: crew limits follow the grid ceiling and can be lowered', () => {
     assertEqual(document.getElementById('setup-cap-captain').value, '10');
     assertEqual(document.getElementById('setup-cap-underboss').max, '5');
     assertEqual(document.getElementById('setup-cap-underboss').value, '5');
+    assertEqual(document.getElementById('setup-crew-total').textContent, '75');
   } finally {
     state.matchUnitCaps = saved;
     document.getElementById('setup-cap-soldier').value = String(saved.maxSoldiers);
@@ -222,6 +229,7 @@ test('menus: presets apply grid, tick and income together', () => {
     assertEqual(document.getElementById('setup-cap-soldier').value, '120');
     assert(document.getElementById('match-impact-summary').textContent.includes('100 neighborhoods'));
     assert(document.getElementById('match-impact-summary').textContent.includes('120 Soldiers'));
+    assert(document.getElementById('match-impact-summary').textContent.includes('150 crew'));
     assert(document.getElementById('match-impact-summary').textContent.includes('10s ticks'));
     assert(document.getElementById('match-impact-summary').textContent.includes('$1,500'));
     assertEqual(
@@ -237,6 +245,7 @@ test('menus: presets apply grid, tick and income together', () => {
     assert(document.getElementById('match-impact-summary').textContent.includes('225 neighborhoods'));
     assert(document.getElementById('match-impact-summary').textContent.includes('180 Soldiers'));
     assert(document.getElementById('match-impact-summary').textContent.includes('15 Underbosses'));
+    assert(document.getElementById('match-impact-summary').textContent.includes('225 crew'));
     assert(document.getElementById('match-impact-summary').textContent.includes('15s ticks'));
     assert(document.getElementById('match-impact-summary').textContent.includes('$1,000'));
 
@@ -247,6 +256,7 @@ test('menus: presets apply grid, tick and income together', () => {
     assertDeepEqual(state.matchUnitCaps, { maxSoldiers: 240, maxCaptains: 40, maxUnderbosses: 20 });
     assert(document.getElementById('match-impact-summary').textContent.includes('400 neighborhoods'));
     assert(document.getElementById('match-impact-summary').textContent.includes('240 Soldiers'));
+    assert(document.getElementById('match-impact-summary').textContent.includes('300 crew'));
     assert(document.getElementById('match-impact-summary').textContent.includes('25s ticks'));
     assert(document.getElementById('match-impact-summary').textContent.includes('$500'));
     assertEqual(
@@ -267,6 +277,16 @@ test('menus: map size preview updates display and caps', () => {
   const preview = document.getElementById('map-cap-preview').textContent;
   assert(preview.includes('100 neighborhoods'), preview);
   assert(preview.includes('120 Soldiers · 20 Captains · 10 Underbosses'), preview);
+  assert(preview.includes('150 crew'), preview);
+
+  updateMapSizePreview(25);
+  assertEqual(document.getElementById('map-size-slider').value, '25');
+  assertEqual(document.getElementById('map-size-display').textContent, '25×25');
+  const bigPreview = document.getElementById('map-cap-preview').textContent;
+  assert(bigPreview.includes('625 neighborhoods'), bigPreview);
+  assert(bigPreview.includes('300 Soldiers · 50 Captains · 25 Underbosses'), bigPreview);
+  assert(bigPreview.includes('375 crew'), bigPreview);
+  assertEqual(document.getElementById('setup-crew-total').textContent, '375');
 
   updateMapSizePreview(15);
   assertEqual(document.getElementById('map-size-display').textContent, '15×15 (Default)');
@@ -286,7 +306,7 @@ test('menus: faction slots render the active seats and selected organizations', 
     assertEqual(selects[0].value, 'BRATVA');
     assertEqual(selects[1].value, 'CARTEL');
     assertEqual(selects[0].options.length, 6);
-    assert(selects[0].textContent.includes('Russian Bratva (Pakhan)'), 'org picker keeps syndicate titles');
+    assert(selects[0].textContent.includes('Pakhan (Russian Bratva)'), 'org picker keeps syndicate titles');
     assertEqual(document.getElementById('setup-rank-soldier').textContent, 'Boyevik');
     assertEqual(document.getElementById('setup-rank-captain').textContent, 'Brigadier');
     assertEqual(document.getElementById('setup-rank-underboss').textContent, 'Avtoritet');

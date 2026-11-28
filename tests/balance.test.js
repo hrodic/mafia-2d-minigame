@@ -34,6 +34,8 @@ import {
   BOSS_MAX_HP,
   MAX_BOSS_ARMOR,
   getGridUnitCaps,
+  getGridTurfTotal,
+  getGridCrewCap,
   clampMatchUnitCaps,
   defaultMatchUnitCaps,
 } from '../src/config/balance.js';
@@ -170,6 +172,12 @@ test('balance: unit caps scale by grid side and tier minimums are locked', () =>
     maxCaptains: 30,
     maxUnderbosses: 15,
   });
+  assertEqual(getGridTurfTotal(5), 25);
+  assertEqual(getGridTurfTotal(15), 225);
+  assertEqual(getGridTurfTotal(25), 625);
+  assertEqual(getGridCrewCap(5), 75);
+  assertEqual(getGridCrewCap(15), 225);
+  assertEqual(getGridCrewCap(25), 375);
 });
 
 test('balance: non-boss AI ranks use their rank speed, bosses use 130 for sprint headroom', () => {

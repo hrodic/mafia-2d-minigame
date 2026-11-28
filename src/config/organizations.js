@@ -13,14 +13,16 @@ export const RANK_LABELS = Object.freeze({
   SOLDIER: 'Soldier',
 });
 
+// Keys/IDs are stable internal identifiers (also used in lobby/save state);
+// `name`/`short` are the full display names shown throughout the UI.
 export const ORGANIZATIONS = {
   COSA_NOSTRA: {
     id: 'COSA_NOSTRA',
-    name: 'Cosa Nostra',
+    name: 'American Mafia',
     origin: 'Sicily & USA',
-    short: 'Cosa Nostra',
+    short: 'American Mafia',
     ranks: {
-      BOSS: 'Don',
+      BOSS: 'Boss',
       UNDERBOSS: 'Sottocapo',
       CAPTAIN: 'Caporegime',
       SOLDIER: 'Soldato',
@@ -35,7 +37,7 @@ export const ORGANIZATIONS = {
     id: 'BRATVA',
     name: 'Russian Bratva',
     origin: 'Russia / Post-Soviet',
-    short: 'Bratva',
+    short: 'Russian Bratva',
     ranks: {
       BOSS: 'Pakhan',
       UNDERBOSS: 'Avtoritet',
@@ -69,7 +71,7 @@ export const ORGANIZATIONS = {
     id: 'TRIADS',
     name: 'Chinese Triads',
     origin: 'Hong Kong / China',
-    short: 'Triads',
+    short: 'Chinese Triads',
     ranks: {
       BOSS: 'Shan Chu',
       UNDERBOSS: 'Fu Shan Chu',
@@ -84,11 +86,11 @@ export const ORGANIZATIONS = {
   },
   NDRANGHETA: {
     id: 'NDRANGHETA',
-    name: "'Ndrangheta",
-    origin: 'Calabria, Italy',
-    short: "'Ndrangheta",
+    name: 'Sicilian Mafia',
+    origin: 'Sicily, Italy',
+    short: 'Sicilian Mafia',
     ranks: {
-      BOSS: 'Capobastone',
+      BOSS: 'Capofamiglia',
       UNDERBOSS: 'Contabile',
       CAPTAIN: 'Caposocietà',
       SOLDIER: 'Picciotto',
@@ -101,9 +103,9 @@ export const ORGANIZATIONS = {
   },
   CARTEL: {
     id: 'CARTEL',
-    name: 'Mexican Cartels',
+    name: 'Mexican Cartel',
     origin: 'Mexico',
-    short: 'Cartel',
+    short: 'Mexican Cartel',
     ranks: {
       BOSS: 'Patrón',
       UNDERBOSS: 'Lugarteniente',
@@ -117,6 +119,27 @@ export const ORGANIZATIONS = {
     accent: '#fb923c',
   },
 };
+
+export const DEFAULT_SINGLE_BOSS_NAME = 'Player';
+
+/** Strip angle brackets/spaces and cap the display name at 16 chars. */
+export function sanitizeBossName(raw, fallback = '') {
+  const cleaned = String(raw ?? '')
+    .replace(/[<>]/g, '')
+    .trim()
+    .slice(0, 16);
+  return cleaned || fallback;
+}
+
+/** Default human boss name for a multiplayer seat (0 = host). */
+export function defaultHumanBossName(slotIdx = 0) {
+  return `Player${Math.max(0, slotIdx) + 1}`;
+}
+
+/** Default AI boss name in non-human seat order (1-based). */
+export function defaultAiBossName(index) {
+  return `AI ${Math.max(1, index)}`;
+}
 
 export const ALL_ORG_IDS = Object.keys(ORGANIZATIONS);
 

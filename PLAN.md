@@ -57,7 +57,11 @@ architecture description here.
   purchases auto-equip, and a reload keeps running (and still refills its magazine) after
   switching to the knife. **F** is retired. Bullets hit the visible body (legs, torso, head)
   instead of only the feet circle, and retreating bosses keep knifing/firing while they can;
-  when dry or reloading they face the escape path so the sprint is forward speed.
+  when dry or reloading they face the escape path so the sprint is forward speed. The active
+  weapon is drawn in the right hand (knife/Glock/MP9) and melee swings the whole arm
+  and blade through the hit arc. Boss identity is input in single-player (default
+  `Player`); multiplayer human seats default to `Player1`–`Player4` and AI seats to
+  `AI 1`–`AI N`. World labels read `Boss <Name> (American Mafia)`.
   `BALANCE.md`, the field manual and locked tests are updated in the same change.
   Version `0.8.1`.
 

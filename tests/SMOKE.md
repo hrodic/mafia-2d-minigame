@@ -24,8 +24,12 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 ## Quick smoke (~1 minute) — after EVERY commit
 
 - [ ] `http://localhost:8123/` loads with no console errors; setup modal renders.
-- [ ] Launch single player (default 15×15).
+- [ ] Launch single player (default 15×15). Check the setup preview: 225 neighborhoods,
+  180/30/15 rank ceilings and a 225 crew cap.
+- [ ] Select 25×25: the preview and match summary show 625 neighborhoods, 300/50/25 caps
+  and a 375 crew cap; the HUD shows `Crew: X/375`.
 - [ ] Move: WASD + right-click-to-move + minimap right-click.
+- [ ] Single-player setup has a Boss Name defaulting to `Player`; the label reads `Boss <Player> (American Mafia)`.
 - [ ] While moving, right-click a new street point: the boss immediately switches to the new target.
 - [ ] Attack with LMB or Space; the knife and gun buttons are merged into one active-weapon button.
 - [ ] Left-click gun fires (tracer + accuracy label); R reloads early.
@@ -86,6 +90,8 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] MP9 shows a longer SMG sprite, 700px ring, 20-round badge and 30% label in the tail.
 - [ ] Weapon badge shows rounds left and spare magazines; reload subtracts one magazine; a
   background reload survives switching to the knife.
+- [ ] The boss visibly holds the knife in the right hand when the knife is active; the
+  arm and blade swing through the arc on slash and the knife is visible for every rank.
 - [ ] Armor: Q or B → 1 buys 600 armor ($2,000), absorbs damage, 3-tick cooldown, HUD shows.
 - [ ] Ammo quick key: T buys 20 rounds for the active gun (or the best owned gun with the knife out), same as B → 2.
 - [ ] Rival AI bosses buy Glock first then ammo/MP9, buy armor, use gun/slash, capture blocks,
@@ -123,7 +129,8 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 
 ### Multiplayer (two tabs, same origin → local bus)
 - [ ] Host creates/room code copies invite link; invite URL auto-fills join panel.
-- [ ] Guest joins, gets assigned a syndicate and settings echo the host's.
+- [ ] Guest joins, gets assigned a syndicate and settings echo the host's; unnamed
+  humans get `Player2`/`Player3`/`Player4` by seat and AI seats show `AI 1`–`AI N`.
 - [ ] Human/AI slot toggles and org changes broadcast to the guest.
 - [ ] Version mismatch rejection works (simulate by editing `GAME_VERSION` in
   `src/config/version.js` in one tab).

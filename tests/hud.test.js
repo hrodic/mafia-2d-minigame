@@ -126,9 +126,9 @@ test('hud: updateHUD writes HP, armor, cash, clock and territory stats', () => {
       assertEqual(document.getElementById('mgmt-turf-admin').textContent, '-$200 (20%)');
       assertEqual(document.getElementById('mgmt-total-expenses').textContent, '-$247/hr');
       const board = document.getElementById('faction-board').textContent;
-      assert(board.includes('Cosa Nostra'), board);
+      assert(board.includes('American Mafia'), board);
       assert(board.includes('(You)'), board);
-      assert(board.includes('Bratva'), board);
+      assert(board.includes('Russian Bratva'), board);
     }
   );
 });

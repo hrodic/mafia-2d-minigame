@@ -25,7 +25,7 @@ any intentional tuning change.
 ## Unit ranks
 
 The table uses canonical rank names. In-game, each syndicate uses its own titles (Boss →
-Don / Pakhan / Oyabun / Shan Chu / Capobastone / Patrón); the field manual lists them.
+Pakhan / Oyabun / Shan Chu / Capofamiglia / Patrón); the field manual lists them.
 “Blade” is the per-hit melee damage range. “Capture/tick” is chunk progress per game
 tick, scaled automatically by the configured tick length; points from multiple units stack.
 Boss armor is bought separately; Underboss and Captain start with armor.
@@ -59,13 +59,13 @@ Hard caps scale with the **grid side**, not the number of neighborhoods:
 - Soldiers: `side × 12`, minimum **10**
 - Boss: always **1**
 
-| Grid | Underboss max | Captain max | Soldier max | Default slider (full) |
-|---|---:|---:|---:|---|
-| 5×5 | 5 | 10 | 60 | 5 / 10 / 60 |
-| 10×10 | 10 | 20 | 120 | 10 / 20 / 120 |
-| 15×15 | 15 | 30 | 180 | 15 / 30 / 180 |
-| 20×20 | 20 | 40 | 240 | 20 / 40 / 240 |
-| 25×25 | 25 | 50 | 300 | 25 / 50 / 300 |
+| Grid | Underboss max | Captain max | Soldier max | Total crew cap | Default slider (full) |
+|---|---:|---:|---:|---:|---|
+| 5×5 | 5 | 10 | 60 | 75 | 5 / 10 / 60 |
+| 10×10 | 10 | 20 | 120 | 150 | 10 / 20 / 120 |
+| 15×15 | 15 | 30 | 180 | 225 | 15 / 30 / 180 |
+| 20×20 | 20 | 40 | 240 | 300 | 20 / 40 / 240 |
+| 25×25 | 25 | 50 | 300 | 375 | 25 / 50 / 300 |
 
 Crew Limits let the player lower each maximum inside that range. Changing grid size
 resets the sliders to the full ceiling. Human and AI factions both start at the full
@@ -381,6 +381,9 @@ Examples on the default 15×15 map (225 turf, 225 crew cap at the full ceiling):
 - half the crew cap → **25%** crew corruption
 - full crew cap → **50%** crew corruption
 - full map + full crew cap → 40% + 50% = **90%** of gross income in penalties before upkeep
+
+On a 25×25 map the full ceilings are **625 turf** and a **375 crew cap**; the same
+50% corruption / 40% administration limits apply.
 
 ### Setup presets
 

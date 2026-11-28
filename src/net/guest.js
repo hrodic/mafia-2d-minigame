@@ -58,7 +58,7 @@ export function createGuestController(deps) {
   }
 
   function setGuestName(name) {
-    guestName = name ? name.slice(0, 16) : 'Guest Boss';
+    guestName = name ? String(name).slice(0, 16) : '';
   }
 
   function sendHello(seq) {

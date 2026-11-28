@@ -5,7 +5,7 @@ import{Faction as C,UnitRank as p}from"../config/enums.js";import{BOSS_MAX_HP as
         <span class="text-right" title="Enemy units killed">Kills</span>
         <span class="text-right" title="Units lost">Deaths</span>
       </div>
-    `;[...i.activeFactions].sort((r,I)=>(l[I]||0)-(l[r]||0)||(y[I]||0)-(y[r]||0)||(h[r]||0)-(h[I]||0)).forEach((r,I)=>{const $=P[r],M=i.factionAlive[r],S=r===e,N=i.net&&i.net.isActive()?i.net.getAliasForFaction(r):null,H=N?`${$.short} \xB7 ${ot(N)}`:$.short;T+=`
+    `;[...i.activeFactions].sort((r,I)=>(l[I]||0)-(l[r]||0)||(y[I]||0)-(y[r]||0)||(h[r]||0)-(h[I]||0)).forEach((r,I)=>{const $=P[r],M=i.factionAlive[r],S=r===e,N=i.net&&i.net.isActive()?i.net.getAliasForFaction(r):null,H=N?`${$.name} \xB7 ${ot(N)}`:$.name;T+=`
       <div class="grid grid-cols-[1fr_2.4rem_2.3rem_2.6rem] items-center gap-1 ${M?"":"opacity-45 line-through"} ${S?"bg-amber-500/5 -mx-1 px-1 rounded":""}">
         <div class="flex items-center gap-1.5 min-w-0">
           <span class="text-[9px] font-mono text-zinc-600 w-3">${I+1}</span>
