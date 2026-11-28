@@ -396,6 +396,7 @@ function openSetupMenu() {
   document.getElementById('victory-banner').classList.add('hidden');
   document.getElementById('spectator-banner').classList.add('hidden');
   document.getElementById('disconnect-banner').classList.add('hidden');
+  document.getElementById('police-victory-notice')?.classList.add('hidden');
   document.getElementById('setup-modal').classList.remove('hidden');
   setWorldSeedDisplay();
   renderSetupCapControls();
@@ -407,6 +408,7 @@ export function resetMatchUI(tickSeconds) {
   document.getElementById('defeat-banner').classList.add('hidden');
   document.getElementById('victory-banner').classList.add('hidden');
   document.getElementById('spectator-banner').classList.add('hidden');
+  document.getElementById('police-victory-notice')?.classList.add('hidden');
   document.getElementById('hour-hud-box').title =
     `Every ${tickSeconds} seconds an hour passes: blocks pay & toggled units spawn`;
 }
@@ -418,6 +420,17 @@ export function showVictoryBanner(summary) {
 
 export function showDefeatBanner() {
   document.getElementById('defeat-banner').classList.remove('hidden');
+}
+
+export function showPoliceVictoryNotice() {
+  document.getElementById('victory-banner')?.classList.add('hidden');
+  document.getElementById('defeat-banner')?.classList.add('hidden');
+  document.getElementById('spectator-banner')?.classList.add('hidden');
+  document.getElementById('police-victory-notice')?.classList.remove('hidden');
+}
+
+export function hidePoliceVictoryNotice() {
+  document.getElementById('police-victory-notice')?.classList.add('hidden');
 }
 
 export function initMenus() {

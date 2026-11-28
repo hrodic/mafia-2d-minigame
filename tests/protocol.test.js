@@ -108,6 +108,7 @@ test('protocol: message constants are stable wire values', () => {
   assertEqual(MSG.EVENT, 'EVENT');
   assertEqual(EVENT_KIND.SHOT, 'SHOT');
   assertEqual(EVENT_KIND.POLICE_RAID, 'POLICE_RAID');
+  assertEqual(EVENT_KIND.POLICE_VICTORY, 'POLICE_VICTORY');
 });
 
 test('protocol: envelope stamps the current game version', () => {

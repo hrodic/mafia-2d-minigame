@@ -36,8 +36,8 @@ Boss armor is bought separately; Underboss, Captain, Cop and Special Force start
 | Underboss | 800 | 200 | 25–35 | 132 | 1 | 4 | 12.8 | $2,000 | $300 | ×1 grid side |
 | Captain | 600 | 100 | 20–30 | 135 | 0.5 | 2 | 12 | $1,250 | $150 | ×2 grid side |
 | Soldier | 350 | 0 | 15–25 | 140 | 0.4 | 1 | 11 | $400 | $40 | ×12 grid side |
-| Cop | 450 | 100 | 20–30 | 135 | 1 | 0 | 12 | — | — | police raids only |
-| Special Force | 450 | 200 | 20–30 | 135 | 1 | 0 | 12 | — | — | police raids only |
+| Cop | 450 | 100 | 20–30 | 130 | 0.5 | 2 | 12 | — | — | police raids only |
+| Special Force | 450 | 300 | 20–30 | 125 | 0.8 | 4 | 12 | — | — | police raids only |
 
 Regen only runs while a unit is standing on its own faction's turf, is below max HP,
 and is not in the hit-flash window after taking damage. It is integrated into the existing
@@ -45,13 +45,15 @@ per-unit simulation loop and reuses `hitFlashTimer`, so there is no extra timer 
 
 Derived notes:
 
-- Capture alone: Boss/Underboss/Cop/Special Force 1 tick · Captain 2 ticks · Soldier 2.5 ticks.
-  At a 15s default tick that is 15 / 15 / 30 / 37.5 seconds.
+- Capture alone: Boss/Underboss 1 tick · Special Force 1.25 ticks · Captain 2 ticks ·
+  Soldier 2.5 ticks · Cop 2 ticks. At a 15s default tick that is 15 / 18.75 / 30 / 37.5 /
+  30 seconds.
 - Enemy turf cannot be captured while any living enemy unit stands on it; neutral turf
   (including a defeated faction's former turf) never resists.
 - Cops and Special Force are non-playable police units: they never appear in recruitment,
-  cost no upkeep and are hostile to every syndicate. Police capture flips a syndicate block
-  to **Neutral** instead of claiming it for the police.
+  cost no upkeep and are hostile to every syndicate. They never use a knife; they keep
+  firing their pistol/MP9. Cops regenerate **2/s** and Special Force **4/s** on neutral turf.
+  Police capture flips a syndicate block to **Neutral** instead of claiming it for the police.
 - HP per $1,000 hire: Soldier 875 · Captain 480 · Underboss 400.
 - Upkeep as % of hire per hour: Soldier 10% · Captain 12% · Underboss 15%.
 
@@ -158,8 +160,6 @@ camera       += (target − camera) × min(1, dt × 2.2)
 | Underboss | 50 px | 3 | 120° | 10 | 1.0 s |
 | Captain | 48 px | 2 | 100° | 10 | 1.2 s |
 | Soldier | 46 px | 1 | 90° | 10 | 1.5 s |
-| Cop | 48 px | 2 | 100° | 10 | 1.2 s |
-| Special Force | 48 px | 2 | 100° | 10 | 1.2 s |
 
 `arc` is stored as a fraction of 180° (a 150° cone is `150 / 360`). The cone is centered on
 facing and always applies at any distance inside reach: there is no point-blank
@@ -296,7 +296,7 @@ See **`TACTICS.md`** for the full operational stance, directives and rules of en
 | Boss retreat HP | **≤ 35%** |
 | Boss retreat trigger | **HP ≤ 35%** or **≥ 3 actual threats with more threats than nearby allies** (armor does **not** cancel retreat) |
 | Boss threat scan | melee **420 px**, pistol **600 px**, MP9 **700 px**; ranged threats need ammo and a clear shot line; allies count within **500 px**; refreshed every **200 ms** |
-| Boss retreat | **2.2 s**, target 280 px away, sprint burst; repeats while the danger persists |
+| Boss retreat | **2.2 s** sprint legs of **~280 px**; targets the turf with the most friendly troops, or the nearby turf with fewest enemies when no allies exist; repeats while danger persists |
 | Boss retreat fire | knife in reach while the gun is loaded; otherwise keeps firing with a clear lane; when dry or reloading, faces the escape path so the sprint is forward speed |
 | Gun flank | **90 px** lateral sidestep, committed for **0.9 s** |
 | Flank fallback | back off 72 px when both sides are blocked |
@@ -425,8 +425,10 @@ matters less and cools faster.
 - **Raid trigger:** on an hourly tick, a living syndicate at **≥ 30%** heat with no active
   police squad gets **2 cops per block**. Every additional 10% adds 2 cops: **40% → 4**,
   **50% → 6**, **60% → 8**, **70% → 10**, up to **100% → 16**.
-- **Cadence:** one raid wave per syndicate at a time. After every cop and Special Force unit
-  in the wave is wiped, that syndicate's next raid waits **6 hourly ticks**.
+- **Cadence:** after a horde spawns, that syndicate's next horde waits **2 × grid side**
+  hourly ticks: **5×5 → 10**, **10×10 → 20**, **15×15 → 30**, **20×20 → 40**,
+  **25×25 → 50**. Existing cops do not block the next spawn, so unresolved 30%+ heat keeps
+  stacking police until the syndicate cools down or dies.
 - **Alert:** the targeted human player sees a small black-and-white **POLICE** alert for
   **10 seconds**.
 - **Targets:** a raid hits **`ceil(grid side / 5)`** distinct owned blocks, chosen from the
@@ -443,16 +445,19 @@ matters less and cools faster.
 
   At 70% heat that is **10 cops per block**: 20 total on 10×10, 30 on 15×15, 40 on 20×20
   and 50 on 25×25. At 100% heat it is 16 per block.
-- **Cops:** 450 HP, 100 armor, speed 135, radius 12, 0 regen, pistol with free AI reloads and
-  **1.0 capture per cop**. Black uniform with minimal white trim. They are hostile to every
-  syndicate and to the player.
-- **Special Force:** 450 HP, **200 armor** (double cop armor), speed 135, radius 12, 0 regen,
-  **MP9** with free AI reloads and **1.0 capture**. More black tactical gear and helmet.
-  Starts at **60% heat** with **1 unit total**. From **70%** the tier scales per selected
-  block: **70% → 2 per block**, **80% → 3**, **90% → 4**, **100% → 5**. At 70% on 10×10 that
-  is 2 × 2 blocks = **4 Special Force**.
+- **Cops:** 450 HP, 100 armor, speed 130, radius 12, **2/s regen on neutral turf**, pistol
+  with free AI reloads and **0.5 capture**. Never uses the knife. Black uniform with minimal
+  white trim. Hostile to every syndicate and to the player.
+- **Special Force:** 450 HP, **300 armor**, speed 125, radius 12, **4/s regen on neutral
+  turf**, **MP9** with free AI reloads and **0.8 capture**. Never uses the knife. More black
+  tactical gear and helmet. Starts at **60% heat** with **1 unit total**. From **70%** the
+  tier scales per selected block: **70% → 2 per block**, **80% → 3**, **90% → 4**,
+  **100% → 5**. At 70% on 10×10 that is 2 × 2 blocks = **4 Special Force**.
 - **Neutralize:** police capture flips syndicate turf to **Neutral**. Once the block is
   neutral and clear, the squad paths to the nearest living syndicate block and repeats.
+- **Cleanup fallback:** after every syndicate turf is Neutral, police hunt any surviving
+  enemy unit anywhere on the map. If the last syndicate unit dies while police survive, the
+  match stops and shows **“Police cleaned the city!”**.
 
 ### Setup presets
 

@@ -9,6 +9,8 @@ import {
   getCapturePerTick,
   progressCapture,
   checkVictoryCondition,
+  checkPoliceVictoryCondition,
+  countLivingSyndicateUnits,
   eliminateFaction,
 } from '../src/sim/territory.js';
 
@@ -20,6 +22,8 @@ const STATE_KEYS = [
   'player',
   'gameOver',
   'victoryShown',
+  'policeVictoryShown',
+  'gameStarted',
   'activeFactions',
   'net',
   'tickDuration',
@@ -38,7 +42,7 @@ function makeChunk(cx, cy, faction = Faction.NEUTRAL) {
   return { cx, cy, faction, captureProgress: 0, capturingFaction: null, income: 1000 };
 }
 
-const CAPTURED_EVENTS = ['chunk:captured', 'faction:eliminated', 'match:victory', 'match:defeat'];
+const CAPTURED_EVENTS = ['chunk:captured', 'faction:eliminated', 'match:victory', 'match:defeat', 'match:police-victory'];
 
 function eventsOf(events, type) {
   return events.filter((entry) => entry.type === type);
@@ -55,6 +59,8 @@ function withTerritoryState(opts, fn) {
   state.player = { ...saved.player, alive: true, ...(opts.player || {}) };
   state.gameOver = opts.gameOver ?? false;
   state.victoryShown = opts.victoryShown ?? false;
+  state.policeVictoryShown = opts.policeVictoryShown ?? false;
+  state.gameStarted = opts.gameStarted ?? true;
   state.activeFactions = [...(opts.activeFactions || [Faction.PLAYER, Faction.RIVAL_1, Faction.RIVAL_2, Faction.RIVAL_3])];
   state.net = opts.net || null;
   state.tickDuration = opts.tickDuration ?? 10;
@@ -83,8 +89,8 @@ test('territory: capture points are per tick and match the unit hierarchy', () =
   assertEqual(getCapturePerTick(UnitRank.UNDERBOSS), 1);
   assertEqual(getCapturePerTick(UnitRank.CAPTAIN), 0.5);
   assertEqual(getCapturePerTick(UnitRank.SOLDIER), 0.4);
-  assertEqual(getCapturePerTick(UnitRank.COP), 1);
-  assertEqual(getCapturePerTick(UnitRank.SPECIAL_FORCE), 1);
+  assertEqual(getCapturePerTick(UnitRank.COP), 0.5);
+  assertEqual(getCapturePerTick(UnitRank.SPECIAL_FORCE), 0.8);
   assertEqual(getCapturePerTick('UNKNOWN'), 0.4);
 });
 
@@ -317,6 +323,64 @@ test('territory: no victory while a rival is alive or the local boss is dead', (
     ({ events }) => {
       checkVictoryCondition();
       assertEqual(eventsOf(events, 'match:victory').length, 0);
+    }
+  );
+});
+
+test('territory: police victory fires when no syndicate units remain', () => {
+  withTerritoryState(
+    {
+      player: { alive: false },
+      npcs: [
+        { id: 1, faction: Faction.POLICE, rank: UnitRank.COP, hp: 450 },
+      ],
+    },
+    ({ events }) => {
+      assertEqual(countLivingSyndicateUnits(), 0);
+      checkPoliceVictoryCondition();
+      assertEqual(state.policeVictoryShown, true);
+      assertEqual(state.gameOver, true);
+      assertEqual(state.gameStarted, false);
+      const notices = eventsOf(events, 'match:police-victory');
+      assertEqual(notices.length, 1);
+      assertEqual(notices[0].payload.faction, Faction.POLICE);
+
+      checkPoliceVictoryCondition();
+      assertEqual(
+        eventsOf(events, 'match:police-victory').length,
+        1,
+        'police victory must not repeat'
+      );
+    }
+  );
+});
+
+test('territory: police victory waits for syndicate units and surviving police', () => {
+  withTerritoryState(
+    {
+      player: { alive: false },
+      npcs: [
+        { id: 1, faction: Faction.POLICE, rank: UnitRank.COP, hp: 450 },
+        { id: 2, faction: Faction.RIVAL_1, rank: UnitRank.SOLDIER, hp: 100 },
+      ],
+    },
+    ({ events }) => {
+      assertEqual(countLivingSyndicateUnits(), 1);
+      checkPoliceVictoryCondition();
+      assertEqual(state.policeVictoryShown, false);
+      assertEqual(eventsOf(events, 'match:police-victory').length, 0);
+    }
+  );
+
+  withTerritoryState(
+    {
+      player: { alive: false },
+      npcs: [{ id: 1, faction: Faction.RIVAL_1, rank: UnitRank.SOLDIER, hp: 100 }],
+    },
+    ({ events }) => {
+      checkPoliceVictoryCondition();
+      assertEqual(state.policeVictoryShown, false, 'no police left to claim the city');
+      assertEqual(eventsOf(events, 'match:police-victory').length, 0);
     }
   );
 });

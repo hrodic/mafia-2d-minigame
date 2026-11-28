@@ -212,6 +212,24 @@ export function choosePolicePatrolChunk(u) {
       targetChunk = c;
     }
   }
+  if (targetChunk) return targetChunk;
+
+  // All syndicate turf is neutral: hunt any surviving enemy unit.
+  const considerEnemy = (other) => {
+    if (!other || other.hp <= 0 || other.faction === Faction.POLICE) return;
+    const chunk = state.world.getChunk(
+      Math.floor(other.x / CHUNK_PX),
+      Math.floor(other.y / CHUNK_PX)
+    );
+    if (!chunk) return;
+    const d = Math.hypot((chunk.cx + 0.5) * CHUNK_PX - u.x, (chunk.cy + 0.5) * CHUNK_PX - u.y);
+    if (d < bestChunkDist) {
+      bestChunkDist = d;
+      targetChunk = chunk;
+    }
+  };
+  considerEnemy(state.player);
+  for (let i = 0; i < state.npcs.length; i++) considerEnemy(state.npcs[i]);
   return targetChunk;
 }
 
@@ -453,7 +471,7 @@ function clampGuardGoal(u, guard) {
 }
 
 /** Pick a point away from the threat, preferring own turf when possible. */
-function chooseRetreatPoint(u, enemy) {
+function chooseEscapePoint(u, enemy) {
   if (!state.world.findNearestWalkablePoint) return null;
   const away = Math.atan2(u.y - enemy.y, u.x - enemy.x);
   const distance = AI_TACTICS.bossRetreatDistance;
@@ -479,6 +497,144 @@ function chooseRetreatPoint(u, enemy) {
     }
   }
   return best;
+}
+
+/** Per-chunk living counts around the boss: friends help, enemies are danger. */
+function countBossRetreatUnits(u) {
+  const friends = new Map();
+  const enemies = new Map();
+  const add = (unit) => {
+    if (!unit || unit === u || unit.alive === false || !(unit.hp > 0)) return;
+    const cx = Math.floor(unit.x / CHUNK_PX);
+    const cy = Math.floor(unit.y / CHUNK_PX);
+    const key = packChunkKey(cx, cy);
+    const target = unit.faction === u.faction ? friends : enemies;
+    let entry = target.get(key);
+    if (!entry) {
+      entry = { cx, cy, count: 0, sx: 0, sy: 0 };
+      target.set(key, entry);
+    }
+    entry.count++;
+    entry.sx += unit.x;
+    entry.sy += unit.y;
+  };
+  for (let i = 0; i < state.npcs.length; i++) add(state.npcs[i]);
+  add(state.player);
+  return { friends, enemies };
+}
+
+function snapRetreatPoint(u, x, y, cx, cy) {
+  if (!state.world.findNearestWalkablePoint) return null;
+  const snapped = state.world.findNearestWalkablePoint(x, y, u.bodyRadius);
+  if (snapped) return snapped;
+  return state.world.findNearestWalkablePoint(
+    (cx + 0.5) * CHUNK_PX,
+    (cy + 0.5) * CHUNK_PX,
+    u.bodyRadius
+  );
+}
+
+/** Keep each retreat leg short; the chosen turf supplies the direction. */
+function limitRetreatLeg(u, point) {
+  if (!point) return null;
+  const dx = point.x - u.x;
+  const dy = point.y - u.y;
+  const dist = Math.hypot(dx, dy);
+  const max = AI_TACTICS.bossRetreatDistance;
+  if (dist <= max || dist < 0.001) return point;
+  const snapped = state.world.findNearestWalkablePoint(
+    u.x + (dx / dist) * max,
+    u.y + (dy / dist) * max,
+    u.bodyRadius
+  );
+  return snapped || point;
+}
+
+/**
+ * Boss retreat destination. Priority:
+ * 1. the chunk with the most living friendly troops, so the boss can regroup;
+ * 2. otherwise the nearby chunk with the fewest enemies, preferring a direction
+ *    away from the current threat and friendly/neutral turf.
+ */
+function chooseRetreatPoint(u, enemy) {
+  if (!enemy || !state.world.findNearestWalkablePoint) return null;
+  const { friends, enemies } = countBossRetreatUnits(u);
+
+  const friendlyTargets = [];
+  for (const entry of friends.values()) {
+    const chunk = state.world.getChunk(entry.cx, entry.cy);
+    if (!chunk) continue;
+    const key = packChunkKey(entry.cx, entry.cy);
+    friendlyTargets.push({
+      entry,
+      enemies: enemies.get(key)?.count || 0,
+      dist: Math.hypot(
+        (entry.cx + 0.5) * CHUNK_PX - u.x,
+        (entry.cy + 0.5) * CHUNK_PX - u.y
+      ),
+    });
+  }
+  friendlyTargets.sort(
+    (a, b) =>
+      b.entry.count - a.entry.count ||
+      a.enemies - b.enemies ||
+      a.dist - b.dist ||
+      a.entry.cy - b.entry.cy ||
+      a.entry.cx - b.entry.cx
+  );
+  for (const target of friendlyTargets) {
+    const point = snapRetreatPoint(
+      u,
+      target.entry.sx / target.entry.count,
+      target.entry.sy / target.entry.count,
+      target.entry.cx,
+      target.entry.cy
+    );
+    if (point) return limitRetreatLeg(u, point);
+  }
+
+  const uCx = Math.floor(u.x / CHUNK_PX);
+  const uCy = Math.floor(u.y / CHUNK_PX);
+  const awayX = u.x - enemy.x;
+  const awayY = u.y - enemy.y;
+  const awayLen = Math.hypot(awayX, awayY) || 1;
+  const radius = AI_TACTICS.bossRetreatSearchChunks;
+  const candidates = [];
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      const cx = uCx + dx;
+      const cy = uCy + dy;
+      const chunk = state.world.getChunk(cx, cy);
+      if (!chunk) continue;
+      const key = packChunkKey(cx, cy);
+      const centerX = (cx + 0.5) * CHUNK_PX;
+      const centerY = (cy + 0.5) * CHUNK_PX;
+      const dist = Math.hypot(centerX - u.x, centerY - u.y);
+      const awayDot =
+        dist > 0 ? ((centerX - u.x) * awayX + (centerY - u.y) * awayY) / (dist * awayLen) : 0;
+      const safe = chunk.faction === u.faction || chunk.faction === Faction.NEUTRAL;
+      candidates.push({
+        cx,
+        cy,
+        score:
+          -(enemies.get(key)?.count || 0) * 1000 +
+          awayDot * 100 -
+          dist * 0.02 +
+          (safe ? 20 : 0),
+      });
+    }
+  }
+  candidates.sort((a, b) => b.score - a.score || a.cy - b.cy || a.cx - b.cx);
+  for (const candidate of candidates) {
+    const point = state.world.findNearestWalkablePoint(
+      (candidate.cx + 0.5) * CHUNK_PX,
+      (candidate.cy + 0.5) * CHUNK_PX,
+      u.bodyRadius
+    );
+    if (point) return limitRetreatLeg(u, point);
+  }
+
+  return chooseEscapePoint(u, enemy);
 }
 
 /** Pick the nearest enemy with a clear shot while the preferred target is blocked. */
@@ -743,7 +899,7 @@ export function updateNpcAi(u, dt) {
       u.goalY = nearestEnemy.y;
     }
 
-    if (nearestEnemyDist <= melee.reach) {
+    if (nearestEnemyDist <= melee.reach && u.faction !== Faction.POLICE) {
       // Knives have no friendly-fire restriction: always take the free hit.
       u.flankTimer = 0;
       u.backoffTimer = 0;

@@ -154,6 +154,39 @@ export function checkVictoryCondition() {
   }
 }
 
+/** Living units belonging to the active syndicates (police excluded). */
+export function countLivingSyndicateUnits() {
+  let count = 0;
+  if (
+    state.player &&
+    state.player.alive &&
+    state.activeFactions.includes(state.player.faction)
+  ) {
+    count++;
+  }
+  for (let i = 0; i < state.npcs.length; i++) {
+    const unit = state.npcs[i];
+    if (!unit || unit.hp <= 0) continue;
+    if (unit.faction === Faction.POLICE) continue;
+    if (state.activeFactions.includes(unit.faction)) count++;
+  }
+  return count;
+}
+
+/** Police win when the last syndicate unit dies while at least one cop survives. */
+export function checkPoliceVictoryCondition() {
+  if (!state.gameStarted || state.policeVictoryShown) return;
+  if (countLivingSyndicateUnits() > 0) return;
+  const policeAlive = state.npcs.some(
+    (unit) => unit && unit.hp > 0 && unit.faction === Faction.POLICE
+  );
+  if (!policeAlive) return;
+  state.policeVictoryShown = true;
+  state.gameOver = true;
+  state.gameStarted = false;
+  emit('match:police-victory', { faction: Faction.POLICE });
+}
+
 export function eliminateFaction(faction) {
   if (!state.factionAlive[faction]) return;
   state.factionAlive[faction] = false;

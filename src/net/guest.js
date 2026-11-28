@@ -4,15 +4,63 @@
 // mpNet so it never imports the composition root.
 
 import { UnitRank } from '../config/enums.js';
-import { RANK_STATS } from '../config/balance.js';
+import { RANK_STATS, SLASH } from '../config/balance.js';
+import { FACTION_META } from '../config/organizations.js';
 import { state, getLocalBoss } from '../core/state.js';
 import { emit } from '../core/events.js';
 import { eliminateFaction } from '../sim/territory.js';
 import { getEntityCollisionRadius } from '../sim/movement.js';
-import { spawnDeadBody, bulletTracers } from '../render/effects.js';
+import { spawnBloodSplash, spawnSlashArc } from '../render/effects.js';
+import {
+  onArmorBroken,
+  onArmorEquipped,
+  onShotFired,
+  onShotStarted,
+  onUnitDamaged,
+  onUnitDied,
+} from '../render/combatFx.js';
 import { canvas } from '../render/canvas.js';
 import { sfx } from '../audio/sfx.js';
 import { MSG, EVENT_KIND, envelope, decodeSnapshot } from './protocol.js';
+
+/**
+ * Guest-side presentation of authoritative HP/armor deltas. This keeps damage
+ * numbers, blood and armor feedback visible for every unit (including friendly
+ * NPCs) without adding per-hit network messages.
+ */
+function showSnapshotDamage(entity, wasHp, wasArmor, hp, armor, isPlayer) {
+  if (!entity || typeof wasHp !== 'number' || typeof wasArmor !== 'number') return;
+  const hpLoss = Math.max(0, wasHp - hp);
+  const armorLoss = Math.max(0, wasArmor - armor);
+  const armorGain = Math.max(0, armor - wasArmor);
+  if (armorLoss > 0 && armor <= 0 && wasArmor > 0) {
+    onArmorBroken({ unit: entity, isPlayer });
+  }
+  if (hpLoss > 0 || armorLoss > 0) {
+    onUnitDamaged({
+      unit: entity,
+      absorbed: armorLoss,
+      remaining: hpLoss,
+      isKill: false,
+      isPlayer,
+      isCrit: false,
+      hitAngle: null,
+      textColor: isPlayer ? '#f43f5e' : '#fbbf24',
+      suffix: '',
+    });
+  } else if (armorGain > 0) {
+    onArmorEquipped({ unit: entity, amount: armorGain, textOffset: isPlayer ? 44 : 42 });
+  }
+}
+
+function showGuestSlash(entity, faction, isPlayer) {
+  if (!entity) return;
+  const meta = FACTION_META[faction] || FACTION_META.NEUTRAL;
+  const profile = isPlayer
+    ? SLASH.humanBoss
+    : SLASH.aiMeleeByRank[entity.rank] || SLASH.aiMelee;
+  spawnSlashArc(entity.x, entity.y, entity.facing, meta.accent, profile.arc);
+}
 
 export function createGuestController(deps) {
   const {
@@ -126,8 +174,10 @@ export function createGuestController(deps) {
     if (!env || getMode() !== 'JOIN' || !getMatchStarted()) return;
     if (hostPeerId && peerId !== hostPeerId) return;
     if (env.type === MSG.EVENT && env.payload?.kind === EVENT_KIND.SHOT) {
-      const { x1, y1, x2, y2, color } = env.payload;
-      bulletTracers.push({ x1, y1, x2, y2, color, life: 0.16, maxLife: 0.16 });
+      const { x1, y1, x2, y2, color, missed, targetX, targetY, impact } = env.payload;
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      onShotStarted({ muzzleX: x1, muzzleY: y1, angle });
+      onShotFired({ x1, y1, x2, y2, color, missed, targetX, targetY, impact });
       sfx.playGunshot(x1, y1);
       return;
     }
@@ -137,6 +187,12 @@ export function createGuestController(deps) {
       if (myFaction && faction === myFaction) {
         emit('police:raid:alert', { faction, cops, turfs, specialForces });
       }
+    }
+    if (env.type === MSG.EVENT && env.payload?.kind === EVENT_KIND.POLICE_VICTORY) {
+      state.gameStarted = false;
+      state.gameOver = true;
+      state.policeVictoryShown = true;
+      emit('match:police-victory', { faction: 'POLICE' });
     }
   }
 
@@ -205,16 +261,23 @@ export function createGuestController(deps) {
 
     if (snap.playerBoss) {
       const pb = snap.playerBoss;
+      const wasHp = state.player.hp;
+      const wasArmor = state.player.armor;
+      const wasSlashing = state.player.slashAnimTimer > 0;
       // Store the authoritative target; the guest update interpolates per frame.
       state.player.netX = pb.x;
       state.player.netY = pb.y;
       state.player.facing = pb.facing;
+      showSnapshotDamage(state.player, wasHp, wasArmor, pb.hp, pb.armor, true);
       state.player.hp = pb.hp;
       state.player.maxHp = pb.maxHp;
       state.player.armor = pb.armor;
       state.player.maxArmor = pb.maxArmor;
       state.player.alive = pb.alive;
-      if (pb.slash) state.player.slashAnimTimer = 0.18;
+      if (pb.slash) {
+        if (!wasSlashing) showGuestSlash(state.player, state.player.faction, true);
+        state.player.slashAnimTimer = 0.18;
+      }
       if (pb.shoot) state.player.muzzleFlashTimer = 0.11;
       if (typeof pb.ammo === 'number') state.player.ammo = pb.ammo;
       state.player.reloadTimer = pb.reload || 0;
@@ -313,10 +376,14 @@ export function createGuestController(deps) {
           state.npcs.push(unit);
           unitById.set(id, unit);
         } else {
+          const wasHp = unit.hp;
+          const wasArmor = unit.armor;
+          const wasSlashing = unit.slashAnimTimer > 0;
           unit.speed = isHumanBoss ? stats.speedHuman : stats.speedAi;
           unit.netX = x;
           unit.netY = y;
           unit.facing = facing;
+          showSnapshotDamage(unit, wasHp, wasArmor, hp, armor, false);
           unit.hp = hp;
           unit.maxHp = maxHp;
           unit.armor = armor;
@@ -332,7 +399,10 @@ export function createGuestController(deps) {
             unit.pistolMags = typeof pistolMagsFlag === 'number' && pistolMagsFlag >= 0 ? pistolMagsFlag : null;
             unit.mp9Mags = typeof mp9MagsFlag === 'number' && mp9MagsFlag >= 0 ? mp9MagsFlag : null;
           }
-          if (slash) unit.slashAnimTimer = 0.18;
+          if (slash) {
+            if (!wasSlashing) showGuestSlash(unit, fac, false);
+            unit.slashAnimTimer = 0.18;
+          }
           if (shoot) unit.muzzleFlashTimer = 0.11;
         }
       }
@@ -340,7 +410,17 @@ export function createGuestController(deps) {
       for (let i = state.npcs.length - 1; i >= 0; i--) {
         if (!seenIds.has(state.npcs[i].id)) {
           const dead = state.npcs[i];
-          spawnDeadBody(dead.x, dead.y, dead.faction, dead.rank, dead.facing, dead.facing);
+          spawnBloodSplash(dead.x, dead.y, 1, true, dead.facing);
+          onUnitDied({
+            faction: dead.faction,
+            rank: dead.rank,
+            x: dead.x,
+            y: dead.y,
+            facing: dead.facing,
+            fallAngle: dead.facing,
+            isBoss: dead.rank === UnitRank.BOSS,
+            isPlayer: false,
+          });
           state.npcs.splice(i, 1);
         }
       }

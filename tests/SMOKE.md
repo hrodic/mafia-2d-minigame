@@ -104,6 +104,9 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Wounded/outnumbered bosses buy armor but keep retreating while danger persists;
   healthy, non-outnumbered bosses commit to melee instead of kiting. Blocked shooters
   sidestep allies in the firing lane and knife at close range.
+- [ ] Boss retreat destination: the turf with the most living friendly troops; if none,
+  the nearby turf with the fewest enemies, away from the threat. Legs stay ~280 px and
+  re-evaluate while danger persists.
 - [ ] A retreating boss keeps firing while loaded and knifes pursuers in reach; when dry or
   reloading it turns away from the enemy, runs forward and sprints.
 - [ ] Pistol rounds can damage allied units; knives never hit allies.
@@ -128,12 +131,18 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Police raid: at 30%+ heat 2 cops spawn per selected block; every +10% heat adds 2 more
   (40% → 4, 50% → 6, 60% → 8, 70% → 10). Each raid hits `ceil(grid side / 5)` distinct turfs
   (1 at 5×5, 2 at 10×10, 3 at 15×15, 4 at 20×20, 5 at 25×25), each with the full cop count.
-  Only one raid wave exists per syndicate. Killing all police starts a 6-tick cooldown.
-  The targeted human sees the POLICE alert for 10 seconds.
+  Hordes arrive every 2 × grid side ticks (10/20/30/40/50) and stack while heat stays 30%+;
+  existing cops do not block the next horde. The targeted human sees the POLICE alert for
+  10 seconds.
 - [ ] Special Force: 1 total at 60% heat, then 2/3/4/5 per block at 70/80/90/100%. They have
-  200 armor, an MP9, and black tactical gear with a helmet. At 70% on 10×10 expect 4.
+  300 armor, an MP9, speed 125 and black tactical gear with a helmet. At 70% on 10×10 expect 4.
+- [ ] Police never use a knife; they keep firing their pistol/MP9 even at point-blank range.
+  Cops regen 2/s and Special Force 4/s on neutral turf.
 - [ ] Police are hostile to every syndicate, carry guns with free reloads, neutralize
-  captured turf to Neutral, then path to the nearest living syndicate block.
+  captured turf to Neutral, then path to the nearest living syndicate block. After all turf
+  is Neutral they hunt surviving enemies anywhere.
+- [ ] Kill every syndicate unit while police survive → simulation stops and
+  “Police cleaned the city!” is shown.
 - [ ] Pushing: a friendly unit ahead does not slow the unit behind; friendly units can push the boss; separation and chain pushes still work.
 - [ ] Build/border controls are gone (no Expand Ring, Click-Build or Borders buttons).
 - [ ] Outside the generated map, a subtle dark city backdrop is visible (not flat black).

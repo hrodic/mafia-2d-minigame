@@ -28,6 +28,7 @@ import {
   totalHeat,
   policeCopCount,
   policeRaidTurfCount,
+  policeRaidIntervalTicks,
   specialForceTier,
   specialForceTotal,
   heatTempoForGrid,
@@ -121,27 +122,27 @@ const EXPECTED_RANKS = {
     maxArmor: 100,
     minDmg: 20,
     maxDmg: 30,
-    speedAi: 135,
-    speedHuman: 135,
+    speedAi: 130,
+    speedHuman: 130,
     speedJitter: 0,
     radius: 12,
-    capturePerTick: 1,
-    regenPerSecond: 0,
+    capturePerTick: 0.5,
+    regenPerSecond: 2,
     cost: 0,
     upkeep: 0,
   },
   [UnitRank.SPECIAL_FORCE]: {
     hp: 450,
-    startArmor: 200,
-    maxArmor: 200,
+    startArmor: 300,
+    maxArmor: 300,
     minDmg: 20,
     maxDmg: 30,
-    speedAi: 135,
-    speedHuman: 135,
+    speedAi: 125,
+    speedHuman: 125,
     speedJitter: 0,
     radius: 12,
-    capturePerTick: 1,
-    regenPerSecond: 0,
+    capturePerTick: 0.8,
+    regenPerSecond: 4,
     cost: 0,
     upkeep: 0,
   },
@@ -230,8 +231,8 @@ test('balance: non-boss AI ranks use their rank speed, bosses use 130 for sprint
     [UnitRank.UNDERBOSS]: 132,
     [UnitRank.CAPTAIN]: 135,
     [UnitRank.SOLDIER]: 140,
-    [UnitRank.COP]: 135,
-    [UnitRank.SPECIAL_FORCE]: 135,
+    [UnitRank.COP]: 130,
+    [UnitRank.SPECIAL_FORCE]: 125,
   };
   for (const rank of Object.values(UnitRank)) {
     const expected = speedByRank[rank];
@@ -276,8 +277,6 @@ test('balance: knife rules tier reach, targets, arcs and cooldowns', () => {
     [UnitRank.UNDERBOSS]: { reach: 50, maxTargets: 3, arc: 120 / 360, ...common, cooldown: 1.0 },
     [UnitRank.CAPTAIN]: { reach: 48, maxTargets: 2, arc: 100 / 360, ...common, cooldown: 1.2 },
     [UnitRank.SOLDIER]: { reach: 46, maxTargets: 1, arc: 90 / 360, ...common, cooldown: 1.5 },
-    [UnitRank.COP]: { reach: 48, maxTargets: 2, arc: 100 / 360, ...common, cooldown: 1.2 },
-    [UnitRank.SPECIAL_FORCE]: { reach: 48, maxTargets: 2, arc: 100 / 360, ...common, cooldown: 1.2 },
   });
   assertEqual(SLASH.player, undefined);
   assertEqual(SLASH.rivalBoss, undefined);
@@ -369,7 +368,7 @@ test('balance: police heat and raid thresholds are locked', () => {
     copsPerStep: 2,
     killHeatGain: 0.1,
     killHeatDecay: 0.5,
-    cooldownTicks: 6,
+    intervalTicksPerGridSide: 2,
     targetCandidates: 3,
   });
   assertEqual(totalHeat(10, 5), 15);
@@ -393,6 +392,11 @@ test('balance: police heat and raid thresholds are locked', () => {
   assertEqual(policeRaidTurfCount(20), 4);
   assertEqual(policeRaidTurfCount(25), 5);
   assertEqual(policeRaidTurfCount(0), 1);
+  assertEqual(policeRaidIntervalTicks(5), 10);
+  assertEqual(policeRaidIntervalTicks(10), 20);
+  assertEqual(policeRaidIntervalTicks(15), 30);
+  assertEqual(policeRaidIntervalTicks(20), 40);
+  assertEqual(policeRaidIntervalTicks(25), 50);
   assertEqual(specialForceTier(59.9), 0);
   assertEqual(specialForceTier(60), 1);
   assertEqual(specialForceTier(70), 2);

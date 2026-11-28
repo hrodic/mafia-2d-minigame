@@ -382,6 +382,15 @@
       <span id="police-alert-text">Raid incoming</span>
     </div>
 
+    <!-- Police city sweep notice -->
+    <div id="police-victory-notice" class="police-victory hidden fixed inset-0 z-50 flex items-center justify-center pointer-events-none" role="status" aria-live="assertive">
+      <div class="police-victory-card">
+        <span class="police-victory-badge">POLICE</span>
+        <h2>Police cleaned the city!</h2>
+        <p>Every syndicate unit has been eliminated.</p>
+      </div>
+    </div>
+
     <!-- Spectator Mode Pill (Shown when spectating after defeat) -->
     <div id="spectator-banner" class="hud-interactive hidden glass-panel fixed top-16 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full border border-amber-500/60 flex items-center gap-3 text-xs z-20">
       <span class="flex items-center gap-1.5 font-bold text-amber-400 uppercase tracking-wider">
@@ -1163,7 +1172,7 @@
               </p>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
-                <b class="text-zinc-300">Police heat:</b> each syndicate's heat is base turf share (owned / total × 100) plus map-scaled kill heat. Kill heat gain/decay use a tempo of sqrt(clamp(15 / grid side, 0.5, 3)): at 15×15 that is +0.1 per kill and −0.5 per hourly tick; 5×5 is +0.173 / −0.289 and 25×25 is +0.077 / −0.645. Heat is clamped to 0–100 and shown in the top-bar stats and the faction leaderboard. At 30%+ heat the next hourly tick sends 2 cops per selected block; every +10% heat adds 2 more (40% → 4, 50% → 6, 60% → 8, 70% → 10, up to 16 at 100%). A raid hits ceil(grid side / 5) distinct owned turfs (1 at 5×5, 2 at 10×10, 3 at 15×15, 4 at 20×20, 5 at 25×25), each receiving the full cop count. From 60% heat the raid also sends Special Force units (450 HP, 200 armor, MP9): 1 total at 60%, then 2/3/4/5 per block at 70/80/90/100% — at 70% on 10×10 that is 4. Only one raid wave exists per syndicate, and wiping it starts a 6-tick cooldown. The targeted human player sees a black-and-white POLICE alert for 10 seconds. There is no bribe. Cops have 450 HP, 100 armor, speed 135, a pistol with unlimited AI reloads and 1.0 capture each; Special Force wears heavier black gear and a helmet. Both are hostile to every syndicate. Police capture flips turf to Neutral, then the squad moves to the nearest living syndicate block.
+                <b class="text-zinc-300">Police heat:</b> each syndicate's heat is base turf share (owned / total × 100) plus map-scaled kill heat. Kill heat gain/decay use a tempo of sqrt(clamp(15 / grid side, 0.5, 3)): at 15×15 that is +0.1 per kill and −0.5 per hourly tick; 5×5 is +0.173 / −0.289 and 25×25 is +0.077 / −0.645. Heat is clamped to 0–100 and shown in the top-bar stats and the faction leaderboard. At 30%+ heat the next hourly tick sends 2 cops per selected block; every +10% heat adds 2 more (40% → 4, 50% → 6, 60% → 8, 70% → 10, up to 16 at 100%). A raid hits ceil(grid side / 5) distinct owned turfs (1 at 5×5, 2 at 10×10, 3 at 15×15, 4 at 20×20, 5 at 25×25), each receiving the full cop count. From 60% heat the raid also sends Special Force units (450 HP, 300 armor, MP9, speed 125, 0.8 capture, 4/s neutral regen): 1 total at 60%, then 2/3/4/5 per block at 70/80/90/100% — at 70% on 10×10 that is 4. Hordes then spawn every 2 × grid side ticks (5x5 → 10, 10x10 → 20, 15x15 → 30, 20x20 → 40, 25x25 → 50) and stack while heat stays at 30%+; existing cops do not block the next horde. The targeted human player sees a black-and-white POLICE alert for 10 seconds. There is no bribe. Cops have 450 HP, 100 armor, speed 130, a pistol with unlimited AI reloads, 0.5 capture and 2/s neutral regen; Special Force wears heavier black gear and a helmet. Neither uses a knife — they keep firing at any range. Both are hostile to every syndicate. Police capture flips turf to Neutral, then the squad moves to the nearest living syndicate block. After all turf is Neutral, police hunt any surviving enemy unit; if the last syndicate unit dies while police survive, the match stops with “Police cleaned the city!”.
               </p>
 
               <div class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2 border-t border-zinc-800/80">

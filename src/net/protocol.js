@@ -27,6 +27,7 @@ export const MSG = Object.freeze({
 export const EVENT_KIND = Object.freeze({
   SHOT: 'SHOT',
   POLICE_RAID: 'POLICE_RAID',
+  POLICE_VICTORY: 'POLICE_VICTORY',
 });
 
 /**

@@ -30,7 +30,7 @@ import { state, forEachUnit } from '../core/state.js';
 import { isDayHour } from '../core/weather.js';
 import { emit } from '../core/events.js';
 import { canOccupyPosition, getEntityCollisionRadius } from './movement.js';
-import { eliminateFaction } from './territory.js';
+import { eliminateFaction, checkPoliceVictoryCondition } from './territory.js';
 
 
 export function rollDamage(min, max) {
@@ -144,6 +144,7 @@ export function applyDamageToNpc(
     if (wasBoss) {
       eliminateFaction(deadFaction);
     }
+    checkPoliceVictoryCondition();
   }
   return isKill;
 }

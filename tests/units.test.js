@@ -297,7 +297,7 @@ test('units: cops spawn with a pistol, armor and no upkeep', () => {
     assertEqual(cop.armor, 100);
     assertEqual(cop.maxArmor, 100);
     assertEqual(cop.bodyRadius, 12);
-    assertEqual(cop.speed, 135);
+    assertEqual(cop.speed, 130);
     assertEqual(cop.weapon, 'pistol');
     assertEqual(cop.ammo, 10);
     assertEqual(cop.reloadTimer, 0);
@@ -313,10 +313,10 @@ test('units: special forces spawn with double armor and an MP9', () => {
     assertEqual(sf.faction, Faction.POLICE);
     assertEqual(sf.rank, UnitRank.SPECIAL_FORCE);
     assertEqual(sf.hp, 450);
-    assertEqual(sf.armor, 200);
-    assertEqual(sf.maxArmor, 200);
+    assertEqual(sf.armor, 300);
+    assertEqual(sf.maxArmor, 300);
     assertEqual(sf.bodyRadius, 12);
-    assertEqual(sf.speed, 135);
+    assertEqual(sf.speed, 125);
     assertEqual(sf.weapon, 'mp9');
     assertEqual(sf.ammo, 20);
     assertEqual(sf.reloadTimer, 0);

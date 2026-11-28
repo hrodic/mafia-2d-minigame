@@ -1,14 +1,13 @@
 // Police heat and raid tests: heat math, safe target selection and squad cadence.
 import { test, assert, assertEqual } from './harness.js';
 import { Faction, UnitRank } from '../src/config/enums.js';
-import { POLICE_TUNING, policeCopCount } from '../src/config/balance.js';
+import { policeCopCount, policeRaidIntervalTicks } from '../src/config/balance.js';
 import { ALL_FACTION_SLOTS } from '../src/config/organizations.js';
 import { CHUNK_PX } from '../src/config/constants.js';
 import { state } from '../src/core/state.js';
 import { CityMap, packChunkKey } from '../src/world/city.js';
 import {
   choosePoliceRaidChunk,
-  choosePoliceRaidChunks,
   factionHeat,
   policeSquadAliveFor,
   processPoliceTick,
@@ -157,13 +156,14 @@ test('police: raid target is the least-defended, lowest-enemy owned block', () =
   });
 });
 
-test('police: a 30% heat syndicate gets three cops and no duplicate squad', () => {
+test('police: a 30% heat syndicate starts the grid-scaled spawn interval', () => {
   withPoliceState({ map: new CityMap({ seed: 3, gridSize: 15, incomeTier: 'HIGH' }) }, ({ map }) => {
     for (let i = 0; i < 10; i++) {
       ownChunk(map, i < 3 ? Faction.PLAYER : Faction.NEUTRAL, i, 0);
     }
     state.npcs = [];
     state.factionKillHeat[Faction.PLAYER] = 0;
+    const interval = policeRaidIntervalTicks(state.currentGridSize);
 
     processPoliceTick();
     const cops = state.npcs.filter((unit) => unit.faction === Faction.POLICE);
@@ -173,32 +173,21 @@ test('police: a 30% heat syndicate gets three cops and no duplicate squad', () =
     assertEqual(cops.every((cop) => cop.weapon === 'pistol'), true);
     assertEqual(policeSquadAliveFor(Faction.PLAYER), true);
     assertEqual(state.policeRaids[Faction.PLAYER].wasActive, true);
+    assertEqual(state.policeRaids[Faction.PLAYER].cooldown, interval);
 
     processPoliceTick();
     assertEqual(
       state.npcs.filter((unit) => unit.faction === Faction.POLICE).length,
       policeCopCount(30),
-      'a living squad prevents a second raid'
+      'the next horde waits for the interval even if the first squad is alive'
     );
+    assertEqual(state.policeRaids[Faction.PLAYER].cooldown, interval - 1);
   });
 });
 
-test('police: 40% heat sends six cops', () => {
-  withPoliceState({ map: new CityMap({ seed: 4, gridSize: 15, incomeTier: 'HIGH' }) }, ({ map }) => {
-    for (let i = 0; i < 10; i++) {
-      ownChunk(map, i < 4 ? Faction.PLAYER : Faction.NEUTRAL, i, 0);
-    }
-    state.npcs = [];
-    state.factionKillHeat[Faction.PLAYER] = 0;
-
-    processPoliceTick();
-    const cops = state.npcs.filter((unit) => unit.faction === Faction.POLICE);
-    assertEqual(cops.length, policeCopCount(40));
-  });
-});
-
-test('police: raid size keeps scaling at 50, 60 and 70% heat', () => {
+test('police: raid size scales from 40% to 70% heat', () => {
   for (const [owned, expected] of [
+    [4, 4],
     [5, 6],
     [6, 8],
     [7, 10],
@@ -287,19 +276,6 @@ test('police: 60% heat sends one special force total', () => {
   );
 });
 
-test('police: multi-turf target selection never repeats a block', () => {
-  withPoliceState({ map: new CityMap({ seed: 777, gridSize: 15, incomeTier: 'HIGH' }) }, ({ map }) => {
-    for (let i = 0; i < 10; i++) {
-      ownChunk(map, Faction.PLAYER, i, 0);
-    }
-    const chunks = choosePoliceRaidChunks(Faction.PLAYER, 5);
-    assertEqual(chunks.length, 5);
-    assertEqual(new Set(chunks).size, 5);
-    const single = choosePoliceRaidChunk(Faction.PLAYER);
-    assert(chunks.includes(single));
-  });
-});
-
 test('police: heat below 30% does not trigger a raid', () => {
   withPoliceState({ map: new CityMap({ seed: 5, gridSize: 15, incomeTier: 'HIGH' }) }, ({ map }) => {
     for (let i = 0; i < 10; i++) {
@@ -311,42 +287,62 @@ test('police: heat below 30% does not trigger a raid', () => {
   });
 });
 
-test('police: a wiped squad starts a 6-tick cooldown before the next raid', () => {
+test('police: hordes accumulate on the grid-scaled interval even with a living squad', () => {
   withPoliceState({ map: new CityMap({ seed: 6, gridSize: 15, incomeTier: 'HIGH' }) }, ({ map }) => {
     for (let i = 0; i < 10; i++) {
       ownChunk(map, i < 3 ? Faction.PLAYER : Faction.NEUTRAL, i, 0);
     }
     state.npcs = [];
+    const interval = policeRaidIntervalTicks(state.currentGridSize);
 
-    processPoliceTick();
-    const firstSquad = state.npcs.filter((unit) => unit.faction === Faction.POLICE);
-    assertEqual(firstSquad.length, policeCopCount(30));
-
-    for (const cop of firstSquad) cop.hp = 0;
-    rebuildBuckets();
     processPoliceTick();
     assertEqual(
       state.npcs.filter((unit) => unit.faction === Faction.POLICE).length,
-      policeCopCount(30),
-      'no new cops on the wipe tick'
-    );
-    assertEqual(
-      state.policeRaids[Faction.PLAYER].cooldown,
-      POLICE_TUNING.cooldownTicks
+      policeCopCount(30)
     );
 
-    for (let i = 0; i < POLICE_TUNING.cooldownTicks - 1; i++) processPoliceTick();
+    for (let i = 0; i < interval; i++) processPoliceTick();
+    assertEqual(
+      state.npcs.filter((unit) => unit.faction === Faction.POLICE).length,
+      policeCopCount(30) * 2,
+      'a second horde spawns after the interval without killing the first'
+    );
+    assertEqual(state.policeRaids[Faction.PLAYER].cooldown, interval);
+  });
+});
+
+test('police: no new horde spawns while heat is below 30%', () => {
+  withPoliceState({ map: new CityMap({ seed: 60, gridSize: 15, incomeTier: 'HIGH' }) }, ({ map }) => {
+    const owned = [];
+    for (let i = 0; i < 10; i++) {
+      owned.push(ownChunk(map, i < 3 ? Faction.PLAYER : Faction.NEUTRAL, i, 0));
+    }
+    state.npcs = [];
+    const interval = policeRaidIntervalTicks(state.currentGridSize);
+
+    processPoliceTick();
+    assertEqual(
+      state.npcs.filter((unit) => unit.faction === Faction.POLICE).length,
+      policeCopCount(30)
+    );
+
+    owned[1].faction = Faction.NEUTRAL;
+    owned[2].faction = Faction.NEUTRAL;
+    for (let i = 0; i < interval; i++) processPoliceTick();
     assertEqual(
       state.npcs.filter((unit) => unit.faction === Faction.POLICE).length,
       policeCopCount(30),
-      'the raid is still on cooldown'
+      'cooled-down syndicates stop receiving hordes'
     );
+    assertEqual(state.policeRaids[Faction.PLAYER].cooldown, 0);
 
+    owned[1].faction = Faction.PLAYER;
+    owned[2].faction = Faction.PLAYER;
     processPoliceTick();
     assertEqual(
       state.npcs.filter((unit) => unit.faction === Faction.POLICE).length,
       policeCopCount(30) * 2,
-      'the squad returns after the cooldown'
+      'the next horde can spawn as soon as heat returns'
     );
   });
 });

@@ -213,11 +213,14 @@ Turf ownership does not decide danger; it only biases the retreat destination. T
 
 When in danger:
 
-- the boss retreats for **2.2 s** toward a point about **280 px** away,
-- prefers own turf when selecting the retreat point,
+- the boss retreats for **2.2 s** in a **~280 px** leg,
+- **destination priority:** the turf with the most living friendly troops, so the boss can
+  regroup; if no friendly troops exist anywhere, the nearby turf with the fewest enemies,
+  preferring a direction away from the current threat and friendly/neutral turf,
+- the chosen turf sets the direction; each sprint leg stays short and re-commits while the
+  danger persists,
 - uses the boss sprint,
-- **armor does not cancel the retreat**,
-- the retreat re-commits while the danger persists.
+- **armor does not cancel the retreat**.
 
 When healthy and not outnumbered:
 
@@ -291,8 +294,10 @@ Police are a non-playable faction. There is no bribe; cops leave only when kille
   familiar +0.1 / −0.5; 5×5 is +0.173 / −0.289 and 25×25 is +0.077 / −0.645.
 - **Trigger:** at **≥30%** heat an hourly tick sends **2 cops per block**. Every +10% adds
   2 more: **40% → 4**, **50% → 6**, **60% → 8**, **70% → 10**, up to **100% → 16**.
-- **Cadence:** max one raid wave per syndicate; after every cop and Special Force unit is
-  wiped the next raid waits **6 ticks**.
+- **Cadence:** after a horde spawns, the next one waits **2 × grid side** ticks:
+  **5×5 → 10**, **10×10 → 20**, **15×15 → 30**, **20×20 → 40**, **25×25 → 50**.
+  Existing cops do not block the next horde. If the syndicate stays at 30%+ heat, police
+  keep stacking until dealt with or the heat drops.
 - **Alert:** the targeted human player sees a black-and-white **POLICE** alert for 10 seconds.
 - **Targets:** the raid hits **`ceil(grid side / 5)`** distinct owned blocks:
   **1** at 5×5 or less, **2** at 6×6–10×10, **3** at 11×11–15×15, **4** at 16×16–20×20 and
@@ -302,11 +307,15 @@ Police are a non-playable faction. There is no bribe; cops leave only when kille
   reloads and **1.0 capture**. Starts at **60% heat** with **1 unit total**. From **70%** it
   scales per selected block: **70% → 2 per block**, **80% → 3**, **90% → 4**, **100% → 5**.
   At 70% on 10×10 that is 2 × 2 blocks = **4 Special Force**.
-- **Engagement:** police units are hostile to every syndicate and the player. Cops carry a
-  pistol with free AI reloads, 100 armor, 450 HP, speed 135 and **1.0 capture** each.
-  Special Force wears more black tactical gear and a helmet.
+- **Engagement:** police units are hostile to every syndicate and the player. They never use
+  the knife; they keep firing their pistol/MP9 even at point-blank range. Cops have a pistol
+  with free AI reloads, 100 armor, 450 HP, speed 130, **2/s neutral-turf regen** and
+  **0.5 capture**. Special Force wears more black tactical gear and a helmet, has 300 armor,
+  speed 125, **4/s neutral-turf regen**, **0.8 capture** and an MP9.
 - **Objective:** capture a syndicate block to **Neutral**, then path to the nearest living
-  syndicate block and repeat. Neutral and police turf are never targets.
+  syndicate block and repeat. After all syndicate turf is Neutral, police hunt any surviving
+  enemy unit anywhere on the map. If the last syndicate unit dies while police survive, the
+  match stops with **“Police cleaned the city!”**.
 
 ### 9. Garrison defense — incidental only
 
@@ -331,8 +340,8 @@ Defense happens only when an enemy happens to enter a unit's local aggro range.
 | **AI Underboss** | Expand locally; ranged skirmisher | Gun from melee reach to weapon range; fires while backing off below 110 px; knife inside 50 px | None | None |
 | **AI Captain** | Expand locally; melee | Knife only; 48 px, 2 targets | None | None |
 | **AI Soldier** | Expand locally; melee | Knife only; 46 px, 1 target | None | None |
-| **Cop** | Police raid; neutralize syndicate turf | Pistol from melee reach to weapon range; knife inside 48 px; hostile to all | None | None |
-| **Special Force** | Police raid; neutralize syndicate turf | MP9 from melee reach to weapon range; knife inside 48 px; hostile to all | None | None |
+| **Cop** | Police raid; neutralize syndicate turf | Pistol at any range; never knife; hostile to all | Neutral-turf regen 2/s | None |
+| **Special Force** | Police raid; neutralize syndicate turf | MP9 at any range; never knife; hostile to all | Neutral-turf regen 4/s | None |
 | **Local human Boss** | Player-controlled | Player aim and fire; point-blank allowed | Player decides | Manual shop |
 | **Remote human Boss** | Player-controlled over the network | Guest input; AI takes over on disconnect | Player decides | Manual shop |
 

@@ -60,18 +60,23 @@ source module with esbuild (no bundling).
   **16 at 100%**. Each raid also hits one owned block per 5 grid-side steps: **1 block at
   5×5**, **2 at 10×10**, **3 at 15×15**, **4 at 20×20** and **5 at 25×25**, with every
   selected block receiving the full cop count. From **60% heat** the raid also sends
-  **Special Force** units (double armor, MP9): one at 60%, then one more per 10% per selected
-  turf from 70% onward. Police are hostile to every syndicate, neutralize captured turf back
-  to Neutral and then move to the next syndicate block. A wiped squad has a **6-tick**
-  cooldown, and the targeted human player gets a short black-and-white **POLICE** alert.
-  There is no bribe mechanic.
+  **Special Force** units (300 armor, MP9): one at 60%, then one more per 10% per selected
+  turf from 70% onward. Police units never use a knife — they keep firing their pistol/MP9.
+  Cops regenerate **2/s** and Special Force **4/s** while standing on neutral turf. Police
+  are hostile to every syndicate, neutralize captured turf back to Neutral and then move to
+  the next syndicate block. If every syndicate unit dies while police survive, the match ends
+  with **“Police cleaned the city!”**. Hordes keep arriving every **2 × grid side** ticks
+  (5×5 → 10, 10×10 → 20, 15×15 → 30, 20×20 → 40, 25×25 → 50) while heat stays at 30%+;
+  existing cops do not block the next horde. The targeted human player gets a short
+  black-and-white **POLICE** alert. There is no bribe mechanic.
 - Boss/economy HUD, crew management, bottom combat bar with cooldowns and a faction
   leaderboard (turf, kills, deaths, police heat).
 - City radar minimap with a 168px default view and a 336px expanded view.
 - Synthesized Web Audio SFX (on by default, 100% master) and two procedural dark-noir music
   tracks (off by default; 50% volume when enabled).
 - Host-authoritative P2P multiplayer with lobby, short invite codes/links, human/AI
-  seats, snapshot interpolation and AI takeover on disconnect.
+  seats, snapshot interpolation, guest-derived combat FX (damage numbers, blood, corpses,
+  slash arcs) and AI takeover on disconnect.
 
 Full tuning surface: [`BALANCE.md`](BALANCE.md).
 

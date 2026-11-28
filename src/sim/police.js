@@ -6,6 +6,7 @@ import { CHUNK_PX } from '../config/constants.js';
 import {
   POLICE_TUNING,
   policeCopCount,
+  policeRaidIntervalTicks,
   policeRaidTurfCount,
   specialForceTier,
   specialForceTotal,
@@ -192,17 +193,18 @@ function raidGridSide(totalTurf) {
 }
 
 /**
- * Hourly police pass. A syndicate at 30%+ heat gets a raid if no squad is alive;
- * the squad's targets are wiped out after a 6-tick cooldown. Raid size scales by
- * 2 cops per 10% heat (30% -> 2 ... 70% -> 10, up to 16 at 100%), and the raid
- * hits one owned block per 5 grid-side steps (5x5 -> 1 ... 25x25 -> 5).
- * Special forces start at 60% heat and scale per turf from 70%.
+ * Hourly police pass. A syndicate at 30%+ heat gets a raid whenever its spawn
+ * interval is ready. Existing cops do not block the next horde, so unresolved
+ * heat keeps adding police until the syndicate cools down or dies.
+ * The interval is 2 × grid side ticks (5x5 -> 10, 10x10 -> 20, 25x25 -> 50).
  */
 export function processPoliceTick() {
   if (!state.world || !state.world.chunks) return;
   if (!state.policeRaids) state.policeRaids = {};
   const totalTurf = state.world.chunks.size;
-  const raidTurfs = policeRaidTurfCount(raidGridSide(totalTurf));
+  const gridSide = raidGridSide(totalTurf);
+  const raidTurfs = policeRaidTurfCount(gridSide);
+  const interval = policeRaidIntervalTicks(gridSide);
 
   for (const faction of state.activeFactions) {
     if (!state.factionAlive[faction]) continue;
@@ -214,17 +216,14 @@ export function processPoliceTick() {
 
     const squadAlive = policeSquadAliveFor(faction);
     if (raid.wasActive && !squadAlive) {
-      raid.cooldown = POLICE_TUNING.cooldownTicks;
       raid.wasActive = false;
       emit('police:squad:cleared', { faction });
-      continue;
     }
 
     if (raid.cooldown > 0) {
       raid.cooldown -= 1;
       if (raid.cooldown > 0) continue;
     }
-    if (squadAlive) continue;
 
     const heat = factionHeat(faction, totalTurf);
     if (heat < POLICE_TUNING.heatThreshold) continue;
@@ -232,6 +231,7 @@ export function processPoliceTick() {
     const chunks = choosePoliceRaidChunks(faction, raidTurfs);
     if (chunks.length === 0) continue;
     if (spawnPoliceRaid(faction, chunks, heat) > 0) {
+      raid.cooldown = interval;
       raid.wasActive = true;
     }
   }

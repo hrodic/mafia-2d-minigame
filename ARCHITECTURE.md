@@ -50,7 +50,7 @@ src/
     movement.js            moveUnit/sprint, collision, remote-human boss, waypoint steering
     units.js               caps, spawning, recruitment
     combat.js              damage/armor, slashes, Glock/MP9 raycast, weapon purchases
-    regen.js               friendly-turf HP regeneration, suppressed by hit flash
+    regen.js               friendly-turf HP regeneration; police regen on neutral turf
     territory.js           capture progress, elimination, victory
     economy.js             upkeep, income, heat decay, hourly tick and auto-recruitment
     police.js              police heat, safe-turf raid targeting and squad cooldowns
@@ -326,10 +326,14 @@ cadence through the shared weapon cooldown; a retreating boss still knives in re
 its gun is loaded and fires with a clear lane, and when dry/reloading it faces the retreat
 path so the sprint is forward speed instead of the 75% backpedal.
 `choosePatrolChunk` (nearest non-owned chunk with
-a global fallback), `choosePolicePatrolChunk` (nearest living syndicate block; police ignore
-neutral and police turf), A* path following/steering, obstacle dodge and capture. Wounded or
+a global fallback), `choosePolicePatrolChunk` (nearest living syndicate block; after all turf
+is Neutral it hunts the nearest enemy-occupied block), A* path following/steering, obstacle
+dodge and capture. Police are excluded from the knife branch and keep firing their pistol/MP9
+even at point-blank range. Wounded or
 threat-outnumbered bosses buy armor when possible but still sprint to a retreat point while
-the danger persists; healthy, non-outnumbered bosses commit to melee instead of kiting, and
+the danger persists; the retreat destination prefers the turf with the most living friendly
+troops, then the nearby turf with the fewest enemies; healthy, non-outnumbered bosses commit to
+melee instead of kiting, and
 blocked gun shooters sidestep their firing lane, back off when both flanks are blocked,
 and always knife at close range (knives have no friendly-fire restriction). `updateNpcAi(u,
 dt)` is headless; remote-human bosses bypass it. `simulation.js` remains the fixed-step
@@ -348,10 +352,10 @@ preferences to the configured range; every faction (human or AI) starts at the f
 until the player lowers a slider. It emits `unit:recruited`; `render/recruitFx.js` draws the
 `+RANK ($cost)` text. Rival bosses controlled by a human peer have `humanPeerId`; all bosses
 use speed `130` (AI and human), while non-boss AI ranks use their per-rank speeds (`132`
-Underboss, `135` Captain, `140` Soldier, `135` Cop/Special Force). Cops and Special Force are
-police-only: they are not in `activeFactions`, never count toward crew/upkeep, and spawn from
-raids instead of recruitment. Same-faction units may push through each other (boss included);
-other factions always collide.
+Underboss, `135` Captain, `140` Soldier, `130` Cop, `125` Special Force). Cops and Special
+Force are police-only: they are not in `activeFactions`, never count toward crew/upkeep, and
+spawn from raids instead of recruitment. Same-faction units may push through each other (boss
+included); other factions always collide.
 
 **Match start:** the local Boss is resolved to the nearest walkable tile around the
 top-left start point, and every active rival gets one Boss on its corner: `RIVAL_1`
@@ -420,9 +424,12 @@ totalExpenses, net, treasuries }`. The HUD subscribes.
 `sim/police.js` owns raid thresholds (30% → 2 cops per block, scaling by +2 cops per 10%
 heat to 16 at 100%), multi-block targeting (`ceil(grid side / 5)` distinct safest blocks, each
 receiving the full cop count), Special Force escalation (1 unit total at 60% heat, then
-2/3/4/5 per block from 70/80/90/100%), one-raid-wave-per-faction bookkeeping and the
-**6-tick** post-wipe cooldown. A raid also broadcasts an ephemeral `POLICE_RAID` event so the
-targeted remote human can show the local 10-second police alert.
+2/3/4/5 per block from 70/80/90/100%), and per-faction spawn intervals of
+**2 × grid side** ticks. Hordes stack while heat stays at 30%+; existing cops do not block
+the next spawn. A raid also broadcasts an ephemeral `POLICE_RAID` event so the
+targeted remote human can show the local 10-second police alert. Police never use knives,
+regenerate on neutral turf, and switch to an enemy-hunt fallback after all syndicate turf is
+Neutral.
 
 ### Territory
 `sim/territory.js`: capture starts/resets/completes at rank-based points per tick
@@ -430,7 +437,8 @@ targeted remote human can show the local 10-second police alert.
 stacked across units), blocks capture while living enemies stand on enemy turf, neutralizes
 a dead faction's turf, and emits `chunk:captured`, `faction:eliminated`, `match:victory` or
 `match:defeat`. Police capture takes a syndicate block to **Neutral** and never claims
-neutral ground.
+neutral ground. When the last syndicate unit dies while police survive,
+`checkPoliceVictoryCondition` stops the match on **match:police-victory**.
 `render/territoryFx.js` draws the turf label/radar refresh; HUD, banners, SFX and toasts
 subscribe in `main.js`.
 
@@ -440,8 +448,8 @@ AI/human speed, radius, capture points per tick, regen per second, cost/upkeep),
 profiles, `PISTOL`/`MP9` stats + accuracy bands, `ENVIRONMENT_ACCURACY` (night/rain
 miss-chance bonuses) and armor purchase/cooldown constants. `config/constants.js` owns world/map defaults, sprint,
 pistol/MP9 ranges, hit flash, the fixed sim step and catch-up limits. Non-boss AI ranks use
-their rank speed (Underboss `132`, Captain `135`, Soldier `140`, Cop/Special Force `135`);
-bosses use `130` for both AI and human control, so sprint is the boss
+their rank speed (Underboss `132`, Captain `135`, Soldier `140`, Cop `130`, Special Force
+`125`); bosses use `130` for both AI and human control, so sprint is the boss
 mobility advantage. Local and remote humans and AI bosses share one `SLASH.humanBoss`/`SLASH.aiBoss`
 rule set; crew melee reads `SLASH.aiMeleeByRank` for per-rank reach, arc and cooldown. The local player's HP, damage, speed and
 radius derive from `RANK_STATS.BOSS`. Systems read the tables at spawn/attack time and copy
@@ -470,8 +478,10 @@ controllers live in their own modules):
   parsed as HTML.
 - **Guest controller (`net/guest.js`):** join HELLO retry, lobby/init/snapshot/event
   handling, authoritative snapshot application, input/command streaming and host-disconnect
-  detection. It receives channel getters and UI callbacks from `mpNet.js` instead of
-  importing it.
+  detection. It derives damage numbers, blood, armor feedback, death text/corpses and slash
+  arcs from snapshot HP/armor/timer deltas, so those effects work for every unit (including
+  friendly NPCs) without per-hit network messages. It receives channel getters and UI
+  callbacks from `mpNet.js` instead of importing it.
 - **Host controller (`net/host.js`):** lobby admission/rejection, seats and AI slots, match
   launch and INIT_MATCH, snapshot/event broadcast, remote input/command handling and
   peer-leave AI takeover. It receives channel getters, config and UI callbacks from
@@ -494,8 +504,10 @@ controllers live in their own modules):
   Peer input older than 500 ms is treated as neutral (no ghost movement). Disconnects
   hand the boss back to AI.
 - **Events vs state:** snapshots are authoritative. Events are ephemeral host facts and are
-  not replayed on guests; guests derive presentation from snapshots/interpolation. Never
-  emit per NPC while applying a snapshot.
+  not replayed on guests; guests derive presentation from snapshots/interpolation. Damage,
+  blood, armor, death and slash feedback are reconstructed from snapshot deltas; the SHOT
+  event carries the tracer plus miss/impact data for muzzle flashes, casings and MISS text.
+  Never emit per NPC while applying a snapshot.
 - **Determinism:** the world seed is sent in `INIT_MATCH`; guests generate the same city.
 
 Known net limitations: full-state snapshots. A hidden host now has a timer-driven fixed-step

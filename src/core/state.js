@@ -186,6 +186,7 @@ export function createGameState(config = {}) {
     isSpectating: false,
     gameOver: false,
     victoryShown: false,
+    policeVictoryShown: false,
     tickTimer: 0,
     gameHour: 19,
     weather: createWeatherState(config.seed ?? 1),

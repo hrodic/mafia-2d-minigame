@@ -10,6 +10,8 @@ import {
   resetMatchUI,
   showVictoryBanner,
   showDefeatBanner,
+  showPoliceVictoryNotice,
+  hidePoliceVictoryNotice,
   setWorldSeedDisplay,
   toggleHudInfo,
   setSetupTab,
@@ -108,6 +110,21 @@ test('menus: victory and defeat banners show their content', () => {
   document.getElementById('defeat-banner').classList.add('hidden');
   showDefeatBanner();
   assert(!document.getElementById('defeat-banner').classList.contains('hidden'));
+});
+
+test('menus: police city-sweep notice shows and clears', () => {
+  const notice = document.createElement('div');
+  notice.id = 'police-victory-notice';
+  notice.className = 'hidden';
+  document.body.append(notice);
+  try {
+    showPoliceVictoryNotice();
+    assert(!notice.classList.contains('hidden'));
+    hidePoliceVictoryNotice();
+    assert(notice.classList.contains('hidden'));
+  } finally {
+    notice.remove();
+  }
 });
 
 test('menus: seed display shows the current seed and hides when absent', () => {

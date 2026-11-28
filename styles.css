@@ -1630,3 +1630,46 @@
 @media (prefers-reduced-motion: reduce) {
   .police-alert { animation: none; }
 }
+
+/* Police city-sweep notice: persistent black/white end-of-match card. */
+.police-victory {
+  background: radial-gradient(circle at 50% 35%, rgba(24, 24, 27, 0.72), rgba(0, 0, 0, 0.88));
+}
+
+.police-victory-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 1.6rem 2.4rem;
+  border-radius: 1rem;
+  background: #09090b;
+  border: 1px solid rgba(244, 244, 245, 0.8);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.7);
+  text-align: center;
+}
+
+.police-victory-badge {
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: #f4f4f5;
+  color: #09090b;
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+}
+
+.police-victory-card h2 {
+  margin: 0;
+  color: #f4f4f5;
+  font-size: 1.6rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.police-victory-card p {
+  margin: 0;
+  color: #a1a1aa;
+  font-size: 0.8rem;
+  font-weight: 600;
+}

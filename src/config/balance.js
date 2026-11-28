@@ -79,27 +79,27 @@ export const RANK_STATS = {
     maxArmor: 100,
     minDmg: 20,
     maxDmg: 30,
-    speedAi: 135,
-    speedHuman: 135,
+    speedAi: 130,
+    speedHuman: 130,
     speedJitter: 0,
     radius: 12,
-    capturePerTick: 1,
-    regenPerSecond: 0,
+    capturePerTick: 0.5,
+    regenPerSecond: 2,
     cost: 0,
     upkeep: 0,
   },
   [UnitRank.SPECIAL_FORCE]: {
     hp: 450,
-    startArmor: 200,
-    maxArmor: 200,
+    startArmor: 300,
+    maxArmor: 300,
     minDmg: 20,
     maxDmg: 30,
-    speedAi: 135,
-    speedHuman: 135,
+    speedAi: 125,
+    speedHuman: 125,
     speedJitter: 0,
     radius: 12,
-    capturePerTick: 1,
-    regenPerSecond: 0,
+    capturePerTick: 0.8,
+    regenPerSecond: 4,
     cost: 0,
     upkeep: 0,
   },
@@ -138,7 +138,7 @@ export const POLICE_TUNING = {
   copsPerStep: 2,
   killHeatGain: 0.1,
   killHeatDecay: 0.5,
-  cooldownTicks: 6,
+  intervalTicksPerGridSide: 2,
   targetCandidates: 3,
 };
 
@@ -163,6 +163,12 @@ export function policeCopCount(heat) {
 export function policeRaidTurfCount(gridSide) {
   const side = Math.max(1, Number(gridSide) || 1);
   return Math.max(1, Math.ceil(side / 5));
+}
+
+/** Hourly ticks between police hordes for a faction: 2 × grid side (5→10, 25→50). */
+export function policeRaidIntervalTicks(gridSide) {
+  const side = Math.max(1, Number(gridSide) || 1);
+  return Math.max(2, Math.round(POLICE_TUNING.intervalTicksPerGridSide * side));
 }
 
 /** Special-force tier by heat: 0 below 60%, 1 at 60%, 2 at 70%, ... 5 at 100%. */
@@ -210,6 +216,7 @@ export const AI_TACTICS = {
   bossRetreatMinEnemies: 3,
   bossRetreatDuration: 2.2,
   bossRetreatDistance: 280,
+  bossRetreatSearchChunks: 3,
   flankDistance: 90,
   flankDuration: 0.9,
   rangedBackoffDistance: 110,
@@ -351,8 +358,6 @@ export const SLASH = {
     [UnitRank.UNDERBOSS]: { reach: 50, maxTargets: 3, arc: 120 / 360, ...SLASH_COMMON, cooldown: 1.0 },
     [UnitRank.CAPTAIN]: { reach: 48, maxTargets: 2, arc: 100 / 360, ...SLASH_COMMON, cooldown: 1.2 },
     [UnitRank.SOLDIER]: { reach: 46, maxTargets: 1, arc: 90 / 360, ...SLASH_COMMON, cooldown: 1.5 },
-    [UnitRank.COP]: { reach: 48, maxTargets: 2, arc: 100 / 360, ...SLASH_COMMON, cooldown: 1.2 },
-    [UnitRank.SPECIAL_FORCE]: { reach: 48, maxTargets: 2, arc: 100 / 360, ...SLASH_COMMON, cooldown: 1.2 },
   },
 };
 
