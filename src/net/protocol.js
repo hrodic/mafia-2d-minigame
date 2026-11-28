@@ -26,6 +26,7 @@ export const MSG = Object.freeze({
 
 export const EVENT_KIND = Object.freeze({
   SHOT: 'SHOT',
+  POLICE_RAID: 'POLICE_RAID',
 });
 
 /**
@@ -106,6 +107,7 @@ export function encodeSnapshot(state) {
     factionAlive: { ...state.factionAlive },
     kills: { ...state.factionKills },
     deaths: { ...state.factionDeaths },
+    killHeat: { ...(state.factionKillHeat || {}) },
     tactics: encodeTactics(state),
     playerBoss: {
       x: Math.round(state.player.x * 10) / 10,

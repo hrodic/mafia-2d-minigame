@@ -73,6 +73,36 @@ export const RANK_STATS = {
     cost: 400,
     upkeep: 40,
   },
+  [UnitRank.COP]: {
+    hp: 450,
+    startArmor: 100,
+    maxArmor: 100,
+    minDmg: 20,
+    maxDmg: 30,
+    speedAi: 135,
+    speedHuman: 135,
+    speedJitter: 0,
+    radius: 12,
+    capturePerTick: 1,
+    regenPerSecond: 0,
+    cost: 0,
+    upkeep: 0,
+  },
+  [UnitRank.SPECIAL_FORCE]: {
+    hp: 450,
+    startArmor: 200,
+    maxArmor: 200,
+    minDmg: 20,
+    maxDmg: 30,
+    speedAi: 135,
+    speedHuman: 135,
+    speedJitter: 0,
+    radius: 12,
+    capturePerTick: 1,
+    regenPerSecond: 0,
+    cost: 0,
+    upkeep: 0,
+  },
 };
 
 // Crew corruption scales linearly with hired crew against the match crew cap.
@@ -83,6 +113,97 @@ export const CREW_CORRUPTION_MAX_PERCENT = 50;
 // 0 owned = 0%, 50% map ≈ 18%, 75% map ≈ 35%, full map = 55%.
 export const TURF_ADMIN_MAX_PERCENT = 55;
 export const TURF_ADMIN_EXPONENT = 1.6;
+
+// Ranged aggro stealth: only ranged shooters use these multipliers.
+export const RANGED_AGGRO_STEALTH = {
+  dayClear: 1,
+  nightClear: 0.8,
+  dayRain: 0.9,
+  nightRain: 0.7,
+};
+
+/** Aggro multiplier for a ranged shooter. Day is 08:00-21:00. */
+export function rangedAggroMultiplier(isDay, raining) {
+  if (isDay) {
+    return raining ? RANGED_AGGRO_STEALTH.dayRain : RANGED_AGGRO_STEALTH.dayClear;
+  }
+  return raining ? RANGED_AGGRO_STEALTH.nightRain : RANGED_AGGRO_STEALTH.nightClear;
+}
+
+// Police heat and raid tuning. Heat is a percentage; cops are not recruitable.
+export const POLICE_TUNING = {
+  heatMax: 100,
+  heatThreshold: 30,
+  copStepPercent: 10,
+  copsPerStep: 2,
+  killHeatGain: 0.1,
+  killHeatDecay: 0.5,
+  cooldownTicks: 6,
+  targetCandidates: 3,
+};
+
+/** Clamp base turf heat plus accumulated kill heat into 0..100. */
+export function totalHeat(baseHeat, killHeat) {
+  const value = (Number(baseHeat) || 0) + (Number(killHeat) || 0);
+  return Math.max(0, Math.min(POLICE_TUNING.heatMax, value));
+}
+
+/**
+ * Cops sent per selected block, scaling by heat step:
+ * 30% -> 2, 40% -> 4, 50% -> 6, 60% -> 8, 70% -> 10, ... 100% -> 16.
+ */
+export function policeCopCount(heat) {
+  const value = Number(heat) || 0;
+  if (value < POLICE_TUNING.heatThreshold) return 0;
+  const steps = Math.floor(value / POLICE_TUNING.copStepPercent) - 2;
+  return Math.max(0, steps * POLICE_TUNING.copsPerStep);
+}
+
+/** Owned blocks hit by one raid: one per 5 grid-side steps (5→1, 10→2, 25→5). */
+export function policeRaidTurfCount(gridSide) {
+  const side = Math.max(1, Number(gridSide) || 1);
+  return Math.max(1, Math.ceil(side / 5));
+}
+
+/** Special-force tier by heat: 0 below 60%, 1 at 60%, 2 at 70%, ... 5 at 100%. */
+export function specialForceTier(heat) {
+  const value = Number(heat) || 0;
+  if (value < 60) return 0;
+  return Math.max(1, Math.floor(value / 10) - 5);
+}
+
+/**
+ * Special forces in one raid. At 60% heat one unit is sent total; from 70% the
+ * tier is applied to every selected turf (70% on 10x10 = 2 x 2 = 4).
+ */
+export function specialForceTotal(heat, turfs = 1) {
+  const tier = specialForceTier(heat);
+  if (tier <= 0) return 0;
+  if ((Number(heat) || 0) < 70) return 1;
+  return tier * Math.max(1, Number(turfs) || 1);
+}
+
+/**
+ * Map-size heat tempo. 15x15 is the reference (1.0). Smaller maps gain heat
+ * faster and cool slower; larger maps gain slower and cool faster. The square
+ * root keeps the steady-state kill heat roughly map-neutral because combat
+ * volume scales with the grid side.
+ */
+export function heatTempoForGrid(gridSide) {
+  const side = Math.max(1, Number(gridSide) || 15);
+  const scale = Math.min(3, Math.max(0.5, 15 / side));
+  return Math.sqrt(scale);
+}
+
+/** Kill heat gained per enemy/police kill at the current grid size. */
+export function killHeatGainForGrid(gridSide) {
+  return POLICE_TUNING.killHeatGain * heatTempoForGrid(gridSide);
+}
+
+/** Kill heat removed per hourly tick at the current grid size. */
+export function killHeatDecayForGrid(gridSide) {
+  return POLICE_TUNING.killHeatDecay / heatTempoForGrid(gridSide);
+}
 
 export const AI_TACTICS = {
   bossRetreatHpFraction: 0.35,
@@ -230,6 +351,8 @@ export const SLASH = {
     [UnitRank.UNDERBOSS]: { reach: 50, maxTargets: 3, arc: 120 / 360, ...SLASH_COMMON, cooldown: 1.0 },
     [UnitRank.CAPTAIN]: { reach: 48, maxTargets: 2, arc: 100 / 360, ...SLASH_COMMON, cooldown: 1.2 },
     [UnitRank.SOLDIER]: { reach: 46, maxTargets: 1, arc: 90 / 360, ...SLASH_COMMON, cooldown: 1.5 },
+    [UnitRank.COP]: { reach: 48, maxTargets: 2, arc: 100 / 360, ...SLASH_COMMON, cooldown: 1.2 },
+    [UnitRank.SPECIAL_FORCE]: { reach: 48, maxTargets: 2, arc: 100 / 360, ...SLASH_COMMON, cooldown: 1.2 },
   },
 };
 

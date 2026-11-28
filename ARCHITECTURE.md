@@ -25,9 +25,9 @@ src/
     constants.js           tile/chunk sizes, tick/sprint/pistol/MP9 tuning
     version.js             GAME_VERSION single source (title/labels/net handshake)
     enums.js               TileType, PropType, Faction, UnitRank
-    balance.js             RANK_STATS, UNIT_CAPS, SLASH, PISTOL, MP9, income/cost tables
+    balance.js             RANK_STATS, UNIT_CAPS, SLASH, PISTOL, MP9, income/cost + police tuning
     tactics.js             global stance / local order codes, aura radii, record factory
-    organizations.js       6 organizations, FACTION_META, slot helpers, ensureUniqueOrgs
+    organizations.js       6 organizations, FACTION_META (incl. Police), slot helpers, ensureUniqueOrgs
   core/
     rng.js                 mulberry32, chunk seed hashing, explicit per-chunk RNG
     weather.js             pure day/night + rain schedule shared by sim and render
@@ -52,7 +52,8 @@ src/
     combat.js              damage/armor, slashes, Glock/MP9 raycast, weapon purchases
     regen.js               friendly-turf HP regeneration, suppressed by hit flash
     territory.js           capture progress, elimination, victory
-    economy.js             upkeep, income, hourly tick and auto-recruitment
+    economy.js             upkeep, income, heat decay, hourly tick and auto-recruitment
+    police.js              police heat, safe-turf raid targeting and squad cooldowns
     commands.js            dispatchCommand: local + remote action entry point
   net/
     transport.js           Trystero 0.27 loader + curated Nostr relays + local bus
@@ -194,7 +195,8 @@ exported singleton with `Object.assign` — importers keep the same identity, an
 The match state holds:
 
 - world/entities: `world`, `npcs`, `floatingTexts`, `spatialBuckets`, `nextNpcId`
-- factions/economy: `treasuries`, `factionAlive`, `factionKills`, `factionDeaths`
+- factions/economy: `treasuries`, `factionAlive`, `factionKills`, `factionDeaths`,
+  `factionKillHeat`, `policeRaids`
 - local boss: `player` (unit identity fields `id`/`faction`/`rank`/`control`/`bodyRadius`),
   `camera`, `mouse`, `keys`
 - match config: `activeFactions`, `selectedFactionOrgs`, `activeFactionCount`,
@@ -314,15 +316,18 @@ squared distances, and counts are only computed for bosses that use them),
 a one-second boss equipment shop (Glock first with its loaded magazine, reserve ammo when
 dry, then MP9 once the syndicate has 5 living units and 3 blocks), boss armor purchase,
 melee for every rank and
-weapon fire for bosses/underbosses from **melee reach to weapon range** when the bullet
+weapon fire for bosses/underbosses/cops from **melee reach to weapon range** when the bullet
 path is clear (`hasClearShot`) and no ally is in the way (`hasFriendlyInShotPath`);
+ranged aggro is `(weapon range + 100 px) × stealth` where stealth is **1.0 day clear,
+0.8 night clear, 0.9 day rain, 0.7 night rain**; melee aggro stays 500 px;
 underbosses fire while backing off inside **110 px**, while healthy bosses commit to melee;
 the knife takes over inside melee reach; an MP9-equipped boss keeps its 0.1 s automatic
 cadence through the shared weapon cooldown; a retreating boss still knives in reach while
 its gun is loaded and fires with a clear lane, and when dry/reloading it faces the retreat
 path so the sprint is forward speed instead of the 75% backpedal.
 `choosePatrolChunk` (nearest non-owned chunk with
-a global fallback), A* path following/steering, obstacle dodge and capture. Wounded or
+a global fallback), `choosePolicePatrolChunk` (nearest living syndicate block; police ignore
+neutral and police turf), A* path following/steering, obstacle dodge and capture. Wounded or
 threat-outnumbered bosses buy armor when possible but still sprint to a retreat point while
 the danger persists; healthy, non-outnumbered bosses commit to melee instead of kiting, and
 blocked gun shooters sidestep their firing lane, back off when both flanks are blocked,
@@ -343,8 +348,10 @@ preferences to the configured range; every faction (human or AI) starts at the f
 until the player lowers a slider. It emits `unit:recruited`; `render/recruitFx.js` draws the
 `+RANK ($cost)` text. Rival bosses controlled by a human peer have `humanPeerId`; all bosses
 use speed `130` (AI and human), while non-boss AI ranks use their per-rank speeds (`132`
-Underboss, `135` Captain, `140` Soldier). Same-faction units may push through each other
-(boss included); other factions always collide.
+Underboss, `135` Captain, `140` Soldier, `135` Cop/Special Force). Cops and Special Force are
+police-only: they are not in `activeFactions`, never count toward crew/upkeep, and spawn from
+raids instead of recruitment. Same-faction units may push through each other (boss included);
+other factions always collide.
 
 **Match start:** the local Boss is resolved to the nearest walkable tile around the
 top-left start point, and every active rival gets one Boss on its corner: `RIVAL_1`
@@ -402,29 +409,39 @@ guests.
 
 ### Economy
 `sim/economy.js`: income totals from owned chunks, upkeep per hired unit, linear crew
-corruption (0–50% of gross against the crew cap) and power-curve turf administration
-(`55 × (owned / total)^1.6`, 0–55% of gross), then the hourly tick pays `gross − upkeep −
-corruption − administration` and auto-recruits underbosses/captains/soldiers within caps. Dead
-factions are skipped. `calculateEconomySummary()` is the single snapshot used by the tick
-and the HUD; it emits `hour:tick` with `{ hour, grossIncome, upkeep, crewCorruption,
-turfAdmin, totalExpenses, net, treasuries }`. The HUD subscribes.
+corruption (0–50% of gross against the crew cap), power-curve turf administration
+(`55 × (owned / total)^1.6`, 0–55% of gross) and police heat (turf share + kill heat,
+with map-size-scaled gain and cooling), then the hourly tick pays
+`gross − upkeep − corruption − administration`, runs police raids and
+auto-recruits underbosses/captains/soldiers within caps. Dead factions are skipped.
+`calculateEconomySummary()` is the single snapshot used by the tick and the HUD; it emits
+`hour:tick` with `{ hour, grossIncome, upkeep, crewCorruption, turfAdmin, heat,
+totalExpenses, net, treasuries }`. The HUD subscribes.
+`sim/police.js` owns raid thresholds (30% → 2 cops per block, scaling by +2 cops per 10%
+heat to 16 at 100%), multi-block targeting (`ceil(grid side / 5)` distinct safest blocks, each
+receiving the full cop count), Special Force escalation (1 unit total at 60% heat, then
+2/3/4/5 per block from 70/80/90/100%), one-raid-wave-per-faction bookkeeping and the
+**6-tick** post-wipe cooldown. A raid also broadcasts an ephemeral `POLICE_RAID` event so the
+targeted remote human can show the local 10-second police alert.
 
 ### Territory
 `sim/territory.js`: capture starts/resets/completes at rank-based points per tick
-(Boss/Underboss 1 → Captain .5 → Soldier .2, scaled by the configured tick length and
+(Boss/Underboss/Cop 1 → Captain .5 → Soldier .4, scaled by the configured tick length and
 stacked across units), blocks capture while living enemies stand on enemy turf, neutralizes
 a dead faction's turf, and emits `chunk:captured`, `faction:eliminated`, `match:victory` or
-`match:defeat`.
+`match:defeat`. Police capture takes a syndicate block to **Neutral** and never claims
+neutral ground.
 `render/territoryFx.js` draws the turf label/radar refresh; HUD, banners, SFX and toasts
 subscribe in `main.js`.
 
 ### Balance data
 `config/balance.js` is the gameplay tuning surface: `RANK_STATS` (HP, armor, damage,
-AI/human speed, radius, capture points per tick, regen per second, cost/upkeep), `UNIT_CAPS`, `CREW_CORRUPTION_MAX_PERCENT`, `TURF_ADMIN_MAX_PERCENT`, `SLASH`
+AI/human speed, radius, capture points per tick, regen per second, cost/upkeep), `UNIT_CAPS`, `CREW_CORRUPTION_MAX_PERCENT`, `TURF_ADMIN_MAX_PERCENT`, `RANGED_AGGRO_STEALTH`, `POLICE_TUNING`, `SLASH`
 profiles, `PISTOL`/`MP9` stats + accuracy bands, `ENVIRONMENT_ACCURACY` (night/rain
 miss-chance bonuses) and armor purchase/cooldown constants. `config/constants.js` owns world/map defaults, sprint,
 pistol/MP9 ranges, hit flash, the fixed sim step and catch-up limits. Non-boss AI ranks use
-their rank speed (Underboss `132`, Captain `135`, Soldier `140`); bosses use `130` for both AI and human control, so sprint is the boss
+their rank speed (Underboss `132`, Captain `135`, Soldier `140`, Cop/Special Force `135`);
+bosses use `130` for both AI and human control, so sprint is the boss
 mobility advantage. Local and remote humans and AI bosses share one `SLASH.humanBoss`/`SLASH.aiBoss`
 rule set; crew melee reads `SLASH.aiMeleeByRank` for per-rank reach, arc and cooldown. The local player's HP, damage, speed and
 radius derive from `RANK_STATS.BOSS`. Systems read the tables at spawn/attack time and copy
@@ -443,8 +460,9 @@ controllers live in their own modules):
   reverse-domain namespace (`io.github.hrodic.mafia2d`); short invite codes are parsed by
   `net/invite.js` and secrets travel in the URL fragment, never the HTTP query.
 - **Protocol (`net/protocol.js`):** message type constants, the versioned envelope/version
-  gate, and snapshot encode/decode. The wire shape is unchanged; the module has no state
-  mutation or presentation imports.
+  gate, and snapshot encode/decode. Snapshots carry `factionKillHeat` beside kills/deaths so
+  guest HUD heat stays authoritative; the module has no state mutation or presentation
+  imports.
 - **Lobby rules (`net/lobby.js`):** UI-agnostic host seat assignment, human capacity,
   roster snapshots and guest seat lookup.
 - **Lobby UI (`ui/lobbyUI.js`):** host/guest roster rendering, AI/open-slot controls and
@@ -532,7 +550,7 @@ distance from the camera.
 
 - `ui/hud.js`: primary boss/economy status, collapsible crew management panel (per-rank
   living counts, caps, recruit costs, Treasury / Income / Expenses widgets), collapsible faction leaderboard
-  (turf, kills, deaths).
+  (turf, kills, deaths, police heat).
 - `ui/actionBar.js`: bottom-center combat bar. Weapon/sprint/buy show ready/cooling
   states, cooldown overlays, costs and shortcuts; the separate **B** shop lists armor,
   20-round active-gun ammo, the Glock 19 and the MP9 with owned/locked/max states. The

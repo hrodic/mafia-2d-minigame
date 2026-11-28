@@ -33,7 +33,7 @@ architecture description here.
   Attack danger collapse, self-defense, guard recall). Defaults **Expand + Attack** preserve
   the pre-command behavior. A* quick wins, collision safe passes, chain push, 64 px
   broad-phase collision and depenetration are complete.
-- **Current work — `refactor/0.8.2-balance`:** balance pass on armor, corruption, tier-1
+- **Previous balance pass — `0.8.2`:** balance pass on armor, corruption, tier-1
   economy/capture/caps, weapon handling and weather accuracy. Kevlar is now +600 on a
   3-tick cooldown; Underboss armor 200 and Captain armor 100; Soldiers cost $400 / $40
   upkeep, have 350 HP, capture 0.4/tick and cap at ×12 grid side. The economy now separates
@@ -70,10 +70,35 @@ architecture description here.
   `clamp(floor(sqrt(owned) × 1.4), 4, 16)`.
   `BALANCE.md`, the field manual and locked tests are updated in the same change.
   Version `0.8.2`.
+- **Current work — `refactor/0.9.0-anti-snowball`:** anti-snowball pass.
+  - **Night/rain stealth:** ranged AI aggro is scaled by **1.0** day clear, **0.8** night
+    clear, **0.9** day rain and **0.7** night rain; melee aggro stays 500 px.
+  - **Police faction:** non-playable `POLICE` with pistol-armed `COP` units (450 HP, 100
+    armor, speed 135, radius 12, 0 regen, unlimited AI reloads, 1.0 capture) and MP9-armed
+    `SPECIAL_FORCE` units (450 HP, 200 armor, same speed/radius/capture, more black gear).
+  - **Heat:** `base = owned / total map × 100`. Kill heat uses a map-size tempo
+    (`sqrt(clamp(15 / gridSide, 0.5, 3))`): gain `+0.1 × tempo` per enemy/police kill and
+    decay `−0.5 / tempo` per hourly tick. At 15×15 this is +0.1 / −0.5; 5×5 is +0.173 /
+    −0.289 and 25×25 is +0.077 / −0.645. Clamped 0–100 and exposed in the top-bar stats and
+    faction leaderboard.
+  - **Raids:** at **≥30%** heat send **2 cops per block**, then **+2 per 10%** heat
+    (40% → 4, 50% → 6, 60% → 8, 70% → 10, up to 16 at 100%); each raid hits
+    **`ceil(grid side / 5)`** distinct owned blocks (**1/2/3/4/5** at 5/10/15/20/25 side),
+    each with the full cop count.
+  - **Special Force:** 1 unit total at **60%** heat, then **2/3/4/5 per block** at
+    70/80/90/100%. At 70% on 10×10 that is 2 × 2 = **4 Special Force**.
+    One raid wave per syndicate, **6-tick** cooldown after a wipe. Targets are random among
+    the safest owned blocks.
+  - **Police alert:** the targeted human player gets a black-and-white top-center POLICE
+    warning for 10 seconds; guests receive it through an ephemeral `POLICE_RAID` event.
+  - **Police objective:** neutralize syndicate turf to **Neutral**, then path to the nearest
+    living syndicate block; cops are hostile to every syndicate and cannot be bribed.
+  - Snapshots carry `factionKillHeat`; guest HUD heat stays host-authoritative.
+  Version `0.9.0`.
 
 Phases 3, 4 and 5 are complete. `refactor/phase-5-quality` has merged into `master`.
-`0.8.0` has merged; `refactor/0.8.2-balance` is the active balance branch. Future ideas
-and optional tasks are listed below.
+`0.8.0` and `0.8.2` have merged; `refactor/0.9.0-anti-snowball` is the active branch.
+Future ideas and optional tasks are listed below.
 
 ## Phase 3 — DONE (`0.4.11`)
 

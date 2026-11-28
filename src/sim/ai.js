@@ -3,12 +3,13 @@
 
 import { Faction, UnitRank } from '../config/enums.js';
 import { CHUNK_SIZE, CHUNK_PX, TILE_SIZE } from '../config/constants.js';
-import { SLASH, AI_TACTICS } from '../config/balance.js';
+import { SLASH, AI_TACTICS, rangedAggroMultiplier } from '../config/balance.js';
 import { GLOBAL_STANCE, LOCAL_ORDER, TACTICS } from '../config/tactics.js';
 import { FACTION_META } from '../config/organizations.js';
 import { state, getUnitById } from '../core/state.js';
 import { perf } from '../core/perf.js';
 import { emit } from '../core/events.js';
+import { isDayHour, isRaining } from '../core/weather.js';
 import { packChunkKey } from '../world/city.js';
 import { computeTilePath, MAX_ASTAR_PER_FRAME } from '../world/pathfinding.js';
 import { moveUnit } from './movement.js';
@@ -184,6 +185,31 @@ export function choosePatrolChunk(u, uCx, uCy) {  let targetChunk = null;
         targetChunk = c;
         break;
       }
+    }
+  }
+  return targetChunk;
+}
+
+/**
+ * Police objective: the nearest syndicate-owned block. Neutral and police turf
+ * are ignored, so a squad keeps moving after neutralizing one neighborhood.
+ */
+export function choosePolicePatrolChunk(u) {
+  let targetChunk = null;
+  let bestChunkDist = Infinity;
+  for (const c of state.world.chunks.values()) {
+    if (
+      !c ||
+      c.faction === Faction.NEUTRAL ||
+      c.faction === Faction.POLICE ||
+      !state.factionAlive[c.faction]
+    ) {
+      continue;
+    }
+    const d = Math.hypot((c.cx + 0.5) * CHUNK_PX - u.x, (c.cy + 0.5) * CHUNK_PX - u.y);
+    if (d < bestChunkDist) {
+      bestChunkDist = d;
+      targetChunk = c;
     }
   }
   return targetChunk;
@@ -572,11 +598,16 @@ export function updateNpcAi(u, dt) {
     tryBuyNpcBossArmor(u, nearbyEnemyCount, nearbyAllyCount);
   }
 
-  // Only bosses and underbosses carry a gun; captains and soldiers are knife-only.
-  const isRangedShooter = u.rank === UnitRank.BOSS || u.rank === UnitRank.UNDERBOSS;
+  // Only bosses, underbosses, cops and special forces carry a gun; the rest are knife-only.
+  const isRangedShooter =
+    u.rank === UnitRank.BOSS ||
+    u.rank === UnitRank.UNDERBOSS ||
+    u.rank === UnitRank.COP ||
+    u.rank === UnitRank.SPECIAL_FORCE;
   const rangedWeapon = isRangedShooter ? getWeaponStats(u) : null;
   const aggroRange = isRangedShooter && rangedWeapon
-    ? rangedWeapon.range + AI_TACTICS.rangedAggroBuffer
+    ? (rangedWeapon.range + AI_TACTICS.rangedAggroBuffer) *
+      rangedAggroMultiplier(isDayHour(state.gameHour), isRaining(state.weather))
     : AI_TACTICS.meleeAggroRange;
   const melee = SLASH.aiMeleeByRank[u.rank] || SLASH.aiMelee;
 
@@ -772,7 +803,12 @@ export function updateNpcAi(u, dt) {
   } else if (u.aiTimer <= 0) {
     u.aiTimer = 1.6 + Math.random() * 1.8;
     const defending = usesDefendStance(u);
-    const targetChunk = defending ? chooseDefendChunk(u) : choosePatrolChunk(u, uCx, uCy);
+    const targetChunk =
+      u.faction === Faction.POLICE
+        ? choosePolicePatrolChunk(u)
+        : defending
+          ? chooseDefendChunk(u)
+          : choosePatrolChunk(u, uCx, uCy);
     if (targetChunk) {
       const gx =
         targetChunk.cx * CHUNK_PX +

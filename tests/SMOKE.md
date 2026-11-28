@@ -45,6 +45,8 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Shop opens only on friendly turf; purchases keep it open, B or any other key closes.
 - [ ] Capture one block (progress bar → tint change).
 - [ ] One economy tick fires (hour advances, gross income, upkeep, crew corruption and turf admin applied).
+- [ ] Heat is visible in the top-bar stats and faction leaderboard; raising it past 30% spawns
+  cops on your least-defended turf at the next hourly tick.
 - [ ] `http://localhost:8123/tests/tests.html` → all tests green, title says `PASS`.
 
 ## Multiplayer quick check (two tabs) — any change touching sim/net/shared state
@@ -97,6 +99,8 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Rival AI bosses buy Glock first then ammo/MP9, buy armor, use gun/slash, capture blocks,
   recruit crew. Underbosses fire inside the old 110px band while backing off, then knife inside
   melee reach; shooters hold fire when a building or ally blocks the bullet path.
+- [ ] Night/rain stealth: a ranged unit engages visibly closer at night (0.8×), in daytime rain
+  (0.9×) and at night in rain (0.7×); melee soldiers still engage at 500 px.
 - [ ] Wounded/outnumbered bosses buy armor but keep retreating while danger persists;
   healthy, non-outnumbered bosses commit to melee instead of kiting. Blocked shooters
   sidestep allies in the firing lane and knife at close range.
@@ -118,6 +122,18 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   none can spawn the boss-nearest owned block is used (unit spacing is ignored as a last
   resort). Recruitment only fails with no owned turf.
 - [ ] Frontier queues: Expand leads with neutral frontier, then enemy frontier, then safe support, then Boss turf; Defend leads with safe threatened frontier, then safe support, then other enemy frontier.
+- [ ] Police heat: base heat tracks owned/total turf. Kill heat gain and decay scale with the
+  grid side: at 15×15 +0.1 per kill / −0.5 per tick, at 5×5 +0.173 / −0.289, at 25×25
+  +0.077 / −0.645. totalHeat is clamped 0–100 in the leaderboard.
+- [ ] Police raid: at 30%+ heat 2 cops spawn per selected block; every +10% heat adds 2 more
+  (40% → 4, 50% → 6, 60% → 8, 70% → 10). Each raid hits `ceil(grid side / 5)` distinct turfs
+  (1 at 5×5, 2 at 10×10, 3 at 15×15, 4 at 20×20, 5 at 25×25), each with the full cop count.
+  Only one raid wave exists per syndicate. Killing all police starts a 6-tick cooldown.
+  The targeted human sees the POLICE alert for 10 seconds.
+- [ ] Special Force: 1 total at 60% heat, then 2/3/4/5 per block at 70/80/90/100%. They have
+  200 armor, an MP9, and black tactical gear with a helmet. At 70% on 10×10 expect 4.
+- [ ] Police are hostile to every syndicate, carry guns with free reloads, neutralize
+  captured turf to Neutral, then path to the nearest living syndicate block.
 - [ ] Pushing: a friendly unit ahead does not slow the unit behind; friendly units can push the boss; separation and chain pushes still work.
 - [ ] Build/border controls are gone (no Expand Ring, Click-Build or Borders buttons).
 - [ ] Outside the generated map, a subtle dark city backdrop is visible (not flat black).
@@ -126,7 +142,7 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   weapon button attacks, counts rounds down and spare mags, swaps knife/Glock/MP9 icons with E,
   R reloads early, and the fill shows the active reload (3s Glock / 4s MP9); armor shows a
   cooldown overlay; sprint works while holding.
-- [ ] Leaderboard shows Turf / Crew / Kills with a readable rank order.
+- [ ] Leaderboard shows Turf / Kills / Deaths / Heat with a readable rank order.
 - [ ] Kill a rival boss → toast + turf neutral; kill all → victory banner + summary.
 - [ ] Die → defeat banner → Spectate pans camera → spectator banner "Leave/New Game".
 - [ ] Music starts OFF; clicking cycles Noir I → Noir II → OFF. SFX is ON by default.

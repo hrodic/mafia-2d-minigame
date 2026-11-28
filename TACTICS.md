@@ -168,8 +168,9 @@ clears.
 
 A unit engages when an enemy is inside its aggro range:
 
-- ranged ranks: **weapon range + 100 px** (pistol **700 px**, MP9 **800 px**); unarmed ranks use melee aggro
-- melee ranks: **500 px**
+- ranged ranks: **(weapon range + 100 px) × stealth** (pistol **700 px**, MP9 **800 px**);
+  stealth is **1.0** day clear, **0.8** night clear, **0.9** day rain, **0.7** night rain
+- melee ranks: **500 px**, unaffected by night or rain
 
 It always targets the **nearest** enemy. It does not prioritize:
 
@@ -188,9 +189,11 @@ Capture progress advances while a non-retreating unit stands on a non-owned chun
 - **Neutral turf never resists**, even if enemies are standing on it.
 - **Enemy turf requires the chunk to be clear of living enemy units.**
 - Multiple friendly units stack capture points.
-- Capture points per tick: Boss/Underboss **1**, Captain **0.5**, Soldier **0.4**.
+- Capture points per tick: Boss/Underboss/Cop **1**, Captain **0.5**, Soldier **0.4**.
 - A retreating boss does not capture.
 - Units can keep capturing while fighting on the same chunk if the capture rule allows it.
+- Police capture neutralizes a syndicate block to **Neutral** instead of claiming it, and
+  police never capture neutral turf.
 
 ### 6. Survive — boss only
 
@@ -222,7 +225,7 @@ When healthy and not outnumbered:
 - it may still fire while closing,
 - the knife takes over inside melee reach.
 
-Underbosses, captains and soldiers have no survival retreat. They fight until dead.
+Underbosses, captains, soldiers and cops have no survival retreat. They fight until dead.
 
 ### 7. Buy — boss only
 
@@ -237,7 +240,7 @@ AI boss equipment shop, once per second:
 Armor is a separate purchase: **Kevlar** when missing/low, affordable and off cooldown
 (**3 ticks**).
 
-Underbosses, captains and soldiers never shop.
+Underbosses, captains, soldiers and cops never shop.
 
 ### 8. Reinforce — safe owned block
 
@@ -278,6 +281,33 @@ spawning, the unit immediately follows the same independent patrol/engage direct
 
 There is no “send reinforcements to the front” or “defend this block” order.
 
+### Police raids — hostile to everyone
+
+Police are a non-playable faction. There is no bribe; cops leave only when killed.
+
+- **Heat:** `base = owned / total map × 100`. Kill heat uses a map-size tempo:
+  `tempo = sqrt(clamp(15 / grid side, 0.5, 3))`, gain **+0.1 × tempo** per enemy/police
+  kill, decay **−0.5 / tempo** per hourly tick, clamped to **0–100**. At 15×15 that is the
+  familiar +0.1 / −0.5; 5×5 is +0.173 / −0.289 and 25×25 is +0.077 / −0.645.
+- **Trigger:** at **≥30%** heat an hourly tick sends **2 cops per block**. Every +10% adds
+  2 more: **40% → 4**, **50% → 6**, **60% → 8**, **70% → 10**, up to **100% → 16**.
+- **Cadence:** max one raid wave per syndicate; after every cop and Special Force unit is
+  wiped the next raid waits **6 ticks**.
+- **Alert:** the targeted human player sees a black-and-white **POLICE** alert for 10 seconds.
+- **Targets:** the raid hits **`ceil(grid side / 5)`** distinct owned blocks:
+  **1** at 5×5 or less, **2** at 6×6–10×10, **3** at 11×11–15×15, **4** at 16×16–20×20 and
+  **5** at 21×21–25×25. Each selected block gets the full cop count, so 70% heat on 10×10
+  sends 10 × 2 = **20 cops**; 15×15 sends **30**, 20×20 **40** and 25×25 **50**.
+- **Special Force:** 450 HP, **200 armor**, speed 135, radius 12, 0 regen, **MP9** with free
+  reloads and **1.0 capture**. Starts at **60% heat** with **1 unit total**. From **70%** it
+  scales per selected block: **70% → 2 per block**, **80% → 3**, **90% → 4**, **100% → 5**.
+  At 70% on 10×10 that is 2 × 2 blocks = **4 Special Force**.
+- **Engagement:** police units are hostile to every syndicate and the player. Cops carry a
+  pistol with free AI reloads, 100 armor, 450 HP, speed 135 and **1.0 capture** each.
+  Special Force wears more black tactical gear and a helmet.
+- **Objective:** capture a syndicate block to **Neutral**, then path to the nearest living
+  syndicate block and repeat. Neutral and police turf are never targets.
+
 ### 9. Garrison defense — incidental only
 
 Global Defend changes **where distant allies go and where reinforcements spawn**, but there is
@@ -301,6 +331,8 @@ Defense happens only when an enemy happens to enter a unit's local aggro range.
 | **AI Underboss** | Expand locally; ranged skirmisher | Gun from melee reach to weapon range; fires while backing off below 110 px; knife inside 50 px | None | None |
 | **AI Captain** | Expand locally; melee | Knife only; 48 px, 2 targets | None | None |
 | **AI Soldier** | Expand locally; melee | Knife only; 46 px, 1 target | None | None |
+| **Cop** | Police raid; neutralize syndicate turf | Pistol from melee reach to weapon range; knife inside 48 px; hostile to all | None | None |
+| **Special Force** | Police raid; neutralize syndicate turf | MP9 from melee reach to weapon range; knife inside 48 px; hostile to all | None | None |
 | **Local human Boss** | Player-controlled | Player aim and fire; point-blank allowed | Player decides | Manual shop |
 | **Remote human Boss** | Player-controlled over the network | Guest input; AI takes over on disconnect | Player decides | Manual shop |
 
@@ -312,6 +344,8 @@ in directive 3; combat behavior is otherwise unchanged.
 ## Rules of engagement
 
 - **Target selection:** nearest enemy only.
+- **Ranged stealth:** ranged aggro ×1.0 day clear, ×0.8 night clear, ×0.9 day rain,
+  ×0.7 night rain; melee aggro unchanged.
 - **Defend destinations:** owned turf only (threatened, then border, then nearest owned); capture stays automatic.
 - **Guard ring:** Soldiers/Captains **50–150 px**; Underbosses **200–300 px**; scattered all-around slots.
 - **Guard posts:** stable slot; **14 px** idle deadzone; chase up to **1000 px** from the boss, then return.

@@ -83,7 +83,35 @@ test('territory: capture points are per tick and match the unit hierarchy', () =
   assertEqual(getCapturePerTick(UnitRank.UNDERBOSS), 1);
   assertEqual(getCapturePerTick(UnitRank.CAPTAIN), 0.5);
   assertEqual(getCapturePerTick(UnitRank.SOLDIER), 0.4);
+  assertEqual(getCapturePerTick(UnitRank.COP), 1);
+  assertEqual(getCapturePerTick(UnitRank.SPECIAL_FORCE), 1);
   assertEqual(getCapturePerTick('UNKNOWN'), 0.4);
+});
+
+test('territory: police neutralize syndicate turf to neutral', () => {
+  withTerritoryState(
+    {
+      tickDuration: 10,
+      factionAlive: { [Faction.POLICE]: true },
+      player: { alive: false },
+    },
+    ({ events }) => {
+      const chunk = makeChunk(0, 0, Faction.RIVAL_1);
+      assertEqual(progressCapture(chunk, Faction.POLICE, 10, 1), true);
+      assertEqual(chunk.faction, Faction.NEUTRAL);
+      assertEqual(chunk.captureProgress, 0);
+      assertEqual(chunk.capturingFaction, null);
+
+      const captures = eventsOf(events, 'chunk:captured');
+      assertEqual(captures.length, 1);
+      assertEqual(captures[0].payload.faction, Faction.NEUTRAL);
+      assertEqual(captures[0].payload.neutralized, true);
+
+      const neutral = makeChunk(1, 0, Faction.NEUTRAL);
+      assertEqual(progressCapture(neutral, Faction.POLICE, 10, 1), false);
+      assertEqual(neutral.faction, Faction.NEUTRAL, 'police never claim neutral turf');
+    }
+  );
 });
 
 test('territory: a full capture point takes one tick and flips the chunk', () => {

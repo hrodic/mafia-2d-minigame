@@ -5,7 +5,7 @@ Rules for AI/human contributors. One source of truth per topic:
 - `README.md` — what the game is, controls, run/deploy.
 - `ARCHITECTURE.md` — layers, modules, data flow, invariants.
 - `TACTICS.md` — current AI operational stance, directives and rules of engagement.
-- `PLAN.md` — phase status and future ideas. **Current: `0.8.2` balance patch** (Phases 0–5 complete).
+- `PLAN.md` — phase status and future ideas. **Current: `0.9.0` anti-snowball patch** (Phases 0–5 complete).
 - `EVENTS.md` — event-bus contract (implemented).
 - `.opencode/skills/` — task skills (zero-build refactor, multiplayer debug).
 
@@ -107,11 +107,13 @@ Run these before every commit:
 |---|---|
 | Unit stats / costs / caps | `src/config/balance.js`, `src/sim/units.js` |
 | Balance tuning (weapons / accuracy / ranks) | `src/config/balance.js` |
-| Organizations / faction colors | `src/config/organizations.js` |
+| Organizations / faction colors / police meta | `src/config/organizations.js` |
 | Player-count slot mapping | `src/config/organizations.js` (`getActiveFactionSlots`) |
 | Worldgen / props / collision | `src/world/chunk.js`, `src/world/city.js`, `src/world/geometry.js` |
 | AI behavior | `src/sim/ai.js` |
+| Ranged aggro stealth (night/rain) | `src/sim/ai.js`, `src/config/balance.js`, `src/core/weather.js` |
 | AI operational stance / directives | `TACTICS.md`, `src/sim/ai.js`, `src/config/balance.js` |
+| Police heat / raids / cop objective | `src/sim/police.js`, `src/config/balance.js`, `src/core/state.js`, `src/ui/hud.js` |
 | Global / local orders | `src/sim/tactics.js`, `src/config/tactics.js`, `src/ui/actionBar.js`, `src/ui/input.js` |
 | Combat / weapons / armor | `src/sim/combat.js` |
 | Combat presentation (effects / SFX) | `src/render/combatFx.js`, `src/audio/combatSfx.js` |

@@ -22,6 +22,7 @@ import {
   CRITICAL,
   ENVIRONMENT_ACCURACY,
   SLASH,
+  killHeatGainForGrid,
 } from '../config/balance.js';
 import { FACTION_META } from '../config/organizations.js';
 import { getPropFootprint, rectContains } from '../world/geometry.js';
@@ -55,6 +56,14 @@ function applyCriticalDamage(dmg, isCrit) {
 function creditKill(killerFaction, victimFaction) {
   if (!killerFaction || killerFaction === victimFaction) return;
   if (state.factionKills[killerFaction] !== undefined) state.factionKills[killerFaction]++;
+  // Killing rivals and police draws heat; police themselves never gain heat.
+  if (
+    killerFaction !== Faction.POLICE &&
+    state.factionKillHeat &&
+    state.factionKillHeat[killerFaction] !== undefined
+  ) {
+    state.factionKillHeat[killerFaction] += killHeatGainForGrid(state.currentGridSize);
+  }
 }
 
 function creditDeath(victimFaction) {

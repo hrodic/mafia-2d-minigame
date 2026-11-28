@@ -100,7 +100,7 @@ test('config: every organization is complete', () => {
     assertEqual(org.id, id);
     assertEqual(org.short, org.name, `${id} should use the full syndicate name everywhere`);
     assert(org.name && org.short && org.badge && org.coat && org.accent);
-    for (const rank of Object.values(UnitRank)) {
+    for (const rank of [UnitRank.BOSS, UnitRank.UNDERBOSS, UnitRank.CAPTAIN, UnitRank.SOLDIER]) {
       assert(org.ranks[rank], `${id} is missing rank name ${rank}`);
     }
   }
@@ -126,6 +126,18 @@ test('config: faction meta covers neutral and every faction slot', () => {
     assert(meta.ranks.BOSS && meta.badge && meta.coat && meta.accent);
   }
   assertEqual(ALL_FACTION_SLOTS.length, 4);
+});
+
+test('config: police faction has its own meta and cop rank', () => {
+  const meta = FACTION_META[Faction.POLICE];
+  assert(meta, 'police meta missing');
+  assertEqual(meta.name, 'Police');
+  assertEqual(meta.ranks[UnitRank.COP], 'Cop');
+  assertEqual(meta.ranks[UnitRank.SPECIAL_FORCE], 'Special Force');
+  assert(meta.badge && meta.coat && meta.accent);
+  assertEqual(Faction.POLICE, 'POLICE');
+  assertEqual(UnitRank.COP, 'COP');
+  assertEqual(UnitRank.SPECIAL_FORCE, 'SPECIAL_FORCE');
 });
 
 test('organizations: ensureUniqueOrgs returns 4 unique valid orgs', () => {

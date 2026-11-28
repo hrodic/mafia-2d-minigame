@@ -8,7 +8,7 @@ import {
   MAX_SIM_STEPS,
 } from './config/constants.js';
 import { FACTION_META } from './config/organizations.js';
-import { state } from './core/state.js';
+import { state, getLocalFaction } from './core/state.js';
 import { on } from './core/events.js';
 import { advanceFixedStep } from './core/fixedStep.js';
 import { createHiddenSim } from './core/hiddenSim.js';
@@ -27,6 +27,7 @@ import {
   resetMatchUI,
   showVictoryBanner,
   showDefeatBanner,
+  showPoliceRaidAlert,
   setWorldSeedDisplay,
   setSetupTab,
 } from './ui/menus.js';
@@ -85,6 +86,21 @@ on('shot:fired', (event) => {
   });
 });
 on('ui:toast', ({ message }) => showToast(message));
+on('police:raid', ({ faction, cops, turfs, specialForces }) => {
+  if (state.net && state.net.isHost()) {
+    state.net.broadcastEvent({
+      kind: 'POLICE_RAID',
+      faction,
+      cops,
+      turfs,
+      specialForces,
+    });
+  }
+  if (faction === getLocalFaction()) showPoliceRaidAlert(cops, turfs, specialForces);
+});
+on('police:raid:alert', ({ cops, turfs, specialForces }) =>
+  showPoliceRaidAlert(cops, turfs, specialForces)
+);
 on('unit:recruited', recruitFx.onUnitRecruited);
 on('hour:tick', updateHUD);
 on('chunk:captured', territoryFx.onChunkCaptured);

@@ -36,6 +36,39 @@ export function showToast(msg) {
   }, 2400);
 }
 
+let policeAlertTimeout = null;
+
+/** Small top-center warning for the human player whose turf is being raided. */
+export function showPoliceRaidAlert(cops, turfs = 1, specialForces = 0) {
+  const el = document.getElementById('police-alert');
+  if (!el) return;
+  const count = Math.max(0, Number(cops) || 0);
+  const special = Math.max(0, Number(specialForces) || 0);
+  const blocks = Math.max(1, Number(turfs) || 1);
+  const text = document.getElementById('police-alert-text');
+  if (text) {
+    const parts = [];
+    if (count > 0) parts.push(`${count} ${count === 1 ? 'cop' : 'cops'}`);
+    if (special > 0) parts.push(`${special} Special Force`);
+    const force = parts.length > 0 ? parts.join(' + ') : 'Police';
+    const verb = count + special === 1 ? 'is' : 'are';
+    const target = blocks > 1 ? `${blocks} of your blocks` : 'your turf';
+    text.textContent = `${force} ${verb} hitting ${target}`;
+  }
+  el.classList.remove('hidden');
+  clearTimeout(policeAlertTimeout);
+  policeAlertTimeout = setTimeout(() => {
+    el.classList.add('hidden');
+  }, 10000);
+}
+
+/** Clear the raid alert immediately (also used by tests to cancel the timer). */
+export function hidePoliceRaidAlert() {
+  clearTimeout(policeAlertTimeout);
+  policeAlertTimeout = null;
+  document.getElementById('police-alert')?.classList.add('hidden');
+}
+
 function readRequestedSeed() {
   const input = document.getElementById('world-seed-input');
   return parseWorldSeed(input ? input.value : null);

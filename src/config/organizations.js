@@ -158,6 +158,23 @@ export const FACTION_META = {
   [Faction.RIVAL_1]: { ...ORGANIZATIONS.BRATVA },
   [Faction.RIVAL_2]: { ...ORGANIZATIONS.TRIADS },
   [Faction.RIVAL_3]: { ...ORGANIZATIONS.CARTEL },
+  [Faction.POLICE]: {
+    name: 'Police',
+    short: 'Police',
+    ranks: {
+      BOSS: 'Commissioner',
+      UNDERBOSS: 'Captain',
+      CAPTAIN: 'Sergeant',
+      SOLDIER: 'Officer',
+      COP: 'Cop',
+      SPECIAL_FORCE: 'Special Force',
+    },
+    tint: 'rgba(244, 244, 245, 0.05)',
+    border: 'rgba(244, 244, 245, 0.7)',
+    badge: '#f4f4f5',
+    coat: '#09090b',
+    accent: '#f4f4f5',
+  },
 };
 
 export const ALL_FACTION_SLOTS = [

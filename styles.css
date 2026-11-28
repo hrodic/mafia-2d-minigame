@@ -1584,3 +1584,49 @@
       .orders-strip { bottom: 6rem; }
     }
   
+
+/* Police raid alert: black/white minimal warning for the targeted human player. */
+.police-alert {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(9, 9, 11, 0.94);
+  border: 1px solid rgba(244, 244, 245, 0.7);
+  color: #f4f4f5;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.035em;
+  white-space: nowrap;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55);
+  animation: police-alert-in 160ms ease-out, police-alert-pulse 1.3s ease-in-out infinite;
+}
+
+.police-alert.hidden {
+  display: none;
+}
+
+.police-alert-badge {
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background: #f4f4f5;
+  color: #09090b;
+  font-size: 0.58rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+}
+
+@keyframes police-alert-in {
+  from { opacity: 0; transform: translate(-50%, -0.35rem); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@keyframes police-alert-pulse {
+  0%, 100% { border-color: rgba(244, 244, 245, 0.45); }
+  50% { border-color: rgba(244, 244, 245, 0.95); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .police-alert { animation: none; }
+}

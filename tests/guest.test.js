@@ -1,8 +1,9 @@
 // Guest controller tests: lobby handshake, rejection, init and hello routing.
 import { test, assert, assertEqual, assertDeepEqual } from './harness.js';
 import { state } from '../src/core/state.js';
+import { on } from '../src/core/events.js';
 import { createGuestController } from '../src/net/guest.js';
-import { MSG } from '../src/net/protocol.js';
+import { MSG, EVENT_KIND } from '../src/net/protocol.js';
 import { createFactionTactics } from '../src/config/tactics.js';
 
 function makeController() {
@@ -27,6 +28,7 @@ function makeController() {
     getMatchStarted: () => matchStarted,
     setMatchStarted: (started) => { matchStarted = started; },
     setLocalFaction: (faction) => { localFaction = faction; },
+    getLocalFaction: () => localFaction,
     getSendLobby: () => (data, target) => calls.hello.push([data, target]),
     getSendInput: () => () => {},
     getSendCmd: () => () => {},
@@ -42,6 +44,7 @@ function makeController() {
     calls,
     getState: () => ({ mode, selfPeerId, matchStarted, localFaction }),
     setMatchStarted: (started) => { matchStarted = started; },
+    setLocalFaction: (faction) => { localFaction = faction; },
   };
 }
 
@@ -53,6 +56,7 @@ const SNAPSHOT_STATE_KEYS = [
   'treasuries',
   'factionKills',
   'factionDeaths',
+  'factionKillHeat',
   'factionAlive',
   'gameHour',
   'tickTimer',
@@ -86,6 +90,7 @@ function withSnapshotState(fn) {
   state.treasuries = {};
   state.factionKills = {};
   state.factionDeaths = {};
+  state.factionKillHeat = {};
   state.factionAlive = { PLAYER: true, RIVAL_1: true };
   state.gameHour = 1;
   state.tickTimer = 0;
@@ -270,6 +275,78 @@ test('guest: snapshot chunks generate unknown chunks and refresh the radar', () 
     assertEqual(chunk.capturingFaction, 'PLAYER');
     assertEqual(state.minimapCacheTimer, 1.0);
   });
+});
+
+test('guest: snapshot applies kill heat and cop weapon loadout', () => {
+  withSnapshotState(() => {
+    const { controller, setMatchStarted } = makeController();
+    controller.handleLobby({ type: MSG.LOBBY_STATE, payload: {} }, 'host');
+    setMatchStarted(true);
+
+    const copRow = ['c1', 'POLICE', 'COP', 10, 20, 0, 450, 450, 100, 100, 0, 0, '', 9, 0, 1, 0, 0, -1, -1, -1];
+    const sfRow = ['sf1', 'POLICE', 'SPECIAL_FORCE', 30, 40, 0, 450, 450, 200, 200, 0, 0, '', 20, 0, 2, 0, 1, -1, -1, -1];
+    controller.handleSnapshot(
+      {
+        type: MSG.SNAPSHOT,
+        seq: 1,
+        payload: { npcs: [copRow, sfRow], killHeat: { PLAYER: 3.5, RIVAL_1: 0.2 } },
+      },
+      'host'
+    );
+
+    const cop = state.npcs.find((unit) => unit.id === 'c1');
+    assert(cop, 'cop should be created from the snapshot');
+    assertEqual(cop.faction, 'POLICE');
+    assertEqual(cop.rank, 'COP');
+    assertEqual(cop.weapon, 'pistol');
+    assertEqual(cop.ammo, 9);
+    assertEqual(cop.spareMags, null, 'the -1 wire flag means free AI reloads');
+    const sf = state.npcs.find((unit) => unit.id === 'sf1');
+    assert(sf, 'special force should be created from the snapshot');
+    assertEqual(sf.rank, 'SPECIAL_FORCE');
+    assertEqual(sf.weapon, 'mp9');
+    assertEqual(sf.ammo, 20);
+    assertEqual(sf.armor, 200);
+    assertEqual(state.factionKillHeat.PLAYER, 3.5);
+    assertEqual(state.factionKillHeat.RIVAL_1, 0.2);
+  });
+});
+
+test('guest: POLICE_RAID alerts only the targeted local human faction', () => {
+  const { controller, setMatchStarted, setLocalFaction } = makeController();
+  controller.handleLobby({ type: MSG.LOBBY_STATE, payload: {} }, 'host');
+  setMatchStarted(true);
+
+  const alerts = [];
+  const unsubscribe = on('police:raid:alert', (payload) => alerts.push(payload));
+  try {
+    setLocalFaction('PLAYER');
+    controller.handleEvent(
+      {
+        type: MSG.EVENT,
+        seq: 1,
+        payload: { kind: EVENT_KIND.POLICE_RAID, faction: 'RIVAL_1', cops: 6, turfs: 2 },
+      },
+      'host'
+    );
+    assertEqual(alerts.length, 0, 'other factions must not alert the local player');
+
+    setLocalFaction('RIVAL_1');
+    controller.handleEvent(
+      {
+        type: MSG.EVENT,
+        seq: 2,
+        payload: { kind: EVENT_KIND.POLICE_RAID, faction: 'RIVAL_1', cops: 6, turfs: 2 },
+      },
+      'host'
+    );
+    assertEqual(alerts.length, 1);
+    assertEqual(alerts[0].faction, 'RIVAL_1');
+    assertEqual(alerts[0].cops, 6);
+    assertEqual(alerts[0].turfs, 2);
+  } finally {
+    unsubscribe();
+  }
 });
 
 test('guest: snapshot applies faction global stance and local order codes', () => {

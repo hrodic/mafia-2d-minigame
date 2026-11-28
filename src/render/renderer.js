@@ -319,6 +319,7 @@ export function render(dt = 1 / 60) {
       const u = item.unit;
       const meta = FACTION_META[u.faction] || FACTION_META[Faction.NEUTRAL];
       const isBoss = u.rank === UnitRank.BOSS;
+      const isSpecialForce = u.rank === UnitRank.SPECIAL_FORCE;
       const slashProfile = isBoss
         ? SLASH.humanBoss
         : SLASH.aiMeleeByRank[u.rank] || SLASH.aiMelee;
@@ -328,7 +329,7 @@ export function render(dt = 1 / 60) {
         : rankName;
 
       drawCharacter(u.x, u.y, {
-        coatColor: meta.coat,
+        coatColor: isSpecialForce ? '#000000' : meta.coat,
         accentColor: meta.accent,
         label,
         hp: u.hp,
@@ -339,6 +340,8 @@ export function render(dt = 1 / 60) {
         isBoss,
         isUnderboss: u.rank === UnitRank.UNDERBOSS,
         isCaptain: u.rank === UnitRank.CAPTAIN,
+        isCop: u.rank === UnitRank.COP,
+        isSpecialForce,
         isAttacking: u.slashAnimTimer > 0,
         slashProgress: u.slashAnimTimer > 0 ? 1 - u.slashAnimTimer / 0.18 : 0,
         slashArc: slashProfile.arc,

@@ -6,10 +6,20 @@ import { state } from '../src/core/state.js';
 import { on } from '../src/core/events.js';
 import { packChunkKey } from '../src/world/city.js';
 import { CHUNK_PX } from '../src/config/constants.js';
-import { scanNearby, choosePatrolChunk, chooseDefendChunk, updateNpcAi } from '../src/sim/ai.js';
+import { scanNearby, choosePatrolChunk, chooseDefendChunk, choosePolicePatrolChunk, updateNpcAi } from '../src/sim/ai.js';
 import { GLOBAL_STANCE, LOCAL_ORDER, TACTICS, createFactionTactics } from '../src/config/tactics.js';
 
-const STATE_KEYS = ['world', 'player', 'npcs', 'spatialBuckets', 'treasuries', 'factionTactics'];
+const STATE_KEYS = [
+  'world',
+  'player',
+  'npcs',
+  'spatialBuckets',
+  'treasuries',
+  'factionTactics',
+  'factionAlive',
+  'gameHour',
+  'weather',
+];
 
 function defaultTactics() {
   return {
@@ -29,6 +39,17 @@ function withAiState(opts, fn) {
   state.spatialBuckets = opts.spatialBuckets || new Map();
   state.factionTactics = defaultTactics();
   state.treasuries = saved.treasuries;
+  state.factionAlive = {
+    ...saved.factionAlive,
+    [Faction.PLAYER]: true,
+    [Faction.RIVAL_1]: true,
+    [Faction.RIVAL_2]: true,
+    [Faction.RIVAL_3]: true,
+    [Faction.POLICE]: true,
+    ...(opts.factionAlive || {}),
+  };
+  state.gameHour = opts.gameHour ?? 12;
+  state.weather = opts.weather || { raining: false };
   if (opts.treasuries) {
     state.treasuries = { ...saved.treasuries, ...opts.treasuries };
   }
@@ -277,8 +298,8 @@ function madeBoss(overrides = {}) {
   });
 }
 
-test('ai: only bosses and underbosses fire the pistol', () => {
-  for (const rank of [UnitRank.BOSS, UnitRank.UNDERBOSS]) {
+test('ai: only bosses, underbosses and cops fire the pistol', () => {
+  for (const rank of [UnitRank.BOSS, UnitRank.UNDERBOSS, UnitRank.COP]) {
     const unit = remoteUnit(rank);
     if (rank === UnitRank.BOSS) {
       Object.assign(unit, {
@@ -1487,6 +1508,84 @@ test('ai: Attack collapses to the boss when he is in danger', () => {
           dist <= TACTICS.guardMeleeMaxDistance + 1,
         `Attack danger collapse should use the melee guard ring, got ${dist}`
       );
+    }
+  );
+});
+
+function rangedStealthCase({ gameHour, raining }) {
+  const shooter = remoteUnit(UnitRank.UNDERBOSS, 900);
+  shooter.x = 0;
+  shooter.y = 0;
+  shooter.weapon = 'pistol';
+  shooter.ammo = 10;
+  const enemy = npc({ id: 901, x: 575, y: 0, faction: Faction.RIVAL_2, hp: 400 });
+  withAiState(
+    {
+      world: pistolTestWorld(),
+      player: pistolTestPlayer({ x: -1000, y: -1000 }),
+      npcs: [shooter, enemy],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [shooter, enemy]]]),
+      gameHour,
+      weather: { raining },
+    },
+    () => {
+      updateNpcAi(shooter, 0.016);
+      return shooter.ammo;
+    }
+  );
+  return shooter.ammo;
+}
+
+test('ai: ranged aggro shrinks at night and in rain', () => {
+  assertEqual(rangedStealthCase({ gameHour: 12, raining: false }), 9, 'day clear fires at 575 px');
+  assertEqual(rangedStealthCase({ gameHour: 2, raining: false }), 10, 'night clear holds fire at 575 px');
+  assertEqual(rangedStealthCase({ gameHour: 12, raining: true }), 9, 'day rain still fires at 575 px');
+  assertEqual(rangedStealthCase({ gameHour: 2, raining: true }), 10, 'night rain holds fire at 575 px');
+});
+
+test('ai: melee aggro is unchanged by night and rain', () => {
+  const soldier = npc({ id: 902, x: 0, y: 0, aiTimer: 1, goalX: 0, goalY: 0 });
+  const enemy = npc({ id: 903, x: 490, y: 0, faction: Faction.RIVAL_2, hp: 400 });
+  withAiState(
+    {
+      world: defendWorld([{ cx: 0, cy: 0, faction: Faction.RIVAL_1 }]),
+      player: { id: 0, faction: Faction.PLAYER, alive: true, x: -5000, y: -5000, hp: 400, maxHp: 400 },
+      npcs: [soldier, enemy],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [soldier, enemy]]]),
+      gameHour: 2,
+      weather: { raining: true },
+    },
+    () => {
+      updateNpcAi(soldier, 0.016);
+      assertEqual(soldier.goalX, 490, 'melee soldiers still engage at 490 px at night in rain');
+    }
+  );
+});
+
+test('ai: police patrol targets the nearest living syndicate turf', () => {
+  const chunks = [
+    { cx: 0, cy: 0, faction: Faction.POLICE },
+    { cx: 1, cy: 0, faction: Faction.NEUTRAL },
+    { cx: 2, cy: 0, faction: Faction.RIVAL_1 },
+    { cx: 3, cy: 0, faction: Faction.RIVAL_2 },
+  ];
+  const map = new Map(chunks.map((c) => [`${c.cx},${c.cy}`, c]));
+  const cop = npc({ x: 100, y: 100, faction: Faction.POLICE, rank: UnitRank.COP });
+  withAiState(
+    {
+      world: {
+        chunks: map,
+        getChunk: (cx, cy) => map.get(`${cx},${cy}`) || null,
+      },
+    },
+    () => {
+      const target = choosePolicePatrolChunk(cop);
+      assertEqual(target.cx, 2);
+      assertEqual(target.cy, 0);
+
+      state.factionAlive[Faction.RIVAL_1] = false;
+      const next = choosePolicePatrolChunk(cop);
+      assertEqual(next.cx, 3, 'dead syndicates are skipped');
     }
   );
 });

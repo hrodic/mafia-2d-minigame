@@ -3,6 +3,8 @@ import { test, assert, assertEqual, assertDeepEqual } from './harness.js';
 import { state } from '../src/core/state.js';
 import {
   showToast,
+  showPoliceRaidAlert,
+  hidePoliceRaidAlert,
   renderFactionSlotsUI,
   updateMapSizePreview,
   resetMatchUI,
@@ -21,6 +23,36 @@ test('menus: showToast writes the message and makes it visible', () => {
   const toast = document.getElementById('toast');
   assertEqual(toast.textContent, 'hello world');
   assertEqual(toast.style.opacity, '1');
+});
+
+test('menus: police raid alert shows the cop count, then hides', () => {
+  const alert = document.createElement('div');
+  alert.id = 'police-alert';
+  alert.className = 'police-alert hidden';
+  const text = document.createElement('span');
+  text.id = 'police-alert-text';
+  alert.append(text);
+  document.body.append(alert);
+  try {
+    showPoliceRaidAlert(9);
+    assert(!alert.classList.contains('hidden'));
+    assertEqual(text.textContent, '9 cops are hitting your turf');
+
+    showPoliceRaidAlert(1);
+    assertEqual(text.textContent, '1 cop is hitting your turf');
+
+    showPoliceRaidAlert(30, 2);
+    assertEqual(text.textContent, '30 cops are hitting 2 of your blocks');
+
+    showPoliceRaidAlert(20, 2, 4);
+    assertEqual(text.textContent, '20 cops + 4 Special Force are hitting 2 of your blocks');
+
+    hidePoliceRaidAlert();
+    assert(alert.classList.contains('hidden'));
+  } finally {
+    hidePoliceRaidAlert();
+    alert.remove();
+  }
 });
 
 test('menus: session info popover toggles visibility and aria-expanded', () => {

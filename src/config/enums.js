@@ -24,6 +24,7 @@ export const Faction = {
   RIVAL_1: 'RIVAL_1',
   RIVAL_2: 'RIVAL_2',
   RIVAL_3: 'RIVAL_3',
+  POLICE: 'POLICE',
 };
 
 export const UnitRank = {
@@ -31,4 +32,6 @@ export const UnitRank = {
   CAPTAIN: 'CAPTAIN',
   UNDERBOSS: 'UNDERBOSS',
   BOSS: 'BOSS',
+  COP: 'COP',
+  SPECIAL_FORCE: 'SPECIAL_FORCE',
 };

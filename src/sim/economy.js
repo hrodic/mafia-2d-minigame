@@ -8,6 +8,8 @@ import {
   CREW_CORRUPTION_MAX_PERCENT,
   TURF_ADMIN_MAX_PERCENT,
   TURF_ADMIN_EXPONENT,
+  totalHeat,
+  killHeatDecayForGrid,
   recruitBudget,
 } from '../config/balance.js';
 import { state } from '../core/state.js';
@@ -20,6 +22,7 @@ import {
   getUnitCaps,
   recruitUnit,
 } from './units.js';
+import { processPoliceTick } from './police.js';
 
 
 export function calculateFactionUpkeep() {
@@ -77,6 +80,14 @@ export function turfAdminPercent(ownedTurf, totalTurf) {
   return TURF_ADMIN_MAX_PERCENT * Math.pow(ratio, TURF_ADMIN_EXPONENT);
 }
 
+/** Police heat from map share plus accumulated kill heat, clamped to 0..100. */
+export function calculateFactionHeat(ownedTurf, totalTurf, killHeat = 0) {
+  const total = Math.max(0, Number(totalTurf) || 0);
+  const owned = Math.max(0, Number(ownedTurf) || 0);
+  const baseHeat = total > 0 ? (owned / total) * 100 : 0;
+  return totalHeat(baseHeat, killHeat);
+}
+
 /**
  * One economy snapshot per faction. `net` is gross income minus upkeep, crew
  * corruption and turf administration. Costs are rounded to whole dollars.
@@ -110,6 +121,9 @@ export function calculateEconomySummary() {
     const turfCount = turfCounts[faction] || 0;
     const crewCorruption = crewCorruptionPercent(crewCount, crewCap);
     const turfAdmin = turfAdminPercent(turfCount, totalTurf);
+    const killHeat = Number(state.factionKillHeat?.[faction]) || 0;
+    const baseHeat = totalTurf > 0 ? (turfCount / totalTurf) * 100 : 0;
+    const heat = totalHeat(baseHeat, killHeat);
     const crewCorruptionCost = Math.round((grossIncome * crewCorruption) / 100);
     const turfAdminCost = Math.round((grossIncome * turfAdmin) / 100);
     const totalExpenses = upkeep + crewCorruptionCost + turfAdminCost;
@@ -122,6 +136,9 @@ export function calculateEconomySummary() {
       crewCorruptionCost,
       turfAdminPercent: turfAdmin,
       turfAdminCost,
+      baseHeat,
+      killHeat,
+      totalHeat: heat,
       totalExpenses,
       net: grossIncome - totalExpenses,
     };
@@ -133,6 +150,16 @@ export function calculateEconomySummary() {
 export function processHourlyTick() {
   state.gameHour = (state.gameHour + 1) % 24;
   updateWeatherForHour(state.weather, state.gameHour);
+
+  // Kill heat cools off by a map-size-scaled amount per hourly tick.
+  const heatDecay = killHeatDecayForGrid(state.currentGridSize);
+  for (const faction of state.activeFactions) {
+    if (!state.factionAlive[faction]) continue;
+    if (!state.factionKillHeat) state.factionKillHeat = {};
+    const current = Number(state.factionKillHeat[faction]) || 0;
+    state.factionKillHeat[faction] = Math.max(0, current - heatDecay);
+  }
+
   const summary = calculateEconomySummary();
 
   for (const f of state.activeFactions) {
@@ -227,11 +254,15 @@ export function processHourlyTick() {
     }
   }
 
+  // Police heat is evaluated after income/recruitment so raids use the current turf.
+  processPoliceTick();
+
   state.minimapCacheTimer = 1.0;
   const grossIncome = {};
   const upkeep = {};
   const crewCorruption = {};
   const turfAdmin = {};
+  const heat = {};
   const totalExpenses = {};
   const net = {};
   for (const faction of Object.keys(summary.factions)) {
@@ -240,6 +271,7 @@ export function processHourlyTick() {
     upkeep[faction] = row.upkeep;
     crewCorruption[faction] = { percent: row.crewCorruptionPercent, cost: row.crewCorruptionCost };
     turfAdmin[faction] = { percent: row.turfAdminPercent, cost: row.turfAdminCost };
+    heat[faction] = row.totalHeat;
     totalExpenses[faction] = row.totalExpenses;
     net[faction] = row.net;
   }
@@ -249,6 +281,7 @@ export function processHourlyTick() {
     upkeep,
     crewCorruption,
     turfAdmin,
+    heat,
     totalExpenses,
     net,
     treasuries: { ...state.treasuries },

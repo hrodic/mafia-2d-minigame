@@ -61,6 +61,16 @@ export function createGameState(config = {}) {
     factionDeaths[faction] = 0;
     factionTactics[faction] = createFactionTactics();
   }
+  factionAlive[Faction.POLICE] = true;
+  factionKills[Faction.POLICE] = 0;
+  factionDeaths[Faction.POLICE] = 0;
+
+  const factionKillHeat = {};
+  const policeRaids = {};
+  for (const faction of activeFactions) {
+    factionKillHeat[faction] = 0;
+    policeRaids[faction] = { cooldown: 0, wasActive: false };
+  }
 
   const playerSpawnX = 1.5 * TILE_SIZE;
   const playerSpawnY = 1.5 * TILE_SIZE;
@@ -84,6 +94,8 @@ export function createGameState(config = {}) {
     factionKills,
     factionDeaths,
     factionTactics,
+    factionKillHeat,
+    policeRaids,
 
     // --- local player boss --------------------------------------------------
     player: {

@@ -6,6 +6,7 @@
 import { UnitRank } from '../config/enums.js';
 import { RANK_STATS } from '../config/balance.js';
 import { state, getLocalBoss } from '../core/state.js';
+import { emit } from '../core/events.js';
 import { eliminateFaction } from '../sim/territory.js';
 import { getEntityCollisionRadius } from '../sim/movement.js';
 import { spawnDeadBody, bulletTracers } from '../render/effects.js';
@@ -22,6 +23,7 @@ export function createGuestController(deps) {
     getMatchStarted,
     setMatchStarted,
     setLocalFaction,
+    getLocalFaction,
     getSendLobby,
     getSendInput,
     getSendCmd,
@@ -127,6 +129,14 @@ export function createGuestController(deps) {
       const { x1, y1, x2, y2, color } = env.payload;
       bulletTracers.push({ x1, y1, x2, y2, color, life: 0.16, maxLife: 0.16 });
       sfx.playGunshot(x1, y1);
+      return;
+    }
+    if (env.type === MSG.EVENT && env.payload?.kind === EVENT_KIND.POLICE_RAID) {
+      const { faction, cops, turfs, specialForces } = env.payload;
+      const myFaction = getLocalFaction ? getLocalFaction() : null;
+      if (myFaction && faction === myFaction) {
+        emit('police:raid:alert', { faction, cops, turfs, specialForces });
+      }
     }
   }
 
@@ -168,6 +178,10 @@ export function createGuestController(deps) {
     if (snap.treasuries) Object.assign(state.treasuries, snap.treasuries);
     if (snap.kills) Object.assign(state.factionKills, snap.kills);
     if (snap.deaths) Object.assign(state.factionDeaths, snap.deaths);
+    if (snap.killHeat) {
+      if (!state.factionKillHeat) state.factionKillHeat = {};
+      Object.assign(state.factionKillHeat, snap.killHeat);
+    }
     if (snap.factionAlive) {
       for (const f of state.activeFactions) {
         const wasAlive = state.factionAlive[f];
@@ -279,7 +293,7 @@ export function createGuestController(deps) {
             slashAnimTimer: 0,
             muzzleFlashTimer: 0,
             hitFlashTimer: 0,
-            ...(rank === UnitRank.BOSS || rank === UnitRank.UNDERBOSS
+            ...(rank === UnitRank.BOSS || rank === UnitRank.UNDERBOSS || rank === UnitRank.COP || rank === UnitRank.SPECIAL_FORCE
               ? {
                   weapon: weaponFlag === 2 ? 'mp9' : weaponFlag === 1 ? 'pistol' : 'knife',
                   pistolOwned: Boolean(pistolOwnedFlag),
@@ -308,7 +322,7 @@ export function createGuestController(deps) {
           unit.armor = armor;
           unit.maxArmor = maxArmor;
           unit.humanPeerId = hPeer || null;
-          if (rank === UnitRank.BOSS || rank === UnitRank.UNDERBOSS) {
+          if (rank === UnitRank.BOSS || rank === UnitRank.UNDERBOSS || rank === UnitRank.COP || rank === UnitRank.SPECIAL_FORCE) {
             if (typeof ammo === 'number') unit.ammo = ammo;
             unit.reloadTimer = reload || 0;
             unit.weapon = weaponFlag === 2 ? 'mp9' : weaponFlag === 1 ? 'pistol' : 'knife';
