@@ -241,10 +241,17 @@ Underbosses, captains and soldiers never shop.
 
 ### 8. Reinforce — safe owned block
 
+Every faction starts with a free **1 Underboss / 2 Captains / 12 Soldiers** opening squad,
+clamped by its caps. Each hourly tick then spends up to `max(4, owned blocks)` recruits,
+picking the most under-filled rank relative to its cap.
+
+All stances avoid placing reinforcements on a block holding **3+ living enemies** when a
+safe owned block exists.
+
 Under **Expand**, reinforcements prefer the acting Boss's current owned chunk (for the
 local player, that is the player Boss's chunk). If that chunk cannot place the unit, other
-owned chunks are tried nearest-first. A random owned chunk is only the fallback when the
-Boss is not standing on owned turf.
+owned chunks are tried nearest-first, safe blocks first. A random owned chunk is only the
+fallback when the Boss is not standing on owned turf.
 
 Under **Global Defend**, reinforcements are placed on safe friendly turf near the threat:
 
@@ -253,9 +260,8 @@ Under **Global Defend**, reinforcements are placed on safe friendly turf near th
 3. with no threat, the nearest owned border block to the boss.
 
 If the chosen block is full, Defend falls back through the remaining owned blocks with
-safe blocks ordered before unsafe ones. A block holding **3+** enemies is avoided whenever
-a safe alternative exists. After spawning, the unit immediately follows the same
-independent patrol/engage directive.
+safe blocks ordered before unsafe ones. After spawning, the unit immediately follows the
+same independent patrol/engage directive.
 
 There is no “send reinforcements to the front” or “defend this block” order.
 

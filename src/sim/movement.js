@@ -3,7 +3,7 @@
 
 import { Faction, UnitRank } from '../config/enums.js';
 import { CHUNK_PX, SPRINT_MAX_DURATION, SPRINT_COOLDOWN_DURATION, SPRINT_SPEED_MULTIPLIER, WALK_PHASE_PER_PX } from '../config/constants.js';
-import { RANK_STATS, getPushMass, PUSH_SPEED_FACTOR } from '../config/balance.js';
+import { RANK_STATS, getPushMass } from '../config/balance.js';
 import { state } from '../core/state.js';
 import { perf } from '../core/perf.js';
 import { COLLISION_CELL_PX, packCollisionCell } from '../core/spatial.js';
@@ -79,13 +79,28 @@ export function gatherNearbyUnits(wx, wy, out = moveNearbyScratch, unit = null) 
   return out;
 }
 
-function gatherFactionAllies(nearby, faction, ignoreNpcId, out) {
+function gatherFactionAllies(nearby, faction, ignoreNpcId, out, mover = null) {
   out.length = 0;
   if (!nearby) return out;
   for (let i = 0; i < nearby.length; i++) {
     const other = nearby[i];
-    if (other.id === ignoreNpcId || other.faction !== faction) continue;
+    if (other === mover || other.id === ignoreNpcId || other.faction !== faction) continue;
     out.push(other);
+  }
+  if (
+    faction === Faction.PLAYER &&
+    state.player.alive &&
+    state.player !== mover &&
+    state.player.id !== ignoreNpcId
+  ) {
+    let hasPlayer = false;
+    for (let i = 0; i < out.length; i++) {
+      if (out[i] === state.player) {
+        hasPlayer = true;
+        break;
+      }
+    }
+    if (!hasPlayer) out.push(state.player);
   }
   return out;
 }
@@ -232,8 +247,7 @@ function findOverlappingAlly(
   ignoreNpcId,
   dirX,
   dirY,
-  visited = null,
-  allowHuman = false
+  visited = null
 ) {
   if (!nearby || nearby.length === 0) return null;
   let best = null;
@@ -242,7 +256,6 @@ function findOverlappingAlly(
     const other = nearby[i];
     if (other === mover || other.id === ignoreNpcId) continue;
     if (other.faction !== faction) continue;
-    if (!allowHuman && other.humanPeerId) continue;
     if (visited && visited.has(other.id)) continue;
     const oRad = other.bodyRadius ?? getEntityCollisionRadius(other.rank);
     const minDist = friendlySeparation(radius, oRad, mover, other);
@@ -315,7 +328,7 @@ function tryPushAlly(mover, ally, dirX, dirY, step, radius, nearby, allies, dept
   }
 
   // Ignore the immediate pusher: the pair is separating and may still touch.
-  if (!canOccupyPosition(tx, ty, allyRadius, ally.id, false, ally.faction, nearby, mover, ally)) {
+  if (!canOccupyPosition(tx, ty, allyRadius, ally.id, ally === state.player, ally.faction, nearby, mover, ally)) {
     rollbackPushMoves();
     return false;
   }
@@ -552,17 +565,26 @@ export function moveUnit(unit, input = {}, dt = 0) {
     ? gatherNearbyUnits(unit.x, unit.y, moveNearbyScratch, unit)
     : null;
   const allies = hasInput
-    ? gatherFactionAllies(nearby, faction, ignoreNpcId, moveAlliesScratch)
+    ? gatherFactionAllies(nearby, faction, ignoreNpcId, moveAlliesScratch, unit)
     : null;
+  const speed = unit.speed * sprintMult;
+  const moveStep = speed * dt;
   const pushingCrew = hasInput
-    ? isPushingFriendly(unit.x, unit.y, radius, faction, ignoreNpcId, ignorePlayer, allies)
+    ? isPushingFriendly(unit.x, unit.y, radius, faction, ignoreNpcId, ignorePlayer, allies) ||
+      isPushingFriendly(
+        unit.x + dirX * moveStep,
+        unit.y + dirY * moveStep,
+        radius,
+        faction,
+        ignoreNpcId,
+        ignorePlayer,
+        allies
+      )
     : false;
   if (!hasInput && perf.enabled) perf.inc('moveUnitIdle');
-  const speed = (pushingCrew ? unit.speed * PUSH_SPEED_FACTOR : unit.speed) * sprintMult;
 
   let moved = false;
   let sideStepped = false;
-  const moveStep = speed * dt;
 
   if (hasInput && pushingCrew && !isPlayer && !unit.humanPeerId) {
     const aheadX = unit.x + dirX * moveStep;
@@ -577,8 +599,7 @@ export function moveUnit(unit, input = {}, dt = 0) {
       ignoreNpcId,
       dirX,
       dirY,
-      null,
-      true
+      null
     );
     if (blocker) {
       sideStepped = trySideStep(

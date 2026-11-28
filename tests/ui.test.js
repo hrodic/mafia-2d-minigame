@@ -22,9 +22,13 @@ test('ui: top bar separates brand, critical telemetry and session controls', asy
   assert(left.textContent.includes('Tip me'), 'Tip me must be readable, not icon-only');
   assertEqual(doc.querySelector('.hud-brand-tag'), null, 'the 2D badge is removed');
   assert(center.contains(doc.getElementById('hp-text')), 'HP belongs in the center telemetry');
-  assert(center.contains(doc.getElementById('cash-text')), 'cash belongs in the center telemetry');
+  assert(center.contains(doc.getElementById('cash-text')), 'treasury belongs in the center telemetry');
+  assert(center.textContent.includes('Treasury'), 'top-bar cash label should read Treasury');
   assert(center.contains(doc.getElementById('hour-text')), 'hour belongs in the center telemetry');
   assert(center.contains(doc.getElementById('tick-bar-fill')), 'tick bar belongs in the center');
+  assert(center.contains(doc.getElementById('hour-icon')), 'day/night icon belongs in the hour telemetry');
+  assert(center.contains(doc.getElementById('rain-icon')), 'rain icon belongs in the hour telemetry');
+  assertEqual(doc.getElementById('hour-hud-box').lastElementChild.id, 'rain-icon', 'weather icons follow the hour bar');
   assert(right.contains(doc.getElementById('btn-toggle-music')), 'music belongs in session controls');
   assert(right.contains(doc.getElementById('btn-toggle-sound')), 'SFX belongs in session controls');
   assert(right.contains(doc.getElementById('btn-reset')), 'reset belongs in session controls');
@@ -363,6 +367,7 @@ test('ui: crew totals, collapsible leaderboard and expandable radar', async () =
   assert(totals.textContent.includes('Net'), 'net income label missing');
   assert(totals.textContent.includes('Crew corruption'), 'crew corruption row missing');
   assert(totals.textContent.includes('Turf admin'), 'turf administration row missing');
+  assert(!totals.textContent.includes('in hand'), 'treasury widget should not show an in-hand hint');
   const labels = [...totals.querySelectorAll('.mgmt-total-label')].map((el) => el.textContent.trim());
   assertDeepEqual(labels, ['Treasury', 'Income', 'Expenses']);
 

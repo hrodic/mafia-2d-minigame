@@ -106,7 +106,14 @@ export function getPushMass(rank) {
   return rank === UnitRank.BOSS ? 1.25 : 1;
 }
 
-export const PUSH_SPEED_FACTOR = 0.3;
+export const STARTING_SQUAD = Object.freeze({
+  [UnitRank.UNDERBOSS]: 1,
+  [UnitRank.CAPTAIN]: 2,
+  [UnitRank.SOLDIER]: 12,
+});
+
+/** Per-tick recruitment floors and ceilings. */
+export const RECRUIT_MIN_PER_TICK = 4;
 
 export const UNIT_CAPS = {
   underbossPerSide: 1,

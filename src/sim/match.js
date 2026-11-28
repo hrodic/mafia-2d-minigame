@@ -9,7 +9,7 @@ import {
 import { state, createGameState, getLocalBoss } from '../core/state.js';
 import { emit } from '../core/events.js';
 import { updateWeatherForHour } from '../core/weather.js';
-import { resetDefaultPlayerSpawnCaps, spawnUnitInChunk } from './units.js';
+import { resetDefaultPlayerSpawnCaps, spawnStartingSquad, spawnUnitInChunk } from './units.js';
 
 
 export function initWorld(
@@ -84,6 +84,10 @@ export function initWorld(
     if (hq) {
       spawnUnitInChunk(slot, hq, UnitRank.BOSS);
     }
+  }
+
+  for (const slot of state.activeFactions) {
+    spawnStartingSquad(slot);
   }
 
   const localBoss = getLocalBoss();

@@ -73,22 +73,31 @@ ceiling; lowering the sliders is an explicit choice.
 
 ### Recruitment & reinforcement tempo
 
-Matches start with Bosses only. On every hourly tick, after income and expenses:
+Matches start with the Boss plus a free opening squad: **1 Underboss, 2 Captains and
+12 Soldiers**, clamped independently by each faction's effective caps. The squad is free
+and does not emit recruit text.
 
-1. each living faction tries up to **3 Underbosses**,
-2. then up to **4 Captains**,
-3. then up to **8 Soldiers**,
+On every hourly tick, after income and expenses:
 
-stopping a rank as soon as cash, cap or spawn space runs out. Player and remote-human
-factions follow their auto-recruit toggles; AI always recruits every rank.
+- the per-tick recruitment budget is **`max(4, owned blocks)`**,
+- each pick is the rank with the lowest **current count / effective cap**,
+- the budget stops when cash, caps or spawn space run out,
+- blocked ranks are skipped so a cheap Soldier can still be recruited if an expensive
+  Underboss fails,
+- player and remote-human factions follow their auto-recruit toggles; AI always recruits
+  every rank.
+
+This keeps armies near the cap ratio (1 Underboss : 2 Captains : 12 Soldiers) instead of
+filling one rank at a time.
 
 Spawn location:
 
-- **Global Defend:** safe friendly block near the threat (fewer than 3 enemies preferred).
+- **All stances:** avoid a block holding **3+ living enemies** when a safe owned block
+  exists. Global Defend additionally prefers the threatened safe block.
 - **Otherwise:** the local player Boss's owned chunk, then the faction Boss's owned chunk,
   then a random owned chunk.
-- If the chosen block is full, other owned blocks are tried nearest-first; Defend puts safe
-  blocks first.
+- If the chosen block is full, other owned blocks are tried nearest-first with safe blocks
+  first.
 - The cost is refunded only when every owned block is full.
 
 ## Combat
@@ -250,8 +259,9 @@ lane, then fire as soon as it is clear.
 |---|---|
 | Friendly NPC spacing | **half** the radius sum |
 | Human boss spacing | full radius sum |
-| Push speed | **30%** of normal |
+| Push slowdown | **none** — pushing does not reduce movement speed |
 | Boss push mass | **1.25**; all other ranks **1.0** |
+| Bosses | pushable by friendly units; heavier, so each shove moves them less |
 | Push chain | up to **3** allies; full rollback if any link is blocked |
 | Side-step | AI tries diagonal then pure side before pushing |
 | Depenetration | **2 Hz**, max **1 px** per unit per pass |

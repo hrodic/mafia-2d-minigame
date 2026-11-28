@@ -2,7 +2,15 @@
 
 import { Faction, UnitRank, TileType } from '../config/enums.js';
 import { CHUNK_SIZE, CHUNK_PX, TILE_SIZE } from '../config/constants.js';
-import { RANK_STATS, PISTOL, START_PISTOL_MAGS, UNIT_CAPS, clampMatchUnitCaps, defaultSpawnCaps } from '../config/balance.js';
+import {
+  RANK_STATS,
+  PISTOL,
+  START_PISTOL_MAGS,
+  STARTING_SQUAD,
+  UNIT_CAPS,
+  clampMatchUnitCaps,
+  defaultSpawnCaps,
+} from '../config/balance.js';
 import { GLOBAL_STANCE } from '../config/tactics.js';
 import { ALL_FACTION_SLOTS } from '../config/organizations.js';
 import { state } from '../core/state.js';
@@ -71,6 +79,75 @@ export function clampPlayerSpawnCaps() {
   for (const rank of [UnitRank.SOLDIER, UnitRank.CAPTAIN, UnitRank.UNDERBOSS]) {
     state.playerSpawnCaps[rank] = clampUnitCap(rank, state.playerSpawnCaps[rank]);
   }
+}
+
+function rankCountKey(rank) {
+  if (rank === UnitRank.UNDERBOSS) return 'underbosses';
+  if (rank === UnitRank.CAPTAIN) return 'captains';
+  return 'soldiers';
+}
+
+/** Effective per-faction recruitment limit for a rank after user preferences. */
+export function getFactionRankLimit(faction, rank) {
+  const { maxSoldiers, maxCaptains, maxUnderbosses } = getUnitCaps();
+  const hardLimit =
+    rank === UnitRank.UNDERBOSS
+      ? maxUnderbosses
+      : rank === UnitRank.CAPTAIN
+      ? maxCaptains
+      : maxSoldiers;
+  const hardMin = getUnitCapMin(rank);
+  let limit = hardLimit;
+  if (faction === Faction.PLAYER) {
+    limit = Math.max(hardMin, Math.min(hardLimit, state.playerSpawnCaps[rank] || hardLimit));
+  } else if (state.net && state.net.isHumanFaction(faction)) {
+    const prefCap = state.factionRecruitmentPrefs[faction]?.caps?.[rank];
+    if (prefCap) limit = Math.max(hardMin, Math.min(hardLimit, prefCap));
+  }
+  return limit;
+}
+
+/** Owned chunks for a faction, in map iteration order. */
+export function getFactionOwnedChunks(faction) {
+  const owned = [];
+  if (!state.world || !state.world.chunks) return owned;
+  for (const chunk of state.world.chunks.values()) {
+    if (chunk.faction === faction) owned.push(chunk);
+  }
+  return owned;
+}
+
+/**
+ * Pick the most under-filled rank relative to its effective cap. This keeps
+ * the army at the cap ratio (1 Underboss : 2 Captains : 12 Soldiers by default)
+ * instead of filling one rank at a time.
+ */
+export function chooseBalancedRecruitRank(
+  faction,
+  counts,
+  limits,
+  allowedRanks = null,
+  blockedRanks = null
+) {
+  let bestRank = null;
+  let bestFill = Infinity;
+  let bestDeficit = -1;
+  for (const rank of [UnitRank.UNDERBOSS, UnitRank.CAPTAIN, UnitRank.SOLDIER]) {
+    if (allowedRanks && !allowedRanks.has(rank)) continue;
+    if (blockedRanks && blockedRanks.has(rank)) continue;
+    const cap = Math.max(0, Number(limits[rank]) || 0);
+    if (cap <= 0) continue;
+    const current = Math.max(0, Number(counts[rankCountKey(rank)]) || 0);
+    if (current >= cap) continue;
+    const fill = current / cap;
+    const deficit = cap - current;
+    if (fill < bestFill - 1e-9 || (Math.abs(fill - bestFill) <= 1e-9 && deficit > bestDeficit)) {
+      bestRank = rank;
+      bestFill = fill;
+      bestDeficit = deficit;
+    }
+  }
+  return bestRank;
 }
 
 /**
@@ -234,7 +311,31 @@ export function spawnUnitInChunk(faction, chunk, rank = UnitRank.SOLDIER) {
   return null;
 }
 
-const DEFEND_SPAWN_ENEMY_LIMIT = 3;
+/**
+ * Free opening squad: 1 Underboss, 2 Captains, 12 Soldiers, clamped by each
+ * faction's effective caps. Used once at match start; no cost is charged.
+ */
+export function spawnStartingSquad(faction) {
+  const ownedChunks = getFactionOwnedChunks(faction);
+  const spawned = { [UnitRank.UNDERBOSS]: 0, [UnitRank.CAPTAIN]: 0, [UnitRank.SOLDIER]: 0 };
+  if (ownedChunks.length === 0) return spawned;
+
+  for (const rank of [UnitRank.UNDERBOSS, UnitRank.CAPTAIN, UnitRank.SOLDIER]) {
+    const target = Math.min(STARTING_SQUAD[rank] || 0, getFactionRankLimit(faction, rank));
+    for (let i = 0; i < target; i++) {
+      let unit = null;
+      for (const chunk of ownedChunks) {
+        unit = spawnUnitInChunk(faction, chunk, rank);
+        if (unit) break;
+      }
+      if (!unit) break;
+      spawned[rank]++;
+    }
+  }
+  return spawned;
+}
+
+const SPAWN_ENEMY_LIMIT = 3;
 
 const SPAWN_NEIGHBOR_OFFSETS = [
   [1, 0],
@@ -264,6 +365,26 @@ function factionBossPosition(faction) {
   return null;
 }
 
+function isSpawnBlockUnsafe(chunk, faction) {
+  return countLivingEnemiesOnChunk(chunk, faction) >= SPAWN_ENEMY_LIMIT;
+}
+
+function nearestChunk(chunks, x, y) {
+  let best = null;
+  let bestDist = Infinity;
+  for (const chunk of chunks) {
+    const d = distanceToChunkPoint(chunk, x, y);
+    if (
+      d < bestDist ||
+      (d === bestDist && best && (chunk.cy < best.cy || (chunk.cy === best.cy && chunk.cx < best.cx)))
+    ) {
+      best = chunk;
+      bestDist = d;
+    }
+  }
+  return best;
+}
+
 /**
  * Defend reinforcement placement: friendly turf near the threat, never a block
  * already holding 3+ enemies when a safe alternative exists. Returns null when
@@ -274,7 +395,7 @@ function chooseDefendSpawnChunk(faction, ownedChunks) {
   if (!record || record.globalStance !== GLOBAL_STANCE.DEFEND) return null;
 
   const safe = ownedChunks.filter(
-    (chunk) => countLivingEnemiesOnChunk(chunk, faction) < DEFEND_SPAWN_ENEMY_LIMIT
+    (chunk) => countLivingEnemiesOnChunk(chunk, faction) < SPAWN_ENEMY_LIMIT
   );
   const pool = safe.length > 0 ? safe : ownedChunks;
   if (pool.length === 0) return null;
@@ -331,36 +452,17 @@ function chooseDefendSpawnChunk(faction, ownedChunks) {
   return border || any;
 }
 
-export function recruitUnit(faction, rank, silent = false, cachedCounts = null, cachedOwnedChunks = null) {  if (!state.factionAlive[faction]) return false;
+export function recruitUnit(faction, rank, silent = false, cachedCounts = null, cachedOwnedChunks = null) {
+  if (!state.factionAlive[faction]) return false;
   const stats = RANK_STATS[rank] || RANK_STATS[UnitRank.SOLDIER];
   const cost = stats.cost;
   if (state.treasuries[faction] < cost) return false;
 
-  const { maxSoldiers, maxCaptains, maxUnderbosses } = getUnitCaps();
-  const countKey =
-    rank === UnitRank.UNDERBOSS
-      ? 'underbosses'
-      : rank === UnitRank.CAPTAIN
-      ? 'captains'
-      : 'soldiers';
+  const countKey = rankCountKey(rank);
   const currentCount = cachedCounts
     ? cachedCounts[faction][countKey]
     : state.npcs.filter((n) => n.faction === faction && n.rank === rank).length;
-  const hardLimit =
-    rank === UnitRank.UNDERBOSS
-      ? maxUnderbosses
-      : rank === UnitRank.CAPTAIN
-      ? maxCaptains
-      : maxSoldiers;
-
-  let limit = hardLimit;
-  const hardMin = getUnitCapMin(rank);
-  if (faction === Faction.PLAYER) {
-    limit = Math.max(hardMin, Math.min(hardLimit, state.playerSpawnCaps[rank] || hardLimit));
-  } else if (state.net && state.net.isHumanFaction(faction)) {
-    const prefCap = state.factionRecruitmentPrefs[faction]?.caps?.[rank];
-    if (prefCap) limit = Math.max(hardMin, Math.min(hardLimit, prefCap));
-  }
+  const limit = getFactionRankLimit(faction, rank);
   if (currentCount >= limit) return false;
 
   let ownedChunks = cachedOwnedChunks;
@@ -393,18 +495,23 @@ export function recruitUnit(faction, rank, silent = false, cachedCounts = null, 
     }
   }
 
+  if (isSpawnBlockUnsafe(spawnChunk, faction)) {
+    const safeChunks = ownedChunks.filter((chunk) => !isSpawnBlockUnsafe(chunk, faction));
+    const safe = nearestChunk(
+      safeChunks,
+      (spawnChunk.cx + 0.5) * CHUNK_PX,
+      (spawnChunk.cy + 0.5) * CHUNK_PX
+    );
+    if (safe) spawnChunk = safe;
+  }
+
   const primaryX = (spawnChunk.cx + 0.5) * CHUNK_PX;
   const primaryY = (spawnChunk.cy + 0.5) * CHUNK_PX;
-  const defending =
-    state.factionTactics &&
-    state.factionTactics[faction] &&
-    state.factionTactics[faction].globalStance === GLOBAL_STANCE.DEFEND;
   const fallbackChunks = ownedChunks
     .filter((chunk) => chunk !== spawnChunk)
     .map((chunk) => ({
       chunk,
-      unsafe:
-        defending && countLivingEnemiesOnChunk(chunk, faction) >= DEFEND_SPAWN_ENEMY_LIMIT ? 1 : 0,
+      unsafe: isSpawnBlockUnsafe(chunk, faction) ? 1 : 0,
       distance: distanceToChunkPoint(chunk, primaryX, primaryY),
     }))
     .sort((a, b) => a.unsafe - b.unsafe || a.distance - b.distance || a.chunk.cy - b.chunk.cy || a.chunk.cx - b.chunk.cx)

@@ -51,17 +51,19 @@
       </div>
 
       <div class="hud-telemetry hud-telemetry-cash">
-        <span class="hud-telemetry-label">Cash</span>
+        <span class="hud-telemetry-label">Treasury</span>
         <span id="cash-text" class="hud-telemetry-value hud-num">$5,000</span>
       </div>
 
       <div id="hour-hud-box" class="hud-telemetry hud-telemetry-hour"
-           title="Every 10 seconds an hour passes: blocks pay & toggled units spawn">
+           title="Every 10 seconds an hour passes: blocks pay &amp; toggled units spawn">
         <span class="hud-telemetry-label">Hour</span>
         <span id="hour-text" class="hud-telemetry-value hud-num">19:00</span>
         <div class="hud-bar hud-bar-hour">
           <div id="tick-bar-fill" class="hud-bar-fill bg-sky-400" style="transform: scaleX(0)"></div>
         </div>
+        <span id="hour-icon" class="hud-weather-icon" title="Day">☀️</span>
+        <span id="rain-icon" class="hud-weather-icon hidden" title="Rain">🌧️</span>
       </div>
     </div>
 
@@ -199,7 +201,6 @@
           <div class="mgmt-total mgmt-total-treasury">
             <span class="mgmt-total-label">Treasury</span>
             <span id="mgmt-total-cash" class="mgmt-total-value hud-num">$0</span>
-            <span class="mgmt-total-sub">in hand</span>
           </div>
           <div class="mgmt-total mgmt-total-income">
             <div class="mgmt-total-head">
@@ -1121,7 +1122,7 @@
               </p>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
-                <b class="text-zinc-300">Reinforcements:</b> matches start with Bosses only; every hourly tick each living faction recruits up to 3 Underbosses, 4 Captains and 8 Soldiers, stopping when cash, cap or space runs out. Under Expand, recruits prefer the Boss's owned block; under Global Defend they prefer a safe friendly block near the threat. A full block falls back to another owned block, and the cost is refunded only when every owned block is full.
+                <b class="text-zinc-300">Reinforcements:</b> every faction starts with a free 1 Underboss / 2 Captains / 12 Soldiers squad, clamped by caps. Each hourly tick then spends up to max(4, owned blocks) recruits, picking the most under-filled rank relative to its cap. All stances avoid blocks holding 3+ enemies when a safe owned block exists; Expand prefers the Boss block, Global Defend prefers a safe block near the threat. A full block falls back to another owned block, and the cost is refunded only when every owned block is full.
               </p>
 
               <div class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2 border-t border-zinc-800/80">

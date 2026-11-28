@@ -232,9 +232,9 @@ labels, seed display and HUD.
   radius-sum separation, so they fit tighter alleys; human-controlled bosses keep
   full spacing. A moving AI first tries a diagonal/pure side-step around a friendly
   blocker, then pushes. Pushing may chain through up to 3 allies and rolls back
-  atomically if any link is blocked. Human-controlled bosses are never pushed by
-  allies. Push speed is 30%; bosses have 1.25 push mass and resist pushes from
-  lighter ranks. A 2 Hz depenetration pass (max 1 px per unit) cleans any stale
+  atomically if any link is blocked. Human-controlled bosses can be pushed by allies
+  but are heavier and move less per shove. Pushing does **not** reduce the mover's speed;
+  bosses have 1.25 push mass and resist pushes from lighter ranks. A 2 Hz depenetration pass (max 1 px per unit) cleans any stale
   friendly overlaps. `spawnUnitInChunk` adds new units to the spatial bucket
   immediately so same-tick recruits cannot spawn on the same spot.
 - **Pathfinding** (`world/pathfinding.js`) is A* over tiles with a per-frame exploration
@@ -340,19 +340,21 @@ Underboss, `140` Captain, `150` Soldier). Same-faction units may push through ea
 top-left start point, and every active rival gets one Boss on its corner: `RIVAL_1`
 top-right, `RIVAL_2` bottom-left, `RIVAL_3` bottom-right. The 2-faction preset keeps
 `PLAYER` + `RIVAL_3`, 3 factions use `PLAYER` + `RIVAL_1` + `RIVAL_2`, and 4 factions use
-all slots. No crew exists until the first hourly tick.
+all slots. Every faction then receives a free opening squad: **1 Underboss, 2 Captains,
+12 Soldiers**, clamped by its effective caps.
 
-**Hourly recruitment:** after income/expenses are applied, each living faction attempts
-Underbosses (up to 3), Captains (up to 4) and Soldiers (up to 8), spending as long as the
-treasury, rank cap and spawn space allow. Player and remote humans follow their toggles;
-AI factions always want all ranks. A blocked or unaffordable attempt stops that rank's loop.
+**Hourly recruitment:** after income/expenses are applied, the per-tick budget is
+`max(4, owned blocks)`. Each pick is the rank with the lowest `current / effective cap`,
+skipping blocked ranks, so the army stays near the cap ratio instead of filling one rank
+first. Player and remote humans follow their toggles; AI factions always want all ranks.
 Success is charged only when a unit actually spawns; failure refunds the cost.
 
-**Spawn chunk:** Global Defend takes priority (threatened safe block → nearest safe block
-→ nearest owned border → nearest owned). Otherwise the local player's current owned chunk
-is preferred, then the faction Boss's owned chunk, then a random owned chunk. If the chosen
-chunk has no free position, `recruitUnit` falls back through other owned chunks ordered by
-distance to the primary chunk (Defend puts safe chunks first). Only when every owned chunk
+**Spawn chunk:** all stances avoid a block holding 3+ living enemies when a safe owned
+block exists. Global Defend additionally prefers the threatened safe block (then nearest
+safe → nearest owned border → nearest owned). Otherwise the local player's current owned
+chunk is preferred, then the faction Boss's owned chunk, then a random owned chunk. If the
+chosen chunk has no free position, `recruitUnit` falls back through other owned chunks
+ordered by distance to the primary chunk, safe blocks first. Only when every owned chunk
 is full does the recruit fail and refund.
 
 **Spawn tile:** chunks lazily cache reachable tile centers (a flood fill from the perimeter

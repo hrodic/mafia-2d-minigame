@@ -40,9 +40,12 @@ architecture description here.
   crew upkeep, linear crew corruption (0–50% of the crew cap) and linear turf administration
   (0–40% of the map) into a three-widget Treasury / Income / Expenses summary. The Glock/MP9
   include one loaded magazine; Glock reload is 3 s; close-range damage multipliers are 90% / 95%; night and rain each add 10% miss chance.
-  Spawn phase 1 is in: cached walkable spawn points, nearest-owned fallback when a block is
-  full, faction-aware friendly separation, validated player start, exact corner/fallback
-  tests and corrected reinforcement docs.
+  Spawn pass is in: reachable cached spawn points, nearest-owned fallback when a block is
+  full, safe-block avoidance for every stance, free 1/2/12 opening squads clamped by caps,
+  cap-proportional recruitment with a `max(4, owned blocks)` per-tick budget, faction-aware
+  friendly separation, validated player start, exact corner/fallback tests and corrected
+  reinforcement docs. Friendly pushing no longer slows the mover, and friendly units can
+  push the boss (1.25 mass keeps him heavier to move).
   `BALANCE.md`, the field manual and locked tests are updated in the same change.
   Version `0.8.1`.
 

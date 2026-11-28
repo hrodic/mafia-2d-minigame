@@ -95,8 +95,10 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Contested turf: no capture progress while an enemy unit stands on enemy turf; neutral
   turf captures freely.
 - [ ] Economy: hourly tick adds gross income minus upkeep, crew corruption and turf admin; treasury can go negative.
-- [ ] Auto-recruit: toggles + caps work; units spawn near boss/owned turf; limits honored.
-- [ ] Crowded boss block: recruits fall back to another owned block; cost refunds only when every owned block is full.
+- [ ] Opening: every faction starts with 1 Underboss / 2 Captains / 12 Soldiers, clamped by caps.
+- [ ] Auto-recruit: toggles + caps work; each tick spends max(4, owned blocks) and keeps ranks balanced; units spawn near boss/owned turf.
+- [ ] Crowded/hostile blocks: safe blocks are preferred; recruits fall back to another owned block; cost refunds only when every owned block is full.
+- [ ] Pushing: a friendly unit ahead does not slow the unit behind; friendly units can push the boss; separation and chain pushes still work.
 - [ ] Build/border controls are gone (no Expand Ring, Click-Build or Borders buttons).
 - [ ] Outside the generated map, a subtle dark city backdrop is visible (not flat black).
 - [ ] City Radar is larger/readable and still shows player/boss/unit markers.

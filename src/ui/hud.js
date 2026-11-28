@@ -14,6 +14,7 @@ import {
 import { SPRINT_MAX_DURATION, SPRINT_COOLDOWN_DURATION } from '../config/constants.js';
 import { FACTION_META } from '../config/organizations.js';
 import { state, forEachUnit, getLocalFaction, getLocalBoss, isLocalBossAlive } from '../core/state.js';
+import { isDayHour, isRaining } from '../core/weather.js';
 import { clampPlayerSpawnCaps, getUnitCaps, getUnitCapMin } from '../sim/units.js';
 import { calculateEconomySummary } from '../sim/economy.js';
 
@@ -124,6 +125,8 @@ const hudEls = {
   hpText: document.getElementById('hp-text'),
   cashText: document.getElementById('cash-text'),
   hourText: document.getElementById('hour-text'),
+  hourIcon: document.getElementById('hour-icon'),
+  rainIcon: document.getElementById('rain-icon'),
   tickBarFill: document.getElementById('tick-bar-fill'),
   armorBox: document.getElementById('armor-hud-box'),
   armorBarFill: document.getElementById('armor-bar-fill'),
@@ -269,6 +272,16 @@ export function updateHUD() {
 
   const hourStr = String(state.gameHour).padStart(2, '0') + ':00';
   hudEls.hourText.textContent = hourStr;
+  const daytime = isDayHour(state.gameHour);
+  if (hudEls.hourIcon) {
+    hudEls.hourIcon.textContent = daytime ? '☀️' : '🌙';
+    hudEls.hourIcon.title = daytime ? 'Day' : 'Night';
+  }
+  if (hudEls.rainIcon) {
+    const raining = isRaining(state.weather);
+    hudEls.rainIcon.classList.toggle('hidden', !raining);
+    hudEls.rainIcon.setAttribute('aria-hidden', raining ? 'false' : 'true');
+  }
   setBarFill(hudEls.tickBarFill, state.tickTimer / (state.tickDuration || 1));
 
   const economy = calculateEconomySummary();
@@ -291,13 +304,13 @@ export function updateHUD() {
     hudEls.totalCash.classList.toggle('is-negative', myCash < 0);
   }
   if (hudEls.incomeTurf) {
-    hudEls.incomeTurf.textContent = `${myEconomy.turfCount}/${economy.totalTurf} turf`;
+    hudEls.incomeTurf.textContent = `${myEconomy.turfCount} turf`;
   }
   if (hudEls.totalGross) {
     hudEls.totalGross.textContent = `+$${myEconomy.grossIncome.toLocaleString()}/hr`;
   }
   if (hudEls.expensesCrew) {
-    hudEls.expensesCrew.textContent = `${myEconomy.crewCount}/${economy.crewCap} crew`;
+    hudEls.expensesCrew.textContent = `${myEconomy.crewCount} crew`;
   }
   if (hudEls.totalUpkeep) {
     hudEls.totalUpkeep.textContent = myEconomy.upkeep > 0
@@ -353,7 +366,7 @@ export function updateHUD() {
     hudEls.totalNet.classList.toggle('is-positive', myNetIncome >= 0);
     hudEls.totalNet.classList.toggle('is-negative', myNetIncome < 0);
   }
-  hudEls.statsBadge.textContent = `Turf: ${blockCounts[myFac] || 0}/${totalBlocks} | Crew: ${crewCounts[myFac] || 0} | Net: ${netText}`;
+  hudEls.statsBadge.textContent = `Turf: ${blockCounts[myFac] || 0}/${totalBlocks} | Crew: ${myEconomy.crewCount}/${economy.crewCap} | Net: ${netText}`;
 
   if (hudEls.factionCountLabel) {
     hudEls.factionCountLabel.textContent = `${state.activeFactions.length} syndicates`;

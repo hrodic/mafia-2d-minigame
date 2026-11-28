@@ -21,6 +21,8 @@ import {
   COST_BOSS_AMMO,
   ARMOR_COOLDOWN_TICKS,
   ENVIRONMENT_ACCURACY,
+  STARTING_SQUAD,
+  RECRUIT_MIN_PER_TICK,
   AI_MP9_MIN_CREW,
   AI_MP9_MIN_TURFS,
   PISTOL_MAG_CAP,
@@ -192,6 +194,12 @@ test('balance: income tiers and economy penalty ceilings are locked', () => {
   });
   assertEqual(CREW_CORRUPTION_MAX_PERCENT, 50);
   assertEqual(TURF_ADMIN_MAX_PERCENT, 40);
+  assertDeepEqual(STARTING_SQUAD, {
+    [UnitRank.UNDERBOSS]: 1,
+    [UnitRank.CAPTAIN]: 2,
+    [UnitRank.SOLDIER]: 12,
+  });
+  assertEqual(RECRUIT_MIN_PER_TICK, 4);
 });
 
 test('balance: knife rules tier reach, targets, arcs and cooldowns', () => {

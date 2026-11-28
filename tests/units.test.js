@@ -23,6 +23,7 @@ import {
   getUnitCaps,
   resetDefaultPlayerSpawnCaps,
   clampPlayerSpawnCaps,
+  chooseBalancedRecruitRank,
   spawnUnitInChunk,
   recruitUnit,
 } from '../src/sim/units.js';
@@ -421,6 +422,27 @@ test('units: recruitment refunds only when every owned chunk is full', () => {
   });
 });
 
+test('units: balanced recruitment picks the most under-filled rank relative to caps', () => {
+  const limits = {
+    [UnitRank.UNDERBOSS]: 1,
+    [UnitRank.CAPTAIN]: 2,
+    [UnitRank.SOLDIER]: 12,
+  };
+  const counts = { underbosses: 0, captains: 0, soldiers: 0 };
+  assertEqual(chooseBalancedRecruitRank(Faction.PLAYER, counts, limits), UnitRank.SOLDIER);
+  counts.soldiers = 12;
+  assertEqual(chooseBalancedRecruitRank(Faction.PLAYER, counts, limits), UnitRank.CAPTAIN);
+  counts.captains = 2;
+  assertEqual(chooseBalancedRecruitRank(Faction.PLAYER, counts, limits), UnitRank.UNDERBOSS);
+  counts.underbosses = 1;
+  assertEqual(chooseBalancedRecruitRank(Faction.PLAYER, counts, limits), null);
+  assertEqual(
+    chooseBalancedRecruitRank(Faction.PLAYER, counts, limits, null, new Set([UnitRank.UNDERBOSS])),
+    null,
+    'blocked ranks are skipped'
+  );
+});
+
 test('units: spawn placement uses friendly separation for same-faction units', () => {
   withUnitsState({}, ({ map }) => {
     const chunk = ownedChunk(map, Faction.PLAYER, 0, 0);
@@ -496,6 +518,33 @@ test('units: spawn points exclude enclosed walkable courtyards', () => {
     const tile = map.worldToTile(unit.x, unit.y);
     assertEqual(tile.lx, 0);
     assertEqual(tile.ly, 0);
+  });
+});
+
+test('units: Expand also avoids a 3+ enemy block when a safe owned block exists', () => {
+  withUnitsState({ treasuries: { [Faction.PLAYER]: 10000 } }, ({ map }) => {
+    const primary = ownedChunk(map, Faction.PLAYER, 0, 0);
+    const safeFar = ownedChunk(map, Faction.PLAYER, 5, 5);
+    const enemies = [
+      enemyAt(211, 100, 100),
+      enemyAt(212, 120, 100),
+      enemyAt(213, 140, 100),
+    ];
+    state.npcs.push(...enemies);
+    state.spatialBuckets.set(packChunkKey(0, 0), enemies);
+    state.player = {
+      ...state.player,
+      alive: true,
+      x: primary.cx * CHUNK_PX + CHUNK_PX / 2,
+      y: primary.cy * CHUNK_PX + CHUNK_PX / 2,
+    };
+
+    assertEqual(state.factionTactics[Faction.PLAYER].globalStance, GLOBAL_STANCE.EXPAND);
+    assertEqual(recruitUnit(Faction.PLAYER, UnitRank.SOLDIER), true);
+    const unit = state.npcs[state.npcs.length - 1];
+    const spawn = map.worldToTile(unit.x, unit.y);
+    assertEqual(spawn.cx, safeFar.cx);
+    assertEqual(spawn.cy, safeFar.cy);
   });
 });
 

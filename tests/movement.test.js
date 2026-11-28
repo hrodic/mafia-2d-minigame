@@ -193,7 +193,7 @@ function makeMovableUnit(overrides = {}) {
   };
 }
 
-test('movement: an ally is pushed slowly and separation is preserved', () => {
+test('movement: an ally is pushed without slowing and separation is preserved', () => {
   const mover = makeMovableUnit({
     id: 2,
     faction: Faction.RIVAL_1,
@@ -226,7 +226,7 @@ test('movement: an ally is pushed slowly and separation is preserved', () => {
         0.1
       );
       assertEqual(result.moved, true);
-      assertEqual(result.speed, 30, 'pushing speed should be 30%');
+      assertEqual(result.speed, 100, 'pushing should not slow the mover');
       assert(mover.x > 0, 'the pusher should advance');
       assert(ally.x > 12, 'the ally should be pushed forward');
       const separation = Math.hypot(ally.x - mover.x, ally.y - mover.y);
@@ -590,7 +590,7 @@ test('movement: depenetration never moves a human boss', () => {
   );
 });
 
-test('movement: human-controlled bosses are not pushed by allies', () => {
+test('movement: human-controlled bosses can be pushed by allies but are heavier', () => {
   const mover = makeMovableUnit({
     id: 2,
     faction: Faction.RIVAL_1,
@@ -615,13 +615,62 @@ test('movement: human-controlled bosses are not pushed by allies', () => {
       player: { x: -1000, y: -1000, alive: false },
     }),
     () => {
-      const result = moveUnit(
+      const first = moveUnit(
         mover,
         { mx: -1, my: 0, ignorePlayer: true, ignoreNpcId: mover.id },
         0.1
       );
-      assertEqual(result.moved, false);
-      assertEqual(humanBoss.x, 0, 'human-controlled boss must not be pushed');
+      assert(humanBoss.x < 0, 'human-controlled boss should be pushed');
+      assert(humanBoss.x > -12, 'boss push mass should make the shove slower');
+      const second = moveUnit(
+        mover,
+        { mx: -1, my: 0, ignorePlayer: true, ignoreNpcId: mover.id },
+        0.1
+      );
+      assert(first.moved || second.moved, 'the pusher should eventually get through');
+    }
+  );
+});
+
+test('movement: friendly NPCs push the local player boss out of the way', () => {
+  const mover = makeMovableUnit({
+    id: 2,
+    faction: Faction.PLAYER,
+    rank: UnitRank.SOLDIER,
+    bodyRadius: 11,
+    speed: 100,
+    x: 20,
+    y: 0,
+  });
+  const playerBoss = makeMovableUnit({
+    id: 0,
+    faction: Faction.PLAYER,
+    rank: UnitRank.BOSS,
+    bodyRadius: 13.5,
+    speed: 130,
+    x: 0,
+    y: 0,
+    alive: true,
+  });
+  withState(
+    basePatch({
+      spatialBuckets: npcBucket([mover]),
+      player: playerBoss,
+    }),
+    () => {
+      const first = moveUnit(
+        mover,
+        { mx: -1, my: 0, ignoreNpcId: mover.id },
+        0.1
+      );
+      assert(playerBoss.x < 0, 'local player boss should be pushed by a friendly NPC');
+      assert(playerBoss.x > -12, 'boss push mass should make the shove slower');
+      const second = moveUnit(
+        mover,
+        { mx: -1, my: 0, ignoreNpcId: mover.id },
+        0.1
+      );
+      assert(first.moved || second.moved, 'the friendly NPC should eventually get through');
     }
   );
 });

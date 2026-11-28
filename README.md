@@ -17,8 +17,12 @@ source module with esbuild (no bundling).
   costs, upkeep, caps and weapons.
 - Hourly economy: neighborhood income, crew upkeep, linear crew corruption and turf
   administration expenses, negative cash, auto-recruitment and treasury.
-- Reinforcements spawn on owned turf: Boss block first, safe threat blocks under Defend,
-  then nearest owned blocks when crowded; failed spawns refund the hire cost.
+- Reinforcements start with a free 1 Underboss / 2 Captains / 12 Soldiers squad, then
+  spend `max(4, owned blocks)` recruits per tick on the most under-filled rank. Spawns
+  avoid 3+ enemy blocks, prefer the Boss block, fall back through owned blocks, and refund
+  only when every block is full.
+- Friendly pushing separates units without slowing the mover; friendly units can push the
+  boss too, but his 1.25 mass makes each shove slower.
 - Combat: knife slash (arc, up to 3 targets), a purchasable Glock 19 9mm for bosses
   (underbosses carry it), distance-based accuracy with night/rain penalties, a 10-round
   magazine, 3s reload, friendly fire, distance falloff, kevlar armor, plus critical hits

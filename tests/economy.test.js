@@ -281,6 +281,63 @@ test('economy: auto-recruit hires with tick income until funds run out', () => {
   );
 });
 
+test('economy: recruitment budget is one per owned turf, with a floor of four', () => {
+  withEconomyState(
+    {
+      matchUnitCaps: { maxSoldiers: 20, maxCaptains: 4, maxUnderbosses: 2 },
+      prepareMap: (map) => {
+        for (let i = 0; i < 6; i++) withChunk(map, i, 0, Faction.PLAYER, 0);
+      },
+      treasuries: { [Faction.PLAYER]: 100000 },
+      autoSoldier: true,
+      autoCaptain: true,
+      autoUnderboss: true,
+    },
+    () => {
+      processHourlyTick();
+      assertEqual(state.npcs.length, 6, 'six owned blocks allow six recruits');
+      const ranks = state.npcs.map((unit) => unit.rank);
+      assertEqual(ranks.filter((rank) => rank === UnitRank.UNDERBOSS).length, 1);
+      assertEqual(ranks.filter((rank) => rank === UnitRank.CAPTAIN).length, 1);
+      assertEqual(ranks.filter((rank) => rank === UnitRank.SOLDIER).length, 4);
+    }
+  );
+
+  withEconomyState(
+    {
+      matchUnitCaps: { maxSoldiers: 20, maxCaptains: 4, maxUnderbosses: 2 },
+      prepareMap: (map) => withChunk(map, 0, 0, Faction.PLAYER, 0),
+      treasuries: { [Faction.PLAYER]: 100000 },
+      autoSoldier: true,
+      autoCaptain: true,
+      autoUnderboss: true,
+    },
+    () => {
+      processHourlyTick();
+      assertEqual(state.npcs.length, 4, 'the four-unit floor applies on a single block');
+    }
+  );
+});
+
+test('economy: recruitment widens the budget as owned turf grows', () => {
+  withEconomyState(
+    {
+      matchUnitCaps: { maxSoldiers: 40, maxCaptains: 8, maxUnderbosses: 4 },
+      prepareMap: (map) => {
+        for (let i = 0; i < 10; i++) withChunk(map, i, 0, Faction.PLAYER, 0);
+      },
+      treasuries: { [Faction.PLAYER]: 100000 },
+      autoSoldier: true,
+      autoCaptain: true,
+      autoUnderboss: true,
+    },
+    () => {
+      processHourlyTick();
+      assertEqual(state.npcs.length, 10, 'ten owned blocks allow ten recruits');
+    }
+  );
+});
+
 test('economy: disabled auto-recruit leaves the crew untouched', () => {
   withEconomyState(
     {

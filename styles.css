@@ -200,6 +200,12 @@
     .hud-telemetry-cash .hud-telemetry-value { color: #fbbf24; }
     .hud-telemetry-cash .hud-telemetry-value.is-negative { color: #fb7185; }
     .hud-telemetry-hour .hud-telemetry-value { color: #38bdf8; }
+    .hud-weather-icon {
+      font-size: 12px;
+      line-height: 1;
+      filter: saturate(1.15);
+    }
+    .hud-weather-icon.hidden { display: none; }
     .hud-bar {
       position: relative;
       width: 64px;
@@ -614,6 +620,7 @@
       border-top: 1px solid rgba(63, 63, 70, 0.7);
       font-weight: 800;
     }
+    #mgmt-total-cash { color: #fbbf24; }
     #mgmt-total-cash.is-negative { color: #fb7185; }
     #mgmt-total-gross { color: #34d399; }
     #mgmt-total-upkeep { color: #fbbf24; }

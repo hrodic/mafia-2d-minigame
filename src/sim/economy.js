@@ -7,11 +7,12 @@ import {
   UPKEEP_UNDERBOSS,
   CREW_CORRUPTION_MAX_PERCENT,
   TURF_ADMIN_MAX_PERCENT,
+  RECRUIT_MIN_PER_TICK,
 } from '../config/balance.js';
 import { state } from '../core/state.js';
 import { emit } from '../core/events.js';
 import { updateWeatherForHour } from '../core/weather.js';
-import { getUnitCaps, recruitUnit } from './units.js';
+import { chooseBalancedRecruitRank, getFactionRankLimit, getUnitCaps, recruitUnit } from './units.js';
 
 
 export function calculateFactionUpkeep() {
@@ -156,6 +157,7 @@ export function processHourlyTick() {
     const isHostPlayer = f === Faction.PLAYER;
     const isRemoteHuman = !isHostPlayer && state.net && state.net.isHumanFaction(f);
 
+    const allowedRanks = new Set();
     let wantUnderboss = true;
     let wantCaptain = true;
     let wantSoldier = true;
@@ -172,18 +174,32 @@ export function processHourlyTick() {
         wantSoldier = prefs.autoSoldier;
       }
     }
+    if (wantUnderboss) allowedRanks.add(UnitRank.UNDERBOSS);
+    if (wantCaptain) allowedRanks.add(UnitRank.CAPTAIN);
+    if (wantSoldier) allowedRanks.add(UnitRank.SOLDIER);
 
-    let recruitGuard = 0;
-    if (wantUnderboss) {
-      while (recruitGuard++ < 3 && recruitUnit(f, UnitRank.UNDERBOSS, !isHostPlayer, cachedCounts, cachedOwned[f])) {}
-    }
-    recruitGuard = 0;
-    if (wantCaptain) {
-      while (recruitGuard++ < 4 && recruitUnit(f, UnitRank.CAPTAIN, !isHostPlayer, cachedCounts, cachedOwned[f])) {}
-    }
-    recruitGuard = 0;
-    if (wantSoldier) {
-      while (recruitGuard++ < 8 && recruitUnit(f, UnitRank.SOLDIER, !isHostPlayer, cachedCounts, cachedOwned[f])) {}
+    const limits = {
+      [UnitRank.UNDERBOSS]: getFactionRankLimit(f, UnitRank.UNDERBOSS),
+      [UnitRank.CAPTAIN]: getFactionRankLimit(f, UnitRank.CAPTAIN),
+      [UnitRank.SOLDIER]: getFactionRankLimit(f, UnitRank.SOLDIER),
+    };
+    const budget = Math.max(RECRUIT_MIN_PER_TICK, cachedOwned[f].length);
+    const blockedRanks = new Set();
+    let recruited = 0;
+    while (recruited < budget) {
+      const rank = chooseBalancedRecruitRank(
+        f,
+        cachedCounts[f],
+        limits,
+        allowedRanks,
+        blockedRanks
+      );
+      if (!rank) break;
+      if (recruitUnit(f, rank, !isHostPlayer, cachedCounts, cachedOwned[f])) {
+        recruited++;
+      } else {
+        blockedRanks.add(rank);
+      }
     }
   }
 

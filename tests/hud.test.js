@@ -30,6 +30,7 @@ const KEYS = [
   'playerSpawnCaps',
   'matchUnitCaps',
   'net',
+  'weather',
 ];
 
 function makeWorld() {
@@ -81,6 +82,7 @@ function withHudState(opts, fn) {
   state.playerSpawnCaps = { ...saved.playerSpawnCaps, ...(opts.playerSpawnCaps || {}) };
   state.matchUnitCaps = opts.matchUnitCaps ? { ...opts.matchUnitCaps } : null;
   state.net = null;
+  state.weather = opts.weather || { raining: false };
 
   try {
     return fn();
@@ -113,12 +115,12 @@ test('hud: updateHUD writes HP, armor, cash, clock and territory stats', () => {
       assertEqual(document.getElementById('tick-bar-fill').style.width, '');
       const stats = document.getElementById('stats-badge').textContent;
       assert(stats.includes('Turf: 1/2'), stats);
-      assert(stats.includes('Crew: 2'), stats);
+      assert(stats.includes('Crew: 1/75'), stats);
       assertEqual(document.getElementById('mgmt-total-cash').textContent, '$1,234');
-      assertEqual(document.getElementById('mgmt-income-turf').textContent, '1/2 turf');
+      assertEqual(document.getElementById('mgmt-income-turf').textContent, '1 turf');
       assertEqual(document.getElementById('mgmt-total-gross').textContent, '+$1,000/hr');
       assertEqual(document.getElementById('mgmt-total-net').textContent, '+$753/hr');
-      assertEqual(document.getElementById('mgmt-expenses-crew').textContent, '1/75 crew');
+      assertEqual(document.getElementById('mgmt-expenses-crew').textContent, '1 crew');
       assertEqual(document.getElementById('mgmt-total-upkeep').textContent, '-$40/hr');
       assertEqual(document.getElementById('mgmt-crew-corruption').textContent, '-$7 (0.7%)');
       assertEqual(document.getElementById('mgmt-turf-admin').textContent, '-$200 (20%)');
@@ -129,6 +131,19 @@ test('hud: updateHUD writes HP, armor, cash, clock and territory stats', () => {
       assert(board.includes('Bratva'), board);
     }
   );
+});
+
+test('hud: hour telemetry shows sun/moon and rain icons', () => {
+  withHudState({ gameHour: 12, weather: { raining: false } }, () => {
+    updateHUD();
+    assertEqual(document.getElementById('hour-icon').textContent, '☀️');
+    assert(document.getElementById('rain-icon').classList.contains('hidden'));
+  });
+  withHudState({ gameHour: 23, weather: { raining: true } }, () => {
+    updateHUD();
+    assertEqual(document.getElementById('hour-icon').textContent, '🌙');
+    assert(!document.getElementById('rain-icon').classList.contains('hidden'));
+  });
 });
 
 test('hud: leaderboard exposes turf, kills and deaths with clear labels', () => {
@@ -198,8 +213,8 @@ test('hud: expenses split upkeep, crew corruption and turf administration', () =
     () => {
       updateHUD();
       assertEqual(document.getElementById('mgmt-total-cash').textContent, '$5,000');
-      assertEqual(document.getElementById('mgmt-income-turf').textContent, '10/10 turf');
-      assertEqual(document.getElementById('mgmt-expenses-crew').textContent, '24/75 crew');
+      assertEqual(document.getElementById('mgmt-income-turf').textContent, '10 turf');
+      assertEqual(document.getElementById('mgmt-expenses-crew').textContent, '24 crew');
       assertEqual(document.getElementById('mgmt-total-gross').textContent, '+$1,000/hr');
       assertEqual(document.getElementById('mgmt-total-upkeep').textContent, '-$960/hr');
       assertEqual(document.getElementById('mgmt-crew-corruption').textContent, '-$160 (16%)');
