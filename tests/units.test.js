@@ -117,7 +117,7 @@ test('units: caps scale with the number of neighborhoods', () => {
   withUnitsState({ map: { chunks: { size: 100 } } }, () => {
     assertDeepEqual(getUnitCaps(), {
       totalNeighborhoods: 100,
-      maxSoldiers: 100,
+      maxSoldiers: 120,
       maxCaptains: 20,
       maxUnderbosses: 10,
     });
@@ -134,7 +134,7 @@ test('units: tier caps scale by grid side with tier minimums', () => {
   withUnitsState({ map: { chunks: { size: 25 } } }, () => {
     assertDeepEqual(getUnitCaps(), {
       totalNeighborhoods: 25,
-      maxSoldiers: 50,
+      maxSoldiers: 60,
       maxCaptains: 10,
       maxUnderbosses: 5,
     });
@@ -143,7 +143,7 @@ test('units: tier caps scale by grid side with tier minimums', () => {
   withUnitsState({ map: { chunks: { size: 625 } } }, () => {
     assertDeepEqual(getUnitCaps(), {
       totalNeighborhoods: 625,
-      maxSoldiers: 250,
+      maxSoldiers: 300,
       maxCaptains: 50,
       maxUnderbosses: 25,
     });
@@ -191,7 +191,7 @@ test('units: match-configured caps lower the grid ceiling', () => {
     () => {
       assertDeepEqual(getUnitCaps(), {
         totalNeighborhoods: 225,
-        maxSoldiers: 150,
+        maxSoldiers: 180,
         maxCaptains: 30,
         maxUnderbosses: 15,
       });
@@ -207,7 +207,7 @@ test('units: clamp keeps player spawn caps within hard limits and above 1', () =
     },
     () => {
       clampPlayerSpawnCaps();
-      assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 100);
+      assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 120);
       assertEqual(state.playerSpawnCaps[UnitRank.CAPTAIN], 2);
       assertEqual(state.playerSpawnCaps[UnitRank.UNDERBOSS], 5);
     }
@@ -222,14 +222,14 @@ test('units: default caps give every faction the full quota', () => {
     },
     () => {
       resetDefaultPlayerSpawnCaps();
-      assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 100);
+      assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 120);
       assertEqual(state.playerSpawnCaps[UnitRank.CAPTAIN], 20);
       assertEqual(state.playerSpawnCaps[UnitRank.UNDERBOSS], 10);
 
       const prefs = state.factionRecruitmentPrefs;
-      assertEqual(prefs[Faction.PLAYER].caps[UnitRank.SOLDIER], 100);
-      assertEqual(prefs[Faction.RIVAL_1].caps[UnitRank.SOLDIER], 100);
-      assertEqual(prefs[Faction.RIVAL_2].caps[UnitRank.SOLDIER], 100);
+      assertEqual(prefs[Faction.PLAYER].caps[UnitRank.SOLDIER], 120);
+      assertEqual(prefs[Faction.RIVAL_1].caps[UnitRank.SOLDIER], 120);
+      assertEqual(prefs[Faction.RIVAL_2].caps[UnitRank.SOLDIER], 120);
       assertEqual(prefs[Faction.RIVAL_2].caps[UnitRank.CAPTAIN], 20);
       assertEqual(prefs[Faction.RIVAL_2].caps[UnitRank.UNDERBOSS], 10);
       assertEqual(prefs[Faction.RIVAL_3].autoSoldier, true);
@@ -244,8 +244,8 @@ test('units: soldiers and captains spawn with the correct stats', () => {
     assert(soldier, 'soldier should spawn on a road tile');
     assertEqual(soldier.faction, Faction.PLAYER);
     assertEqual(soldier.rank, UnitRank.SOLDIER);
-    assertEqual(soldier.hp, 300);
-    assertEqual(soldier.maxHp, 300);
+    assertEqual(soldier.hp, 350);
+    assertEqual(soldier.maxHp, 350);
     assertEqual(soldier.minDmg, 15);
     assertEqual(soldier.maxDmg, 25);
     assertEqual(soldier.armor, 0);
@@ -258,6 +258,8 @@ test('units: soldiers and captains spawn with the correct stats', () => {
 
     const captain = spawnUnitInChunk(Faction.PLAYER, chunk, UnitRank.CAPTAIN);
     assertEqual(captain.hp, 600);
+    assertEqual(captain.armor, 100);
+    assertEqual(captain.maxArmor, 100);
     assertEqual(captain.minDmg, 20);
     assertEqual(captain.maxDmg, 30);
     assertEqual(captain.bodyRadius, 12);
@@ -272,8 +274,8 @@ test('units: underbosses spawn with armor and higher damage', () => {
     const chunk = map.generateChunk(0, 0);
     const underboss = spawnUnitInChunk(Faction.PLAYER, chunk, UnitRank.UNDERBOSS);
     assertEqual(underboss.hp, 800);
-    assertEqual(underboss.armor, 120);
-    assertEqual(underboss.maxArmor, 120);
+    assertEqual(underboss.armor, 200);
+    assertEqual(underboss.maxArmor, 200);
     assertEqual(underboss.minDmg, 25);
     assertEqual(underboss.maxDmg, 35);
     assertEqual(underboss.bodyRadius, 12.8);

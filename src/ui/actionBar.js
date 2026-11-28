@@ -4,6 +4,7 @@ import {
   SLASH,
   WEAPONS,
   COST_BOSS_ARMOR,
+  ARMOR_COOLDOWN_TICKS,
   COST_BOSS_GLOCK,
   COST_BOSS_MP9,
   COST_BOSS_AMMO,
@@ -148,7 +149,7 @@ export function updateActionBar() {
       ? 'No ranged weapon — buy the Glock 19 (B → 3)'
       : isMp9
         ? 'MP9 SMG — 20 rounds, hold RMB for 0.1s automatic fire, 4s reload (E switches, R reloads)'
-        : 'Glock 19 9mm — 10 rounds, 0.2s cadence, 4s reload (E switches after buying the MP9)';
+        : 'Glock 19 9mm — 10 rounds, 0.2s cadence, 3s reload (E switches after buying the MP9)';
     els.pistol.dataset.tip = mp9Owned ? `${tip} · click to switch` : tip;
   }
   if (els.pistolAmmo) {
@@ -183,7 +184,7 @@ export function updateActionBar() {
           ? 'affordable'
           : 'unaffordable';
   setDisabled(els.armor, !alive || shopLocked || armorFull || armorCd > 0 || cash < COST_BOSS_ARMOR);
-  setCooldown(els.armorCd, armorCd, state.tickDuration);
+  setCooldown(els.armorCd, armorCd, state.tickDuration * ARMOR_COOLDOWN_TICKS);
   setState(els.armor, armorState);
   setStatus(
     els.armorStatus,

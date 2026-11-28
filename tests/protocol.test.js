@@ -14,6 +14,7 @@ function makeState() {
   return {
     gameHour: 7,
     tickTimer: 3.14159,
+    weather: { raining: true },
     treasuries: { PLAYER: 1234.6, RIVAL_1: -0.4 },
     factionAlive: { PLAYER: true, RIVAL_1: false },
     factionKills: { PLAYER: 2 },
@@ -129,6 +130,7 @@ test('protocol: encodeSnapshot rounds and preserves the wire arrays', () => {
 
   assertEqual(snap.gameHour, 7);
   assertEqual(snap.tickTimer, 3.14);
+  assertEqual(snap.raining, 1);
   assertDeepEqual(snap.treasuries, { PLAYER: 1234.6, RIVAL_1: -0.4 });
   assertDeepEqual(snap.factionAlive, { PLAYER: true, RIVAL_1: false });
   assertDeepEqual(snap.kills, { PLAYER: 2 });

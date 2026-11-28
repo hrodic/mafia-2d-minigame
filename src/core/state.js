@@ -25,6 +25,7 @@ import {
   getActiveFactionSlots,
 } from '../config/organizations.js';
 import { createFactionTactics } from '../config/tactics.js';
+import { createWeatherState } from './weather.js';
 
 const DEFAULT_ORG_ROSTER = ['COSA_NOSTRA', 'BRATVA', 'TRIADS', 'CARTEL'];
 
@@ -172,6 +173,7 @@ export function createGameState(config = {}) {
     victoryShown: false,
     tickTimer: 0,
     gameHour: 19,
+    weather: createWeatherState(config.seed ?? 1),
     hudUpdateTimer: 0,
     minimapCacheTimer: 1.0,
     tacticsTimer: 0,

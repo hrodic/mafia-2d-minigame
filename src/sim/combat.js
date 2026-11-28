@@ -4,6 +4,7 @@ import { Faction, UnitRank, PropType } from '../config/enums.js';
 import { CHUNK_SIZE, TILE_SIZE, HIT_FLASH_DURATION } from '../config/constants.js';
 import {
   COST_BOSS_ARMOR,
+  ARMOR_COOLDOWN_TICKS,
   COST_BOSS_GLOCK,
   COST_BOSS_MP9,
   COST_BOSS_AMMO,
@@ -19,11 +20,13 @@ import {
   MP9,
   WEAPONS,
   CRITICAL,
+  ENVIRONMENT_ACCURACY,
   SLASH,
 } from '../config/balance.js';
 import { FACTION_META } from '../config/organizations.js';
 import { getPropFootprint, rectContains } from '../world/geometry.js';
 import { state, forEachUnit } from '../core/state.js';
+import { isDayHour } from '../core/weather.js';
 import { emit } from '../core/events.js';
 import { canOccupyPosition, getEntityCollisionRadius } from './movement.js';
 import { eliminateFaction } from './territory.js';
@@ -306,6 +309,19 @@ export function getPistolAccuracyInfo(dist) {
   return getWeaponAccuracyInfo(dist, PISTOL);
 }
 
+/** Flat environment miss-chance penalty: 10% at night, 10% more in rain. */
+export function getEnvironmentAccuracyPenalty(hour, raining) {
+  let penalty = 0;
+  if (!isDayHour(hour)) penalty += ENVIRONMENT_ACCURACY.nightFailChanceBonus;
+  if (raining) penalty += ENVIRONMENT_ACCURACY.rainFailChanceBonus;
+  return penalty;
+}
+
+/** Combine a band's base miss chance with environment penalties; never below 0% hit. */
+export function getEffectiveFailChance(failChance, environmentPenalty = 0) {
+  return Math.min(1, Math.max(0, (failChance || 0) + (environmentPenalty || 0)));
+}
+
 export function getPistolAim(shooterX, shooterY, targetX, targetY) {
   const centerAngle = Math.atan2(targetY - shooterY, targetX - shooterX);
   const muzzleX = shooterX + Math.cos(centerAngle) * 18;
@@ -458,10 +474,13 @@ export function performBossPistolShot(shooter, isPlayerShooter, targetX, targetY
     }
   }
 
+  const accuracy = getWeaponAccuracyInfo(bestProjDist, weapon);
+  const environmentPenalty = getEnvironmentAccuracyPenalty(state.gameHour, state.weather?.raining);
+  const effectiveFailChance = getEffectiveFailChance(accuracy.failChance, environmentPenalty);
+
   let shotMissed = false;
   if (bestTarget) {
-    const { failChance } = getWeaponAccuracyInfo(bestProjDist, weapon);
-    if (failChance > 0 && Math.random() < failChance) {
+    if (effectiveFailChance > 0 && Math.random() < effectiveFailChance) {
       shotMissed = true;
     }
   }
@@ -504,7 +523,7 @@ export function performBossPistolShot(shooter, isPlayerShooter, targetX, targetY
 
   if (bestTarget && !shotMissed) {
     let dmg = rollDamage(weapon.minDmg, weapon.maxDmg);
-    const { dmgMult } = getWeaponAccuracyInfo(bestProjDist, weapon);
+    const { dmgMult } = accuracy;
     if (dmgMult < 1) {
       dmg = Math.max(1, Math.round(dmg * dmgMult));
     }
@@ -582,7 +601,7 @@ export function isOnFriendlyTurf(unit) {
   return Boolean(chunk && chunk.faction === unit.faction);
 }
 
-/** One-time boss-only Glock 19 purchase. Starts unloaded; ammo is bought separately. */
+/** One-time boss-only Glock 19 purchase. Includes one loaded magazine. */
 export function executeBuyGlockForFaction(faction) {
   if (!state.factionAlive[faction]) return false;
   const boss = getBossForFaction(faction);
@@ -593,7 +612,8 @@ export function executeBuyGlockForFaction(faction) {
   state.treasuries[faction] -= COST_BOSS_GLOCK;
   boss.pistolOwned = true;
   boss.weapon = 'pistol';
-  boss.ammo = 0;
+  boss.ammo = PISTOL.magazine;
+  boss.pistolAmmo = PISTOL.magazine;
   boss.spareMags = boss.pistolMags || 0;
   boss.reloadTimer = 0;
   return true;
@@ -618,11 +638,11 @@ export function buyBossGlock() {
     return;
   }
   if (executeBuyGlockForFaction(Faction.PLAYER)) {
-    emit('ui:toast', { message: 'Glock 19 equipped! Buy 9mm ammo (B → 2), then reload.' });
+    emit('ui:toast', { message: 'Glock 19 equipped with one loaded magazine! Buy 9mm reserve ammo (B → 2).' });
   }
 }
 
-/** One-time boss-only MP9 purchase. Requires the Glock 19 first. */
+/** One-time boss-only MP9 purchase. Requires the Glock 19 first; one loaded magazine. */
 export function executeBuyMp9ForFaction(faction) {
   if (!state.factionAlive[faction]) return false;
   const boss = getBossForFaction(faction);
@@ -632,7 +652,7 @@ export function executeBuyMp9ForFaction(faction) {
 
   state.treasuries[faction] -= COST_BOSS_MP9;
   boss.mp9Owned = true;
-  boss.mp9Ammo = 0;
+  boss.mp9Ammo = MP9.magazine;
   boss.mp9Mags = 0;
   switchBossWeapon(boss, 'mp9');
   return true;
@@ -662,7 +682,7 @@ export function buyBossMp9() {
   }
 
   if (executeBuyMp9ForFaction(Faction.PLAYER)) {
-    emit('ui:toast', { message: 'MP9 equipped! Press E to switch weapons.' });
+    emit('ui:toast', { message: 'MP9 equipped with one loaded magazine! Press E to switch weapons.' });
   }
 }
 
@@ -770,7 +790,7 @@ export function executeBuyArmorForFaction(faction) {
     if (state.treasuries[Faction.PLAYER] < COST_BOSS_ARMOR) return false;
     state.treasuries[Faction.PLAYER] -= COST_BOSS_ARMOR;
     state.player.armor = MAX_BOSS_ARMOR;
-    state.player.armorCooldown = state.tickDuration;
+    state.player.armorCooldown = state.tickDuration * ARMOR_COOLDOWN_TICKS;
     emit('armor:equipped', {
       unit: state.player,
       amount: MAX_BOSS_ARMOR,
@@ -785,7 +805,7 @@ export function executeBuyArmorForFaction(faction) {
     if (state.treasuries[faction] < COST_BOSS_ARMOR) return false;
     state.treasuries[faction] -= COST_BOSS_ARMOR;
     bossNpc.armor = MAX_BOSS_ARMOR;
-    bossNpc.armorCooldown = state.tickDuration;
+    bossNpc.armorCooldown = state.tickDuration * ARMOR_COOLDOWN_TICKS;
     emit('armor:equipped', {
       unit: bossNpc,
       amount: MAX_BOSS_ARMOR,
@@ -809,7 +829,7 @@ export function buyBossArmor() {
   }
   if (state.player.armorCooldown > 0) {
     emit('ui:toast', {
-      message: `Armor restock on cooldown (${state.player.armorCooldown.toFixed(1)}s until next tick)!`,
+      message: `Armor restock on cooldown (${state.player.armorCooldown.toFixed(1)}s until the 3-tick cooldown ends)!`,
     });
     return;
   }
@@ -828,7 +848,7 @@ export function buyBossArmor() {
 
   if (executeBuyArmorForFaction(Faction.PLAYER)) {
     emit('ui:toast', {
-      message: `Equipped Kevlar Armor! Next purchase available in ${state.tickDuration}s.`,
+      message: `Equipped Kevlar Armor! Next purchase available in ${state.tickDuration * ARMOR_COOLDOWN_TICKS}s (3 ticks).`,
     });
   }
 }
@@ -853,7 +873,7 @@ export function tryBuyNpcBossArmor(bossNpc, nearbyEnemies = 0, nearbyAllies = 0)
 
   state.treasuries[faction] -= COST_BOSS_ARMOR;
   bossNpc.armor = MAX_BOSS_ARMOR;
-  bossNpc.armorCooldown = state.tickDuration;
+  bossNpc.armorCooldown = state.tickDuration * ARMOR_COOLDOWN_TICKS;
   emit('armor:equipped', {
     unit: bossNpc,
     amount: MAX_BOSS_ARMOR,

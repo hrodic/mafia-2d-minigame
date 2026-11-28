@@ -1,6 +1,6 @@
 # BALANCE.md — current tuning reference
 
-Snapshot for **0.7.0**. The executable source of truth is
+Snapshot for **0.8.1**. The executable source of truth is
 `src/config/balance.js` + `src/config/constants.js`; this file exists so the full
 stat surface can be read and compared in one place. Update it in the same commit as
 any intentional tuning change.
@@ -28,14 +28,14 @@ The table uses canonical rank names. In-game, each syndicate uses its own titles
 Don / Pakhan / Oyabun / Shan Chu / Capobastone / Patrón); the field manual lists them.
 “Blade” is the per-hit melee damage range. “Capture/tick” is chunk progress per game
 tick, scaled automatically by the configured tick length; points from multiple units stack.
-Boss armor is bought separately; Underboss starts with armor.
+Boss armor is bought separately; Underboss and Captain start with armor.
 
 | Rank | HP | Armor | Blade dmg | Speed | Capture/tick | Regen/s | Radius | Hire | Upkeep/hr | Cap |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Boss | 800 | 0 → 300 | 30–40 | 130 | 1 | 5 | 13.5 | — | — | 1 |
-| Underboss | 800 | 120 | 25–35 | 135 | 1 | 4 | 12.8 | $2,000 | $300 | ×1 grid side |
-| Captain | 600 | 0 | 20–30 | 140 | 0.5 | 2 | 12 | $1,250 | $150 | ×2 grid side |
-| Soldier | 300 | 0 | 15–25 | 150 | 0.2 | 1 | 11 | $500 | $50 | ×10 grid side |
+| Boss | 800 | 0 → 600 | 30–40 | 130 | 1 | 5 | 13.5 | — | — | 1 |
+| Underboss | 800 | 200 | 25–35 | 135 | 1 | 4 | 12.8 | $2,000 | $300 | ×1 grid side |
+| Captain | 600 | 100 | 20–30 | 140 | 0.5 | 2 | 12 | $1,250 | $150 | ×2 grid side |
+| Soldier | 350 | 0 | 15–25 | 150 | 0.4 | 1 | 11 | $400 | $40 | ×12 grid side |
 
 Regen only runs while a unit is standing on its own faction's turf, is below max HP,
 and is not in the hit-flash window after taking damage. It is integrated into the existing
@@ -43,11 +43,11 @@ per-unit simulation loop and reuses `hitFlashTimer`, so there is no extra timer 
 
 Derived notes:
 
-- Capture alone: Boss/Underboss 1 tick · Captain 2 ticks · Soldier 5 ticks. At a 15s
-  default tick that is 15 / 15 / 30 / 75 seconds.
+- Capture alone: Boss/Underboss 1 tick · Captain 2 ticks · Soldier 2.5 ticks. At a 15s
+  default tick that is 15 / 15 / 30 / 37.5 seconds.
 - Enemy turf cannot be captured while any living enemy unit stands on it; neutral turf
   (including a defeated faction's former turf) never resists.
-- HP per $1,000 hire: Soldier 600 · Captain 480 · Underboss 400.
+- HP per $1,000 hire: Soldier 875 · Captain 480 · Underboss 400.
 - Upkeep as % of hire per hour: Soldier 10% · Captain 12% · Underboss 15%.
 
 ## Rank caps
@@ -56,16 +56,16 @@ Hard caps scale with the **grid side**, not the number of neighborhoods:
 
 - Underbosses: `side × 1`, minimum **1**
 - Captains: `side × 2`, minimum **2**
-- Soldiers: `side × 10`, minimum **10**
+- Soldiers: `side × 12`, minimum **10**
 - Boss: always **1**
 
 | Grid | Underboss max | Captain max | Soldier max | Default slider (full) |
 |---|---:|---:|---:|---|
-| 5×5 | 5 | 10 | 50 | 5 / 10 / 50 |
-| 10×10 | 10 | 20 | 100 | 10 / 20 / 100 |
-| 15×15 | 15 | 30 | 150 | 15 / 30 / 150 |
-| 20×20 | 20 | 40 | 200 | 20 / 40 / 200 |
-| 25×25 | 25 | 50 | 250 | 25 / 50 / 250 |
+| 5×5 | 5 | 10 | 60 | 5 / 10 / 60 |
+| 10×10 | 10 | 20 | 120 | 10 / 20 / 120 |
+| 15×15 | 15 | 30 | 180 | 15 / 30 / 180 |
+| 20×20 | 20 | 40 | 240 | 20 / 40 / 240 |
+| 25×25 | 25 | 50 | 300 | 25 / 50 / 300 |
 
 Crew Limits let the player lower each maximum inside that range. Changing grid size
 resets the sliders to the full ceiling. Human and AI factions both start at the full
@@ -95,20 +95,20 @@ underbosses cleave up to 3, captains up to 2, and soldiers hit 1.
 
 Base damage **50–80**, knockback **10–15**, max range **600 px**.
 **Underbosses** carry it by default. **Bosses start unarmed and must buy it for $1,000**
-(buy menu **B** → **3**). Fire on a **0.2 s** cadence from a **10-round** magazine.
-Reloading takes **4 s**; pressing **R** reloads early and discards the remaining rounds.
-Captains and soldiers are knife-only and carry no ammo at all. Rounds can hit
-**same-faction units**; AI shooters hold fire when a building, prop or ally is in the
-bullet path. Knives never hit allies.
+(buy menu **B** → **3**); the purchase includes **one loaded 10-round magazine**.
+Fire on a **0.2 s** cadence from a **10-round** magazine. Reloading takes **3 s**;
+pressing **R** reloads early and discards the remaining rounds. Captains and soldiers are
+knife-only and carry no ammo at all. Rounds can hit **same-faction units**; AI shooters
+hold fire when a building, prop or ally is in the bullet path. Knives never hit allies.
 
-Human bosses spend one **spare magazine** from a reserve on every reload (cap **10**).
-Bosses start with **0** spare magazines, so the first ammo purchase is required before the
-gun can reload. Underbosses keep unlimited reloads.
+Human bosses spend one **spare magazine** from a reserve on every reload (cap **20**).
+Bosses start with **0** spare magazines, so reserve ammo must be bought before the loaded
+magazine can be replaced.
 
 | Distance | Damage | Hit chance |
 |---|---:|---:|
-| ≤ 100 px | 80% | 90% |
-| ≤ 200 px | 90% | 80% |
+| ≤ 100 px | 90% | 90% |
+| ≤ 200 px | 95% | 80% |
 | ≤ 300 px | 100% | 70% |
 | ≤ 400 px | 100% | 60% |
 | ≤ 500 px | 100% | 50% |
@@ -119,7 +119,8 @@ gun can reload. Underbosses keep unlimited reloads.
 
 **Boss-only** one-time upgrade bought from the action bar for **$4,000** after the Glock 19.
 It is a second weapon slot: underbosses, captains and soldiers can never equip it, and
-**E** switches the boss between Glock and MP9 once owned.
+**E** switches the boss between Glock and MP9 once owned. The purchase includes **one
+loaded 20-round magazine**.
 
 | Value | Current |
 |---|---|
@@ -132,8 +133,8 @@ It is a second weapon slot: underbosses, captains and soldiers can never equip i
 | Accuracy 0–600 px | same bands as the pistol |
 | Accuracy 600–700 px | **30% hit**, no damage falloff |
 | > 700 px | 0% |
-| Spare-magazine cap | **5** |
-| Included on purchase | **0 rounds**, 0 spare (bought empty) |
+| Spare-magazine cap | **10** |
+| Included on purchase | **1 loaded magazine**, 0 spare |
 
 Hold right mouse to keep firing at the 0.1 s cadence; a single click still fires one round.
 Pistol friendly fire applies unchanged, but AI shooters hold fire when an ally blocks the
@@ -141,9 +142,9 @@ line. Buying it auto-equips the MP9 and cancels an in-progress reload.
 
 | Value | Current |
 |---|---|
-| Glock 19 price | **$1,000** |
-| MP9 price | **$4,000** (requires Glock) |
-| Kevlar armor | **$2,000** for +300, once per hour |
+| Glock 19 price | **$1,000** (includes 1 loaded magazine) |
+| MP9 price | **$4,000** (requires Glock; includes 1 loaded magazine) |
+| Kevlar armor | **$2,000** for +600, once every **3 ticks** |
 | 9mm ammo | **$20 for 20 rounds** |
 | Glock reserve cap | **20 magazines** |
 | MP9 reserve cap | **10 magazines** |
@@ -159,7 +160,7 @@ line. Buying it auto-equips the MP9 and cancels an in-progress reload.
 The action-bar weapon badge shows **rounds left** and the **spare-magazine count**
 (`×3`) for the active weapon. Reloading subtracts one. Buying ammo always fills the
 **currently active** gun: Glock gets 2 magazines, MP9 gets 1. If its current magazine is
-empty, the purchase also starts the 4 s reload. Quick keys: **Q** buys armor, **T** buys
+empty, the purchase also starts the reload. Quick keys: **Q** buys armor, **T** buys
 ammo; the B menu exposes the same purchases as 1-4.
 
 ### Critical hits
@@ -176,6 +177,23 @@ Roll order: hit chance (pistol/MP9) → base damage roll → distance falloff �
 roll → armor → HP. A miss can never crit. Each target of a cleave rolls separately. The
 back check uses the victim's facing against the incoming strike direction and costs one
 cosine per hit; it adds no raycast or allocation.
+
+### Night & rain accuracy
+
+Every gun, at every range, adds a flat miss-chance penalty:
+
+| Condition | Miss chance |
+|---|---:|
+| Clear day (08:00–21:00) | +0% |
+| Night (22:00–07:00) | +10% |
+| Rain | +10% |
+| Night rain | +20% |
+
+The penalty is added to the band's base fail chance and clamped at **100% miss (0% hit)**.
+Out-of-range shots stay at 0% hit. The field manual and HUD use the clear-weather band
+labels; the actual roll includes the current environment. Rain is authoritative simulation
+state (`core/weather.js`), re-decided only when the day/night period flips, and synced to
+guests in snapshots.
 
 ### AI tactics
 
@@ -198,9 +216,9 @@ See **`TACTICS.md`** for the full operational stance, directives and rules of en
 | Melee handoff | inside melee reach the knife takes over and cancels any backoff |
 | Close range | knife takes priority; knives never hit allies |
 | AI shop cadence | once per second |
-| AI Glock | **first purchase** whenever affordable ($1,000) |
-| AI first ammo | buys 20 rounds when the Glock is dry, then reloads to 10 |
-| AI MP9 | after **5 living units** and **3 owned blocks**, if $4,000 is available |
+| AI Glock | **first purchase** whenever affordable ($1,000); arrives with one loaded magazine |
+| AI ammo | buys 20 reserve rounds when the active gun is dry and the reserve is empty, then reloads |
+| AI MP9 | after **5 living units** and **3 owned blocks**, if $4,000 is available; arrives loaded |
 | Armor | boss buys armor when missing/low and affordable; retreat still triggers while in danger |
 
 Gun shooters hold fire while any ally is in the bullet path. They sidestep to re-open the
@@ -224,8 +242,10 @@ lane, then fire as soon as it is clear.
 | Value | Current |
 |---|---|
 | Boss armor purchase | $2,000 |
-| Boss armor amount | 300 |
-| Armor cooldown | one hour |
+| Boss armor amount | 600 |
+| Armor cooldown | **3 ticks** |
+| Underboss starting armor | 200 |
+| Captain starting armor | 100 |
 | Sprint multiplier | 1.6× |
 | Sprint duration | 2.0 s |
 | Sprint cooldown | 4.0 s |
@@ -247,30 +267,33 @@ auto-recruitment require enough cash for their cost.
 
 ### Corruption
 
-Every **10 controlled neighborhoods** adds **1% turf corruption**. Every **25 living
-units** adds **1% crew corruption**. Total corruption is applied as an income penalty:
+Every **10 controlled neighborhoods** completes one turf step. Every **25 living units**
+completes one crew step. Corruption is convex but not exponential: each later step adds
+slightly more than the previous one.
 
 ```text
-effective income = round(gross income × (1 − total corruption / 100))
-net = effective income − upkeep
+steps = floor(count / stepSize)
+percent(steps) = round(steps × 1 + 0.05 × steps × (steps − 1) / 2)
+effective income = round(gross income × (1 − (turf% + crew%) / 100))
 ```
 
-There is no cap. The Crew Management totals show Turf corruption, Crew corruption and
-the combined total.
+The arithmetic series is O(1) per faction and needs no per-unit loop beyond the existing
+counts. There is no cap. Examples: 10 turf steps = **12%**; 8 crew steps = **9%**; the
+Crew Management totals show Turf, Crew and combined percentages.
 
 ### Setup presets
 
 | Preset | Grid | Tick | Income |
-|---|---|---|---:|
+|---|---|---|---|
 | Turbo | 10×10 | 10 s | High |
 | Normal | 15×15 | 15 s | Mid |
 | Long game | 20×20 | 25 s | Low |
 
 ## Weather & time
 
-- Day: **08:00–21:00**, rain chance **25%**.
-- Night: **22:00–07:00**, rain chance **50%**.
+- Day: **08:00–21:00**, rain chance **25%**. Night: **22:00–07:00**, rain chance **50%**.
 - Rain is re-decided only when the day/night period flips.
+- Night adds **10%** gun miss chance; rain adds another **10%** (night rain: **20%**).
 - Streetlamps fade off 07:00–08:00 and on 21:00–22:00; off during the day, on at night.
 - Night ambient overlay is darker than day; lamps and window lights are the main
   visibility aids.

@@ -161,6 +161,9 @@ export function createGuestController(deps) {
     if (!snap) return;
     state.gameHour = snap.gameHour ?? state.gameHour;
     state.tickTimer = snap.tickTimer ?? state.tickTimer;
+    if (snap.raining !== undefined && state.weather) {
+      state.weather.raining = Boolean(snap.raining);
+    }
 
     if (snap.treasuries) Object.assign(state.treasuries, snap.treasuries);
     if (snap.kills) Object.assign(state.factionKills, snap.kills);

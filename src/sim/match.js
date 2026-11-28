@@ -8,6 +8,7 @@ import {
 } from '../config/organizations.js';
 import { state, createGameState, getLocalBoss } from '../core/state.js';
 import { emit } from '../core/events.js';
+import { updateWeatherForHour } from '../core/weather.js';
 import { resetDefaultPlayerSpawnCaps, spawnUnitInChunk } from './units.js';
 
 
@@ -57,6 +58,7 @@ export function initWorld(
   }
 
   resetDefaultPlayerSpawnCaps();
+  updateWeatherForHour(state.weather, state.gameHour);
 
   const last = state.currentGridSize - 1;
   const cornerCoords = {

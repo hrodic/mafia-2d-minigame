@@ -51,7 +51,7 @@ function makePlayer(overrides = {}) {
     hp: 200,
     maxHp: BOSS_MAX_HP,
     armor: 0,
-    maxArmor: 300,
+    maxArmor: 600,
     alive: true,
     sprintCooldown: 0,
     sprintTimer: 0,
@@ -106,7 +106,7 @@ test('hud: updateHUD writes HP, armor, cash, clock and territory stats', () => {
       assertEqual(document.getElementById('hp-bar-fill').style.width, '');
       assertEqual(document.getElementById('armor-text').textContent, '100');
       assert(!document.getElementById('armor-hud-box').classList.contains('hidden'));
-      assertEqual(document.getElementById('armor-bar-fill').style.transform, 'scaleX(0.333333)');
+      assertEqual(document.getElementById('armor-bar-fill').style.transform, 'scaleX(0.166667)');
       assertEqual(document.getElementById('cash-text').textContent, '$1,234');
       assertEqual(document.getElementById('hour-text').textContent, '05:00');
       assertEqual(document.getElementById('tick-bar-fill').style.transform, 'scaleX(0.5)');
@@ -114,13 +114,13 @@ test('hud: updateHUD writes HP, armor, cash, clock and territory stats', () => {
       const stats = document.getElementById('stats-badge').textContent;
       assert(stats.includes('Turf: 1/2'), stats);
       assert(stats.includes('Crew: 2'), stats);
-      assertEqual(document.getElementById('mgmt-total-upkeep').textContent, '-$50/hr');
+      assertEqual(document.getElementById('mgmt-total-upkeep').textContent, '-$40/hr');
       assertEqual(document.getElementById('mgmt-total-gross').textContent, '+$1,000/hr');
       assertEqual(document.getElementById('mgmt-total-turf').textContent, '1/2');
       assertEqual(document.getElementById('mgmt-total-crew').textContent, '2');
       assertEqual(document.getElementById('mgmt-total-corruption').textContent, '$0 (0%)');
       assertEqual(document.getElementById('mgmt-corruption-breakdown').textContent, 'Turf 0% · Crew 0%');
-      assertEqual(document.getElementById('mgmt-total-net').textContent, '+$950/hr');
+      assertEqual(document.getElementById('mgmt-total-net').textContent, '+$960/hr');
       const board = document.getElementById('faction-board').textContent;
       assert(board.includes('Cosa Nostra'), board);
       assert(board.includes('(You)'), board);
@@ -198,10 +198,10 @@ test('hud: corruption breakdown combines turf and crew penalties', () => {
       assertEqual(document.getElementById('mgmt-total-turf').textContent, '10/10');
       assertEqual(document.getElementById('mgmt-total-crew').textContent, '25');
       assertEqual(document.getElementById('mgmt-total-gross').textContent, '+$1,000/hr');
-      assertEqual(document.getElementById('mgmt-total-upkeep').textContent, '-$1,200/hr');
+      assertEqual(document.getElementById('mgmt-total-upkeep').textContent, '-$960/hr');
       assertEqual(document.getElementById('mgmt-total-corruption').textContent, '-$20 (2%)');
       assertEqual(document.getElementById('mgmt-corruption-breakdown').textContent, 'Turf 1% · Crew 1%');
-      assertEqual(document.getElementById('mgmt-total-net').textContent, '-$220/hr');
+      assertEqual(document.getElementById('mgmt-total-net').textContent, '+$20/hr');
     }
   );
 });
@@ -278,7 +278,7 @@ test('hud: recruit labels reflect toggles and caps', () => {
       assert(soldier.classList.contains('is-on'));
       assertEqual(document.getElementById('mgmt-rank-soldier').textContent, 'Soldato');
       assertEqual(document.getElementById('mgmt-auto-soldier').textContent, 'ON');
-      assertEqual(document.getElementById('cap-soldier-label').textContent, '11/150');
+      assertEqual(document.getElementById('cap-soldier-label').textContent, '11/180');
       assertEqual(document.getElementById('cap-captain-label').textContent, '2/30');
       assertEqual(document.getElementById('cap-underboss-label').textContent, '1/15');
 
@@ -377,7 +377,7 @@ test('hud: crew cap shortcuts jump to min and max in one action', () => {
       assertEqual(document.getElementById('btn-cap-soldier-min').disabled, true);
 
       setRecruitCapMax(UnitRank.SOLDIER);
-      assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 150);
+      assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 180);
       assertEqual(document.getElementById('btn-cap-soldier-inc').disabled, true);
       assertEqual(document.getElementById('btn-cap-soldier-max').disabled, true);
     }

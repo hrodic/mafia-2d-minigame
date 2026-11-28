@@ -10,7 +10,14 @@ import { canvas, ctx, minimapCanvas } from '../src/render/canvas.js';
 import { resetEffects } from '../src/render/effects.js';
 import { resizeCanvas, render } from '../src/render/renderer.js';
 import { drawBuilding, drawProp, drawStreetlightGlows, isWindowLit, windowLightAlpha } from '../src/render/world.js';
-import { updateAndDrawRain, updateRainSchedule, resetWeather, isRaining, isDayHour, rainChanceForHour, lampIntensityAt, sunIntensityAt, drawAmbientLight } from '../src/render/weather.js';
+import { updateAndDrawRain, lampIntensityAt, sunIntensityAt, drawAmbientLight } from '../src/render/weather.js';
+import {
+  createWeatherState,
+  updateWeatherForHour,
+  isRaining,
+  isDayHour,
+  rainChanceForHour,
+} from '../src/core/weather.js';
 import { drawCharacter, drawDeadBody } from '../src/render/characters.js';
 import { renderMinimap, setMinimapExpanded } from '../src/render/minimap.js';
 
@@ -27,6 +34,7 @@ const STATE_KEYS = [
   'gameHour',
   'tickTimer',
   'tickDuration',
+  'weather',
 ];
 const GENERATION = {
   seed: 5150,
@@ -80,6 +88,7 @@ function withRenderState(opts, fn) {
   state.gameHour = 12;
   state.tickTimer = 0;
   state.tickDuration = 15;
+  state.weather = opts.weather || { raining: false };
   resetEffects();
 
   try {
@@ -250,14 +259,14 @@ test('render: rain decisions happen only at day/night boundaries', () => {
 
   let changes = 0;
   for (let seed = 0; seed < 30; seed++) {
-    resetWeather(seed);
-    const day = updateRainSchedule(8);
-    assertEqual(updateRainSchedule(9), day);
-    assertEqual(updateRainSchedule(21), day);
-    const night = updateRainSchedule(22);
-    assertEqual(updateRainSchedule(23), night);
-    assertEqual(updateRainSchedule(7), night);
-    assertEqual(isRaining(), night);
+    const weather = createWeatherState(seed);
+    const day = updateWeatherForHour(weather, 8);
+    assertEqual(updateWeatherForHour(weather, 9), day);
+    assertEqual(updateWeatherForHour(weather, 21), day);
+    const night = updateWeatherForHour(weather, 22);
+    assertEqual(updateWeatherForHour(weather, 23), night);
+    assertEqual(updateWeatherForHour(weather, 7), night);
+    assertEqual(isRaining(weather), night);
     if (day !== night) changes++;
   }
   assert(changes > 0, 'night decisions should sometimes differ from day decisions');

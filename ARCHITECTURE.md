@@ -30,6 +30,7 @@ src/
     organizations.js       6 organizations, FACTION_META, slot helpers, ensureUniqueOrgs
   core/
     rng.js                 mulberry32, chunk seed hashing, explicit per-chunk RNG
+    weather.js             pure day/night + rain schedule shared by sim and render
     state.js               `createGameState()` reset factory, shared `state`, selectors
     fixedStep.js           accumulator: fixed sim steps + catch-up guard
     hiddenSim.js           hidden-tab host simulation fallback (no rendering)
@@ -303,8 +304,9 @@ squared distances, and counts are only computed for bosses that use them),
 `scanBossThreats`/`computeBossDanger` (threat-aware survival scan: melee 420 px, pistol
 600 px, MP9 700 px, ranged threats need ammo and a clear shot line, allies counted within
 500 px, refreshed every 200 ms),
-a one-second boss equipment shop (Glock first, first ammo/reload, then MP9 once the
-syndicate has 5 living units and 3 blocks), boss armor purchase, melee for every rank and
+a one-second boss equipment shop (Glock first with its loaded magazine, reserve ammo when
+dry, then MP9 once the syndicate has 5 living units and 3 blocks), boss armor purchase,
+melee for every rank and
 weapon fire for bosses/underbosses from **melee reach to weapon range** when the bullet
 path is clear (`hasClearShot`) and no ally is in the way (`hasFriendlyInShotPath`);
 underbosses fire while backing off inside **110 px**, while healthy bosses commit to melee;
@@ -323,7 +325,7 @@ orchestration loop; presentation is separate.
 
 ### Units and recruitment
 `sim/units.js` owns per-rank caps scaled by the grid side (underbosses ×1, captains ×2,
-soldiers ×10; selectable minimums 1/2/10), unit stat tables (inline ternaries today),
+soldiers ×12; selectable minimums 1/2/10), unit stat tables (inline ternaries today),
 spawning near the boss/owned turf, and recruitment (cost, caps, treasury, cached counts).
 Setup lets the player lower each rank's maximum under the grid ceiling; `state.matchUnitCaps`
 carries that choice into the match and multiplayer host/guest init. Caps clamp player and
@@ -339,19 +341,21 @@ always collide.
 (`damagePlayerBoss` delegates to `applyDamageToNpc`), death/elimination, one
 `performSlash` pipeline with player/rival/AI wrappers that share one knockback while
 keeping per-rank reach, arc and cooldowns, one weapon-aware gun raycast (Glock 19 and the
-boss-only MP9) with distance accuracy/damage bands, weapon-specific magazines/reloads
-(auto at 0 or manual with R, 4 s) backed by finite spare-magazine reserves for bosses
-(pistol cap 20, MP9 cap 10; reload spends one), active-weapon 20-round ammo purchases,
-Glock/MP9 switching, friendly fire and ally-aware AI hold-fire, a per-hit critical roll
-(5% base, +15% from the rear cone, 2× damage), and point-blank damage falloff, armor
-purchases, the one-time Glock/MP9 upgrades and the AI boss equipment shop. It emits facts
+boss-only MP9) with distance accuracy/damage bands and night/rain miss-chance penalties,
+weapon-specific magazines/reloads (auto at 0 or manual with R; pistol 3 s, MP9 4 s) backed
+by finite spare-magazine reserves for bosses (pistol cap 20, MP9 cap 10; reload spends one),
+active-weapon 20-round ammo purchases (the Glock/MP9 purchase itself includes one loaded
+magazine), Glock/MP9 switching, friendly fire and ally-aware AI hold-fire, a per-hit critical
+roll (5% base, +15% from the rear cone, 2× damage), and point-blank damage falloff, armor
+purchases (600 in one purchase, 3-tick cooldown), the one-time Glock/MP9 upgrades and the AI
+boss equipment shop. It emits facts
 only; `render/combatFx.js` draws blood/corpses/text/arcs/tracers and `audio/combatSfx.js`
 plays the combat SFX. The host's `shot:fired` subscriber broadcasts ephemeral tracers to
 guests.
 
 ### Economy
-`sim/economy.js`: income totals from owned chunks, corruption penalties (1% per 10
-neighborhoods and 1% per 25 living units), upkeep per unit, the hourly tick (pay effective
+`sim/economy.js`: income totals from owned chunks, accelerating corruption penalties
+(arithmetic steps over each 10 neighborhoods and each 25 living units), upkeep per unit, the hourly tick (pay effective
 income minus upkeep, auto-recruit underbosses/captains/soldiers within caps), skipping dead
 factions. It emits `hour:tick` with `{ hour, income, grossIncome, corruption, upkeep,
 treasuries }`; the HUD subscribes.
@@ -368,8 +372,8 @@ subscribe in `main.js`.
 ### Balance data
 `config/balance.js` is the gameplay tuning surface: `RANK_STATS` (HP, armor, damage,
 AI/human speed, radius, capture points per tick, regen per second, cost/upkeep), `UNIT_CAPS`, `CORRUPTION`, `SLASH`
-profiles, and
-`PISTOL`/`MP9` stats + accuracy bands. `config/constants.js` owns world/map defaults, sprint,
+profiles, `PISTOL`/`MP9` stats + accuracy bands, `ENVIRONMENT_ACCURACY` (night/rain
+miss-chance bonuses) and armor purchase/cooldown constants. `config/constants.js` owns world/map defaults, sprint,
 pistol/MP9 ranges, hit flash, the fixed sim step and catch-up limits. Non-boss AI ranks use
 their rank speed (Underboss `135`, Captain `140`, Soldier `150`); bosses use `130` for both AI and human control, so sprint is the boss
 mobility advantage. Local and remote humans and AI bosses share one `SLASH.humanBoss`/`SLASH.aiBoss`
@@ -447,11 +451,12 @@ per visible moving unit for foot swing and a small body bob (no new timers or pe
 render state). Static ground is cached per visible chunk in an LRU of
 offscreen canvases (asphalt grain, curbs, markings); building walls/roofs/roof props are
 cached per building sprite and drawn in the same depth order, with dynamically lit facade
-windows layered on top. `render/weather.js` draws the capped diagonal rain pass in screen
-space whenever the day/night schedule says rain. Rain is re-decided only when the
-day/night period flips (25% day, 50% night). The same continuous hour drives the lamp
-intensity (off 08–21, on 22–07, one-hour dusk/dawn fades) and a screen-space ambient tint:
-warm sunny light by day, cool blue by night.
+windows layered on top. `core/weather.js` owns the authoritative day/night and rain
+schedule, and `render/weather.js` draws the capped diagonal rain pass in screen space
+whenever that state says rain. Rain is re-decided only when the day/night period flips
+(25% day, 50% night); guns lose 10% accuracy at night and 10% more in rain. The same
+continuous hour drives the lamp intensity (off 08–21, on 22–07, one-hour dusk/dawn fades)
+and a screen-space ambient tint: warm sunny light by day, cool blue by night.
 `render/minimap.js` caches the faction territory layer and overlays units (every boss —
 player, AI or remote human — is the same white-glowing circle filled with its faction
 accent; crew stay small squares), the camera rect and chunk coordinates;
@@ -476,7 +481,8 @@ distance from the camera.
   states, cooldown overlays, costs and shortcuts; the separate **B** shop lists armor,
   20-round active-weapon ammo, the Glock 19 and the MP9 with owned/locked/max states. The
   weapon badge shows rounds left and the active spare-magazine count, swaps between Glock
-  and MP9 icons, and fills with the 4s reload; the shop stays open across purchases and is
+  and MP9 icons, and fills with the active weapon reload (3 s Glock / 4 s MP9); the shop
+  stays open across purchases and is
   locked off friendly turf; sprint is boss-only, hold-to-run, and guest input includes the
   held state and held-fire flag.
 - `ui/hudCadence.js`: 4 Hz HUD refresh from the main loop.

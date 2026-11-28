@@ -4,6 +4,7 @@ import { Faction, UnitRank } from '../config/enums.js';
 import { UPKEEP_SOLDIER, UPKEEP_CAPTAIN, UPKEEP_UNDERBOSS, CORRUPTION } from '../config/balance.js';
 import { state, forEachUnit } from '../core/state.js';
 import { emit } from '../core/events.js';
+import { updateWeatherForHour } from '../core/weather.js';
 import { recruitUnit } from './units.js';
 
 
@@ -39,6 +40,20 @@ export function recalculateHourlyIncome() {
   return totals;
 }
 
+/**
+ * Accelerating step penalty: each completed step adds `percentPerStep`, and
+ * every later step adds `stepAcceleration` more. Arithmetic-series math keeps
+ * it O(1) and avoids exponential growth.
+ */
+export function corruptionPercentForSteps(steps) {
+  const n = Math.max(0, Math.floor(steps) || 0);
+  if (n === 0) return 0;
+  const total =
+    n * CORRUPTION.percentPerStep +
+    (CORRUPTION.stepAcceleration * n * (n - 1)) / 2;
+  return Math.round(total);
+}
+
 /** Corruption percentages from neighborhood count and living unit count. */
 export function calculateCorruption() {
   const neighborhoods = {
@@ -57,10 +72,8 @@ export function calculateCorruption() {
 
   const result = {};
   for (const faction of Object.keys(neighborhoods)) {
-    const turf = Math.floor(neighborhoods[faction] / CORRUPTION.neighborhoodsPerStep)
-      * CORRUPTION.percentPerStep;
-    const crew = Math.floor(units[faction] / CORRUPTION.unitsPerStep)
-      * CORRUPTION.percentPerStep;
+    const turf = corruptionPercentForSteps(neighborhoods[faction] / CORRUPTION.neighborhoodsPerStep);
+    const crew = corruptionPercentForSteps(units[faction] / CORRUPTION.unitsPerStep);
     result[faction] = { turf, crew, total: turf + crew };
   }
   return result;
@@ -74,6 +87,7 @@ export function applyCorruption(income, totalPercent) {
 
 export function processHourlyTick() {
   state.gameHour = (state.gameHour + 1) % 24;
+  updateWeatherForHour(state.weather, state.gameHour);
   const incomeTotals = recalculateHourlyIncome();
   const upkeepTotals = calculateFactionUpkeep();
   const corruption = calculateCorruption();

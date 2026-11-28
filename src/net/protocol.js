@@ -101,6 +101,7 @@ export function encodeSnapshot(state) {
   return {
     gameHour: state.gameHour,
     tickTimer: Math.round(state.tickTimer * 100) / 100,
+    raining: state.weather?.raining ? 1 : 0,
     treasuries: { ...state.treasuries },
     factionAlive: { ...state.factionAlive },
     kills: { ...state.factionKills },

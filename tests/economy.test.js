@@ -1,7 +1,7 @@
 // Economy tests: faction upkeep, neighborhood income and the hourly tick.
 import { test, assert, assertEqual } from './harness.js';
 import { Faction, UnitRank } from '../src/config/enums.js';
-import { UPKEEP_SOLDIER, UPKEEP_CAPTAIN, UPKEEP_UNDERBOSS } from '../src/config/balance.js';
+import { UPKEEP_SOLDIER, UPKEEP_CAPTAIN, UPKEEP_UNDERBOSS, COST_SOLDIER } from '../src/config/balance.js';
 import { ALL_FACTION_SLOTS } from '../src/config/organizations.js';
 import { state } from '../src/core/state.js';
 import { on } from '../src/core/events.js';
@@ -110,6 +110,26 @@ test('economy: corruption scales every 10 neighborhoods and 25 units', () => {
   );
 });
 
+test('economy: corruption accelerates by step instead of scaling linearly', () => {
+  withEconomyState(
+    {
+      prepareMap: (map) => {
+        for (let i = 0; i < 100; i++) withChunk(map, i, 0, Faction.PLAYER, 100);
+      },
+      npcs: Array.from({ length: 200 }, () => ({ faction: Faction.PLAYER, rank: UnitRank.SOLDIER })),
+    },
+    () => {
+      const corruption = calculateCorruption()[Faction.PLAYER];
+      // 10 turf steps: 10 + 0.05 * (10 * 9 / 2) = 12.25 -> 12%.
+      assertEqual(corruption.turf, 12);
+      // 8 crew steps: 8 + 0.05 * (8 * 7 / 2) = 9.4 -> 9%.
+      assertEqual(corruption.crew, 9);
+      assertEqual(corruption.total, 21);
+      assertEqual(applyCorruption(1000, corruption.total), 790);
+    }
+  );
+});
+
 test('economy: upkeep totals sum per rank and ignore bosses/unknown factions', () => {
   withEconomyState(
     {
@@ -178,8 +198,8 @@ test('economy: the hourly tick advances the clock and pays net income', () => {
       processHourlyTick();
       assertEqual(state.gameHour, 13);
       assertEqual(state.treasuries[Faction.PLAYER], 400 + 1000 - UPKEEP_SOLDIER);
-      // Rival AI also auto-recruits a $500 soldier after the payout.
-      assertEqual(state.treasuries[Faction.RIVAL_1], 250);
+      // Rival AI also auto-recruits a $400 soldier after the payout.
+      assertEqual(state.treasuries[Faction.RIVAL_1], 400 + 500 - UPKEEP_CAPTAIN - COST_SOLDIER);
       assertEqual(state.treasuries[Faction.RIVAL_2], 0);
       assertEqual(state.minimapCacheTimer, 1.0);
 
@@ -237,7 +257,7 @@ test('economy: auto-recruit hires with tick income until funds run out', () => {
       processHourlyTick();
       assertEqual(state.npcs.length, 3);
       assertEqual(state.npcs[0].rank, UnitRank.SOLDIER);
-      assertEqual(state.treasuries[Faction.PLAYER], 0);
+      assertEqual(state.treasuries[Faction.PLAYER], 500 + 1000 - COST_SOLDIER * 3);
       assertEqual(state.floatingTexts.length, 3);
       assertEqual(eventsOf(events, 'hour:tick').length, 1);
     }

@@ -188,7 +188,7 @@ Capture progress advances while a non-retreating unit stands on a non-owned chun
 - **Neutral turf never resists**, even if enemies are standing on it.
 - **Enemy turf requires the chunk to be clear of living enemy units.**
 - Multiple friendly units stack capture points.
-- Capture points per tick: Boss/Underboss **1**, Captain **0.5**, Soldier **0.2**.
+- Capture points per tick: Boss/Underboss **1**, Captain **0.5**, Soldier **0.4**.
 - A retreating boss does not capture.
 - Units can keep capturing while fighting on the same chunk if the capture rule allows it.
 
@@ -230,11 +230,12 @@ Only boss-rank units shop. Shopping requires friendly turf.
 
 AI boss equipment shop, once per second:
 
-1. **Glock 19** first.
-2. First **20 rounds** when dry, then reload.
-3. **MP9** after **5 living units** and **3 owned blocks** if $4,000 is available.
+1. **Glock 19** first; it arrives with one loaded 10-round magazine.
+2. Buy **20 reserve rounds** when the active gun is dry and the reserve is empty, then reload.
+3. **MP9** after **5 living units** and **3 owned blocks** if $4,000 is available; it arrives loaded.
 
-Armor is a separate purchase: **Kevlar** when missing/low, affordable and off cooldown.
+Armor is a separate purchase: **Kevlar** when missing/low, affordable and off cooldown
+(**3 ticks**).
 
 Underbosses, captains and soldiers never shop.
 
@@ -273,7 +274,7 @@ Defense happens only when an enemy happens to enter a unit's local aggro range.
 
 | Rank | Primary posture | Engagement | Survival | Shopping / armor |
 |---|---|---|---|---|
-| **AI Boss** | Expand locally; survive when in danger | Gun from melee reach to weapon range; healthy boss commits to melee inside 110 px; knife inside reach | Retreats while HP ≤ 35% or threat-aware outnumbered; armor does not cancel | Glock → ammo → MP9; buys armor |
+| **AI Boss** | Expand locally; survive when in danger | Gun from melee reach to weapon range; healthy boss commits to melee inside 110 px; knife inside reach | Retreats while HP ≤ 35% or threat-aware outnumbered; armor does not cancel | Glock (loaded) → reserve ammo when dry → MP9; buys armor |
 | **AI Underboss** | Expand locally; ranged skirmisher | Gun from melee reach to weapon range; fires while backing off below 110 px; knife inside 50 px | None | None |
 | **AI Captain** | Expand locally; melee | Knife only; 48 px, 2 targets | None | None |
 | **AI Soldier** | Expand locally; melee | Knife only; 46 px, 1 target | None | None |

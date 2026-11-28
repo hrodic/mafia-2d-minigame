@@ -40,7 +40,7 @@ function withActionState(opts, fn) {
     hp: 400,
     maxHp: 400,
     armor: opts.armor ?? 0,
-    maxArmor: 300,
+    maxArmor: 600,
     attackCooldown: opts.attackCooldown ?? 0,
     armorCooldown: opts.armorCooldown ?? 0,
     sprintCooldown: opts.sprintCooldown ?? 0,
@@ -139,7 +139,7 @@ test('action bar: armor is unaffordable below cost and full at max armor', () =>
     assertEqual($('btn-buy-armor').dataset.state, 'unaffordable');
     assert($('btn-buy-armor').classList.contains('is-disabled'));
   });
-  withActionState({ cash: 9999, armor: 300 }, () => {
+  withActionState({ cash: 9999, armor: 600 }, () => {
     updateActionBar();
     assertEqual($('btn-buy-armor').dataset.state, 'full');
   });
@@ -238,7 +238,7 @@ test('action bar: shops lock outside friendly turf', () => {
 });
 
 test('action bar: full armor and death disable actions', () => {
-  withActionState({ cash: 9999, armor: 300 }, () => {
+  withActionState({ cash: 9999, armor: 600 }, () => {
     updateActionBar();
     assert($('btn-buy-armor').classList.contains('is-disabled'), 'full armor disables purchase');
     assertEqual($('action-status-armor').textContent, 'FULL');

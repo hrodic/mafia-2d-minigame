@@ -201,7 +201,7 @@ test('ui: hierarchy manual is a scannable rank table', async () => {
   }
 
   const text = table.textContent;
-  for (const value of ['$2,000', '$1,250', '$500', '800', '600', '300', '5/s', '4/s', '2/s', '1/s', '×1', '×2', '×10']) {
+  for (const value of ['$2,000', '$1,250', '$400', '800', '600', '350', '5/s', '4/s', '2/s', '1/s', '×1', '×2', '×12']) {
     assert(text.includes(value), `rank table should show ${value}`);
   }
 

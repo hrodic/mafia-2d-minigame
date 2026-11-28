@@ -25,30 +25,26 @@ architecture description here.
 - **Phase 5 — DONE (`0.4.22`):** quality gates and docs; tests/typecheck/build tooling
   documented and enforced; deploy/smoke guidance refreshed. Deployed Pages validation moved
   to the future ideas section by owner decision.
-- **Current work — `0.8.0` branch (in progress):** boss survival priority, no ranged/melee
-  dead zone, Glock/MP9 shop, economy/music/blood tuning, and the tactical command layer.
-  Command-layer steps 1–3 are live: faction global/local order state, Orders UI, commands,
-  snapshot sync, **Global Defend** (owned-turf patrol + safe reinforcement placement) and
-  **Local Guard** (scattered 50–150 px melee / 200–300 px gunner ring, focus debounce,
-  250 ms post cache, Attack danger collapse, self-defense, guard recall). Defaults
-  **Expand + Attack** preserve the pre-command behavior. A* quick wins are in:
-  binary heap, 16-tile LOS pre-check, optional perf counters; `scanNearby` now uses
-  squared distances and boss-only group counts. Collision safe pass is in: idle
-  `moveUnit` skips push/collision scans, body radii are cached, car rects are
-  precomputed per chunk, and `moveUnit` shares one 3×3 neighbourhood scan across
-  push and axis collision. Stage 1 push is in: same-faction units keep minimum
-  separation, a moving unit slowly pushes one ally, and a blocked ally blocks the
-  pusher. Stage 2 chain push is in: up to 3 allies are pushed as a chain with full
-  rollback if any link is blocked. Friendly NPC separation is halved for tighter
-  alleys, and AI units try a diagonal/pure side-step before pushing. Push speed is
-  30%; bosses have 1.25 push mass and resist pushes. Low-frequency depenetration
-  cleans stale overlaps. The push model is complete. The collision broad-phase now
-  uses a 64 px unit grid, cutting dense-fight candidate scans dramatically; the next
-  measured targets are `scanNearby` and `canMoveTo`.
-  Version stays `0.8.0` for the whole branch by owner decision.
+- **`0.8.0` — DONE:** boss survival priority, no ranged/melee dead zone, Glock/MP9
+  shop, economy/music/blood tuning, and the tactical command layer. Command-layer steps
+  1–3 are live: faction global/local order state, Orders UI, commands, snapshot sync,
+  **Global Defend** (owned-turf patrol + safe reinforcement placement) and **Local Guard**
+  (scattered 50–150 px melee / 200–300 px gunner ring, focus debounce, 250 ms post cache,
+  Attack danger collapse, self-defense, guard recall). Defaults **Expand + Attack** preserve
+  the pre-command behavior. A* quick wins, collision safe passes, chain push, 64 px
+  broad-phase collision and depenetration are complete.
+- **Current work — `refactor/0.8.1-balance`:** balance pass on armor, corruption, tier-1
+  economy/capture/caps, weapon handling and weather accuracy. Kevlar is now +600 on a
+  3-tick cooldown; Underboss armor 200 and Captain armor 100; Soldiers cost $400 / $40
+  upkeep, have 350 HP, capture 0.4/tick and cap at ×12 grid side. Corruption uses convex
+  arithmetic steps; the Glock/MP9 include one loaded magazine; Glock reload is 3 s;
+  close-range damage multipliers are 90% / 95%; night and rain each add 10% miss chance.
+  `BALANCE.md`, the field manual and locked tests are updated in the same change.
+  Version `0.8.1`.
 
-Phases 3, 4 and 5 are complete. `refactor/phase-5-quality` has merged into `master`. `0.8.0`
-is the active feature branch; future ideas and optional tasks are listed below.
+Phases 3, 4 and 5 are complete. `refactor/phase-5-quality` has merged into `master`.
+`0.8.0` has merged; `refactor/0.8.1-balance` is the active balance branch. Future ideas
+and optional tasks are listed below.
 
 ## Phase 3 — DONE (`0.4.11`)
 

@@ -269,8 +269,8 @@ test('match: initWorld resets stale flags, timers, economy, caps and player stat
     assertEqual(state.factionAlive[Faction.RIVAL_1], false);
     assertEqual(state.factionKills[Faction.PLAYER], 0);
 
-    // 5x5 grid: 50 soldiers, 10 captains, 5 underbosses; humans start at the full ceiling too.
-    assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 50);
+    // 5x5 grid: 60 soldiers, 10 captains, 5 underbosses; humans start at the full ceiling too.
+    assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 60);
     assertEqual(state.playerSpawnCaps[UnitRank.CAPTAIN], 10);
     assertEqual(state.playerSpawnCaps[UnitRank.UNDERBOSS], 5);
 

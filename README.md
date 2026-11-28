@@ -18,13 +18,14 @@ source module with esbuild (no bundling).
 - Hourly economy: neighborhood income, crew upkeep, corruption penalties, negative cash,
   auto-recruitment and treasury.
 - Combat: knife slash (arc, up to 3 targets), a purchasable Glock 19 9mm for bosses
-  (underbosses carry it), distance-based accuracy, a 10-round magazine, 4s reload,
-  friendly fire, distance falloff, kevlar armor, plus critical hits (5% base, 20% from
-  behind, 2× damage).
+  (underbosses carry it), distance-based accuracy with night/rain penalties, a 10-round
+  magazine, 3s reload, friendly fire, distance falloff, kevlar armor, plus critical hits
+  (5% base, 20% from behind, 2× damage).
 - Boss-only MP9 SMG upgrade ($4,000, after the Glock): 20 rounds, 0.1s automatic fire
   while right mouse is held, 700px reach (30% hit in the last 100px), same damage.
-- Buy menu (**B**): $2,000 armor, $20 for 20 rounds of active-weapon ammo, $1,000 Glock 19
-  and $4,000 MP9. Boss-only shop, friendly turf only; purchases keep the menu open. Finite
+- Buy menu (**B**): $2,000 armor (+600, 3-tick cooldown), $20 for 20 rounds of
+  active-weapon ammo, $1,000 Glock 19 (one loaded magazine) and $4,000 MP9 (one loaded
+  magazine). Boss-only shop, friendly turf only; purchases keep the menu open. Finite
   boss magazine reserves (20 pistol / 10 MP9); **E** switches Glock ↔ MP9.
 - Friendly-turf HP regeneration (Boss 5, Underboss 4, Captain 2, Soldier 1 per second)
   while not taking damage.
@@ -149,8 +150,9 @@ pushing every MINOR version bump** and confirm `PASS`.
 Gameplay and feel tuning is split by concern:
 
 - **`src/config/balance.js`** — `RANK_STATS` (HP, armor, damage, AI/human speed, radius,
-  capture points per tick, cost/upkeep), `UNIT_CAPS`, `SLASH` (`humanBoss`/`aiBoss`/`aiMelee`/`aiMeleeByRank`),
-  `PISTOL` (damage, knockback, magazine/reload, accuracy bands) and `INCOME_TIERS`.
+  capture points per tick, cost/upkeep), `UNIT_CAPS`, `SLASH`
+  (`humanBoss`/`aiBoss`/`aiMelee`/`aiMeleeByRank`), `PISTOL`/`MP9` (damage, knockback,
+  magazine/reload, accuracy bands), `ENVIRONMENT_ACCURACY` and `INCOME_TIERS`.
 - **`src/config/constants.js`** — world/map defaults, sprint tuning, pistol range, hit-flash
   duration, fixed simulation step and catch-up limits.
 - **`src/config/organizations.js`** — syndicate names, colors and rank labels.

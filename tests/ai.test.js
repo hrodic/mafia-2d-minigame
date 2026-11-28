@@ -264,8 +264,8 @@ function madeBoss(overrides = {}) {
     y: 500,
     hp: 800,
     maxHp: 800,
-    armor: 300,
-    maxArmor: 300,
+    armor: 600,
+    maxArmor: 600,
     armorCooldown: 0,
     bodyRadius: 13.5,
     speed: 130,
@@ -619,7 +619,7 @@ test('ai: armored critical bosses still retreat instead of fighting', () => {
     },
     () => {
       updateNpcAi(boss, 0.016);
-      assertEqual(boss.armor, 300, 'boss should refresh armor when threatened');
+      assertEqual(boss.armor, 600, 'boss should refresh armor when threatened');
       assert(boss.retreatTimer > 0, 'armor must not cancel a survival retreat');
       assert(boss.goalX < boss.x, `retreat goal should move away, goalX=${boss.goalX}`);
       assertEqual(boss.isSprinting, true, 'retreat should use the sprint burst');

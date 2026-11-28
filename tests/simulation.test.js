@@ -91,7 +91,7 @@ function makePlayer(overrides = {}) {
     hp: 400,
     maxHp: 400,
     armor: 0,
-    maxArmor: 300,
+    maxArmor: 600,
     alive: true,
     facing: 0,
     speed: 225,

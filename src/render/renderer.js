@@ -21,7 +21,8 @@ import { drawBuilding, drawProp, drawStreetlightGlows, createAsphaltGrainTile } 
 import { drawCharacter, drawDeadBody } from './characters.js';
 import { drawCityBackdrop } from './backdrop.js';
 import { renderMinimap } from './minimap.js';
-import { updateAndDrawRain, updateRainSchedule, isRaining, drawAmbientLight } from './weather.js';
+import { updateAndDrawRain, drawAmbientLight } from './weather.js';
+import { isRaining } from '../core/weather.js';
 
 
 export function resizeCanvas() {
@@ -446,7 +447,6 @@ export function render(dt = 1 / 60) {
   ctx.restore();
   const atmosphereHour = (state.gameHour || 0) + (state.tickTimer || 0) / (state.tickDuration || 15);
   drawAmbientLight(ctx, viewW, viewH, atmosphereHour);
-  updateRainSchedule(state.gameHour || 0);
-  updateAndDrawRain(ctx, viewW, viewH, dt, isRaining());
+  updateAndDrawRain(ctx, viewW, viewH, dt, isRaining(state.weather));
   renderMinimap(dt);
 }

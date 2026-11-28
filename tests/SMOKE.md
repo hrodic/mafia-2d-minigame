@@ -33,6 +33,7 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   and starts a reload. Underbosses already carry it.
 - [ ] MP9: B → 4 after the Glock ($4,000), auto-equips, E switches Glock/MP9, holding RMB
   auto-fires at 0.1s, 600-700px shows 30% chance, reloads in 4s, non-boss ranks cannot buy it.
+  Glock and MP9 arrive with one loaded magazine.
 - [ ] Ammo: B → 2 fills only the active gun (2 Glock mags or 1 MP9 mag); caps 20/10 and
   no cash is spent when full.
 - [ ] Shop opens only on friendly turf; purchases keep it open, B or any other key closes.
@@ -79,7 +80,7 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Pistol: range ring, accuracy label, tracers, casings, ricochets, misses ("MISS!").
 - [ ] MP9 shows a longer SMG sprite, 700px ring, 20-round badge and 30% label in the tail.
 - [ ] Weapon badge shows rounds left and spare magazines; reload subtracts one magazine.
-- [ ] Armor: Q or B → 1 buys 300 armor ($2,000), absorbs damage, once per tick, HUD shows.
+- [ ] Armor: Q or B → 1 buys 600 armor ($2,000), absorbs damage, 3-tick cooldown, HUD shows.
 - [ ] Ammo quick key: T buys 20 rounds for the active weapon, same as B → 2.
 - [ ] Rival AI bosses buy Glock first then ammo/MP9, buy armor, use gun/slash, capture blocks,
   recruit crew. Underbosses fire inside the old 110px band while backing off, then knife inside
@@ -100,7 +101,7 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] City Radar is larger/readable and still shows player/boss/unit markers.
 - [ ] Bottom action bar: slash/weapon/sprint/Buy; B opens the shop and 1/2/3/4 buy; the
   weapon badge counts rounds down and spare mags, swaps Glock/MP9 icons with E, R reloads early,
-  and the fill shows the 4s reload; armor shows a cooldown overlay; sprint works while holding.
+  and the fill shows the active reload (3s Glock / 4s MP9); armor shows a cooldown overlay; sprint works while holding.
 - [ ] Leaderboard shows Turf / Crew / Kills with a readable rank order.
 - [ ] Kill a rival boss → toast + turf neutral; kill all → victory banner + summary.
 - [ ] Die → defeat banner → Spectate pans camera → spectator banner "Leave/New Game".

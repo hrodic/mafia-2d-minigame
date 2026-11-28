@@ -18,6 +18,8 @@ import {
   COST_BOSS_GLOCK,
   COST_BOSS_MP9,
   COST_BOSS_AMMO,
+  ARMOR_COOLDOWN_TICKS,
+  ENVIRONMENT_ACCURACY,
   AI_MP9_MIN_CREW,
   AI_MP9_MIN_TURFS,
   PISTOL_MAG_CAP,
@@ -36,7 +38,7 @@ const EXPECTED_RANKS = {
   [UnitRank.BOSS]: {
     hp: 800,
     startArmor: 0,
-    maxArmor: 300,
+    maxArmor: 600,
     minDmg: 30,
     maxDmg: 40,
     speedAi: 130,
@@ -50,8 +52,8 @@ const EXPECTED_RANKS = {
   },
   [UnitRank.UNDERBOSS]: {
     hp: 800,
-    startArmor: 120,
-    maxArmor: 120,
+    startArmor: 200,
+    maxArmor: 200,
     minDmg: 25,
     maxDmg: 35,
     speedAi: 135,
@@ -65,8 +67,8 @@ const EXPECTED_RANKS = {
   },
   [UnitRank.CAPTAIN]: {
     hp: 600,
-    startArmor: 0,
-    maxArmor: 0,
+    startArmor: 100,
+    maxArmor: 100,
     minDmg: 20,
     maxDmg: 30,
     speedAi: 140,
@@ -79,7 +81,7 @@ const EXPECTED_RANKS = {
     upkeep: 150,
   },
   [UnitRank.SOLDIER]: {
-    hp: 300,
+    hp: 350,
     startArmor: 0,
     maxArmor: 0,
     minDmg: 15,
@@ -88,10 +90,10 @@ const EXPECTED_RANKS = {
     speedHuman: 150,
     speedJitter: 0,
     radius: 11,
-    capturePerTick: 0.2,
+    capturePerTick: 0.4,
     regenPerSecond: 1,
-    cost: 500,
-    upkeep: 50,
+    cost: 400,
+    upkeep: 40,
   },
 };
 
@@ -113,13 +115,18 @@ test('balance: cost/upkeep/HP aliases derive from rank stats', () => {
   assertEqual(BOSS_MAX_HP, RANK_STATS[UnitRank.BOSS].hp);
   assertEqual(MAX_BOSS_ARMOR, RANK_STATS[UnitRank.BOSS].maxArmor);
   assertEqual(COST_BOSS_ARMOR, 2000);
+  assertEqual(ARMOR_COOLDOWN_TICKS, 3);
+  assertDeepEqual(ENVIRONMENT_ACCURACY, {
+    nightFailChanceBonus: 0.1,
+    rainFailChanceBonus: 0.1,
+  });
 });
 
 test('balance: unit caps scale by grid side and tier minimums are locked', () => {
   assertDeepEqual(UNIT_CAPS, {
     underbossPerSide: 1,
     captainPerSide: 2,
-    soldierPerSide: 10,
+    soldierPerSide: 12,
     minUnderbosses: 1,
     minCaptains: 2,
     minSoldiers: 10,
@@ -128,17 +135,17 @@ test('balance: unit caps scale by grid side and tier minimums are locked', () =>
   assertDeepEqual(getGridUnitCaps(5), {
     maxUnderbosses: 5,
     maxCaptains: 10,
-    maxSoldiers: 50,
+    maxSoldiers: 60,
   });
   assertDeepEqual(getGridUnitCaps(15), {
     maxUnderbosses: 15,
     maxCaptains: 30,
-    maxSoldiers: 150,
+    maxSoldiers: 180,
   });
   assertDeepEqual(getGridUnitCaps(25), {
     maxUnderbosses: 25,
     maxCaptains: 50,
-    maxSoldiers: 250,
+    maxSoldiers: 300,
   });
   assertDeepEqual(clampMatchUnitCaps(15, { maxSoldiers: 140 }), {
     maxUnderbosses: 15,
@@ -147,15 +154,15 @@ test('balance: unit caps scale by grid side and tier minimums are locked', () =>
   });
   assertDeepEqual(
     clampMatchUnitCaps(15, { maxSoldiers: 999, maxCaptains: 1, maxUnderbosses: 0 }),
-    { maxUnderbosses: 1, maxCaptains: 2, maxSoldiers: 150 }
+    { maxUnderbosses: 1, maxCaptains: 2, maxSoldiers: 180 }
   );
   assertDeepEqual(defaultMatchUnitCaps(10), {
-    maxSoldiers: 100,
+    maxSoldiers: 120,
     maxCaptains: 20,
     maxUnderbosses: 10,
   });
   assertDeepEqual(defaultMatchUnitCaps(15), {
-    maxSoldiers: 150,
+    maxSoldiers: 180,
     maxCaptains: 30,
     maxUnderbosses: 15,
   });
@@ -186,6 +193,7 @@ test('balance: income tiers and corruption steps are locked', () => {
     neighborhoodsPerStep: 10,
     unitsPerStep: 25,
     percentPerStep: 1,
+    stepAcceleration: 0.05,
   });
 });
 
@@ -210,14 +218,14 @@ test('balance: pistol stats, magazine and accuracy bands are locked', () => {
   assertEqual(PISTOL.knockbackMax, 15);
   assertEqual(PISTOL.magazine, 10);
   assertEqual(PISTOL.fireCooldown, 0.2);
-  assertEqual(PISTOL.reloadTime, 4);
+  assertEqual(PISTOL.reloadTime, 3);
   assertEqual(PISTOL.outOfRange.failChance, 1);
   assertEqual(PISTOL.outOfRange.dmgMult, 0);
   assertEqual(PISTOL.outOfRange.label, '0% chance');
 
   const expected = [
-    [100, 0.1, 0.8],
-    [200, 0.2, 0.9],
+    [100, 0.1, 0.9],
+    [200, 0.2, 0.95],
     [300, 0.3, 1],
     [400, 0.4, 1],
     [500, 0.5, 1],
