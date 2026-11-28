@@ -104,6 +104,11 @@ architecture description here.
     friendly troops to regroup; when no allies exist they pick the nearby turf with the
     fewest enemies, preferring a direction away from the threat. Each sprint leg remains
     ~280 px and re-evaluates while danger persists.
+  - **Soundtrack:** replaced the two procedural tracks with a static music playlist from
+    `docs/assets/music/`. `tools/sync-music.ps1` generates `playlist.json`; the Pages build
+    replaces only generated HTML/CSS/JS and preserves `docs/assets/`, so audio is not
+    duplicated. Music toggles ON/OFF, auto-advances in natural filename order and loops
+    while ON.
   Version `0.9.0`.
 
 Phases 3, 4 and 5 are complete. `refactor/phase-5-quality` has merged into `master`.

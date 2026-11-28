@@ -7,6 +7,11 @@ param(
   [string]$Root = (Split-Path -Parent $PSScriptRoot)
 )
 
+$syncMusic = Join-Path $PSScriptRoot 'sync-music.ps1'
+if (Test-Path $syncMusic -PathType Leaf) {
+  & $syncMusic -Root $Root
+}
+
 Add-Type -TypeDefinition @"
 using System;
 using System.IO;
@@ -33,6 +38,11 @@ public class TinyHttpServer
             { ".png",  "image/png" },
             { ".svg",  "image/svg+xml" },
             { ".ico",  "image/x-icon" },
+            { ".mp3",  "audio/mpeg" },
+            { ".ogg",  "audio/ogg" },
+            { ".wav",  "audio/wav" },
+            { ".m4a",  "audio/mp4" },
+            { ".flac", "audio/flac" },
             { ".md",   "text/plain; charset=utf-8" }
         };
 

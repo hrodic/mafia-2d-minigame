@@ -19,6 +19,7 @@ code is organized, how the main systems interact, and where to add features safe
 ```
 index.html                 markup shell (HUD, canvases, modals, banners)
 styles.css                 custom CSS (Tailwind remains on its CDN)
+docs/assets/music/         preserved static soundtrack files + generated playlist.json
 src/
   main.js                  thin composition root: net bridge, event wiring, loop, bootstrap
   config/
@@ -79,7 +80,7 @@ src/
     interpolation.js       guest-side position smoothing + animation timer decay
     presentation.js        guest frame step, local aim, camera/spectate, particles
   audio/
-    engine.js              AudioContext, gains, procedural noir music scheduler
+    engine.js              AudioContext/master gain, playlist music playback
     sfx.js                 synthesized SFX with distance attenuation
     combatSfx.js           event subscribers: combat facts -> SFX
   ui/
@@ -552,9 +553,12 @@ default and expands to 336px.
 
 ## Audio
 
-`audio/engine.js` owns the AudioContext, master/music gains and a procedural noir music
-scheduler (two tracks; per-context noise buffer cache). SFX start enabled at **100%**
-master volume; music starts **off** and uses **50%** volume when the player enables it. `audio/sfx.js` synthesizes all
+`audio/engine.js` owns the SFX AudioContext and master gain, plus the static soundtrack
+player. Music files live directly in `docs/assets/music/`, the single published static asset
+location. `tools/sync-music.ps1` generates `playlist.json` there; the Pages build replaces
+only generated HTML/CSS/JS and preserves `docs/assets/`, so audio is not duplicated. Music
+starts **off**, plays at **50%** volume when enabled, advances in natural filename order on
+`ended`, and loops the playlist forever until turned off. `audio/sfx.js` synthesizes all
 SFX (slash, gunshot, ricochet, armor, death, elimination, victory) and attenuates by
 distance from the camera.
 

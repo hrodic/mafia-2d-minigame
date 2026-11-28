@@ -72,8 +72,8 @@ source module with esbuild (no bundling).
 - Boss/economy HUD, crew management, bottom combat bar with cooldowns and a faction
   leaderboard (turf, kills, deaths, police heat).
 - City radar minimap with a 168px default view and a 336px expanded view.
-- Synthesized Web Audio SFX (on by default, 100% master) and two procedural dark-noir music
-  tracks (off by default; 50% volume when enabled).
+- Synthesized Web Audio SFX (on by default, 100% master) and a static soundtrack playlist
+  from `docs/assets/music/` (off by default; 50% volume, auto-advances and loops while ON).
 - Host-authoritative P2P multiplayer with lobby, short invite codes/links, human/AI
   seats, snapshot interpolation, guest-derived combat FX (damage numbers, blood, corpses,
   slash arcs) and AI takeover on disconnect.
@@ -114,6 +114,15 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 Open `http://localhost:8000/` (or the port you chose). ES modules do not load from
 `file://`, so a server is required.
 
+### Music
+
+Put soundtrack files (`.mp3`, `.ogg`, `.wav`, `.m4a`, `.flac`) in
+`docs/assets/music/`. This is the single static asset location: the Pages build
+preserves `docs/assets/` and replaces only generated HTML/CSS/JS. `tools/sync-music.ps1`
+scans that folder and writes `playlist.json` in natural filename order; both
+`tools/serve.ps1` and `tools/build-pages.ps1` run it automatically. Music is OFF by
+default; turning it ON plays the playlist in order and loops it until turned OFF.
+
 ### Build the Pages artifact
 
 GitHub Pages publishes only `/docs`. Source modules stay in `src/`; the root docs and tests
@@ -128,6 +137,7 @@ The script:
 - downloads a local `tools/esbuild.exe` if missing (ignored by git),
 - minifies each `src/**/*.js` into `docs/src/` without bundling,
 - copies `index.html`, `styles.css` and `.nojekyll` into `docs/`,
+- regenerates `docs/assets/music/playlist.json` and preserves `docs/assets/` in place,
 - does not copy tests or test pages.
 
 Commit `docs/` after rebuilding. **Never hand-edit `docs/`** — it is pure generated output.

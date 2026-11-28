@@ -27,11 +27,12 @@ command, number or test result; read the file or run the check.
 
 ## Generated Pages artifact (`docs/`)
 
-`docs/` is **pure output** of `tools/build-pages.ps1` (esbuild minify, no bundling). It is
-not source. Never edit, add or delete anything under `docs/` by hand; never put tests there;
-never use it for debugging. Change `index.html`, `styles.css` or `src/`, run the build
-script, and commit the regenerated `docs/` directory. If the artifact is wrong, fix the
-source or build script and rebuild; do not patch `docs/`.
+`docs/` is **pure output** of `tools/build-pages.ps1` (esbuild minify, no bundling), except
+for `docs/assets/`, which is the single preserved static-asset area. Never hand-edit
+generated HTML/CSS/JS under `docs/`; never put tests there; never use it for debugging.
+Change `index.html`, `styles.css` or `src/`, run the build script, and commit the regenerated
+`docs/` directory. If the artifact is wrong, fix the source or build script and rebuild; do
+not patch generated files. Soundtrack files live in `docs/assets/music/` and survive rebuilds.
 
 ## Static validation tooling
 
@@ -133,6 +134,7 @@ Run these before every commit:
 | Rendering / minimap / effects | `src/render/*` |
 | Radar layout math | `src/render/minimapLayout.js` |
 | Audio | `src/audio/*` |
+| Soundtrack / music playlist | `docs/assets/music/`, `src/audio/engine.js`, `tools/sync-music.ps1` |
 | Wiring / hooks / loop | `src/main.js`, `src/ui/hudCadence.js` |
 | Match setup reset (effects / UI / labels / HUD) | `src/main.js` (`match:initialized` subscribers) |
 | Event bus / presentation events | `src/core/events.js`, `EVENTS.md` |

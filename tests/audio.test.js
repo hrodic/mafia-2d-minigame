@@ -9,6 +9,7 @@ import {
   cycleMusicTrack,
   getMasterGainValue,
   getNoiseBuffer,
+  sanitizeMusicPlaylist,
   MASTER_VOLUME,
   MUSIC_VOLUME,
 } from '../src/audio/engine.js';
@@ -68,24 +69,42 @@ test('audio: SFX is on and music off by default with a 100/50 mix', () => {
   assertEqual(getMasterGainValue(), 1.0);
 });
 
-test('audio: music cycles Noir I -> Noir II -> OFF -> Noir I', () => {
-  for (let i = 0; i < 4 && !(getMusicState().enabled && getMusicState().track === 0); i++) {
-    cycleMusicTrack();
-  }
-  assertEqual(getMusicState().enabled, true);
-  assertEqual(getMusicState().track, 0);
+test('audio: music toggles on and off without choosing a track', () => {
+  if (getMusicState().enabled) cycleMusicTrack();
+  assertEqual(getMusicState().enabled, false);
 
   let state = cycleMusicTrack();
   assertEqual(state.enabled, true);
-  assertEqual(state.track, 1);
+  assertEqual(state.track, 0);
 
   state = cycleMusicTrack();
   assertEqual(state.enabled, false);
-  assertEqual(state.track, 1);
+  assertEqual(state.track, 0);
 
   state = cycleMusicTrack();
   assertEqual(state.enabled, true);
-  assertEqual(state.track, 0);
+  cycleMusicTrack();
+  assertEqual(getMusicState().enabled, false);
+});
+
+test('audio: playlist sanitizing keeps only local audio filenames', () => {
+  const list = sanitizeMusicPlaylist([
+    'track01.mp3',
+    'subfolder/track02.ogg',
+    'C:\\music\\track03.wav',
+    'notes.txt',
+    'track01.mp3',
+    null,
+    42,
+    '.hidden.mp3',
+    'track04.MP3',
+  ]);
+  assertEqual(
+    list.join('|'),
+    'track01.mp3|track02.ogg|track03.wav|.hidden.mp3|track04.MP3'
+  );
+  assertEqual(sanitizeMusicPlaylist(null).length, 0);
+  assertEqual(sanitizeMusicPlaylist('track.mp3').length, 0);
 });
 
 test('audio: noise buffer generation follows the context sample rate', () => {

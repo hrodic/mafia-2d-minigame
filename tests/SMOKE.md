@@ -154,7 +154,8 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Leaderboard shows Turf / Kills / Deaths / Heat with a readable rank order.
 - [ ] Kill a rival boss → toast + turf neutral; kill all → victory banner + summary.
 - [ ] Die → defeat banner → Spectate pans camera → spectator banner "Leave/New Game".
-- [ ] Music starts OFF; clicking cycles Noir I → Noir II → OFF. SFX is ON by default.
+- [ ] Music starts OFF; turning it ON plays `assets/music/` in filename order, advances on
+  track end and loops the collection. Turning it OFF pauses/stops playback. SFX is ON by default.
 - [ ] New Game returns to setup and next match starts clean (no stale units/turf/timers).
 
 ### Multiplayer (two tabs, same origin → local bus)

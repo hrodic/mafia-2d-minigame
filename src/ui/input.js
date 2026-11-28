@@ -506,11 +506,7 @@ if (sprintButton) {
 document.getElementById('btn-toggle-music').addEventListener('click', (e) => {
   ensureAudioContext();
   const music = cycleMusicTrack();
-  e.target.textContent = !music.enabled
-    ? 'ðŸŽ· Music: OFF'
-    : music.track === 0
-    ? 'ðŸŽ· Noir I: ON'
-    : 'ðŸŽ· Noir II: ON';
+  e.target.textContent = music.enabled ? 'Music: ON' : 'Music: OFF';
 });
 
 document.getElementById('btn-toggle-sound').addEventListener('click', (e) => {
