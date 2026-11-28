@@ -1,5 +1,5 @@
 // Economy tests: faction upkeep, neighborhood income and the hourly tick.
-import { test, assert, assertEqual } from './harness.js';
+import { test, assert, assertEqual, assertClose } from './harness.js';
 import { Faction, UnitRank } from '../src/config/enums.js';
 import { UPKEEP_SOLDIER, UPKEEP_CAPTAIN, UPKEEP_UNDERBOSS, COST_SOLDIER } from '../src/config/balance.js';
 import { ALL_FACTION_SLOTS } from '../src/config/organizations.js';
@@ -98,11 +98,13 @@ test('economy: crew corruption scales linearly from 0% to 50% of the crew cap', 
   assertEqual(crewCorruptionPercent(5, 0), 0, 'no cap means no crew corruption');
 });
 
-test('economy: turf administration scales linearly from 0% to 40% of the map', () => {
+test('economy: turf administration follows the 55 × ratio^1.6 power curve', () => {
   assertEqual(turfAdminPercent(0, 225), 0);
-  assertEqual(turfAdminPercent(112.5, 225), 20);
-  assertEqual(turfAdminPercent(225, 225), 40);
-  assertEqual(turfAdminPercent(300, 225), 40, 'never above the 40% ceiling');
+  assertClose(turfAdminPercent(22.5, 225), 1.38, 0.01, '10% map');
+  assertClose(turfAdminPercent(112.5, 225), 18.14, 0.01, '50% map');
+  assertClose(turfAdminPercent(168.75, 225), 34.73, 0.02, '75% map');
+  assertEqual(turfAdminPercent(225, 225), 55);
+  assertEqual(turfAdminPercent(300, 225), 55, 'never above the 55% ceiling');
   assertEqual(turfAdminPercent(10, 0), 0, 'no map means no administration');
 });
 
@@ -125,16 +127,16 @@ test('economy: summary charges upkeep, crew corruption and turf administration',
       assertEqual(summary.totalTurf, 10);
       assertEqual(player.crewCount, 13, 'the boss is not part of hired crew');
       assertEqual(player.crewCorruptionPercent, 50);
-      assertEqual(player.turfAdminPercent, 40);
+      assertEqual(player.turfAdminPercent, 55);
       assertEqual(player.grossIncome, 1000);
       assertEqual(player.upkeep, UPKEEP_SOLDIER * 13);
       assertEqual(player.crewCorruptionCost, 500);
-      assertEqual(player.turfAdminCost, 400);
-      assertEqual(player.totalExpenses, 1420);
-      assertEqual(player.net, -420);
+      assertEqual(player.turfAdminCost, 550);
+      assertEqual(player.totalExpenses, 1570);
+      assertEqual(player.net, -570);
 
       processHourlyTick();
-      assertEqual(state.treasuries[Faction.PLAYER], 5000 - 420);
+      assertEqual(state.treasuries[Faction.PLAYER], 5000 - 570);
     }
   );
 });
@@ -224,7 +226,7 @@ test('economy: the hourly tick advances the clock and pays net income', () => {
       assertEqual(ticks[0].payload.upkeep[Faction.PLAYER], UPKEEP_SOLDIER);
       assertEqual(ticks[0].payload.upkeep[Faction.RIVAL_1], UPKEEP_CAPTAIN);
       assertEqual(ticks[0].payload.crewCorruption[Faction.PLAYER].percent, 50 / 13);
-      assertEqual(ticks[0].payload.turfAdmin[Faction.PLAYER].percent, 20);
+      assertClose(ticks[0].payload.turfAdmin[Faction.PLAYER].percent, 18.14, 0.01);
       assertEqual(ticks[0].payload.totalExpenses[Faction.PLAYER], before[Faction.PLAYER].totalExpenses);
       assertEqual(ticks[0].payload.net[Faction.PLAYER], before[Faction.PLAYER].net);
       assertEqual(ticks[0].payload.treasuries[Faction.PLAYER], 400 + before[Faction.PLAYER].net);
@@ -281,7 +283,7 @@ test('economy: auto-recruit hires with tick income until funds run out', () => {
   );
 });
 
-test('economy: recruitment budget is a quarter of owned turf, with a floor of four', () => {
+test('economy: recruitment budget is sub-linear in owned turf, with a floor of four', () => {
   withEconomyState(
     {
       matchUnitCaps: { maxSoldiers: 20, maxCaptains: 4, maxUnderbosses: 2 },
@@ -319,7 +321,7 @@ test('economy: recruitment budget is a quarter of owned turf, with a floor of fo
   );
 });
 
-test('economy: recruitment budget grows as one quarter of owned turf', () => {
+test('economy: recruitment budget uses sqrt(owned) × 1.4, capped at 16', () => {
   withEconomyState(
     {
       matchUnitCaps: { maxSoldiers: 40, maxCaptains: 8, maxUnderbosses: 4 },
@@ -333,14 +335,14 @@ test('economy: recruitment budget grows as one quarter of owned turf', () => {
     },
     () => {
       processHourlyTick();
-      assertEqual(state.npcs.length, 10, 'forty owned blocks allow ten recruits');
+      assertEqual(state.npcs.length, 8, 'forty owned blocks allow eight recruits');
       const spawnChunks = new Set(
         state.npcs.map((unit) => {
           const tile = state.world.worldToTile(unit.x, unit.y);
           return `${tile.cx},${tile.cy}`;
         })
       );
-      assertEqual(spawnChunks.size, 10, 'round-robin should spread ten recruits across ten candidates');
+      assertEqual(spawnChunks.size, 8, 'round-robin should spread eight recruits across eight candidates');
     }
   );
 });

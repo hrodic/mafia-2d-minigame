@@ -108,11 +108,16 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Territory: capture bar fills (per tick), block tint updates, minimap updates.
 - [ ] Contested turf: no capture progress while an enemy unit stands on enemy turf; neutral
   turf captures freely.
-- [ ] Economy: hourly tick adds gross income minus upkeep, crew corruption and turf admin; treasury can go negative.
+- [ ] Economy: hourly tick adds gross income minus upkeep, crew corruption and turf admin;
+  turf admin follows 55 × (owned / total)^1.6 (10% map ≈ 1.4%, 50% ≈ 18%, full map 55%);
+  treasury can go negative.
 - [ ] Opening: every faction starts with 1 Underboss / 2 Captains / 12 Soldiers, clamped by caps.
-- [ ] Auto-recruit: toggles + caps work; each tick spends `max(4, floor(owned / 4))`, keeps ranks balanced, and spreads recruits frontier-first.
-- [ ] Frontier queues: Expand leads with neutral frontier, then weakest enemy frontier, then Boss turf; Defend leads with the most threatened enemy frontier.
-- [ ] Crowded/hostile blocks: safe blocks are preferred; recruits fall back to another owned block; cost refunds only when every owned block is full.
+- [ ] Auto-recruit: toggles + caps work; each tick spends `clamp(floor(sqrt(owned) × 1.4), 4, 16)`, keeps ranks balanced, and spreads recruits frontier-first.
+- [ ] Crowded/hostile blocks: only owned blocks with no living enemy and no active capture
+  can spawn; contested fronts are skipped, safe support one block back is used, and when
+  none can spawn the boss-nearest owned block is used (unit spacing is ignored as a last
+  resort). Recruitment only fails with no owned turf.
+- [ ] Frontier queues: Expand leads with neutral frontier, then enemy frontier, then safe support, then Boss turf; Defend leads with safe threatened frontier, then safe support, then other enemy frontier.
 - [ ] Pushing: a friendly unit ahead does not slow the unit behind; friendly units can push the boss; separation and chain pushes still work.
 - [ ] Build/border controls are gone (no Expand Ring, Click-Build or Borders buttons).
 - [ ] Outside the generated map, a subtle dark city backdrop is visible (not flat black).

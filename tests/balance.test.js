@@ -8,6 +8,7 @@ import {
   UNIT_CAPS,
   CREW_CORRUPTION_MAX_PERCENT,
   TURF_ADMIN_MAX_PERCENT,
+  TURF_ADMIN_EXPONENT,
   INCOME_TIERS,
   SLASH,
   PISTOL,
@@ -23,7 +24,9 @@ import {
   ENVIRONMENT_ACCURACY,
   STARTING_SQUAD,
   RECRUIT_MIN_PER_TICK,
-  RECRUIT_TURF_DIVISOR,
+  RECRUIT_MAX_PER_TICK,
+  RECRUIT_SQRT_FACTOR,
+  recruitBudget,
   AI_MP9_MIN_CREW,
   AI_MP9_MIN_TURFS,
   PISTOL_MAG_CAP,
@@ -202,14 +205,23 @@ test('balance: income tiers and economy penalty ceilings are locked', () => {
     HIGH: { label: 'High', min: 1000, max: 1500 },
   });
   assertEqual(CREW_CORRUPTION_MAX_PERCENT, 50);
-  assertEqual(TURF_ADMIN_MAX_PERCENT, 40);
+  assertEqual(TURF_ADMIN_MAX_PERCENT, 55);
+  assertEqual(TURF_ADMIN_EXPONENT, 1.6);
   assertDeepEqual(STARTING_SQUAD, {
     [UnitRank.UNDERBOSS]: 1,
     [UnitRank.CAPTAIN]: 2,
     [UnitRank.SOLDIER]: 12,
   });
   assertEqual(RECRUIT_MIN_PER_TICK, 4);
-  assertEqual(RECRUIT_TURF_DIVISOR, 4);
+  assertEqual(RECRUIT_MAX_PER_TICK, 16);
+  assertEqual(RECRUIT_SQRT_FACTOR, 1.4);
+  assertEqual(recruitBudget(1), 4);
+  assertEqual(recruitBudget(6), 4);
+  assertEqual(recruitBudget(16), 5);
+  assertEqual(recruitBudget(40), 8);
+  assertEqual(recruitBudget(100), 14);
+  assertEqual(recruitBudget(131), 16);
+  assertEqual(recruitBudget(400), 16);
 });
 
 test('balance: knife rules tier reach, targets, arcs and cooldowns', () => {

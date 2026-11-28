@@ -243,33 +243,38 @@ Underbosses, captains and soldiers never shop.
 
 Every faction starts with a free **1 Underboss / 2 Captains / 12 Soldiers** opening squad,
 clamped by its caps. Each hourly tick then spends up to
-`max(4, floor(owned blocks / 4))` recruits, picking the most under-filled rank relative to
-its cap.
+`clamp(floor(sqrt(owned blocks) × 1.4), 4, 16)` recruits, picking the most under-filled
+rank relative to its cap.
 
 All stances build a frontier-first spawn queue and allocate recruits round-robin through
 it, so higher-priority blocks get first access but reinforcements are not dumped into one
-block. Safe blocks (fewer than **3 living enemies**) are ordered before unsafe blocks.
+block. A spawn block must be owned, contain **no living enemies**, and have **no active
+capture progress**. Contested blocks are skipped; safe owned neighbours of contested blocks
+are prioritized so reinforcements spawn one block back and walk in.
 
 Under **Expand**, the queue is:
 
 1. **neutral frontier** — owned blocks touching neutral turf, ranked by neutral neighbors,
    income, friendly shortage and distance;
-2. **least-defended enemy frontier** — weakest adjacent enemy pressure first;
-3. **Boss turf**;
-4. remaining owned turf.
+2. **enemy frontier** — weakest adjacent enemy pressure first;
+3. **safe support neighbours** of contested blocks;
+4. **Boss turf**;
+5. remaining owned turf.
 
 Under **Global Defend**, the queue is:
 
-1. **threatened enemy frontier** — most enemies, highest capture pressure, fewest friendly
+1. **safe threatened frontier** — most enemies, highest capture pressure, fewest friendly
    defenders, then distance;
-2. other enemy frontier;
-3. neutral frontier;
-4. Boss turf;
-5. remaining owned turf.
+2. **safe support neighbours** of contested blocks;
+3. other enemy frontier;
+4. neutral frontier;
+5. Boss turf;
+6. remaining owned turf.
 
-If a block is full, the next candidate is tried. All fallbacks preserve the safe-before-
-unsafe rule. After spawning, the unit immediately follows the same independent
-patrol/engage directive.
+If a block is full, the next candidate is tried. If no clean block can spawn, the recruit
+falls back to the owned block closest to the boss (even if contested), then ignores unit
+spacing as a last resort. Recruitment only fails when the faction owns no turf. After
+spawning, the unit immediately follows the same independent patrol/engage directive.
 
 There is no “send reinforcements to the front” or “defend this block” order.
 

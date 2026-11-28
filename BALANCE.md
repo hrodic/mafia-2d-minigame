@@ -1,6 +1,6 @@
 # BALANCE.md — current tuning reference
 
-Snapshot for **0.8.1**. The executable source of truth is
+Snapshot for **0.8.2**. The executable source of truth is
 `src/config/balance.js` + `src/config/constants.js`; this file exists so the full
 stat surface can be read and compared in one place. Update it in the same commit as
 any intentional tuning change.
@@ -79,7 +79,8 @@ and does not emit recruit text.
 
 On every hourly tick, after income and expenses:
 
-- the per-tick recruitment budget is **`max(4, floor(owned blocks / 4))`**,
+- the per-tick recruitment budget is **`clamp(floor(sqrt(owned blocks) × 1.4), 4, 16)`**;
+  16 blocks → 5, 40 → 8, 100 → 14, and 131+ blocks hit the 16 cap,
 - each pick is the rank with the lowest **current count / effective cap**,
 - the budget stops when cash, caps or spawn space run out,
 - blocked ranks are skipped so a cheap Soldier can still be recruited if an expensive
@@ -92,19 +93,20 @@ filling one rank at a time.
 
 Spawn location:
 
-- **All stances:** only frontier blocks are preferred; a frontier block has at least one
-  non-owned orthogonal neighbor.
-- **Defend:** threatened enemy frontier → other enemy frontier → neutral frontier →
-  Boss turf → remaining owned turf. Threatened blocks rank by enemy presence, capture
-  pressure, and friendly shortage.
-- **Expand:** neutral frontier → least-defended enemy frontier → Boss turf → remaining
-  owned turf. Neutral blocks rank by neutral neighbors and income; enemy blocks by the
-  weakest adjacent enemy.
-- Recruits are allocated **round-robin** through the ordered queue, so a 10-unit budget
-  across three candidates is spread roughly 4 / 3 / 3 instead of filling the first block.
-- Safe blocks (fewer than **3 living enemies**) come before unsafe blocks.
-- If a block is full, the next candidate is tried; the cost is refunded only when every
-  owned block is full.
+- **All stances:** a spawn block must be owned, contain **no living enemies**, and have
+  **no active capture progress**. Contested blocks are skipped entirely.
+- **One block back:** safe owned neighbours of contested blocks are prioritized, so new
+  reinforcements spawn behind the fight and walk in while the attacker finishes.
+- **Defend:** safe threatened frontier → safe support neighbours of contested blocks →
+  other enemy frontier → neutral frontier → Boss turf → remaining owned turf.
+- **Expand:** neutral frontier → enemy frontier → safe support neighbours → Boss turf →
+  remaining owned turf. Neutral blocks rank by neutral neighbors and income; enemy blocks
+  by the weakest adjacent enemy.
+- Recruits are allocated **round-robin** through the ordered queue, so an 8-unit budget
+  across three candidates is spread roughly 3 / 3 / 2 instead of filling the first block.
+- If a block is full, the next candidate is tried. If no clean block can spawn, fall back
+  to the owned block closest to the boss (even if contested), ignoring unit spacing as a
+  last resort. Recruitment only fails when the faction owns no turf.
 
 ## Combat
 
@@ -363,7 +365,7 @@ The economy summary is three widgets in Crew Management:
 gross income      = sum of owned neighborhood income
 upkeep            = Σ hired crew upkeep
 crew corruption % = 50 × living crew / total crew cap       (0% → 50%)
-turf admin %      = 40 × owned turf / total map turf        (0% → 40%)
+turf admin %      = 55 × (owned turf / total map turf)^1.6 (0% → 55%)
 crew corruption $ = round(gross × crew corruption % / 100)
 turf admin $      = round(gross × turf admin % / 100)
 total expenses    = upkeep + crew corruption $ + turf admin $
@@ -371,19 +373,19 @@ net               = gross income − total expenses
 ```
 
 Crew means hired Soldiers, Captains and Underbosses; the Boss is not counted and is not
-part of the crew cap. Both percentages scale linearly, so half the crew cap is **25%**
-corruption and half the map is **20%** administration.
+part of the crew cap. Crew corruption is linear; turf administration is a power curve:
+**10% map = 1.4%**, **50% map = 18%**, **75% map = 35%**, **full map = 55%**.
 
 Examples on the default 15×15 map (225 turf, 225 crew cap at the full ceiling):
 
-- half the map → **20%** turf admin
-- full map → **40%** turf admin
+- half the map → **18%** turf admin
+- full map → **55%** turf admin
 - half the crew cap → **25%** crew corruption
 - full crew cap → **50%** crew corruption
-- full map + full crew cap → 40% + 50% = **90%** of gross income in penalties before upkeep
+- full map + full crew cap → 55% + 50% = **105%** of gross income in penalties before upkeep
 
 On a 25×25 map the full ceilings are **625 turf** and a **375 crew cap**; the same
-50% corruption / 40% administration limits apply.
+50% corruption / 55% administration limits apply.
 
 ### Setup presets
 

@@ -291,8 +291,8 @@ Expand/Attack. Orders travel through `SET_GLOBAL_STANCE` / `SET_LOCAL_ORDER` com
 compact snapshot codes. This module only reads sim facts; presentation reads the state.
 Global **Defend** is applied in `sim/ai.js` and `sim/units.js`: non-boss allies outside the
 boss aura pick only owned patrol destinations (threatened block → owned border → nearest
-owned), and reinforcements prefer safe friendly turf near the threatened block, avoiding
-blocks with 3+ enemies. Capture stays automatic; Defend only restricts deliberate
+owned), and reinforcements use clean friendly turf near the threatened block, avoiding any
+block with a living enemy or active capture. Capture stays automatic; Defend only restricts deliberate
 destinations. Local **Guard** is applied in `sim/ai.js` for non-boss allies inside the aura:
 Soldiers/Captains hold scattered 50–150 px slots and Underbosses hold scattered 200–300 px
 slots in all directions, guards chase the local focus or a self-defense target inside their
@@ -354,20 +354,23 @@ all slots. Every faction then receives a free opening squad: **1 Underboss, 2 Ca
 12 Soldiers**, clamped by its effective caps.
 
 **Hourly recruitment:** after income/expenses are applied, the per-tick budget is
-`max(4, floor(owned blocks / 4))`. Each pick is the rank with the lowest
+`clamp(floor(sqrt(owned blocks) × 1.4), 4, 16)`. Each pick is the rank with the lowest
 `current / effective cap`, skipping blocked ranks, so the army stays near the cap ratio
 instead of filling one rank first. Player and remote humans follow their toggles; AI
 factions always want all ranks. Success is charged only when a unit actually spawns;
 failure refunds the cost.
 
-**Spawn chunk:** `buildSpawnQueue` ranks owned frontier blocks (blocks with at least one
-non-owned orthogonal neighbor). Defend: threatened enemy frontier → other enemy frontier →
-neutral frontier → Boss turf → remaining owned turf. Expand: neutral frontier →
-least-defended enemy frontier → Boss turf → remaining owned turf. Queue allocation is
-round-robin across the ordered candidates, so a 10-unit budget is spread roughly 4/3/3
-across three blocks rather than filling the first one. Safe blocks (fewer than 3 living
-enemies) are ordered before unsafe blocks; if a candidate is full, the next one is tried.
-Only when every owned block is full does the recruit fail and refund.
+**Spawn chunk:** `buildSpawnQueue` first removes owned blocks that have any living enemy or
+active capture progress. It then ranks the remaining clean frontier blocks (blocks with at
+least one non-owned orthogonal neighbor). Defend: safe threatened frontier → safe support
+neighbours of contested blocks → other enemy frontier → neutral frontier → Boss turf →
+remaining owned turf. Expand: neutral frontier → enemy frontier → safe support neighbours →
+Boss turf → remaining owned turf. Queue allocation is round-robin across the ordered
+candidates, so an 8-unit budget is spread roughly 3/3/2 across three blocks rather than
+filling the first one. If a candidate is full, the next one is tried. If no clean block can
+spawn, `recruitUnit` falls back to the owned block closest to the boss (even if contested),
+then ignores unit spacing as a last resort on any owned block. Recruitment only fails when
+the faction owns no turf.
 
 **Spawn tile:** chunks lazily cache reachable tile centers (a flood fill from the perimeter
 roads excludes enclosed courtyards; perimeter first, then inner sidewalk/plaza/alley).
@@ -399,9 +402,9 @@ guests.
 
 ### Economy
 `sim/economy.js`: income totals from owned chunks, upkeep per hired unit, linear crew
-corruption (0–50% of gross against the crew cap) and linear turf administration
-(0–40% of gross against the map), then the hourly tick pays `gross − upkeep − corruption −
-administration` and auto-recruits underbosses/captains/soldiers within caps. Dead
+corruption (0–50% of gross against the crew cap) and power-curve turf administration
+(`55 × (owned / total)^1.6`, 0–55% of gross), then the hourly tick pays `gross − upkeep −
+corruption − administration` and auto-recruits underbosses/captains/soldiers within caps. Dead
 factions are skipped. `calculateEconomySummary()` is the single snapshot used by the tick
 and the HUD; it emits `hour:tick` with `{ hour, grossIncome, upkeep, crewCorruption,
 turfAdmin, totalExpenses, net, treasuries }`. The HUD subscribes.

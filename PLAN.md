@@ -33,16 +33,18 @@ architecture description here.
   Attack danger collapse, self-defense, guard recall). Defaults **Expand + Attack** preserve
   the pre-command behavior. A* quick wins, collision safe passes, chain push, 64 px
   broad-phase collision and depenetration are complete.
-- **Current work — `refactor/0.8.1-balance`:** balance pass on armor, corruption, tier-1
+- **Current work — `refactor/0.8.2-balance`:** balance pass on armor, corruption, tier-1
   economy/capture/caps, weapon handling and weather accuracy. Kevlar is now +600 on a
   3-tick cooldown; Underboss armor 200 and Captain armor 100; Soldiers cost $400 / $40
   upkeep, have 350 HP, capture 0.4/tick and cap at ×12 grid side. The economy now separates
-  crew upkeep, linear crew corruption (0–50% of the crew cap) and linear turf administration
-  (0–40% of the map) into a three-widget Treasury / Income / Expenses summary. The Glock/MP9
+  crew upkeep, linear crew corruption and power-curve turf administration into a three-widget
+  Treasury / Income / Expenses summary. The Glock/MP9
   include one loaded magazine; Glock reload is 3 s; close-range damage multipliers are 90% / 95%; night and rain each add 10% miss chance.
-  Spawn pass is in: reachable cached spawn points, nearest-owned fallback when a block is
-  full, safe-block avoidance for every stance, free 1/2/12 opening squads clamped by caps,
-  cap-proportional recruitment with a `max(4, floor(owned / 4))` per-tick budget,
+  Spawn pass is in: reachable cached spawn points, boss-nearest fallback when a block is
+  full or every clean block is contested, clean-block spawn rules (no enemy or active
+  capture) for every stance, free 1/2/12
+  opening squads clamped by caps, sub-linear recruitment with a
+  `clamp(floor(sqrt(owned) × 1.4), 4, 16)` per-tick budget,
   frontier-first spawn queues (neutral/enemy priority per stance) allocated round-robin,
   faction-aware friendly separation, validated player start, exact corner/fallback tests
   and corrected reinforcement docs. Friendly pushing no longer slows the mover, and
@@ -62,11 +64,15 @@ architecture description here.
   and blade through the hit arc. Boss identity is input in single-player (default
   `Player`); multiplayer human seats default to `Player1`–`Player4` and AI seats to
   `AI 1`–`AI N`. World labels read `Boss <Name> (American Mafia)`.
+  **0.8.2 fine-tuning:** reinforcements spawn only on clean owned blocks (no enemy and no
+  active capture), falling back one block behind a contested front; turf administration is
+  `55 × (owned / total)^1.6`; the recruit budget is
+  `clamp(floor(sqrt(owned) × 1.4), 4, 16)`.
   `BALANCE.md`, the field manual and locked tests are updated in the same change.
-  Version `0.8.1`.
+  Version `0.8.2`.
 
 Phases 3, 4 and 5 are complete. `refactor/phase-5-quality` has merged into `master`.
-`0.8.0` has merged; `refactor/0.8.1-balance` is the active balance branch. Future ideas
+`0.8.0` has merged; `refactor/0.8.2-balance` is the active balance branch. Future ideas
 and optional tasks are listed below.
 
 ## Phase 3 — DONE (`0.4.11`)
