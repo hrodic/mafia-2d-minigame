@@ -34,8 +34,8 @@ export const RANK_STATS = {
     maxArmor: 200,
     minDmg: 25,
     maxDmg: 35,
-    speedAi: 135,
-    speedHuman: 135,
+    speedAi: 132,
+    speedHuman: 132,
     speedJitter: 0,
     radius: 12.8,
     capturePerTick: 1,
@@ -49,8 +49,8 @@ export const RANK_STATS = {
     maxArmor: 100,
     minDmg: 20,
     maxDmg: 30,
-    speedAi: 140,
-    speedHuman: 140,
+    speedAi: 135,
+    speedHuman: 135,
     speedJitter: 0,
     radius: 12,
     capturePerTick: 0.5,
@@ -64,8 +64,8 @@ export const RANK_STATS = {
     maxArmor: 0,
     minDmg: 15,
     maxDmg: 25,
-    speedAi: 150,
-    speedHuman: 150,
+    speedAi: 140,
+    speedHuman: 140,
     speedJitter: 0,
     radius: 11,
     capturePerTick: 0.4,
@@ -114,6 +114,7 @@ export const STARTING_SQUAD = Object.freeze({
 
 /** Per-tick recruitment floors and ceilings. */
 export const RECRUIT_MIN_PER_TICK = 4;
+export const RECRUIT_TURF_DIVISOR = 4;
 
 export const UNIT_CAPS = {
   underbossPerSide: 1,

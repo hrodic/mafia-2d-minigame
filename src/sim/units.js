@@ -348,14 +348,6 @@ function distanceToChunkPoint(chunk, x, y) {
   return Math.hypot((chunk.cx + 0.5) * CHUNK_PX - x, (chunk.cy + 0.5) * CHUNK_PX - y);
 }
 
-function isOwnedBorderChunk(chunk, faction) {
-  for (const [dx, dy] of SPAWN_NEIGHBOR_OFFSETS) {
-    const neighbor = state.world.getChunk(chunk.cx + dx, chunk.cy + dy);
-    if (neighbor && neighbor.faction !== faction) return true;
-  }
-  return false;
-}
-
 function factionBossPosition(faction) {
   if (faction === Faction.PLAYER && state.player && state.player.alive) return state.player;
   for (let i = 0; i < state.npcs.length; i++) {
@@ -365,94 +357,206 @@ function factionBossPosition(faction) {
   return null;
 }
 
-function isSpawnBlockUnsafe(chunk, faction) {
-  return countLivingEnemiesOnChunk(chunk, faction) >= SPAWN_ENEMY_LIMIT;
-}
-
-function nearestChunk(chunks, x, y) {
-  let best = null;
-  let bestDist = Infinity;
-  for (const chunk of chunks) {
-    const d = distanceToChunkPoint(chunk, x, y);
-    if (
-      d < bestDist ||
-      (d === bestDist && best && (chunk.cy < best.cy || (chunk.cy === best.cy && chunk.cx < best.cx)))
-    ) {
-      best = chunk;
-      bestDist = d;
+function countLivingFactionUnitsOnChunk(chunk, faction) {
+  let count = 0;
+  const bucket = state.spatialBuckets.get(packChunkKey(chunk.cx, chunk.cy));
+  if (bucket) {
+    for (let i = 0; i < bucket.length; i++) {
+      const unit = bucket[i];
+      if (unit.hp > 0 && unit.faction === faction) count++;
+    }
+  } else {
+    for (let i = 0; i < state.npcs.length; i++) {
+      const unit = state.npcs[i];
+      if (!unit || unit.hp <= 0 || unit.faction !== faction) continue;
+      if (
+        Math.floor(unit.x / CHUNK_PX) === chunk.cx &&
+        Math.floor(unit.y / CHUNK_PX) === chunk.cy
+      ) {
+        count++;
+      }
     }
   }
-  return best;
+  const player = state.player;
+  if (
+    player &&
+    player.alive &&
+    player.faction === faction &&
+    Math.floor(player.x / CHUNK_PX) === chunk.cx &&
+    Math.floor(player.y / CHUNK_PX) === chunk.cy
+  ) {
+    count++;
+  }
+  return count;
+}
+
+function compareChunkTie(a, b) {
+  return a.chunk.cy - b.chunk.cy || a.chunk.cx - b.chunk.cx;
+}
+
+function buildChunkSpawnInfo(chunk, faction, bossChunk, threatenedSet, anchorX, anchorY) {
+  let enemyNeighbors = 0;
+  let neutralNeighbors = 0;
+  let adjacentEnemyStrength = 0;
+  for (const [dx, dy] of SPAWN_NEIGHBOR_OFFSETS) {
+    const neighbor = state.world.getChunk(chunk.cx + dx, chunk.cy + dy);
+    if (!neighbor || neighbor.faction === faction) continue;
+    if (neighbor.faction === Faction.NEUTRAL) {
+      neutralNeighbors++;
+    } else {
+      enemyNeighbors++;
+      adjacentEnemyStrength += countLivingEnemiesOnChunk(neighbor, faction);
+    }
+  }
+  const enemyOnChunk = countLivingEnemiesOnChunk(chunk, faction);
+  return {
+    chunk,
+    enemyNeighbors,
+    neutralNeighbors,
+    adjacentEnemyStrength,
+    enemyOnChunk,
+    unsafe: enemyOnChunk >= SPAWN_ENEMY_LIMIT,
+    alliesOnChunk: countLivingFactionUnitsOnChunk(chunk, faction),
+    capturePressure:
+      chunk.capturingFaction && chunk.capturingFaction !== faction
+        ? Number(chunk.captureProgress) || 0
+        : 0,
+    income: Number(chunk.income) || 0,
+    distance: distanceToChunkPoint(chunk, anchorX, anchorY),
+    threatened: threatenedSet.has(chunk),
+    bossChunk: bossChunk === chunk,
+  };
 }
 
 /**
- * Defend reinforcement placement: friendly turf near the threat, never a block
- * already holding 3+ enemies when a safe alternative exists. Returns null when
- * the faction is not defending, so the caller keeps the normal spawn rule.
+ * Ordered spawn queue for one faction tick.
+ *
+ * Defend: threatened enemy frontier -> other enemy frontier -> neutral frontier
+ * -> fallback owned turf.
+ * Expand: neutral frontier -> least-defended enemy frontier -> Boss turf ->
+ * fallback owned turf.
+ *
+ * Safe blocks are placed before unsafe blocks while preserving this order. The
+ * economy layer walks the queue round-robin so recruits are spread across the
+ * best candidates instead of filling one block first.
  */
-function chooseDefendSpawnChunk(faction, ownedChunks) {
+export function buildSpawnQueue(faction, ownedChunks) {
+  if (!ownedChunks || ownedChunks.length === 0) return [];
   const record = state.factionTactics && state.factionTactics[faction];
-  if (!record || record.globalStance !== GLOBAL_STANCE.DEFEND) return null;
-
-  const safe = ownedChunks.filter(
-    (chunk) => countLivingEnemiesOnChunk(chunk, faction) < SPAWN_ENEMY_LIMIT
-  );
-  const pool = safe.length > 0 ? safe : ownedChunks;
-  if (pool.length === 0) return null;
-
   const boss = factionBossPosition(faction);
-  const anchorX = boss ? boss.x : record.bossX;
-  const anchorY = boss ? boss.y : record.bossY;
-
-  const threatened = (record.threatenedChunks || []).filter(
-    (chunk) => chunk.faction === faction
+  const anchorX = boss ? boss.x : record ? record.bossX : 0;
+  const anchorY = boss ? boss.y : record ? record.bossY : 0;
+  const bossTile = boss ? state.world.worldToTile(boss.x, boss.y) : null;
+  const bossChunk = bossTile ? state.world.getChunk(bossTile.cx, bossTile.cy) : null;
+  const ownedBossChunk = bossChunk && bossChunk.faction === faction ? bossChunk : null;
+  const threatenedSet = new Set(
+    (record && record.threatenedChunks ? record.threatenedChunks : []).filter(
+      (chunk) => chunk && chunk.faction === faction
+    )
   );
-  if (threatened.length > 0) {
-    let threat = null;
-    let threatDist = Infinity;
-    for (const chunk of threatened) {
-      const d = distanceToChunkPoint(chunk, anchorX, anchorY);
-      if (d < threatDist) {
-        threatDist = d;
-        threat = chunk;
-      }
+
+  const infos = ownedChunks.map((chunk) =>
+    buildChunkSpawnInfo(chunk, faction, ownedBossChunk, threatenedSet, anchorX, anchorY)
+  );
+  const ordered = [];
+  const seen = new Set();
+  const add = (list) => {
+    for (const info of list) {
+      if (seen.has(info.chunk)) continue;
+      seen.add(info.chunk);
+      ordered.push(info);
     }
-    if (threat && safe.includes(threat)) return threat;
-    if (threat) {
-      const tx = (threat.cx + 0.5) * CHUNK_PX;
-      const ty = (threat.cy + 0.5) * CHUNK_PX;
-      let best = null;
-      let bestDist = Infinity;
-      for (const chunk of pool) {
-        const d = distanceToChunkPoint(chunk, tx, ty);
-        if (d < bestDist) {
-          bestDist = d;
-          best = chunk;
-        }
-      }
-      return best;
-    }
+  };
+
+  if (record && record.globalStance === GLOBAL_STANCE.DEFEND) {
+    const threatened = infos
+      .filter((info) => info.threatened && info.enemyNeighbors > 0)
+      .sort(
+        (a, b) =>
+          b.enemyOnChunk - a.enemyOnChunk ||
+          b.capturePressure - a.capturePressure ||
+          a.alliesOnChunk - b.alliesOnChunk ||
+          b.income - a.income ||
+          a.distance - b.distance ||
+          compareChunkTie(a, b)
+      );
+    const enemyFrontier = infos
+      .filter((info) => !info.threatened && info.enemyNeighbors > 0)
+      .sort(
+        (a, b) =>
+          b.enemyOnChunk - a.enemyOnChunk ||
+          b.capturePressure - a.capturePressure ||
+          a.alliesOnChunk - b.alliesOnChunk ||
+          b.income - a.income ||
+          a.distance - b.distance ||
+          compareChunkTie(a, b)
+      );
+    const neutralFrontier = infos
+      .filter((info) => info.neutralNeighbors > 0)
+      .sort(
+        (a, b) =>
+          b.neutralNeighbors - a.neutralNeighbors ||
+          b.income - a.income ||
+          a.alliesOnChunk - b.alliesOnChunk ||
+          a.distance - b.distance ||
+          compareChunkTie(a, b)
+      );
+    add(threatened);
+    add(enemyFrontier);
+    add(neutralFrontier);
+  } else {
+    const neutralFrontier = infos
+      .filter((info) => info.neutralNeighbors > 0 && !info.bossChunk)
+      .sort(
+        (a, b) =>
+          b.neutralNeighbors - a.neutralNeighbors ||
+          b.income - a.income ||
+          a.alliesOnChunk - b.alliesOnChunk ||
+          a.distance - b.distance ||
+          compareChunkTie(a, b)
+      );
+    const enemyFrontier = infos
+      .filter((info) => info.enemyNeighbors > 0 && info.neutralNeighbors === 0 && !info.bossChunk)
+      .sort(
+        (a, b) =>
+          a.adjacentEnemyStrength - b.adjacentEnemyStrength ||
+          b.income - a.income ||
+          a.alliesOnChunk - b.alliesOnChunk ||
+          a.distance - b.distance ||
+          compareChunkTie(a, b)
+      );
+    add(neutralFrontier);
+    add(enemyFrontier);
+    add(infos.filter((info) => info.bossChunk));
   }
 
-  let border = null;
-  let borderDist = Infinity;
-  let any = null;
-  let anyDist = Infinity;
-  for (const chunk of pool) {
-    const d = distanceToChunkPoint(chunk, anchorX, anchorY);
-    if (d < anyDist) {
-      anyDist = d;
-      any = chunk;
-    }
-    if (isOwnedBorderChunk(chunk, faction) && d < borderDist) {
-      borderDist = d;
-      border = chunk;
-    }
+  add(
+    infos.slice().sort(
+      (a, b) =>
+        a.distance - b.distance ||
+        a.chunk.cy - b.chunk.cy ||
+        a.chunk.cx - b.chunk.cx
+    )
+  );
+
+  const safe = [];
+  const unsafe = [];
+  for (const info of ordered) {
+    if (info.unsafe) unsafe.push(info.chunk);
+    else safe.push(info.chunk);
   }
-  return border || any;
+  return safe.concat(unsafe);
 }
 
-export function recruitUnit(faction, rank, silent = false, cachedCounts = null, cachedOwnedChunks = null) {
+export function recruitUnit(
+  faction,
+  rank,
+  silent = false,
+  cachedCounts = null,
+  cachedOwnedChunks = null,
+  spawnQueue = null,
+  preferredChunk = null
+) {
   if (!state.factionAlive[faction]) return false;
   const stats = RANK_STATS[rank] || RANK_STATS[UnitRank.SOLDIER];
   const cost = stats.cost;
@@ -474,52 +578,19 @@ export function recruitUnit(faction, rank, silent = false, cachedCounts = null, 
   }
   if (ownedChunks.length === 0) return false;
 
-  let spawnChunk = ownedChunks[Math.floor(Math.random() * ownedChunks.length)];
-  const defendChunk = chooseDefendSpawnChunk(faction, ownedChunks);
-  if (defendChunk) {
-    spawnChunk = defendChunk;
-  } else if (faction === Faction.PLAYER && state.player.alive) {
-    const pTile = state.world.worldToTile(state.player.x, state.player.y);
-    const pChunk = state.world.getChunk(pTile.cx, pTile.cy);
-    if (pChunk && pChunk.faction === Faction.PLAYER) {
-      spawnChunk = pChunk;
-    }
-  } else {
-    const boss = state.npcs.find((n) => n.faction === faction && n.rank === UnitRank.BOSS);
-    if (boss) {
-      const bTile = state.world.worldToTile(boss.x, boss.y);
-      const bChunk = state.world.getChunk(bTile.cx, bTile.cy);
-      if (bChunk && bChunk.faction === faction) {
-        spawnChunk = bChunk;
-      }
-    }
-  }
+  const queue = spawnQueue && spawnQueue.length > 0
+    ? spawnQueue
+    : buildSpawnQueue(faction, ownedChunks);
+  if (queue.length === 0) return false;
 
-  if (isSpawnBlockUnsafe(spawnChunk, faction)) {
-    const safeChunks = ownedChunks.filter((chunk) => !isSpawnBlockUnsafe(chunk, faction));
-    const safe = nearestChunk(
-      safeChunks,
-      (spawnChunk.cx + 0.5) * CHUNK_PX,
-      (spawnChunk.cy + 0.5) * CHUNK_PX
-    );
-    if (safe) spawnChunk = safe;
+  let ordered = queue;
+  if (preferredChunk && queue.includes(preferredChunk) && queue[0] !== preferredChunk) {
+    ordered = [preferredChunk, ...queue.filter((chunk) => chunk !== preferredChunk)];
   }
-
-  const primaryX = (spawnChunk.cx + 0.5) * CHUNK_PX;
-  const primaryY = (spawnChunk.cy + 0.5) * CHUNK_PX;
-  const fallbackChunks = ownedChunks
-    .filter((chunk) => chunk !== spawnChunk)
-    .map((chunk) => ({
-      chunk,
-      unsafe: isSpawnBlockUnsafe(chunk, faction) ? 1 : 0,
-      distance: distanceToChunkPoint(chunk, primaryX, primaryY),
-    }))
-    .sort((a, b) => a.unsafe - b.unsafe || a.distance - b.distance || a.chunk.cy - b.chunk.cy || a.chunk.cx - b.chunk.cx)
-    .map((entry) => entry.chunk);
 
   state.treasuries[faction] -= cost;
   let unit = null;
-  for (const chunk of [spawnChunk, ...fallbackChunks]) {
+  for (const chunk of ordered) {
     unit = spawnUnitInChunk(faction, chunk, rank);
     if (unit) break;
   }

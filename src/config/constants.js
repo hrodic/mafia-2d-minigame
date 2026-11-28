@@ -19,7 +19,9 @@ export const MAX_MP9_RANGE = 700;
 // Brief visual damage feedback shared by every unit and the local boss.
 export const HIT_FLASH_DURATION = 0.16;
 
-export const SPRINT_MAX_DURATION = 2.0;
-export const SPRINT_COOLDOWN_DURATION = 4.0;
-export const SPRINT_SPEED_MULTIPLIER = 1.6;
+export const SPRINT_MAX_DURATION = 4.0;
+export const SPRINT_COOLDOWN_DURATION = 6.0;
+export const SPRINT_SPEED_MULTIPLIER = 1.5;
+export const OFF_AXIS_SPEED_MULTIPLIER = 0.75;
+export const FORWARD_MOVE_CONE_COS = Math.cos(Math.PI / 4);
 export const WALK_PHASE_PER_PX = 0.12;

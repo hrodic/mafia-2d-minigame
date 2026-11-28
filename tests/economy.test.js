@@ -281,7 +281,7 @@ test('economy: auto-recruit hires with tick income until funds run out', () => {
   );
 });
 
-test('economy: recruitment budget is one per owned turf, with a floor of four', () => {
+test('economy: recruitment budget is a quarter of owned turf, with a floor of four', () => {
   withEconomyState(
     {
       matchUnitCaps: { maxSoldiers: 20, maxCaptains: 4, maxUnderbosses: 2 },
@@ -295,11 +295,11 @@ test('economy: recruitment budget is one per owned turf, with a floor of four', 
     },
     () => {
       processHourlyTick();
-      assertEqual(state.npcs.length, 6, 'six owned blocks allow six recruits');
+      assertEqual(state.npcs.length, 4, 'six blocks round down to the four-unit floor');
       const ranks = state.npcs.map((unit) => unit.rank);
       assertEqual(ranks.filter((rank) => rank === UnitRank.UNDERBOSS).length, 1);
       assertEqual(ranks.filter((rank) => rank === UnitRank.CAPTAIN).length, 1);
-      assertEqual(ranks.filter((rank) => rank === UnitRank.SOLDIER).length, 4);
+      assertEqual(ranks.filter((rank) => rank === UnitRank.SOLDIER).length, 2);
     }
   );
 
@@ -319,12 +319,12 @@ test('economy: recruitment budget is one per owned turf, with a floor of four', 
   );
 });
 
-test('economy: recruitment widens the budget as owned turf grows', () => {
+test('economy: recruitment budget grows as one quarter of owned turf', () => {
   withEconomyState(
     {
       matchUnitCaps: { maxSoldiers: 40, maxCaptains: 8, maxUnderbosses: 4 },
       prepareMap: (map) => {
-        for (let i = 0; i < 10; i++) withChunk(map, i, 0, Faction.PLAYER, 0);
+        for (let i = 0; i < 40; i++) withChunk(map, i, 0, Faction.PLAYER, 0);
       },
       treasuries: { [Faction.PLAYER]: 100000 },
       autoSoldier: true,
@@ -333,7 +333,14 @@ test('economy: recruitment widens the budget as owned turf grows', () => {
     },
     () => {
       processHourlyTick();
-      assertEqual(state.npcs.length, 10, 'ten owned blocks allow ten recruits');
+      assertEqual(state.npcs.length, 10, 'forty owned blocks allow ten recruits');
+      const spawnChunks = new Set(
+        state.npcs.map((unit) => {
+          const tile = state.world.worldToTile(unit.x, unit.y);
+          return `${tile.cx},${tile.cy}`;
+        })
+      );
+      assertEqual(spawnChunks.size, 10, 'round-robin should spread ten recruits across ten candidates');
     }
   );
 });

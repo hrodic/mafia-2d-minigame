@@ -18,9 +18,9 @@ source module with esbuild (no bundling).
 - Hourly economy: neighborhood income, crew upkeep, linear crew corruption and turf
   administration expenses, negative cash, auto-recruitment and treasury.
 - Reinforcements start with a free 1 Underboss / 2 Captains / 12 Soldiers squad, then
-  spend `max(4, owned blocks)` recruits per tick on the most under-filled rank. Spawns
-  avoid 3+ enemy blocks, prefer the Boss block, fall back through owned blocks, and refund
-  only when every block is full.
+  spend `max(4, floor(owned blocks / 4))` recruits per tick. Spawns use a frontier-first
+  queue (neutral or enemy frontier per stance), round-robin across the best blocks, and
+  refund only when every block is full.
 - Friendly pushing separates units without slowing the mover; friendly units can push the
   boss too, but his 1.25 mass makes each shove slower.
 - Combat: knife slash (arc, up to 3 targets), a purchasable Glock 19 9mm for bosses
@@ -35,7 +35,7 @@ source module with esbuild (no bundling).
   boss magazine reserves (20 pistol / 10 MP9); **E** switches Glock ↔ MP9.
 - Friendly-turf HP regeneration (Boss 5, Underboss 4, Captain 2, Soldier 1 per second)
   while not taking damage.
-- Boss-only sprint (1.6× for 2 s, 4 s cooldown).
+- Boss-only sprint (1.5× for 4 s, 6 s cooldown).
 - Territory capture block by block; boss death eliminates a syndicate; victory/defeat
   with spectator mode.
 - Boss/economy HUD, crew management, bottom combat bar with cooldowns and a faction
@@ -52,7 +52,8 @@ Full tuning surface: [`BALANCE.md`](BALANCE.md).
 
 | Input | Action |
 |---|---|
-| WASD / Arrows | Move boss |
+| WASD / Arrows | Move boss; strafing and backpedaling are 25% slower |
+| Mouse | Aim/facing; movement never changes facing |
 | Left-click street / minimap | Move to waypoint (A* pathfinding) |
 | Shift or hold Sprint button | Sprint (boss only) |
 | Space / F or Slash button | Knife slash |

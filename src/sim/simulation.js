@@ -58,12 +58,7 @@ export function update(dt) {
       } else if (dist > 0.01) {
         moveX = dx / dist;
         moveY = dy / dist;
-        state.player.facing = Math.atan2(moveY, moveX);
       }
-    }
-
-    if (moveX !== 0 || moveY !== 0) {
-      state.player.facing = Math.atan2(moveY, moveX);
     }
 
     const wantsSprint = state.keys.has('shift') || state.sprintButtonHeld;

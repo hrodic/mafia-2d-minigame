@@ -473,6 +473,7 @@ test('ai: wounded unarmored bosses sprint away instead of suiciding', () => {
       updateNpcAi(boss, 0.016);
       assert(boss.retreatTimer > 0, 'wounded unarmored boss should commit to a retreat');
       assert(boss.goalX < boss.x, `retreat goal should move away from the player, goalX=${boss.goalX}`);
+      assert(Math.abs(boss.facing) < 0.05, `boss should keep facing the player while retreating, facing=${boss.facing}`);
       assertEqual(boss.isSprinting, true, 'retreat should use the sprint burst');
     }
   );

@@ -24,6 +24,8 @@ import {
   resetDefaultPlayerSpawnCaps,
   clampPlayerSpawnCaps,
   chooseBalancedRecruitRank,
+  buildSpawnQueue,
+  getFactionOwnedChunks,
   spawnUnitInChunk,
   recruitUnit,
 } from '../src/sim/units.js';
@@ -441,6 +443,76 @@ test('units: balanced recruitment picks the most under-filled rank relative to c
     null,
     'blocked ranks are skipped'
   );
+});
+
+test('units: Expand spawn queue prioritizes neutral frontier, then enemy frontier, then boss turf', () => {
+  withUnitsState({}, ({ map }) => {
+    const neutralFrontier = ownedChunk(map, Faction.PLAYER, 2, 2);
+    ownedChunk(map, Faction.NEUTRAL, 2, 1);
+    const enemyFrontier = ownedChunk(map, Faction.PLAYER, 5, 5);
+    ownedChunk(map, Faction.RIVAL_1, 6, 5);
+    const bossChunk = ownedChunk(map, Faction.PLAYER, 0, 0);
+    const fallback = ownedChunk(map, Faction.PLAYER, 10, 10);
+    state.player = {
+      ...state.player,
+      alive: true,
+      x: bossChunk.cx * CHUNK_PX + CHUNK_PX / 2,
+      y: bossChunk.cy * CHUNK_PX + CHUNK_PX / 2,
+    };
+    state.factionTactics[Faction.PLAYER].globalStance = GLOBAL_STANCE.EXPAND;
+
+    const queue = buildSpawnQueue(Faction.PLAYER, getFactionOwnedChunks(Faction.PLAYER));
+    assertEqual(queue[0], neutralFrontier);
+    assertEqual(queue[1], enemyFrontier);
+    assertEqual(queue[2], bossChunk);
+    assert(queue.includes(fallback));
+  });
+});
+
+test('units: Defend spawn queue ranks threatened blocks by need', () => {
+  withUnitsState({}, ({ map }) => {
+    const mostNeeded = ownedChunk(map, Faction.PLAYER, 2, 2);
+    ownedChunk(map, Faction.RIVAL_1, 2, 1);
+    const secondNeeded = ownedChunk(map, Faction.PLAYER, 5, 5);
+    ownedChunk(map, Faction.RIVAL_1, 6, 5);
+    const enemyFrontier = ownedChunk(map, Faction.PLAYER, 11, 11);
+    ownedChunk(map, Faction.RIVAL_1, 12, 11);
+    const neutralFrontier = ownedChunk(map, Faction.PLAYER, 8, 8);
+    ownedChunk(map, Faction.NEUTRAL, 8, 7);
+    const bossChunk = ownedChunk(map, Faction.PLAYER, 0, 0);
+
+    state.spatialBuckets.set(
+      packChunkKey(mostNeeded.cx, mostNeeded.cy),
+      [101, 102].map((id, i) =>
+        enemyAt(id, mostNeeded.cx * CHUNK_PX + 100 + i * 20, mostNeeded.cy * CHUNK_PX + 100)
+      )
+    );
+    state.spatialBuckets.set(
+      packChunkKey(secondNeeded.cx, secondNeeded.cy),
+      [
+        enemyAt(
+          103,
+          secondNeeded.cx * CHUNK_PX + 100,
+          secondNeeded.cy * CHUNK_PX + 100
+        ),
+      ]
+    );
+    state.player = {
+      ...state.player,
+      alive: true,
+      x: bossChunk.cx * CHUNK_PX + CHUNK_PX / 2,
+      y: bossChunk.cy * CHUNK_PX + CHUNK_PX / 2,
+    };
+    const record = state.factionTactics[Faction.PLAYER];
+    record.globalStance = GLOBAL_STANCE.DEFEND;
+    record.threatenedChunks = [secondNeeded, mostNeeded];
+
+    const queue = buildSpawnQueue(Faction.PLAYER, getFactionOwnedChunks(Faction.PLAYER));
+    assertEqual(queue[0], mostNeeded);
+    assertEqual(queue[1], secondNeeded);
+    assertEqual(queue[2], enemyFrontier);
+    assertEqual(queue[3], neutralFrontier);
+  });
 });
 
 test('units: spawn placement uses friendly separation for same-faction units', () => {

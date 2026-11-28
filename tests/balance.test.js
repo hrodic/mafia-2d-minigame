@@ -23,6 +23,7 @@ import {
   ENVIRONMENT_ACCURACY,
   STARTING_SQUAD,
   RECRUIT_MIN_PER_TICK,
+  RECRUIT_TURF_DIVISOR,
   AI_MP9_MIN_CREW,
   AI_MP9_MIN_TURFS,
   PISTOL_MAG_CAP,
@@ -59,8 +60,8 @@ const EXPECTED_RANKS = {
     maxArmor: 200,
     minDmg: 25,
     maxDmg: 35,
-    speedAi: 135,
-    speedHuman: 135,
+    speedAi: 132,
+    speedHuman: 132,
     speedJitter: 0,
     radius: 12.8,
     capturePerTick: 1,
@@ -74,8 +75,8 @@ const EXPECTED_RANKS = {
     maxArmor: 100,
     minDmg: 20,
     maxDmg: 30,
-    speedAi: 140,
-    speedHuman: 140,
+    speedAi: 135,
+    speedHuman: 135,
     speedJitter: 0,
     radius: 12,
     capturePerTick: 0.5,
@@ -89,8 +90,8 @@ const EXPECTED_RANKS = {
     maxArmor: 0,
     minDmg: 15,
     maxDmg: 25,
-    speedAi: 150,
-    speedHuman: 150,
+    speedAi: 140,
+    speedHuman: 140,
     speedJitter: 0,
     radius: 11,
     capturePerTick: 0.4,
@@ -174,9 +175,9 @@ test('balance: unit caps scale by grid side and tier minimums are locked', () =>
 test('balance: non-boss AI ranks use their rank speed, bosses use 130 for sprint headroom', () => {
   const speedByRank = {
     [UnitRank.BOSS]: 130,
-    [UnitRank.UNDERBOSS]: 135,
-    [UnitRank.CAPTAIN]: 140,
-    [UnitRank.SOLDIER]: 150,
+    [UnitRank.UNDERBOSS]: 132,
+    [UnitRank.CAPTAIN]: 135,
+    [UnitRank.SOLDIER]: 140,
   };
   for (const rank of Object.values(UnitRank)) {
     const expected = speedByRank[rank];
@@ -200,6 +201,7 @@ test('balance: income tiers and economy penalty ceilings are locked', () => {
     [UnitRank.SOLDIER]: 12,
   });
   assertEqual(RECRUIT_MIN_PER_TICK, 4);
+  assertEqual(RECRUIT_TURF_DIVISOR, 4);
 });
 
 test('balance: knife rules tier reach, targets, arcs and cooldowns', () => {

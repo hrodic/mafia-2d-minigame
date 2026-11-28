@@ -2,7 +2,7 @@
 // NPC sprint state. Shared by the local player, AI and remote-controlled bosses.
 
 import { Faction, UnitRank } from '../config/enums.js';
-import { CHUNK_PX, SPRINT_MAX_DURATION, SPRINT_COOLDOWN_DURATION, SPRINT_SPEED_MULTIPLIER, WALK_PHASE_PER_PX } from '../config/constants.js';
+import { CHUNK_PX, SPRINT_MAX_DURATION, SPRINT_COOLDOWN_DURATION, SPRINT_SPEED_MULTIPLIER, OFF_AXIS_SPEED_MULTIPLIER, FORWARD_MOVE_CONE_COS, WALK_PHASE_PER_PX } from '../config/constants.js';
 import { RANK_STATS, getPushMass } from '../config/balance.js';
 import { state } from '../core/state.js';
 import { perf } from '../core/perf.js';
@@ -568,12 +568,18 @@ export function moveUnit(unit, input = {}, dt = 0) {
     ? gatherFactionAllies(nearby, faction, ignoreNpcId, moveAlliesScratch, unit)
     : null;
   const speed = unit.speed * sprintMult;
-  const moveStep = speed * dt;
+  const movementMultiplier =
+    hasInput && Number.isFinite(unit.facing) &&
+    dirX * Math.cos(unit.facing) + dirY * Math.sin(unit.facing) < FORWARD_MOVE_CONE_COS
+      ? OFF_AXIS_SPEED_MULTIPLIER
+      : 1;
+  const finalSpeed = speed * movementMultiplier;
+  const finalMoveStep = finalSpeed * dt;
   const pushingCrew = hasInput
     ? isPushingFriendly(unit.x, unit.y, radius, faction, ignoreNpcId, ignorePlayer, allies) ||
       isPushingFriendly(
-        unit.x + dirX * moveStep,
-        unit.y + dirY * moveStep,
+        unit.x + dirX * finalMoveStep,
+        unit.y + dirY * finalMoveStep,
         radius,
         faction,
         ignoreNpcId,
@@ -587,8 +593,8 @@ export function moveUnit(unit, input = {}, dt = 0) {
   let sideStepped = false;
 
   if (hasInput && pushingCrew && !isPlayer && !unit.humanPeerId) {
-    const aheadX = unit.x + dirX * moveStep;
-    const aheadY = unit.y + dirY * moveStep;
+    const aheadX = unit.x + dirX * finalMoveStep;
+    const aheadY = unit.y + dirY * finalMoveStep;
     const blocker = findOverlappingAlly(
       unit,
       aheadX,
@@ -606,7 +612,7 @@ export function moveUnit(unit, input = {}, dt = 0) {
         unit,
         dirX,
         dirY,
-        moveStep,
+        finalMoveStep,
         radius,
         ignoreNpcId,
         ignorePlayer,
@@ -623,7 +629,7 @@ export function moveUnit(unit, input = {}, dt = 0) {
         unit,
         dirX,
         0,
-        moveStep,
+        finalMoveStep,
         radius,
         ignoreNpcId,
         ignorePlayer,
@@ -639,7 +645,7 @@ export function moveUnit(unit, input = {}, dt = 0) {
         unit,
         0,
         dirY,
-        moveStep,
+        finalMoveStep,
         radius,
         ignoreNpcId,
         ignorePlayer,
@@ -653,8 +659,8 @@ export function moveUnit(unit, input = {}, dt = 0) {
   if (!moved && hasInput && input.dodge) {
     const angle = Math.atan2(dirY, dirX);
     const perpAngle = angle + (Math.PI / 2) * (input.dodgeDir ?? unit.dodgeDir ?? 1);
-    const px = unit.x + Math.cos(perpAngle) * moveStep;
-    const py = unit.y + Math.sin(perpAngle) * moveStep;
+    const px = unit.x + Math.cos(perpAngle) * finalMoveStep;
+    const py = unit.y + Math.sin(perpAngle) * finalMoveStep;
     if (canOccupyPosition(px, py, radius, ignoreNpcId, ignorePlayer, faction, nearby, null, unit)) {
       unit.x = px;
       unit.y = py;
@@ -670,7 +676,7 @@ export function moveUnit(unit, input = {}, dt = 0) {
     unit.isMoving = false;
   }
 
-  return { moved, dirX, dirY, speed, sprintMult };
+  return { moved, dirX, dirY, speed: finalSpeed, sprintMult };
 }
 
 export function computeSteeringPath(entity, targetX, targetY, dt, maxNodes = 400) {

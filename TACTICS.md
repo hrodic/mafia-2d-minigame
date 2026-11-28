@@ -242,26 +242,34 @@ Underbosses, captains and soldiers never shop.
 ### 8. Reinforce — safe owned block
 
 Every faction starts with a free **1 Underboss / 2 Captains / 12 Soldiers** opening squad,
-clamped by its caps. Each hourly tick then spends up to `max(4, owned blocks)` recruits,
-picking the most under-filled rank relative to its cap.
+clamped by its caps. Each hourly tick then spends up to
+`max(4, floor(owned blocks / 4))` recruits, picking the most under-filled rank relative to
+its cap.
 
-All stances avoid placing reinforcements on a block holding **3+ living enemies** when a
-safe owned block exists.
+All stances build a frontier-first spawn queue and allocate recruits round-robin through
+it, so higher-priority blocks get first access but reinforcements are not dumped into one
+block. Safe blocks (fewer than **3 living enemies**) are ordered before unsafe blocks.
 
-Under **Expand**, reinforcements prefer the acting Boss's current owned chunk (for the
-local player, that is the player Boss's chunk). If that chunk cannot place the unit, other
-owned chunks are tried nearest-first, safe blocks first. A random owned chunk is only the
-fallback when the Boss is not standing on owned turf.
+Under **Expand**, the queue is:
 
-Under **Global Defend**, reinforcements are placed on safe friendly turf near the threat:
+1. **neutral frontier** — owned blocks touching neutral turf, ranked by neutral neighbors,
+   income, friendly shortage and distance;
+2. **least-defended enemy frontier** — weakest adjacent enemy pressure first;
+3. **Boss turf**;
+4. remaining owned turf.
 
-1. the threatened owned block itself, if it holds fewer than **3** enemies,
-2. otherwise the nearest safe owned block to that threat,
-3. with no threat, the nearest owned border block to the boss.
+Under **Global Defend**, the queue is:
 
-If the chosen block is full, Defend falls back through the remaining owned blocks with
-safe blocks ordered before unsafe ones. After spawning, the unit immediately follows the
-same independent patrol/engage directive.
+1. **threatened enemy frontier** — most enemies, highest capture pressure, fewest friendly
+   defenders, then distance;
+2. other enemy frontier;
+3. neutral frontier;
+4. Boss turf;
+5. remaining owned turf.
+
+If a block is full, the next candidate is tried. All fallbacks preserve the safe-before-
+unsafe rule. After spawning, the unit immediately follows the same independent
+patrol/engage directive.
 
 There is no “send reinforcements to the front” or “defend this block” order.
 
@@ -310,6 +318,8 @@ in directive 3; combat behavior is otherwise unchanged.
 - **Focus debounce:** first focus and loss immediate; switches commit after **~0.5 s**.
 - **Attack danger collapse:** boss in danger → nearby Attack crews use the same Guard ring.
 - **Ranged fire band:** melee reach → weapon range. There is no 110 px minimum.
+- **Facing while moving:** units keep facing their target while strafing, backing off or
+  retreating; off-axis movement is **75%** speed.
 - **Underboss close range:** below 110 px, fire while backing off (80 px step, 0.6 s).
 - **Boss close range:** healthy and not outnumbered → commit to melee inside 110 px.
 - **Boss survival:** threat-aware danger (melee 420 / pistol 600 / MP9 700, clear line; allies within 500) overrides melee commitment and kiting.

@@ -8,11 +8,18 @@ import {
   CREW_CORRUPTION_MAX_PERCENT,
   TURF_ADMIN_MAX_PERCENT,
   RECRUIT_MIN_PER_TICK,
+  RECRUIT_TURF_DIVISOR,
 } from '../config/balance.js';
 import { state } from '../core/state.js';
 import { emit } from '../core/events.js';
 import { updateWeatherForHour } from '../core/weather.js';
-import { chooseBalancedRecruitRank, getFactionRankLimit, getUnitCaps, recruitUnit } from './units.js';
+import {
+  buildSpawnQueue,
+  chooseBalancedRecruitRank,
+  getFactionRankLimit,
+  getUnitCaps,
+  recruitUnit,
+} from './units.js';
 
 
 export function calculateFactionUpkeep() {
@@ -183,9 +190,14 @@ export function processHourlyTick() {
       [UnitRank.CAPTAIN]: getFactionRankLimit(f, UnitRank.CAPTAIN),
       [UnitRank.SOLDIER]: getFactionRankLimit(f, UnitRank.SOLDIER),
     };
-    const budget = Math.max(RECRUIT_MIN_PER_TICK, cachedOwned[f].length);
+    const budget = Math.max(
+      RECRUIT_MIN_PER_TICK,
+      Math.floor(cachedOwned[f].length / RECRUIT_TURF_DIVISOR)
+    );
+    const spawnQueue = buildSpawnQueue(f, cachedOwned[f]);
     const blockedRanks = new Set();
     let recruited = 0;
+    let spawnCursor = 0;
     while (recruited < budget) {
       const rank = chooseBalancedRecruitRank(
         f,
@@ -195,8 +207,22 @@ export function processHourlyTick() {
         blockedRanks
       );
       if (!rank) break;
-      if (recruitUnit(f, rank, !isHostPlayer, cachedCounts, cachedOwned[f])) {
+      const preferredChunk = spawnQueue.length
+        ? spawnQueue[spawnCursor % spawnQueue.length]
+        : null;
+      if (
+        recruitUnit(
+          f,
+          rank,
+          !isHostPlayer,
+          cachedCounts,
+          cachedOwned[f],
+          spawnQueue,
+          preferredChunk
+        )
+      ) {
         recruited++;
+        spawnCursor++;
       } else {
         blockedRanks.add(rank);
       }

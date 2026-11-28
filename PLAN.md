@@ -42,10 +42,14 @@ architecture description here.
   include one loaded magazine; Glock reload is 3 s; close-range damage multipliers are 90% / 95%; night and rain each add 10% miss chance.
   Spawn pass is in: reachable cached spawn points, nearest-owned fallback when a block is
   full, safe-block avoidance for every stance, free 1/2/12 opening squads clamped by caps,
-  cap-proportional recruitment with a `max(4, owned blocks)` per-tick budget, faction-aware
-  friendly separation, validated player start, exact corner/fallback tests and corrected
-  reinforcement docs. Friendly pushing no longer slows the mover, and friendly units can
-  push the boss (1.25 mass keeps him heavier to move).
+  cap-proportional recruitment with a `max(4, floor(owned / 4))` per-tick budget,
+  frontier-first spawn queues (neutral/enemy priority per stance) allocated round-robin,
+  faction-aware friendly separation, validated player start, exact corner/fallback tests
+  and corrected reinforcement docs. Friendly pushing no longer slows the mover, and
+  friendly units can push the boss (1.25 mass keeps him heavier to move). Mouse facing is
+  independent from WASD movement; strafing/backpedaling run at 75% speed while AI keeps
+  facing its target during retreats and backoffs. Sprint is 1.5× for 4 s with a 6 s
+  cooldown.
   `BALANCE.md`, the field manual and locked tests are updated in the same change.
   Version `0.8.1`.
 

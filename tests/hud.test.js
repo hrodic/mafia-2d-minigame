@@ -238,7 +238,7 @@ test('hud: armor hides when depleted and sprint states are labelled', () => {
     updateHUD();
     assert(document.getElementById('armor-hud-box').classList.contains('hidden'));
     assertEqual(document.getElementById('sprint-text').textContent, '2.0s');
-    assertEqual(document.getElementById('sprint-bar-fill').style.transform, 'scaleX(0.5)');
+    assertEqual(document.getElementById('sprint-bar-fill').style.transform, 'scaleX(0.666667)');
     assertEqual(document.getElementById('sprint-bar-fill').style.width, '');
   });
   withHudState({ player: makePlayer({ isSprinting: true, sprintTimer: 1 }) }, () => {

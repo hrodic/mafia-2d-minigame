@@ -228,7 +228,10 @@ labels, seed display and HUD.
   Each `DistrictChunk` precomputes its static car collision rectangles; `canMoveTo`
   uses them and still falls back to `getPropFootprint` for synthetic/test chunks.
   `moveUnit` gathers the 3×3 neighbourhood once per step and reuses it for friendly
-  push detection and both axis-collision checks. Friendly NPCs use **half** the
+  push detection and both axis-collision checks. Facing is independent from movement:
+  the player Boss faces the mouse, while AI units face their current target even while
+  retreating or strafing. Movement uses a **±45° forward cone** at full speed; off-axis
+  movement (strafing/backpedaling) is **75%** speed. Friendly NPCs use **half** the
   radius-sum separation, so they fit tighter alleys; human-controlled bosses keep
   full spacing. A moving AI first tries a diagonal/pure side-step around a friendly
   blocker, then pushes. Pushing may chain through up to 3 allies and rolls back
@@ -332,8 +335,8 @@ choice into the match and multiplayer host/guest init. Caps clamp player and rem
 preferences to the configured range; every faction (human or AI) starts at the full quota
 until the player lowers a slider. It emits `unit:recruited`; `render/recruitFx.js` draws the
 `+RANK ($cost)` text. Rival bosses controlled by a human peer have `humanPeerId`; all bosses
-use speed `130` (AI and human), while non-boss AI ranks use their per-rank speeds (`135`
-Underboss, `140` Captain, `150` Soldier). Same-faction units may push through each other
+use speed `130` (AI and human), while non-boss AI ranks use their per-rank speeds (`132`
+Underboss, `135` Captain, `140` Soldier). Same-faction units may push through each other
 (boss included); other factions always collide.
 
 **Match start:** the local Boss is resolved to the nearest walkable tile around the
@@ -344,18 +347,20 @@ all slots. Every faction then receives a free opening squad: **1 Underboss, 2 Ca
 12 Soldiers**, clamped by its effective caps.
 
 **Hourly recruitment:** after income/expenses are applied, the per-tick budget is
-`max(4, owned blocks)`. Each pick is the rank with the lowest `current / effective cap`,
-skipping blocked ranks, so the army stays near the cap ratio instead of filling one rank
-first. Player and remote humans follow their toggles; AI factions always want all ranks.
-Success is charged only when a unit actually spawns; failure refunds the cost.
+`max(4, floor(owned blocks / 4))`. Each pick is the rank with the lowest
+`current / effective cap`, skipping blocked ranks, so the army stays near the cap ratio
+instead of filling one rank first. Player and remote humans follow their toggles; AI
+factions always want all ranks. Success is charged only when a unit actually spawns;
+failure refunds the cost.
 
-**Spawn chunk:** all stances avoid a block holding 3+ living enemies when a safe owned
-block exists. Global Defend additionally prefers the threatened safe block (then nearest
-safe → nearest owned border → nearest owned). Otherwise the local player's current owned
-chunk is preferred, then the faction Boss's owned chunk, then a random owned chunk. If the
-chosen chunk has no free position, `recruitUnit` falls back through other owned chunks
-ordered by distance to the primary chunk, safe blocks first. Only when every owned chunk
-is full does the recruit fail and refund.
+**Spawn chunk:** `buildSpawnQueue` ranks owned frontier blocks (blocks with at least one
+non-owned orthogonal neighbor). Defend: threatened enemy frontier → other enemy frontier →
+neutral frontier → Boss turf → remaining owned turf. Expand: neutral frontier →
+least-defended enemy frontier → Boss turf → remaining owned turf. Queue allocation is
+round-robin across the ordered candidates, so a 10-unit budget is spread roughly 4/3/3
+across three blocks rather than filling the first one. Safe blocks (fewer than 3 living
+enemies) are ordered before unsafe blocks; if a candidate is full, the next one is tried.
+Only when every owned block is full does the recruit fail and refund.
 
 **Spawn tile:** chunks lazily cache reachable tile centers (a flood fill from the perimeter
 roads excludes enclosed courtyards; perimeter first, then inner sidewalk/plaza/alley).
@@ -406,7 +411,7 @@ AI/human speed, radius, capture points per tick, regen per second, cost/upkeep),
 profiles, `PISTOL`/`MP9` stats + accuracy bands, `ENVIRONMENT_ACCURACY` (night/rain
 miss-chance bonuses) and armor purchase/cooldown constants. `config/constants.js` owns world/map defaults, sprint,
 pistol/MP9 ranges, hit flash, the fixed sim step and catch-up limits. Non-boss AI ranks use
-their rank speed (Underboss `135`, Captain `140`, Soldier `150`); bosses use `130` for both AI and human control, so sprint is the boss
+their rank speed (Underboss `132`, Captain `135`, Soldier `140`); bosses use `130` for both AI and human control, so sprint is the boss
 mobility advantage. Local and remote humans and AI bosses share one `SLASH.humanBoss`/`SLASH.aiBoss`
 rule set; crew melee reads `SLASH.aiMeleeByRank` for per-rank reach, arc and cooldown. The local player's HP, damage, speed and
 radius derive from `RANK_STATS.BOSS`. Systems read the tables at spawn/attack time and copy

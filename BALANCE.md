@@ -33,9 +33,9 @@ Boss armor is bought separately; Underboss and Captain start with armor.
 | Rank | HP | Armor | Blade dmg | Speed | Capture/tick | Regen/s | Radius | Hire | Upkeep/hr | Cap |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Boss | 800 | 0 → 600 | 30–40 | 130 | 1 | 5 | 13.5 | — | — | 1 |
-| Underboss | 800 | 200 | 25–35 | 135 | 1 | 4 | 12.8 | $2,000 | $300 | ×1 grid side |
-| Captain | 600 | 100 | 20–30 | 140 | 0.5 | 2 | 12 | $1,250 | $150 | ×2 grid side |
-| Soldier | 350 | 0 | 15–25 | 150 | 0.4 | 1 | 11 | $400 | $40 | ×12 grid side |
+| Underboss | 800 | 200 | 25–35 | 132 | 1 | 4 | 12.8 | $2,000 | $300 | ×1 grid side |
+| Captain | 600 | 100 | 20–30 | 135 | 0.5 | 2 | 12 | $1,250 | $150 | ×2 grid side |
+| Soldier | 350 | 0 | 15–25 | 140 | 0.4 | 1 | 11 | $400 | $40 | ×12 grid side |
 
 Regen only runs while a unit is standing on its own faction's turf, is below max HP,
 and is not in the hit-flash window after taking damage. It is integrated into the existing
@@ -79,7 +79,7 @@ and does not emit recruit text.
 
 On every hourly tick, after income and expenses:
 
-- the per-tick recruitment budget is **`max(4, owned blocks)`**,
+- the per-tick recruitment budget is **`max(4, floor(owned blocks / 4))`**,
 - each pick is the rank with the lowest **current count / effective cap**,
 - the budget stops when cash, caps or spawn space run out,
 - blocked ranks are skipped so a cheap Soldier can still be recruited if an expensive
@@ -92,15 +92,33 @@ filling one rank at a time.
 
 Spawn location:
 
-- **All stances:** avoid a block holding **3+ living enemies** when a safe owned block
-  exists. Global Defend additionally prefers the threatened safe block.
-- **Otherwise:** the local player Boss's owned chunk, then the faction Boss's owned chunk,
-  then a random owned chunk.
-- If the chosen block is full, other owned blocks are tried nearest-first with safe blocks
-  first.
-- The cost is refunded only when every owned block is full.
+- **All stances:** only frontier blocks are preferred; a frontier block has at least one
+  non-owned orthogonal neighbor.
+- **Defend:** threatened enemy frontier → other enemy frontier → neutral frontier →
+  Boss turf → remaining owned turf. Threatened blocks rank by enemy presence, capture
+  pressure, and friendly shortage.
+- **Expand:** neutral frontier → least-defended enemy frontier → Boss turf → remaining
+  owned turf. Neutral blocks rank by neutral neighbors and income; enemy blocks by the
+  weakest adjacent enemy.
+- Recruits are allocated **round-robin** through the ordered queue, so a 10-unit budget
+  across three candidates is spread roughly 4 / 3 / 3 instead of filling the first block.
+- Safe blocks (fewer than **3 living enemies**) come before unsafe blocks.
+- If a block is full, the next candidate is tried; the cost is refunded only when every
+  owned block is full.
 
 ## Combat
+
+### Movement & facing
+
+Facing is independent of movement. The player Boss faces the mouse cursor; AI units face
+their current enemy while moving, retreating or backing off. WASD/path movement never
+turns the unit.
+
+- Full speed inside a **±45° forward cone** (90° total).
+- Outside that cone — side-stepping, backpedaling and other off-axis movement — speed is
+  **75%** of normal.
+- Applies to every unit, including player Boss, AI Boss and crew.
+- Sprint remains a Boss-only burst on top of the movement multiplier.
 
 ### Knife slash
 
@@ -276,9 +294,9 @@ lane, then fire as soon as it is clear.
 | Armor cooldown | **3 ticks** |
 | Underboss starting armor | 200 |
 | Captain starting armor | 100 |
-| Sprint multiplier | 1.6× |
-| Sprint duration | 2.0 s |
-| Sprint cooldown | 4.0 s |
+| Sprint multiplier | 1.5× |
+| Sprint duration | 4.0 s |
+| Sprint cooldown | 6.0 s |
 | Sprint access | Boss only (player, AI boss, remote-human boss) |
 
 ## Economy

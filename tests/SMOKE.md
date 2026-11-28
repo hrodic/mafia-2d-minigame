@@ -74,7 +74,8 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Boss HP/armor/cash/sprint/hour HUD values update correctly.
 - [ ] Movement: WASD, arrows, click street, minimap click; waypoint marker shows.
 - [ ] Collision: cannot walk through buildings/cars/dumpsters; doors/alley paths work.
-- [ ] Boss sprint: 1.6× burst 2 s, cooldown 4 s, HUD bar reflects state; non-boss ranks
+- [ ] Movement: mouse turns the boss while WASD moves independently; strafing/backpedaling is 25% slower.
+- [ ] Boss sprint: 1.5× burst 4 s, cooldown 6 s, HUD bar reflects state; non-boss ranks
   never sprint even if the input flag is set.
 - [ ] Slash hits up to 3 enemies with knockback + blood + floating damage text.
 - [ ] Pistol: range ring, accuracy label, tracers, casings, ricochets, misses ("MISS!").
@@ -96,7 +97,8 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   turf captures freely.
 - [ ] Economy: hourly tick adds gross income minus upkeep, crew corruption and turf admin; treasury can go negative.
 - [ ] Opening: every faction starts with 1 Underboss / 2 Captains / 12 Soldiers, clamped by caps.
-- [ ] Auto-recruit: toggles + caps work; each tick spends max(4, owned blocks) and keeps ranks balanced; units spawn near boss/owned turf.
+- [ ] Auto-recruit: toggles + caps work; each tick spends `max(4, floor(owned / 4))`, keeps ranks balanced, and spreads recruits frontier-first.
+- [ ] Frontier queues: Expand leads with neutral frontier, then weakest enemy frontier, then Boss turf; Defend leads with the most threatened enemy frontier.
 - [ ] Crowded/hostile blocks: safe blocks are preferred; recruits fall back to another owned block; cost refunds only when every owned block is full.
 - [ ] Pushing: a friendly unit ahead does not slow the unit behind; friendly units can push the boss; separation and chain pushes still work.
 - [ ] Build/border controls are gone (no Expand Ring, Click-Build or Borders buttons).

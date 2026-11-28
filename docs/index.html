@@ -275,7 +275,7 @@
         <span id="cooldown-pistol" class="action-cooldown" aria-hidden="true"></span>
       </button>
 
-      <button id="btn-sprint" type="button" class="action-btn action-emerald" data-tip="Hold to sprint — 2s burst, 4s cooldown [Shift]" aria-label="Hold to sprint (Shift)">
+      <button id="btn-sprint" type="button" class="action-btn action-emerald" data-tip="Hold to sprint — 4s burst, 6s cooldown [Shift]" aria-label="Hold to sprint (Shift)">
         <span class="action-icon">⚡</span>
         <span class="action-label">Sprint</span>
         <kbd class="action-key">SHIFT</kbd>
@@ -807,12 +807,12 @@
                     <tr>
                       <th scope="row"><span class="manual-action">Move</span></th>
                       <td><span class="manual-key">WASD</span> <span class="manual-or">or</span> <span class="manual-key">Arrows</span></td>
-                      <td>Left-click a street or the City Radar to path there.</td>
+                      <td>Move independently of facing. Strafing and backpedaling are 25% slower. Left-click a street or the City Radar to path there.</td>
                     </tr>
                     <tr>
                       <th scope="row"><span class="manual-action">Aim</span></th>
                       <td><span class="manual-key">Mouse</span></td>
-                      <td>Facing sets the knife cone and the gun line.</td>
+                      <td>Facing follows the cursor and sets the knife cone and gun line; movement does not turn you.</td>
                     </tr>
                     <tr>
                       <th scope="row"><span class="manual-action action-rose">Knife</span></th>
@@ -877,7 +877,7 @@
                     <tr>
                       <th scope="row"><span class="manual-action action-emerald">Sprint</span></th>
                       <td><span class="manual-key">Shift</span></td>
-                      <td>Boss only. Hold while moving: 1.6× for 2.0s, then 4.0s cooldown.</td>
+                      <td>Boss only. Hold while moving: 1.5× for 4.0s, then 6.0s cooldown.</td>
                     </tr>
                   </tbody>
                 </table>
@@ -1122,7 +1122,7 @@
               </p>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
-                <b class="text-zinc-300">Reinforcements:</b> every faction starts with a free 1 Underboss / 2 Captains / 12 Soldiers squad, clamped by caps. Each hourly tick then spends up to max(4, owned blocks) recruits, picking the most under-filled rank relative to its cap. All stances avoid blocks holding 3+ enemies when a safe owned block exists; Expand prefers the Boss block, Global Defend prefers a safe block near the threat. A full block falls back to another owned block, and the cost is refunded only when every owned block is full.
+                <b class="text-zinc-300">Reinforcements:</b> every faction starts with a free 1 Underboss / 2 Captains / 12 Soldiers squad, clamped by caps. Each hourly tick then spends up to max(4, floor(owned blocks / 4)) recruits, picking the most under-filled rank. All stances build a frontier-first queue and allocate round-robin, so blocks get reinforcements in turn. Expand prioritizes neutral frontier, then the least-defended enemy frontier, then Boss turf; Defend prioritizes the most threatened enemy frontier, then other enemy frontier, then neutral frontier, then Boss turf. Safe blocks (<3 enemies) come first, full blocks fall back, and cost refunds only when every block is full.
               </p>
 
               <div class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2 border-t border-zinc-800/80">
@@ -1130,9 +1130,9 @@
                   <div class="font-bold text-zinc-200 uppercase tracking-wider mb-1">Mobility & Capture</div>
                   <ul class="space-y-0.5">
                     <li>Boss: 130 px/s · 1 capture point/tick · radius 13.5</li>
-                    <li>Underboss: 135 px/s · 1 capture point/tick · radius 12.8</li>
-                    <li>Captain: 140 px/s · 0.5 capture point/tick · radius 12</li>
-                    <li>Soldier: 150 px/s · 0.4 capture point/tick · radius 11</li>
+                    <li>Underboss: 132 px/s · 1 capture point/tick · radius 12.8</li>
+                    <li>Captain: 135 px/s · 0.5 capture point/tick · radius 12</li>
+                    <li>Soldier: 140 px/s · 0.4 capture point/tick · radius 11</li>
                     <li>Contested turf: capture resets while any enemy unit stands on it; neutral turf never resists.</li>
                   </ul>
                 </div>
@@ -1144,7 +1144,7 @@
                     <li>Boss MP9: $4,000 · 0.1s automatic cadence · 20 rounds · 4s reload · 50-80 dmg · 600px + 600-700px at 30% · hold RMB</li>
                     <li>Crew knife: Underboss 3 / 120° / 1.0s / 50px · Captain 2 / 100° / 1.2s / 48px · Soldier 1 / 90° / 1.5s / 46px</li>
                     <li>Boss armor: $2,000 for +600 · 3-tick cooldown</li>
-                    <li>Sprint (Boss only): 1.6× for 2.0s · 4.0s cooldown</li>
+                    <li>Sprint (Boss only): 1.5× for 4.0s · 6.0s cooldown</li>
                   </ul>
                 </div>
               </div>

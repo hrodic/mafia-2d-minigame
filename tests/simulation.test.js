@@ -209,6 +209,14 @@ test('simulation: host movement, timers and HUD cadence', () => {
   });
 });
 
+test('simulation: mouse facing stays independent from WASD movement', () => {
+  withSimState({ keys: ['w'], player: makePlayer({ facing: 0 }) }, () => {
+    update(SIM_DT);
+    assert(state.player.y < 100, 'holding W should move up');
+    assertEqual(state.player.facing, 0, 'movement must not override mouse facing');
+  });
+});
+
 test('simulation: holding fire auto-fires only an equipped MP9', () => {
   withSimState(
     {

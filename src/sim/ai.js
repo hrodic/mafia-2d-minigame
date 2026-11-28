@@ -795,7 +795,11 @@ export function updateNpcAi(u, dt) {
     }
 
     const angle = Math.atan2(steerY - u.y, steerX - u.x);
-    u.facing = angle;
+    const target = nearestEnemy && nearestEnemy.entity;
+    const targetAlive = target && target.hp > 0 && target.alive !== false;
+    u.facing = targetAlive
+      ? Math.atan2(target.y - u.y, target.x - u.x)
+      : angle;
     moveX = Math.cos(angle);
     moveY = Math.sin(angle);
   }
