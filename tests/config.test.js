@@ -106,6 +106,32 @@ test('config: every organization is complete', () => {
   }
 });
 
+test('config: faction palettes are visually distinct', () => {
+  const rgb = (value) => {
+    const raw = String(value).replace('#', '');
+    return [
+      parseInt(raw.slice(0, 2), 16),
+      parseInt(raw.slice(2, 4), 16),
+      parseInt(raw.slice(4, 6), 16),
+    ];
+  };
+  const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+  for (const key of ['coat', 'accent', 'badge']) {
+    for (let i = 0; i < ALL_ORG_IDS.length; i++) {
+      for (let j = i + 1; j < ALL_ORG_IDS.length; j++) {
+        const a = ALL_ORG_IDS[i];
+        const b = ALL_ORG_IDS[j];
+        const d = distance(rgb(ORGANIZATIONS[a][key]), rgb(ORGANIZATIONS[b][key]));
+        assert(
+          d >= 45,
+          `${a} and ${b} ${key} colors are too close (RGB distance ${d.toFixed(1)})`
+        );
+      }
+    }
+  }
+});
+
 test('config: boss name defaults and sanitizing', () => {
   assertEqual(DEFAULT_SINGLE_BOSS_NAME, 'Player');
   assertEqual(defaultHumanBossName(0), 'Player1');

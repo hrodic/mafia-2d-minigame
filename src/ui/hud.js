@@ -398,7 +398,7 @@ export function updateHUD() {
   ranked.forEach((f, index) => {
     const meta = FACTION_META[f];
     const alive = state.factionAlive[f];
-    const isMe = f === myFac;
+    const isMe = !state.spectatorMode && f === myFac;
     const alias = state.net && state.net.isActive() ? state.net.getAliasForFaction(f) : null;
     const displayName = alias ? `${meta.name} · ${escapeHtml(alias)}` : meta.name;
     const heat = heatCounts[f] || 0;

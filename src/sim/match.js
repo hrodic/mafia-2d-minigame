@@ -20,7 +20,8 @@ export function initWorld(
   factionCount = state.activeFactionCount,
   orgRoster = state.selectedFactionOrgs,
   seedOverride = null,
-  unitCaps = state.matchUnitCaps
+  unitCaps = state.matchUnitCaps,
+  spectatorMode = false
 ) {
   Object.assign(
     state,
@@ -33,6 +34,7 @@ export function initWorld(
       orgRoster,
       seed: seedOverride,
       unitCaps,
+      spectatorMode,
       world: state.world,
       net: state.net,
     })
@@ -78,8 +80,8 @@ export function initWorld(
   };
 
   for (const slot of state.activeFactions) {
-    if (slot === Faction.PLAYER) continue;
-    const pos = cornerCoords[slot];
+    if (slot === Faction.PLAYER && !state.spectatorMode) continue;
+    const pos = slot === Faction.PLAYER ? { cx: 0, cy: 0 } : cornerCoords[slot];
     const hq = state.world.getChunk(pos.cx, pos.cy);
     if (hq) {
       spawnUnitInChunk(slot, hq, UnitRank.BOSS);

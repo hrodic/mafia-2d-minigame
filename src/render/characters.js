@@ -280,8 +280,8 @@ export function drawCharacter(x, y, config) {
       ? 'rgba(0, 0, 0, 0.82)'
       : isCop
         ? 'rgba(24, 24, 27, 0.7)'
-        : 'rgba(14, 165, 233, 0.35)';
-    const vestStroke = isCop || isSpecialForce ? 'rgba(244, 244, 245, 0.8)' : '#38bdf8';
+        : 'rgba(9, 9, 11, 0.35)';
+    const vestStroke = isCop || isSpecialForce ? 'rgba(244, 244, 245, 0.8)' : 'rgba(226, 232, 240, 0.7)';
     ctx.fillStyle = vestFill;
     ctx.strokeStyle = vestStroke;
     ctx.lineWidth = 1.2;

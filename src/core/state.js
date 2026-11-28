@@ -122,7 +122,7 @@ export function createGameState(config = {}) {
       isSprinting: false,
       minDmg: bossStats.minDmg,
       maxDmg: bossStats.maxDmg,
-      alive: true,
+      alive: !config.spectatorMode,
       attackCooldown: 0,
       slashAnimTimer: 0,
       muzzleFlashTimer: 0,
@@ -183,7 +183,8 @@ export function createGameState(config = {}) {
 
     // --- match / UI flags & timers -----------------------------------------
     gameStarted: Boolean(config.autoStart),
-    isSpectating: false,
+    isSpectating: Boolean(config.spectatorMode),
+    spectatorMode: Boolean(config.spectatorMode),
     gameOver: false,
     victoryShown: false,
     policeVictoryShown: false,
@@ -259,7 +260,7 @@ export function getLocalFaction() {
 
 export function getLocalBoss() {
   const faction = getLocalFaction();
-  if (faction === Faction.PLAYER) return state.player;
+  if (faction === Faction.PLAYER && !state.spectatorMode) return state.player;
   const bossNpc = state.npcs.find((n) => n.faction === faction && n.rank === UnitRank.BOSS);
   if (bossNpc) return bossNpc;
   deadLocalBoss.x = state.camera.x;
@@ -269,6 +270,9 @@ export function getLocalBoss() {
 
 export function isLocalBossAlive() {
   const faction = getLocalFaction();
-  if (faction === Faction.PLAYER) return state.player.alive;
-  return state.factionAlive[faction] && state.npcs.some((n) => n.faction === faction && n.rank === UnitRank.BOSS);
+  if (faction === Faction.PLAYER && !state.spectatorMode) return state.player.alive;
+  return Boolean(
+    state.factionAlive[faction] &&
+      state.npcs.some((n) => n.faction === faction && n.rank === UnitRank.BOSS)
+  );
 }

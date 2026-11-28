@@ -256,7 +256,9 @@ export function choosePolicePatrolChunk(u) {
 
   // All syndicate turf is neutral: hunt any surviving enemy unit.
   const considerEnemy = (other) => {
-    if (!other || other.hp <= 0 || other.faction === Faction.POLICE) return;
+    if (!other || other.alive === false || other.hp <= 0 || other.faction === Faction.POLICE) {
+      return;
+    }
     const chunk = state.world.getChunk(
       Math.floor(other.x / CHUNK_PX),
       Math.floor(other.y / CHUNK_PX)

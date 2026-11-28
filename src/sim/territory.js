@@ -136,6 +136,26 @@ export function progressCapture(chunk, faction, dt, pointsPerTick) {
 }
 
 export function checkVictoryCondition() {
+  if (state.spectatorMode) {
+    if (state.victoryShown || state.gameOver) return;
+    const alive = state.activeFactions.filter((f) => state.factionAlive[f]);
+    if (alive.length !== 1) return;
+    const winner = alive[0];
+    state.victoryShown = true;
+    const winnerBlocks = Array.from(state.world.chunks.values()).filter(
+      (c) => c.faction === winner
+    ).length;
+    const survivingCrew = state.npcs.filter((n) => n.faction === winner).length;
+    emit('match:victory', {
+      faction: winner,
+      blocks: winnerBlocks,
+      totalBlocks: state.world.chunks.size,
+      cash: state.treasuries[winner],
+      crew: survivingCrew,
+    });
+    return;
+  }
+
   const myFac = getLocalFaction();
   if (state.victoryShown || state.gameOver || !state.factionAlive[myFac]) return;
   const anyRivalAlive = state.activeFactions.some((f) => f !== myFac && state.factionAlive[f]);
@@ -208,7 +228,7 @@ export function eliminateFaction(faction) {
     state.player.alive = false;
   }
 
-  if (faction === getLocalFaction()) {
+  if (faction === getLocalFaction() && !state.spectatorMode) {
     state.gameOver = true;
     emit('match:defeat', { faction });
   } else {

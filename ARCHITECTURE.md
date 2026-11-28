@@ -218,6 +218,14 @@ bosses and positions the camera. At the end it emits `match:initialized`
 (`{ tickDuration, worldSeed }`); `main.js` subscribers reset effects, setup UI, recruit
 labels, seed display and HUD.
 
+**Spectator matches** (`initWorld(..., spectatorMode = true)`) keep the normal faction
+roster but set `spectatorMode`/`isSpectating`, leave `state.player.alive` false, and spawn
+the player-slot boss as a regular NPC. `getLocalBoss`/`isLocalBossAlive` resolve that AI
+boss, economy/tactics/boss purchasing treat the slot as AI, `updatePresentation` pans the
+camera instead of following, and `ui/commandBridge.js` refuses every command while
+spectating. Elimination of the player-slot faction emits `faction:eliminated` (never
+`match:defeat`) and the normal victory check names the surviving faction.
+
 ## World
 
 - **DistrictChunk** (`world/chunk.js`) generates a 15×15 block from six archetypes with
@@ -538,7 +546,11 @@ blade through the exact hit cone, lunge 1.6 px into the strike and leave a faint
 blade trail; no extra simulation state is added. Boss labels use `formatBossLabel`:
 `Title <Name> (Syndicate)`. Single-player uses the setup name (default `Player`);
 multiplayer humans default to `Player1`–`Player4` by seat and AI seats to `AI 1`–`AI N`
-in non-human seat order (`config/organizations.js` owns the name helpers). Static ground is cached per visible chunk in an LRU of
+in non-human seat order (`config/organizations.js` owns the name helpers). Faction identity
+uses the same organization palette everywhere: `coat` fills the sprite torso, `accent`
+colors the tie, hat band and rank label, and `badge` colors turf tint, minimap territory
+and HUD/lobby swatches. Armored syndicate units wear a translucent neutral vest so the
+faction coat stays readable. Static ground is cached per visible chunk in an LRU of
 offscreen canvases (asphalt grain, curbs, markings); building walls/roofs/roof props are
 cached per building sprite and drawn in the same depth order, with dynamically lit facade
 windows layered on top. `core/weather.js` owns the authoritative day/night and rain

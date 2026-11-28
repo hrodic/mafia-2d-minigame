@@ -1,6 +1,7 @@
 // Territory tests: capture progress, faction elimination and victory handling.
 import { test, assert, assertEqual } from './harness.js';
 import { Faction, UnitRank } from '../src/config/enums.js';
+import { FACTION_META } from '../src/config/organizations.js';
 import { state } from '../src/core/state.js';
 import { on } from '../src/core/events.js';
 import { onChunkCaptured } from '../src/render/territoryFx.js';
@@ -225,7 +226,7 @@ test('territory: captured chunks float a turf label and refresh presentation', (
     assertEqual(progressCapture(chunk, Faction.PLAYER, 10, 1), true);
     assertEqual(state.floatingTexts.length, 1);
     assert(state.floatingTexts[0].text.includes('TURF'));
-    assertEqual(state.floatingTexts[0].color, '#34d399');
+    assertEqual(state.floatingTexts[0].color, FACTION_META[Faction.PLAYER].accent);
     assertEqual(state.minimapCacheTimer, 1.0);
     assertEqual(eventsOf(events, 'chunk:captured').length, 1);
   });

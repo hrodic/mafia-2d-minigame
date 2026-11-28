@@ -1673,3 +1673,9 @@
   font-size: 0.8rem;
   font-weight: 600;
 }
+
+/* Spectator mode: the camera is the only control, so hide the player action UI. */
+body.spectating #management-panel,
+body.spectating #action-bar {
+  display: none;
+}

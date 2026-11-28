@@ -31,6 +31,7 @@ const STATE_KEYS = [
   'tickDuration',
   'gameStarted',
   'gameOver',
+  'isSpectating',
   'net',
   'autoRecruitSoldier',
   'autoRecruitCaptain',
@@ -646,6 +647,32 @@ test('commands: guests stream commands while local play dispatches them', () => 
     assertEqual(state.player.targetX, 33);
     assertEqual(state.player.targetY, 44);
   });
+});
+
+test('commands: spectator mode never dispatches or streams commands', () => {
+  withCommandState({ net: null }, () => {
+    state.isSpectating = true;
+    assertEqual(sendOrDispatchCommand({ cmd: 'MOVE_TO', x: 33, y: 44 }), false);
+    assertEqual(state.player.targetX, null);
+    assertEqual(state.player.targetY, null);
+  });
+
+  const sent = [];
+  withCommandState(
+    {
+      net: {
+        isGuest: () => true,
+        isActive: () => true,
+        localFaction: Faction.RIVAL_1,
+        sendCommand: (payload) => sent.push(payload),
+      },
+    },
+    () => {
+      state.isSpectating = true;
+      assertEqual(sendOrDispatchCommand({ cmd: 'SHOOT', tx: 1, ty: 2 }), false);
+      assertEqual(sent.length, 0);
+    }
+  );
 });
 
 

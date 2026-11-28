@@ -67,7 +67,8 @@ export function resetDefaultPlayerSpawnCaps() {
   }
   for (const f of ALL_FACTION_SLOTS) {
     const isHumanRemote = f !== Faction.PLAYER && state.net && state.net.isHumanFaction(f);
-    const defaults = f === Faction.PLAYER || isHumanRemote ? playerDefaults : aiDefaults;
+    const isLocalHuman = f === Faction.PLAYER && !state.spectatorMode;
+    const defaults = isLocalHuman || isHumanRemote ? playerDefaults : aiDefaults;
     state.factionRecruitmentPrefs[f] = {
       autoSoldier: true,
       autoCaptain: true,
@@ -100,7 +101,7 @@ export function getFactionRankLimit(faction, rank) {
       : maxSoldiers;
   const hardMin = getUnitCapMin(rank);
   let limit = hardLimit;
-  if (faction === Faction.PLAYER) {
+  if (faction === Faction.PLAYER && !state.spectatorMode) {
     limit = Math.max(hardMin, Math.min(hardLimit, state.playerSpawnCaps[rank] || hardLimit));
   } else if (state.net && state.net.isHumanFaction(faction)) {
     const prefCap = state.factionRecruitmentPrefs[faction]?.caps?.[rank];

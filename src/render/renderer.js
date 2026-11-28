@@ -59,7 +59,9 @@ function npcBossName(faction) {
   if (alias) return sanitizeBossName(alias);
   let aiIndex = 0;
   for (const f of state.activeFactions) {
-    const human = netActive() ? Boolean(aliasForFaction(f)) : f === Faction.PLAYER;
+    const human = netActive()
+      ? Boolean(aliasForFaction(f))
+      : f === Faction.PLAYER && !state.spectatorMode;
     if (!human) aiIndex += 1;
     if (f === faction) break;
   }

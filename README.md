@@ -52,7 +52,7 @@ source module with esbuild (no bundling).
   and AI seats to `AI 1`–`AI N`; world labels read `Boss <Name> (American Mafia)` or
   `Patrón <Name> (Mexican Cartel)`.
 - Territory capture block by block; boss death eliminates a syndicate; victory/defeat
-  with spectator mode.
+  with spectator mode. Single-player can also start as an AI-only spectator match.
 - Police heat: every syndicate's turf share plus kill heat is shown in the HUD. Kill heat is
   map-size scaled: at 15×15 it is **+0.1 per kill** and **−0.5 per hour**; smaller maps gain
   more and cool slower, larger maps gain less and cool faster. Raids scale with heat:
@@ -99,6 +99,7 @@ Full tuning surface: [`BALANCE.md`](BALANCE.md).
 | T or B → 2 | Quick-buy 20 rounds of 9mm ammo for the active gun (best owned gun with the knife out) |
 | Crew Management panel | Recruit toggles/caps, Treasury / Income / Expenses summary |
 | Single-player setup | Boss name defaults to `Player`; label reads `Boss <Name> (Syndicate)` |
+| Spectator match | Single-player setup → **Spectate an AI-only match**; all 2–4 factions run AI and WASD/arrows pan the camera |
 | Utility buttons | Music, SFX, Tip me (Ko-fi), New Game |
 
 ## Run locally

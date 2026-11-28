@@ -243,7 +243,7 @@ export function performSlash(attacker, params = {}) {
 }
 
 export function executeBossSlashForFaction(faction) {
-  if (faction === Faction.PLAYER) return performKnifeSlash();
+  if (faction === Faction.PLAYER && !state.spectatorMode) return performKnifeSlash();
   const bossNpc = state.npcs.find((n) => n.faction === faction && n.rank === UnitRank.BOSS);
   if (!bossNpc) return false;
   return performSlash(bossNpc, { profile: SLASH.humanBoss });
@@ -686,7 +686,9 @@ export function switchBossWeapon(unit, targetWeapon = null) {
 }
 
 function getBossForFaction(faction) {
-  if (faction === Faction.PLAYER) return state.player.alive ? state.player : null;
+  if (faction === Faction.PLAYER && !state.spectatorMode) {
+    return state.player.alive ? state.player : null;
+  }
   return state.npcs.find((n) => n.faction === faction && n.rank === UnitRank.BOSS) || null;
 }
 

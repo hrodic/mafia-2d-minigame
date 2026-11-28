@@ -4,11 +4,12 @@ import { Faction, UnitRank } from '../src/config/enums.js';
 import { INCOME_TIERS } from '../src/config/balance.js';
 import { TILE_SIZE } from '../src/config/constants.js';
 import { FACTION_META, ORGANIZATIONS } from '../src/config/organizations.js';
-import { state } from '../src/core/state.js';
+import { state, getLocalBoss, isLocalBossAlive } from '../src/core/state.js';
 import { on } from '../src/core/events.js';
 import { resetEffects } from '../src/render/effects.js';
 import { CityMap } from '../src/world/city.js';
 import { initWorld } from '../src/sim/match.js';
+import { eliminateFaction } from '../src/sim/territory.js';
 
 const STATE_KEYS = [
   'world',
@@ -16,6 +17,7 @@ const STATE_KEYS = [
   'spatialBuckets',
   'gameStarted',
   'isSpectating',
+  'spectatorMode',
   'gameOver',
   'victoryShown',
   'tickTimer',
@@ -367,5 +369,74 @@ test('match: initWorld resets stale flags, timers, economy, caps and player stat
     assert(state.spatialBuckets.size > 0, 'newly spawned bosses are indexed immediately');
     assertEqual(state.keys.size, 0);
     assertEqual(state.mouse.inside, false);
+  });
+});
+
+test('match: spectator mode makes every active faction AI-controlled', () => {
+  withMatchState(() => {
+    initWorld(
+      5,
+      true,
+      12,
+      'LOW',
+      2,
+      ['COSA_NOSTRA', 'BRATVA'],
+      12345,
+      state.matchUnitCaps,
+      true
+    );
+
+    assertEqual(state.spectatorMode, true);
+    assertEqual(state.isSpectating, true);
+    assertEqual(state.player.alive, false, 'no human player boss is spawned');
+
+    const bosses = state.npcs.filter((unit) => unit.rank === UnitRank.BOSS);
+    assertEqual(bosses.length, 2, 'every active faction gets an AI boss');
+    assertDeepEqual(
+      bosses.map((boss) => boss.faction).sort(),
+      [Faction.PLAYER, Faction.RIVAL_3].sort()
+    );
+    assert(bosses.every((boss) => !boss.humanPeerId), 'no boss is human-controlled');
+
+    const playerBoss = bosses.find((boss) => boss.faction === Faction.PLAYER);
+    assert(playerBoss, 'the former player slot is still spawned as an AI boss');
+    assertEqual(getLocalBoss(), playerBoss);
+    assert(isLocalBossAlive());
+    assertEqual(state.camera.x, playerBoss.x);
+    assertEqual(state.camera.y, playerBoss.y);
+  });
+});
+
+test('match: spectator elimination of the player-slot faction reports a loss, not defeat', () => {
+  withMatchState(() => {
+    initWorld(
+      5,
+      true,
+      12,
+      'LOW',
+      2,
+      ['COSA_NOSTRA', 'BRATVA'],
+      12345,
+      state.matchUnitCaps,
+      true
+    );
+
+    const seen = [];
+    const unsubscribers = [
+      on('match:defeat', () => seen.push('defeat')),
+      on('faction:eliminated', ({ faction }) => seen.push(`faction:${faction}`)),
+      on('match:victory', ({ faction }) => seen.push(`victory:${faction}`)),
+    ];
+    try {
+      eliminateFaction(Faction.PLAYER);
+    } finally {
+      for (const unsubscribe of unsubscribers) unsubscribe();
+    }
+
+    assert(!seen.includes('defeat'), 'spectators are not the defeated player');
+    assert(seen.includes(`faction:${Faction.PLAYER}`));
+    assert(seen.includes(`victory:${Faction.RIVAL_3}`));
+    assertEqual(state.gameOver, false);
+    assertEqual(state.player.alive, false);
   });
 });

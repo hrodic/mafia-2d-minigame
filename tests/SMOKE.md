@@ -30,6 +30,9 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   and a 375 crew cap; the HUD shows `Crew: X/375`.
 - [ ] Move: WASD + right-click-to-move + minimap right-click.
 - [ ] Single-player setup has a Boss Name defaulting to `Player`; the label reads `Boss <Player> (American Mafia)`.
+- [ ] Single-player setup -> **Spectate an AI-only match**: no human boss spawns, the spectator
+  banner shows, the action bar/management panel hide, WASD/arrows and minimap right-click pan
+  the camera, and gameplay commands do nothing.
 - [ ] While moving, right-click a new street point: the boss immediately switches to the new target.
 - [ ] Attack with LMB or Space; the knife and gun buttons are merged into one active-weapon button.
 - [ ] Left-click gun fires (tracer + accuracy label); R reloads early.

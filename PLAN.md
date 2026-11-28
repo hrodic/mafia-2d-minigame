@@ -113,7 +113,16 @@ architecture description here.
     replaces only generated HTML/CSS/JS and preserves `docs/assets/`, so audio is not
     duplicated. Music toggles ON/OFF, auto-advances in natural filename order and loops
     while ON.
-  Version `0.9.0`.
+  - **Spectator mode:** single-player setup offers **Spectate an AI-only match**. All 2–4
+    factions (including the former player slot) run under AI, no player boss spawns, and the
+    camera pans with WASD/arrows or minimap right-click. Gameplay controls are hidden and
+    command dispatch is blocked; victory and police-victory notices name the winning faction.
+  - **Faction palette:** every syndicate now has widely separated coat/accent/badge colors:
+    American Mafia lime-green, Russian Bratva ocean blue, Yakuza crimson, Chinese Triads
+    gold, Sicilian Mafia violet, and Mexican Cartel turquoise. Turf tint, minimap swatches,
+    lobby/HUD badges and sprite ties/hat bands all use the same faction colors, and armored
+    syndicate units keep their coat visible under a translucent neutral vest.
+  Version `0.10.1`.
 
 Phases 3, 4 and 5 are complete. `refactor/phase-5-quality` has merged into `master`.
 `0.8.0` and `0.8.2` have merged; `refactor/0.9.0-anti-snowball` is the active branch.

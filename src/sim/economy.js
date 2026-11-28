@@ -189,7 +189,7 @@ export function processHourlyTick() {
 
   for (const f of state.activeFactions) {
     if (!state.factionAlive[f]) continue;
-    const isHostPlayer = f === Faction.PLAYER;
+    const isHostPlayer = f === Faction.PLAYER && !state.spectatorMode;
     const isRemoteHuman = !isHostPlayer && state.net && state.net.isHumanFaction(f);
 
     const allowedRanks = new Set();

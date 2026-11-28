@@ -358,9 +358,12 @@ export function setSetupTab(tab) {
   if (settings) settings.classList.toggle('hidden', next === 'join');
   if (cta) cta.classList.toggle('hidden', next === 'manual' || next === 'join');
   if (scroller) scroller.scrollTop = 0;
-  if (start && next === 'single') {
-    start.disabled = false;
-    start.textContent = 'Launch Turf War';
+  if (start) {
+    if (next === 'single') start.disabled = false;
+    start.textContent =
+      next === 'single' && document.getElementById('single-spectator')?.checked
+        ? 'Spectate AI War'
+        : 'Launch Turf War';
   }
 }
 
@@ -388,10 +391,15 @@ export function updateMapSizePreview(val) {
   renderSetupCapControls();
 }
 
+function setSpectatorChrome(active) {
+  document.body.classList.toggle('spectating', Boolean(active));
+}
+
 function openSetupMenu() {
   state.net.cleanup(true);
   state.net.setMode('SINGLE');
   state.gameStarted = false;
+  setSpectatorChrome(false);
   document.getElementById('defeat-banner').classList.add('hidden');
   document.getElementById('victory-banner').classList.add('hidden');
   document.getElementById('spectator-banner').classList.add('hidden');
@@ -409,6 +417,7 @@ export function resetMatchUI(tickSeconds) {
   document.getElementById('victory-banner').classList.add('hidden');
   document.getElementById('spectator-banner').classList.add('hidden');
   document.getElementById('police-victory-notice')?.classList.add('hidden');
+  setSpectatorChrome(state.spectatorMode);
   document.getElementById('hour-hud-box').title =
     `Every ${tickSeconds} seconds an hour passes: blocks pay & toggled units spawn`;
 }
@@ -420,6 +429,11 @@ export function showVictoryBanner(summary) {
 
 export function showDefeatBanner() {
   document.getElementById('defeat-banner').classList.remove('hidden');
+}
+
+export function showSpectatorBanner() {
+  setSpectatorChrome(true);
+  document.getElementById('spectator-banner')?.classList.remove('hidden');
 }
 
 export function showPoliceVictoryNotice() {
@@ -548,6 +562,18 @@ document.getElementById('btn-mp-leave-lobby').addEventListener('click', () => {
   document.getElementById('mp-join-status').textContent = 'Disconnected';
 });
 
+const singleSpectator = document.getElementById('single-spectator');
+if (singleSpectator) {
+  singleSpectator.addEventListener('change', () => {
+    const nameInput = document.getElementById('single-boss-name');
+    if (nameInput) nameInput.disabled = singleSpectator.checked;
+    const start = document.getElementById('btn-start-game');
+    if (start && (!state.net || state.net.mode === 'SINGLE')) {
+      start.textContent = singleSpectator.checked ? 'Spectate AI War' : 'Launch Turf War';
+    }
+  });
+}
+
 document.getElementById('btn-start-game').addEventListener('click', () => {
   getAudioCtx();
   const gridSize = Number(document.getElementById('map-size-slider').value) || 15;
@@ -575,6 +601,7 @@ document.getElementById('btn-start-game').addEventListener('click', () => {
   document.getElementById('setup-modal').classList.add('hidden');
   const singleNameInput = document.getElementById('single-boss-name');
   const singleBossName = sanitizeBossName(singleNameInput?.value, DEFAULT_SINGLE_BOSS_NAME);
+  const spectatorMode = Boolean(document.getElementById('single-spectator')?.checked);
   initWorld(
     gridSize,
     true,
@@ -583,9 +610,11 @@ document.getElementById('btn-start-game').addEventListener('click', () => {
     state.activeFactionCount,
     state.selectedFactionOrgs,
     worldSeed,
-    unitCaps
+    unitCaps,
+    spectatorMode
   );
-  state.playerBossName = singleBossName;
+  state.playerBossName = spectatorMode ? 'Spectator' : singleBossName;
+  if (spectatorMode) showSpectatorBanner();
   setWorldSeedDisplay(worldSeed);
 });
 
@@ -605,7 +634,7 @@ setSetupTab('manual');
 document.getElementById('btn-spectate-match').addEventListener('click', () => {
   state.isSpectating = true;
   document.getElementById('defeat-banner').classList.add('hidden');
-  document.getElementById('spectator-banner').classList.remove('hidden');
+  showSpectatorBanner();
 });
 }
 
