@@ -15,12 +15,15 @@ source module with esbuild (no bundling).
 - 6 syndicate organizations, 2-4 per match, 4-rank hierarchy (Boss / Underboss /
   Captain / Soldier) with per-syndicate titles (Boss, Pakhan, Sottocapo …) and per-rank
   costs, upkeep, caps and weapons.
-- Hourly economy: neighborhood income, crew upkeep, linear crew corruption and turf
-  administration expenses, negative cash, auto-recruitment and treasury.
+- Hourly economy: neighborhood income, crew upkeep, linear crew corruption and a
+  power-curve turf administration expense, negative cash, auto-recruitment and treasury.
 - Reinforcements start with a free 1 Underboss / 2 Captains / 12 Soldiers squad, then
-  spend `max(4, floor(owned blocks / 4))` recruits per tick. Spawns use a frontier-first
-  queue (neutral or enemy frontier per stance), round-robin across the best blocks, and
-  refund only when every block is full.
+  spend `clamp(floor(sqrt(owned) * 1.4), 4, 16)` recruits per tick. Spawns use a
+  frontier-first queue (neutral or enemy frontier per stance), round-robin across the best
+  blocks, and fall back to the boss-nearest owned block when no clean block can spawn;
+  recruitment only fails when the faction owns no turf.
+- Spawning requires a clean owned block: no living enemies and no active capture progress.
+  Contested fronts are skipped, so reinforcements spawn one block back and walk in.
 - Grid N×N has N² neighborhoods (225 at 15×15, 625 at 25×25). Hard crew caps are
   N Underbosses / 2N Captains / 12N Soldiers; the full total is 15N (225 at 15×15,
   375 at 25×25).

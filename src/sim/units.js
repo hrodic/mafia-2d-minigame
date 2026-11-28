@@ -212,103 +212,103 @@ function getChunkSpawnPoints(chunk) {
   return chunk.spawnPoints;
 }
 
-export function spawnUnitInChunk(faction, chunk, rank = UnitRank.SOLDIER) {
+export function spawnUnitInChunk(faction, chunk, rank = UnitRank.SOLDIER, forcedPoint = null) {
   const stats = RANK_STATS[rank] || RANK_STATS[UnitRank.SOLDIER];
   const bodyRadius = stats.radius;
   const spawnPoints = getChunkSpawnPoints(chunk);
-  if (spawnPoints.length === 0) return null;
+  if (!forcedPoint && spawnPoints.length === 0) return null;
+  const points = forcedPoint ? [forcedPoint] : spawnPoints;
 
-  const start = state.nextNpcId % spawnPoints.length;
-  for (let attempt = 0; attempt < spawnPoints.length; attempt++) {
-    const point = spawnPoints[(start + attempt) % spawnPoints.length];
+  const start = forcedPoint ? 0 : state.nextNpcId % points.length;
+  for (let attempt = 0; attempt < points.length; attempt++) {
+    const point = points[(start + attempt) % points.length];
     const wx = point.x;
     const wy = point.y;
 
-    if (canOccupyPosition(wx, wy, bodyRadius, -1, false, faction)) {
-      const assignedPeerId =
-        rank === UnitRank.BOSS && state.net ? state.net.getPeerForFaction(faction) : null;
-      const speed =
-        rank === UnitRank.BOSS && assignedPeerId
-          ? stats.speedHuman
-          : stats.speedAi + Math.random() * stats.speedJitter;
+    if (!forcedPoint && !canOccupyPosition(wx, wy, bodyRadius, -1, false, faction)) continue;
+    const assignedPeerId =
+      rank === UnitRank.BOSS && state.net ? state.net.getPeerForFaction(faction) : null;
+    const speed =
+      rank === UnitRank.BOSS && assignedPeerId
+        ? stats.speedHuman
+        : stats.speedAi + Math.random() * stats.speedJitter;
 
-      const unit = {
-        id: state.nextNpcId++,
-        faction,
-        rank,
-        humanPeerId: assignedPeerId,
-        x: wx,
-        y: wy,
-        targetX: null,
-        targetY: null,
-        bodyRadius,
-        speed,
-        hp: stats.hp,
-        maxHp: stats.hp,
-        armor: stats.startArmor,
-        maxArmor: stats.maxArmor,
-        armorCooldown: 0,
-        sprintTimer: 0,
-        sprintCooldown: 0,
-        isSprinting: false,
-        minDmg: stats.minDmg,
-        maxDmg: stats.maxDmg,
-        facing: Math.random() * Math.PI * 2,
-        goalX: wx,
-        goalY: wy,
-        path: null,
-        pathTimer: 0,
-        aiTimer: 0,
-        inBossAura: false,
-        guardAssigned: false,
-        guardSlotAngle: null,
-        guardSlotDistance: null,
-        guardPostX: 0,
-        guardPostY: 0,
-        guardPostRevision: null,
-        attackCooldown: 0,
-        slashAnimTimer: 0,
-        muzzleFlashTimer: 0,
-        hitFlashTimer: 0,
-        ...(rank === UnitRank.UNDERBOSS
-          ? { weapon: 'pistol', ammo: PISTOL.magazine, reloadTimer: 0, mp9Owned: false }
-          : {}),
-        ...(rank === UnitRank.BOSS
-          ? {
-              weapon: 'knife',
-              pistolOwned: false,
-              mp9Owned: false,
-              ammo: 0,
-              spareMags: START_PISTOL_MAGS,
-              pistolAmmo: 0,
-              pistolMags: START_PISTOL_MAGS,
-              mp9Ammo: 0,
-              mp9Mags: 0,
-              reloadTimer: 0,
-              reloadWeapon: null,
-              shopTimer: 0,
-              bossDangerTimer: 0,
-              bossDanger: false,
-              bossThreatCount: 0,
-              bossSupportCount: 0,
-            }
-          : {}),
-        dodgeDir: Math.random() > 0.5 ? 1 : -1,
-        lastCheckX: wx,
-        lastCheckY: wy,
-        stuckTimer: 0,
-      };
-      state.npcs.push(unit);
-      const bucketKey = packChunkKey(Math.floor(wx / CHUNK_PX), Math.floor(wy / CHUNK_PX));
-      let bucket = state.spatialBuckets.get(bucketKey);
-      if (!bucket) {
-        bucket = state.bucketPool.pop() || [];
-        state.spatialBuckets.set(bucketKey, bucket);
-      }
-      bucket.push(unit);
-      addUnitToCollisionBucket(unit);
-      return unit;
+    const unit = {
+      id: state.nextNpcId++,
+      faction,
+      rank,
+      humanPeerId: assignedPeerId,
+      x: wx,
+      y: wy,
+      targetX: null,
+      targetY: null,
+      bodyRadius,
+      speed,
+      hp: stats.hp,
+      maxHp: stats.hp,
+      armor: stats.startArmor,
+      maxArmor: stats.maxArmor,
+      armorCooldown: 0,
+      sprintTimer: 0,
+      sprintCooldown: 0,
+      isSprinting: false,
+      minDmg: stats.minDmg,
+      maxDmg: stats.maxDmg,
+      facing: Math.random() * Math.PI * 2,
+      goalX: wx,
+      goalY: wy,
+      path: null,
+      pathTimer: 0,
+      aiTimer: 0,
+      inBossAura: false,
+      guardAssigned: false,
+      guardSlotAngle: null,
+      guardSlotDistance: null,
+      guardPostX: 0,
+      guardPostY: 0,
+      guardPostRevision: null,
+      attackCooldown: 0,
+      slashAnimTimer: 0,
+      muzzleFlashTimer: 0,
+      hitFlashTimer: 0,
+      ...(rank === UnitRank.UNDERBOSS
+        ? { weapon: 'pistol', ammo: PISTOL.magazine, reloadTimer: 0, mp9Owned: false }
+        : {}),
+      ...(rank === UnitRank.BOSS
+        ? {
+            weapon: 'knife',
+            pistolOwned: false,
+            mp9Owned: false,
+            ammo: 0,
+            spareMags: START_PISTOL_MAGS,
+            pistolAmmo: 0,
+            pistolMags: START_PISTOL_MAGS,
+            mp9Ammo: 0,
+            mp9Mags: 0,
+            reloadTimer: 0,
+            reloadWeapon: null,
+            shopTimer: 0,
+            bossDangerTimer: 0,
+            bossDanger: false,
+            bossThreatCount: 0,
+            bossSupportCount: 0,
+          }
+        : {}),
+      dodgeDir: Math.random() > 0.5 ? 1 : -1,
+      lastCheckX: wx,
+      lastCheckY: wy,
+      stuckTimer: 0,
+    };
+    state.npcs.push(unit);
+    const bucketKey = packChunkKey(Math.floor(wx / CHUNK_PX), Math.floor(wy / CHUNK_PX));
+    let bucket = state.spatialBuckets.get(bucketKey);
+    if (!bucket) {
+      bucket = state.bucketPool.pop() || [];
+      state.spatialBuckets.set(bucketKey, bucket);
     }
+    bucket.push(unit);
+    addUnitToCollisionBucket(unit);
+    return unit;
   }
   return null;
 }
@@ -337,8 +337,6 @@ export function spawnStartingSquad(faction) {
   return spawned;
 }
 
-const SPAWN_ENEMY_LIMIT = 3;
-
 const SPAWN_NEIGHBOR_OFFSETS = [
   [1, 0],
   [-1, 0],
@@ -357,6 +355,40 @@ function factionBossPosition(faction) {
     if (unit && unit.faction === faction && unit.rank === UnitRank.BOSS) return unit;
   }
   return null;
+}
+
+/** Owned blocks ordered by distance to the faction boss (fallback spawn order). */
+function ownedChunksByBossDistance(faction, ownedChunks) {
+  const boss = factionBossPosition(faction);
+  const record = state.factionTactics && state.factionTactics[faction];
+  const anchorX = boss ? boss.x : record ? record.bossX : 0;
+  const anchorY = boss ? boss.y : record ? record.bossY : 0;
+  return ownedChunks.slice().sort(
+    (a, b) =>
+      distanceToChunkPoint(a, anchorX, anchorY) -
+        distanceToChunkPoint(b, anchorX, anchorY) ||
+      a.cy - b.cy ||
+      a.cx - b.cx
+  );
+}
+
+/**
+ * Last-resort point on an owned block when normal spawn tiles are full or
+ * contested: ignore unit spacing, but still prefer a walkable tile.
+ */
+function findLooseSpawnPoint(chunk, radius) {
+  const points = getChunkSpawnPoints(chunk);
+  for (const point of points) {
+    if (!state.world || !state.world.canMoveTo) return point;
+    if (state.world.canMoveTo(point.x, point.y, radius)) return point;
+  }
+  const centerX = (chunk.cx + 0.5) * CHUNK_PX;
+  const centerY = (chunk.cy + 0.5) * CHUNK_PX;
+  const snapped =
+    state.world && state.world.findNearestWalkablePoint
+      ? state.world.findNearestWalkablePoint(centerX, centerY, radius)
+      : null;
+  return snapped || { x: centerX, y: centerY };
 }
 
 function countLivingFactionUnitsOnChunk(chunk, faction) {
@@ -396,6 +428,13 @@ function compareChunkTie(a, b) {
   return a.chunk.cy - b.chunk.cy || a.chunk.cx - b.chunk.cx;
 }
 
+/** Spawning needs a clean owned block: no living enemies, no active capture. */
+function isSpawnBlocked(chunk, faction) {
+  if (!chunk || chunk.faction !== faction) return true;
+  if (countLivingEnemiesOnChunk(chunk, faction) > 0) return true;
+  return (Number(chunk.captureProgress) || 0) > 0;
+}
+
 function buildChunkSpawnInfo(chunk, faction, bossChunk, threatenedSet, anchorX, anchorY) {
   let enemyNeighbors = 0;
   let neutralNeighbors = 0;
@@ -417,7 +456,7 @@ function buildChunkSpawnInfo(chunk, faction, bossChunk, threatenedSet, anchorX, 
     neutralNeighbors,
     adjacentEnemyStrength,
     enemyOnChunk,
-    unsafe: enemyOnChunk >= SPAWN_ENEMY_LIMIT,
+    spawnBlocked: isSpawnBlocked(chunk, faction),
     alliesOnChunk: countLivingFactionUnitsOnChunk(chunk, faction),
     capturePressure:
       chunk.capturingFaction && chunk.capturingFaction !== faction
@@ -433,13 +472,15 @@ function buildChunkSpawnInfo(chunk, faction, bossChunk, threatenedSet, anchorX, 
 /**
  * Ordered spawn queue for one faction tick.
  *
- * Defend: threatened enemy frontier -> other enemy frontier -> neutral frontier
- * -> fallback owned turf.
- * Expand: neutral frontier -> least-defended enemy frontier -> Boss turf ->
+ * Owned blocks with any living enemy or active capture progress are excluded, so
+ * reinforcements spawn behind a contested front and walk in.
+ *
+ * Defend: safe threatened frontier -> safe support neighbours of contested blocks ->
+ * other enemy frontier -> neutral frontier -> fallback owned turf.
+ * Expand: neutral frontier -> enemy frontier -> safe support neighbours -> Boss turf ->
  * fallback owned turf.
  *
- * Safe blocks are placed before unsafe blocks while preserving this order. The
- * economy layer walks the queue round-robin so recruits are spread across the
+ * The economy layer walks the queue round-robin so recruits are spread across the
  * best candidates instead of filling one block first.
  */
 export function buildSpawnQueue(faction, ownedChunks) {
@@ -460,6 +501,25 @@ export function buildSpawnQueue(faction, ownedChunks) {
   const infos = ownedChunks.map((chunk) =>
     buildChunkSpawnInfo(chunk, faction, ownedBossChunk, threatenedSet, anchorX, anchorY)
   );
+  const infoByChunk = new Map();
+  for (const info of infos) infoByChunk.set(info.chunk, info);
+  for (const info of infos) {
+    let blockedNeighbors = 0;
+    for (const [dx, dy] of SPAWN_NEIGHBOR_OFFSETS) {
+      const neighbor = state.world.getChunk(info.chunk.cx + dx, info.chunk.cy + dy);
+      const neighborInfo = neighbor ? infoByChunk.get(neighbor) : null;
+      if (neighborInfo && neighborInfo.spawnBlocked) blockedNeighbors++;
+    }
+    info.blockedNeighbors = blockedNeighbors;
+  }
+  const support = infos
+    .filter((info) => !info.spawnBlocked && info.blockedNeighbors > 0)
+    .sort(
+      (a, b) =>
+        b.blockedNeighbors - a.blockedNeighbors ||
+        a.distance - b.distance ||
+        compareChunkTie(a, b)
+    );
   const ordered = [];
   const seen = new Set();
   const add = (list) => {
@@ -504,6 +564,7 @@ export function buildSpawnQueue(faction, ownedChunks) {
           compareChunkTie(a, b)
       );
     add(threatened);
+    add(support);
     add(enemyFrontier);
     add(neutralFrontier);
   } else {
@@ -529,6 +590,7 @@ export function buildSpawnQueue(faction, ownedChunks) {
       );
     add(neutralFrontier);
     add(enemyFrontier);
+    add(support);
     add(infos.filter((info) => info.bossChunk));
   }
 
@@ -541,13 +603,7 @@ export function buildSpawnQueue(faction, ownedChunks) {
     )
   );
 
-  const safe = [];
-  const unsafe = [];
-  for (const info of ordered) {
-    if (info.unsafe) unsafe.push(info.chunk);
-    else safe.push(info.chunk);
-  }
-  return safe.concat(unsafe);
+  return ordered.filter((info) => !info.spawnBlocked).map((info) => info.chunk);
 }
 
 export function recruitUnit(
@@ -583,18 +639,46 @@ export function recruitUnit(
   const queue = spawnQueue && spawnQueue.length > 0
     ? spawnQueue
     : buildSpawnQueue(faction, ownedChunks);
-  if (queue.length === 0) return false;
-
-  let ordered = queue;
-  if (preferredChunk && queue.includes(preferredChunk) && queue[0] !== preferredChunk) {
-    ordered = [preferredChunk, ...queue.filter((chunk) => chunk !== preferredChunk)];
+  // Prefer clean blocks, but never starve a faction that has only contested turf:
+  // the fallback below tries the boss-nearest owned block even if contested.
+  let ordered = queue.filter((chunk) => !isSpawnBlocked(chunk, faction));
+  if (preferredChunk && ordered.includes(preferredChunk) && ordered[0] !== preferredChunk) {
+    ordered = [preferredChunk, ...ordered.filter((chunk) => chunk !== preferredChunk)];
   }
 
   state.treasuries[faction] -= cost;
   let unit = null;
+  const tried = new Set();
   for (const chunk of ordered) {
+    tried.add(chunk);
     unit = spawnUnitInChunk(faction, chunk, rank);
     if (unit) break;
+  }
+  let fallback = null;
+  if (!unit) {
+    fallback = ownedChunksByBossDistance(faction, ownedChunks);
+    for (const chunk of fallback) {
+      if (tried.has(chunk)) continue;
+      tried.add(chunk);
+      unit = spawnUnitInChunk(faction, chunk, rank);
+      if (unit) break;
+    }
+  }
+  // Last resort: ignore unit spacing on the clean blocks, then on any owned block.
+  // A faction with owned turf must always be able to reinforce.
+  if (!unit) {
+    for (const chunk of ordered) {
+      const point = findLooseSpawnPoint(chunk, stats.radius);
+      unit = spawnUnitInChunk(faction, chunk, rank, point);
+      if (unit) break;
+    }
+  }
+  if (!unit && fallback) {
+    for (const chunk of fallback) {
+      const point = findLooseSpawnPoint(chunk, stats.radius);
+      unit = spawnUnitInChunk(faction, chunk, rank, point);
+      if (unit) break;
+    }
   }
   if (unit) {
     if (cachedCounts) cachedCounts[faction][countKey]++;

@@ -7,8 +7,8 @@ import {
   UPKEEP_UNDERBOSS,
   CREW_CORRUPTION_MAX_PERCENT,
   TURF_ADMIN_MAX_PERCENT,
-  RECRUIT_MIN_PER_TICK,
-  RECRUIT_TURF_DIVISOR,
+  TURF_ADMIN_EXPONENT,
+  recruitBudget,
 } from '../config/balance.js';
 import { state } from '../core/state.js';
 import { emit } from '../core/events.js';
@@ -68,12 +68,13 @@ export function crewCorruptionPercent(crewCount, crewCap) {
   return Math.min(CREW_CORRUPTION_MAX_PERCENT, (count / cap) * CREW_CORRUPTION_MAX_PERCENT);
 }
 
-/** Linear turf administration: 0% at zero turf, 40% at full map ownership. */
+/** Power-curve turf administration: 0% at zero turf, 55% at full map ownership. */
 export function turfAdminPercent(ownedTurf, totalTurf) {
   const total = Math.max(0, Number(totalTurf) || 0);
   if (total <= 0) return 0;
   const owned = Math.max(0, Number(ownedTurf) || 0);
-  return Math.min(TURF_ADMIN_MAX_PERCENT, (owned / total) * TURF_ADMIN_MAX_PERCENT);
+  const ratio = Math.min(1, owned / total);
+  return TURF_ADMIN_MAX_PERCENT * Math.pow(ratio, TURF_ADMIN_EXPONENT);
 }
 
 /**
@@ -190,10 +191,7 @@ export function processHourlyTick() {
       [UnitRank.CAPTAIN]: getFactionRankLimit(f, UnitRank.CAPTAIN),
       [UnitRank.SOLDIER]: getFactionRankLimit(f, UnitRank.SOLDIER),
     };
-    const budget = Math.max(
-      RECRUIT_MIN_PER_TICK,
-      Math.floor(cachedOwned[f].length / RECRUIT_TURF_DIVISOR)
-    );
+    const budget = recruitBudget(cachedOwned[f].length);
     const spawnQueue = buildSpawnQueue(f, cachedOwned[f]);
     const blockedRanks = new Set();
     let recruited = 0;

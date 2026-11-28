@@ -119,12 +119,12 @@ test('hud: updateHUD writes HP, armor, cash, clock and territory stats', () => {
       assertEqual(document.getElementById('mgmt-total-cash').textContent, '$1,234');
       assertEqual(document.getElementById('mgmt-income-turf').textContent, '1 turf');
       assertEqual(document.getElementById('mgmt-total-gross').textContent, '+$1,000/hr');
-      assertEqual(document.getElementById('mgmt-total-net').textContent, '+$753/hr');
+      assertEqual(document.getElementById('mgmt-total-net').textContent, '+$772/hr');
       assertEqual(document.getElementById('mgmt-expenses-crew').textContent, '1 crew');
       assertEqual(document.getElementById('mgmt-total-upkeep').textContent, '-$40/hr');
       assertEqual(document.getElementById('mgmt-crew-corruption').textContent, '-$7 (0.7%)');
-      assertEqual(document.getElementById('mgmt-turf-admin').textContent, '-$200 (20%)');
-      assertEqual(document.getElementById('mgmt-total-expenses').textContent, '-$247/hr');
+      assertEqual(document.getElementById('mgmt-turf-admin').textContent, '-$181 (18.1%)');
+      assertEqual(document.getElementById('mgmt-total-expenses').textContent, '-$228/hr');
       const board = document.getElementById('faction-board').textContent;
       assert(board.includes('American Mafia'), board);
       assert(board.includes('(You)'), board);
@@ -218,9 +218,9 @@ test('hud: expenses split upkeep, crew corruption and turf administration', () =
       assertEqual(document.getElementById('mgmt-total-gross').textContent, '+$1,000/hr');
       assertEqual(document.getElementById('mgmt-total-upkeep').textContent, '-$960/hr');
       assertEqual(document.getElementById('mgmt-crew-corruption').textContent, '-$160 (16%)');
-      assertEqual(document.getElementById('mgmt-turf-admin').textContent, '-$400 (40%)');
-      assertEqual(document.getElementById('mgmt-total-expenses').textContent, '-$1,520/hr');
-      assertEqual(document.getElementById('mgmt-total-net').textContent, '-$520/hr');
+      assertEqual(document.getElementById('mgmt-turf-admin').textContent, '-$550 (55%)');
+      assertEqual(document.getElementById('mgmt-total-expenses').textContent, '-$1,670/hr');
+      assertEqual(document.getElementById('mgmt-total-net').textContent, '-$670/hr');
     }
   );
 });

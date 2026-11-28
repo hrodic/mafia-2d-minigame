@@ -332,7 +332,7 @@ test('units: recruiting charges the treasury and spawns a unit', () => {
   });
 });
 
-test('units: defend reinforcements spawn near the threat and avoid 3+ enemy blocks', () => {
+test('units: defend reinforcements spawn one block behind a contested threat', () => {
   withUnitsState({ treasuries: { [Faction.PLAYER]: 10000 } }, ({ map }) => {
     const threatened = ownedChunk(map, Faction.PLAYER, 0, 0);
     const safeNear = ownedChunk(map, Faction.PLAYER, 1, 0);
@@ -405,7 +405,7 @@ test('units: recruitment falls back to another owned chunk when the chosen chunk
   });
 });
 
-test('units: recruitment refunds only when every owned chunk is full', () => {
+test('units: recruitment still spawns when every normal spawn tile is full', () => {
   withUnitsState({ treasuries: { [Faction.PLAYER]: 10000 } }, ({ map }) => {
     const primary = ownedChunk(map, Faction.PLAYER, 0, 0);
     const fallback = ownedChunk(map, Faction.PLAYER, 1, 0);
@@ -418,9 +418,9 @@ test('units: recruitment refunds only when every owned chunk is full', () => {
       y: primary.cy * CHUNK_PX + CHUNK_PX / 2,
     };
 
-    assertEqual(recruitUnit(Faction.PLAYER, UnitRank.SOLDIER), false);
-    assertEqual(state.treasuries[Faction.PLAYER], 10000, 'failed spawn must refund');
-    assertEqual(state.npcs.length, 0);
+    assertEqual(recruitUnit(Faction.PLAYER, UnitRank.SOLDIER), true);
+    assertEqual(state.npcs.length, 1, 'owned turf always gets a last-resort spawn');
+    assertEqual(state.treasuries[Faction.PLAYER], 10000 - COST_SOLDIER);
   });
 });
 
@@ -469,12 +469,13 @@ test('units: Expand spawn queue prioritizes neutral frontier, then enemy frontie
   });
 });
 
-test('units: Defend spawn queue ranks threatened blocks by need', () => {
+test('units: Defend spawn queue excludes contested blocks and prioritizes safe support', () => {
   withUnitsState({}, ({ map }) => {
     const mostNeeded = ownedChunk(map, Faction.PLAYER, 2, 2);
     ownedChunk(map, Faction.RIVAL_1, 2, 1);
     const secondNeeded = ownedChunk(map, Faction.PLAYER, 5, 5);
     ownedChunk(map, Faction.RIVAL_1, 6, 5);
+    const safeSupport = ownedChunk(map, Faction.PLAYER, 2, 3);
     const enemyFrontier = ownedChunk(map, Faction.PLAYER, 11, 11);
     ownedChunk(map, Faction.RIVAL_1, 12, 11);
     const neutralFrontier = ownedChunk(map, Faction.PLAYER, 8, 8);
@@ -508,10 +509,11 @@ test('units: Defend spawn queue ranks threatened blocks by need', () => {
     record.threatenedChunks = [secondNeeded, mostNeeded];
 
     const queue = buildSpawnQueue(Faction.PLAYER, getFactionOwnedChunks(Faction.PLAYER));
-    assertEqual(queue[0], mostNeeded);
-    assertEqual(queue[1], secondNeeded);
-    assertEqual(queue[2], enemyFrontier);
-    assertEqual(queue[3], neutralFrontier);
+    assert(!queue.includes(mostNeeded), 'contested threatened block must not be a spawn target');
+    assert(!queue.includes(secondNeeded), 'second contested block must not be a spawn target');
+    assertEqual(queue[0], safeSupport);
+    assertEqual(queue[1], enemyFrontier);
+    assertEqual(queue[2], neutralFrontier);
   });
 });
 
@@ -541,7 +543,7 @@ test('units: spawn placement uses friendly separation for same-faction units', (
   });
 });
 
-test('units: defend fallback still prefers safe blocks over closer unsafe blocks', () => {
+test('units: defend fallback skips blocks with any enemy presence', () => {
   withUnitsState({ treasuries: { [Faction.PLAYER]: 10000 } }, ({ map }) => {
     const threatened = ownedChunk(map, Faction.PLAYER, 0, 0);
     threatened.spawnPoints = [];
@@ -564,7 +566,7 @@ test('units: defend fallback still prefers safe blocks over closer unsafe blocks
     const spawn = map.worldToTile(unit.x, unit.y);
     assertEqual(spawn.cx, safeFar.cx);
     assertEqual(spawn.cy, safeFar.cy);
-    assertEqual(unsafeNear.faction, Faction.PLAYER, 'unsafe chunk still exists as a fallback');
+    assertEqual(unsafeNear.faction, Faction.PLAYER, 'contested block remains owned but is skipped');
   });
 });
 
@@ -593,7 +595,7 @@ test('units: spawn points exclude enclosed walkable courtyards', () => {
   });
 });
 
-test('units: Expand also avoids a 3+ enemy block when a safe owned block exists', () => {
+test('units: Expand skips a contested block when a safe owned block exists', () => {
   withUnitsState({ treasuries: { [Faction.PLAYER]: 10000 } }, ({ map }) => {
     const primary = ownedChunk(map, Faction.PLAYER, 0, 0);
     const safeFar = ownedChunk(map, Faction.PLAYER, 5, 5);
@@ -617,6 +619,69 @@ test('units: Expand also avoids a 3+ enemy block when a safe owned block exists'
     const spawn = map.worldToTile(unit.x, unit.y);
     assertEqual(spawn.cx, safeFar.cx);
     assertEqual(spawn.cy, safeFar.cy);
+  });
+});
+
+test('units: a single living enemy blocks spawn on that block', () => {
+  withUnitsState({ treasuries: { [Faction.PLAYER]: 10000 } }, ({ map }) => {
+    const contested = ownedChunk(map, Faction.PLAYER, 0, 0);
+    const safe = ownedChunk(map, Faction.PLAYER, 1, 0);
+    const enemy = enemyAt(220, 100, 100);
+    state.npcs.push(enemy);
+    state.spatialBuckets.set(packChunkKey(0, 0), [enemy]);
+    state.player = {
+      ...state.player,
+      alive: true,
+      x: contested.cx * CHUNK_PX + CHUNK_PX / 2,
+      y: contested.cy * CHUNK_PX + CHUNK_PX / 2,
+    };
+
+    assertEqual(recruitUnit(Faction.PLAYER, UnitRank.SOLDIER), true);
+    const spawn = spawnedChunk(map, state.npcs[state.npcs.length - 1]);
+    assertEqual(spawn.cx, safe.cx);
+    assertEqual(spawn.cy, safe.cy);
+  });
+});
+
+test('units: active capture progress blocks spawn on that block', () => {
+  withUnitsState({ treasuries: { [Faction.PLAYER]: 10000 } }, ({ map }) => {
+    const contested = ownedChunk(map, Faction.PLAYER, 0, 0);
+    contested.captureProgress = 0.35;
+    contested.capturingFaction = Faction.RIVAL_1;
+    const safe = ownedChunk(map, Faction.PLAYER, 1, 0);
+    state.player = {
+      ...state.player,
+      alive: true,
+      x: contested.cx * CHUNK_PX + CHUNK_PX / 2,
+      y: contested.cy * CHUNK_PX + CHUNK_PX / 2,
+    };
+
+    assertEqual(recruitUnit(Faction.PLAYER, UnitRank.SOLDIER), true);
+    const spawn = spawnedChunk(map, state.npcs[state.npcs.length - 1]);
+    assertEqual(spawn.cx, safe.cx);
+    assertEqual(spawn.cy, safe.cy);
+  });
+});
+
+test('units: all-contested turf falls back to the boss-nearest owned block', () => {
+  withUnitsState({ treasuries: { [Faction.PLAYER]: 10000 } }, ({ map }) => {
+    const a = ownedChunk(map, Faction.PLAYER, 0, 0);
+    const b = ownedChunk(map, Faction.PLAYER, 1, 0);
+    a.captureProgress = 0.2;
+    a.capturingFaction = Faction.RIVAL_1;
+    b.captureProgress = 0.1;
+    b.capturingFaction = Faction.RIVAL_1;
+    state.player = {
+      ...state.player,
+      alive: true,
+      x: b.cx * CHUNK_PX + CHUNK_PX / 2,
+      y: b.cy * CHUNK_PX + CHUNK_PX / 2,
+    };
+
+    assertEqual(recruitUnit(Faction.PLAYER, UnitRank.SOLDIER), true);
+    const spawn = spawnedChunk(map, state.npcs[state.npcs.length - 1]);
+    assertEqual(spawn.cx, b.cx, 'fallback should use the boss-nearest owned block');
+    assertEqual(spawn.cy, b.cy);
   });
 });
 
