@@ -1,9 +1,10 @@
 // Police heat raids: hourly scan, safest-turf selection and cop deployment.
 // Headless simulation only; presentation reacts to emitted facts (see EVENTS.md).
 
-import { Faction, UnitRank } from '../config/enums.js';
+import { Faction, LandmarkType, UnitRank } from '../config/enums.js';
 import { CHUNK_PX } from '../config/constants.js';
 import {
+  LANDMARK_TUNING,
   POLICE_TUNING,
   policeCopCount,
   policeRaidIntervalTicks,
@@ -56,7 +57,22 @@ export function factionHeat(faction, totalTurf = null) {
       : totalTurf;
   const owned = ownedChunksFor(faction).length;
   const baseHeat = total > 0 ? (owned / total) * 100 : 0;
-  return totalHeat(baseHeat, state.factionKillHeat?.[faction] || 0);
+  return Math.max(0, totalHeat(baseHeat, state.factionKillHeat?.[faction] || 0) - precinctHeatReduction(faction));
+}
+
+/** Owned Police Precincts for a syndicate. */
+export function countOwnedPrecincts(faction) {
+  let count = 0;
+  if (!state.world || !state.world.chunks) return count;
+  for (const chunk of state.world.chunks.values()) {
+    if (chunk.faction === faction && chunk.landmark === LandmarkType.PRECINCT) count++;
+  }
+  return count;
+}
+
+/** Heat reduction from every owned Police Precinct. */
+export function precinctHeatReduction(faction) {
+  return countOwnedPrecincts(faction) * LANDMARK_TUNING[LandmarkType.PRECINCT].heatReduction;
 }
 
 /**
@@ -185,9 +201,34 @@ export function spawnPoliceRaid(faction, chunks, heat) {
   return totalCops + totalSpecial;
 }
 
+/**
+ * Immediate reprisal when a syndicate loses a Police Precinct. Uses current
+ * heat, but never below the normal raid threshold.
+ */
+export function triggerPrecinctLossRaid(faction) {
+  if (!state.world || !state.world.chunks) return 0;
+  if (!faction || faction === Faction.NEUTRAL || faction === Faction.POLICE) return 0;
+  if (!state.factionAlive[faction]) return 0;
+  const totalTurf = state.world.chunks.size;
+  if (totalTurf <= 0) return 0;
+  const gridSide = raidGridSide(totalTurf);
+  const heat = Math.max(POLICE_TUNING.heatThreshold, factionHeat(faction, totalTurf));
+  const chunks = choosePoliceRaidChunks(faction, policeRaidTurfCount(gridSide));
+  if (chunks.length === 0) return 0;
+  const spawned = spawnPoliceRaid(faction, chunks, heat);
+  if (spawned > 0) {
+    if (!state.policeRaids) state.policeRaids = {};
+    let raid = state.policeRaids[faction];
+    if (!raid) {
+      raid = state.policeRaids[faction] = { cooldown: 0, wasActive: false };
+    }
+    raid.wasActive = true;
+  }
+  return spawned;
+}
+
 /** Grid side for raid scaling, preferring the match configuration. */
-function raidGridSide(totalTurf) {
-  const configured = Number(state.currentGridSize) || 0;
+function raidGridSide(totalTurf) {  const configured = Number(state.currentGridSize) || 0;
   if (configured > 0) return configured;
   return Math.max(1, Math.round(Math.sqrt(totalTurf)));
 }
@@ -217,6 +258,10 @@ export function processPoliceTick() {
     const squadAlive = policeSquadAliveFor(faction);
     if (raid.wasActive && !squadAlive) {
       raid.wasActive = false;
+      if (state.matchStats?.raidsSurvived) {
+        state.matchStats.raidsSurvived[faction] =
+          (state.matchStats.raidsSurvived[faction] || 0) + 1;
+      }
       emit('police:squad:cleared', { faction });
     }
 

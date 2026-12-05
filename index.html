@@ -377,28 +377,50 @@
       </div>
     </div>
 
-    <!-- Police Raid Alert (targeted at the human player being raided) -->
-    <div id="police-alert" class="police-alert hidden pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-40" role="status" aria-live="polite">
-      <span class="police-alert-badge">POLICE</span>
-      <span id="police-alert-text">Raid incoming</span>
+    <!-- Persistent Police Raid Tracker -->
+    <div id="police-alert" class="police-alert hud-interactive hidden fixed top-24 left-1/2 -translate-x-1/2 z-40" role="status" aria-live="polite">
+      <div class="police-alert-header">
+        <span class="police-alert-badge">POLICE</span>
+        <span id="police-alert-text">Raid incoming</span>
+        <button id="btn-police-alert-toggle" type="button" class="police-alert-toggle"
+                aria-expanded="false" aria-controls="police-alert-details"
+                aria-label="Expand raid details" title="Show / hide raid details">▾</button>
+      </div>
+      <div id="police-alert-details" class="police-alert-details hidden">
+        <div class="police-alert-stat"><span>Living cops</span><span id="police-alert-cops">0</span></div>
+        <div class="police-alert-stat"><span>Special Force</span><span id="police-alert-special">0</span></div>
+        <div class="police-alert-stat"><span>Police kills</span><span id="police-alert-kills">0</span></div>
+        <div class="police-alert-stat"><span>Targeting</span><span id="police-alert-targets">—</span></div>
+      </div>
     </div>
 
     <!-- Police city sweep notice -->
     <div id="police-victory-notice" class="police-victory hidden fixed inset-0 z-50 flex items-center justify-center pointer-events-none" role="status" aria-live="assertive">
       <div class="police-victory-card">
-        <span class="police-victory-badge">POLICE</span>
-        <h2>Police cleaned the city!</h2>
-        <p>Every syndicate unit has been eliminated.</p>
+        <span id="police-victory-badge" class="police-victory-badge">POLICE</span>
+        <h2 id="police-victory-title">Police cleaned the city!</h2>
+        <p id="police-victory-text">Every syndicate unit has been eliminated.</p>
+        <div id="police-post-match-stats" class="match-scoreboard post-match-stats"></div>
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          <button id="btn-police-rematch" class="btn-rematch-same-seed bg-amber-600 hover:bg-amber-500 text-zinc-950 font-bold px-4 py-2.5 rounded-xl shadow transition">
+            Rematch (Same Seed)
+          </button>
+          <button id="btn-police-new-game" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-2.5 rounded-xl shadow transition">
+            New Turf War
+          </button>
+        </div>
       </div>
     </div>
 
     <!-- Spectator Mode Pill (Shown when spectating after defeat) -->
-    <div id="spectator-banner" class="hud-interactive hidden glass-panel fixed top-16 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full border border-amber-500/60 flex items-center gap-3 text-xs z-20">
+    <div id="spectator-banner" class="hud-interactive hidden glass-panel fixed bottom-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full border border-amber-500/60 flex items-center gap-3 text-xs z-20">
       <span class="flex items-center gap-1.5 font-bold text-amber-400 uppercase tracking-wider">
         <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
         Spectator Mode
       </span>
-      <span class="text-zinc-300 hidden sm:inline">WASD / Click Minimap to pan camera</span>
+      <span class="text-zinc-300 hidden lg:inline">WASD / radar to pan · click a syndicate to follow its Boss</span>
+      <button id="btn-spectate-speed" type="button" class="spectate-speed-btn"
+              title="Simulation speed" aria-label="Simulation speed 1x">1×</button>
       <button id="btn-spectate-new-game" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1 rounded-full transition">
         Leave / New Game
       </button>
@@ -431,6 +453,28 @@
         </div>
       </div>
       <canvas id="minimapCanvas" width="168" height="168" class="rounded-lg border border-zinc-800 cursor-crosshair"></canvas>
+      <div id="radar-legend" class="radar-legend" aria-label="Landmark key">
+        <span class="radar-legend-item" data-landmark="ARMORY" title="Armory">⚒</span>
+        <span class="radar-legend-item" data-landmark="PRECINCT" title="Police Precinct">🛡︎</span>
+        <span class="radar-legend-item" data-landmark="CASINO" title="Casino">♠</span>
+        <span class="radar-legend-item" data-landmark="BANK" title="Bank">$</span>
+      </div>
+    </div>
+
+    <!-- Live Action Feed (Bottom-Left) -->
+    <div id="event-feed" class="glass-panel hud-interactive event-feed absolute bottom-4 left-4 z-10">
+      <div class="event-feed-header">
+        <span>Live Feed</span>
+        <span class="flex items-center gap-1.5">
+          <span id="event-feed-count" class="event-feed-count">0</span>
+          <button id="btn-event-feed-toggle" type="button" class="hud-icon-btn"
+                  aria-expanded="true" aria-controls="event-feed-list"
+                  aria-label="Collapse live feed" title="Collapse / expand live feed">▴</button>
+        </span>
+      </div>
+      <div id="event-feed-list" class="event-feed-list">
+        <div class="event-feed-empty">Waiting for action…</div>
+      </div>
     </div>
     </div>
 
@@ -826,10 +870,84 @@
                 Play
               </button>
             </div>
+
+            <!-- 1 · Quick Summary -->
+            <div class="manual-section manual-quick">
+              <div class="manual-section-head">
+                <div class="manual-kicker">1 · Quick Summary</div>
+                <span class="manual-section-hint">MUST KNOW · NO FLUFF</span>
+              </div>
+              <div class="manual-quick-grid">
+                <article class="manual-quick-card">
+                  <div class="manual-quick-title">Win the city</div>
+                  <ul class="manual-quick-list">
+                    <li>Eliminate every rival Boss. The last syndicate standing wins.</li>
+                    <li>If every Boss dies, the syndicates retreat and the city is free.</li>
+                    <li>If police wipe out every syndicate unit, police win.</li>
+                  </ul>
+                </article>
+                <article class="manual-quick-card">
+                  <div class="manual-quick-title">First 60 seconds</div>
+                  <ul class="manual-quick-list">
+                    <li>Capture neutral blocks next to your HQ.</li>
+                    <li>Save for the Glock ($1,000), then Kevlar ($2,000).</li>
+                    <li>Keep recruiting; crew pays for turf, but upkeep adds up.</li>
+                  </ul>
+                </article>
+                <article class="manual-quick-card">
+                  <div class="manual-quick-title">Must-know controls</div>
+                  <div class="manual-quick-keys">
+                    <span><kbd class="manual-key">WASD</kbd> move</span>
+                    <span><kbd class="manual-key">LMB</kbd> attack</span>
+                    <span><kbd class="manual-key">RMB</kbd> move here</span>
+                    <span><kbd class="manual-key">B</kbd> shop</span>
+                    <span><kbd class="manual-key">Q</kbd> armor</span>
+                    <span><kbd class="manual-key">R</kbd> reload</span>
+                    <span><kbd class="manual-key">E</kbd> weapon</span>
+                    <span><kbd class="manual-key">G</kbd>/<kbd class="manual-key">L</kbd> orders</span>
+                    <span><kbd class="manual-key">Shift</kbd> sprint</span>
+                  </div>
+                </article>
+                <article class="manual-quick-card">
+                  <div class="manual-quick-title">Landmarks</div>
+                  <ul class="manual-quick-list">
+                    <li><b>⚒ Armory</b> — boss gear is free while you stand on your own Armory.</li>
+                    <li><b>🛡︎ Precinct</b> — each owned precinct cuts 20 heat.</li>
+                    <li><b>♠ Casino</b> — 4× neighborhood income.</li>
+                    <li><b>$ Bank</b> — 2× neighborhood income.</li>
+                  </ul>
+                </article>
+                <article class="manual-quick-card">
+                  <div class="manual-quick-title">Money & heat</div>
+                  <ul class="manual-quick-list">
+                    <li>Owned turf pays every hour; crew upkeep and corruption eat into it.</li>
+                    <li>30%+ heat triggers police raids on your least-defended blocks.</li>
+                    <li>Losing a precinct immediately triggers a reprisal raid.</li>
+                  </ul>
+                </article>
+                <article class="manual-quick-card">
+                  <div class="manual-quick-title">Spectator</div>
+                  <ul class="manual-quick-list">
+                    <li>Click a leaderboard row to follow that Boss.</li>
+                    <li><kbd class="manual-key">WASD</kbd> or right-click releases the camera.</li>
+                    <li>Single-player spectating supports <b>1× / 2× / 4×</b> speed.</li>
+                  </ul>
+                </article>
+              </div>
+            </div>
+
+            <!-- 2 · Manual & Wiki -->
+            <div class="manual-section-head manual-wiki-head">
+              <div>
+                <div class="manual-kicker">2 · Manual & Wiki</div>
+                <div class="text-xs font-bold uppercase tracking-wider text-amber-400">
+                  Combat, Crews, Turf & Police
+                </div>
+              </div>
+              <span class="manual-section-hint">SHORTCUTS · WEAPONS · CREWS · POLICE</span>
+            </div>
             <div class="flex items-center justify-between border-b border-zinc-800 pb-1.5">
-              <span class="text-xs font-bold uppercase tracking-wider text-amber-400">
-                Combat, Crews & Turf
-              </span>
+              <span class="text-[10px] font-mono text-zinc-500">DEEP REFERENCE</span>
               <span class="text-[10px] font-mono text-zinc-500">FIELD MANUAL</span>
             </div>
 
@@ -995,7 +1113,7 @@
                       <div class="manual-card-title">Glock 19 9mm</div>
                       <div class="manual-card-sub">50–80 dmg · 600px · $1,000</div>
                     </div>
-                    <span class="manual-card-tag">9MM</span>
+                    <span class="manual-card-tag">RANGED MANUAL</span>
                   </div>
                   <div class="manual-stats">
                     <span class="manual-stat"><b>$1,000</b> one-time</span>
@@ -1040,7 +1158,7 @@
                       <div class="manual-card-title">MP9 SMG</div>
                       <div class="manual-card-sub">boss-only upgrade · 50–80 dmg</div>
                     </div>
-                    <span class="manual-card-tag">AUTO</span>
+                    <span class="manual-card-tag">RANGED AUTO</span>
                   </div>
                   <div class="manual-stats">
                     <span class="manual-stat"><b>$4,000</b> one-time</span>
@@ -1207,6 +1325,41 @@
                 </div>
               </div>
             </div>
+
+            <!-- 3 · Changelog -->
+            <div class="manual-section manual-changelog">
+              <div class="manual-section-head">
+                <div class="manual-kicker">3 · Changelog</div>
+                <span class="manual-section-hint">LAST 5 IMPORTANT RELEASES</span>
+              </div>
+              <ol class="manual-changelog-list">
+                <li>
+                  <span class="manual-changelog-date">2026-12-05</span>
+                  <span class="manual-changelog-version">0.11</span>
+                  <span>Landmarks, spectator follow and speed, police tracker, live feed, winner-first summaries and adaptive AI orders.</span>
+                </li>
+                <li>
+                  <span class="manual-changelog-date">2026-11-28</span>
+                  <span class="manual-changelog-version">0.10.1</span>
+                  <span>AI-only spectator matches with free camera panning.</span>
+                </li>
+                <li>
+                  <span class="manual-changelog-date">2026-11-28</span>
+                  <span class="manual-changelog-version">0.9.0</span>
+                  <span>Anti-snowball patch: night/rain stealth, police heat and raids, capture and economy tuning.</span>
+                </li>
+                <li>
+                  <span class="manual-changelog-date">2026-11-28</span>
+                  <span class="manual-changelog-version">0.8.1</span>
+                  <span>Balance and quality pass on armor, corruption, caps, weapons and weather accuracy.</span>
+                </li>
+                <li>
+                  <span class="manual-changelog-date">2026-11-28</span>
+                  <span class="manual-changelog-version">0.8.0</span>
+                  <span>Boss survival priority, Glock/MP9 shop and the tactical global/local order layer.</span>
+                </li>
+              </ol>
+            </div>
             </div>
           </div>
 
@@ -1217,17 +1370,22 @@
 
     <!-- Victory Popup Modal -->
     <div id="victory-banner" class="hidden fixed inset-0 bg-zinc-950/85 flex items-center justify-center z-30">
-      <div class="bg-zinc-900 border-2 border-amber-500 p-7 rounded-2xl shadow-2xl text-center max-w-md mx-4">
+      <div class="bg-zinc-900 border-2 border-amber-500 p-7 rounded-2xl shadow-2xl text-center max-w-2xl w-full mx-4">
         <div class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold uppercase tracking-widest mb-2">
           City Conquered
         </div>
-        <h2 class="text-3xl font-extrabold text-white mb-2">Syndicate Victory!</h2>
-        <p id="victory-summary" class="text-sm text-zinc-300 mb-5">
+        <h2 id="victory-title" class="text-3xl font-extrabold text-white mb-1">Match Over</h2>
+        <p id="victory-outcome" class="text-sm font-bold text-zinc-400 mb-2"></p>
+        <p id="victory-summary" class="text-sm text-zinc-300 mb-3">
           All rival Bosses have been eliminated.
         </p>
-        <div class="flex items-center justify-center gap-3">
+        <div id="post-match-stats" class="match-scoreboard post-match-stats"></div>
+        <div class="flex flex-wrap items-center justify-center gap-3">
           <button id="btn-victory-continue" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-200 font-semibold px-4 py-2.5 rounded-xl transition">
             Keep Playing
+          </button>
+          <button id="btn-victory-rematch" class="btn-rematch-same-seed bg-amber-600 hover:bg-amber-500 text-zinc-950 font-bold px-4 py-2.5 rounded-xl shadow transition">
+            Rematch (Same Seed)
           </button>
           <button id="btn-victory-restart" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-2.5 rounded-xl shadow transition">
             New Turf War
@@ -1238,17 +1396,21 @@
 
     <!-- Defeat Banner Modal (Allows Spectating or Starting New Game) -->
     <div id="defeat-banner" class="hidden fixed inset-0 bg-zinc-950/85 flex items-center justify-center z-30">
-      <div class="bg-zinc-900 border-2 border-rose-600 p-6 rounded-2xl shadow-2xl text-center max-w-md mx-4">
+      <div class="bg-zinc-900 border-2 border-rose-600 p-6 rounded-2xl shadow-2xl text-center max-w-2xl w-full mx-4">
         <div class="inline-block px-3 py-1 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-bold uppercase tracking-widest mb-2">
           Boss Eliminated
         </div>
         <h2 class="text-2xl font-extrabold text-rose-400 mb-2">Your Syndicate Has Fallen!</h2>
-        <p class="text-sm text-zinc-300 mb-5">
+        <p class="text-sm text-zinc-300 mb-3">
           Your Boss was killed. Your neighborhoods have turned Neutral and recruitment has halted, though your surviving crew fights on.
         </p>
+        <div id="defeat-post-match-stats" class="match-scoreboard post-match-stats"></div>
         <div class="flex flex-wrap items-center justify-center gap-3">
           <button id="btn-spectate-match" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-amber-300 font-bold px-4 py-2.5 rounded-xl transition">
             Spectate Match
+          </button>
+          <button id="btn-defeat-rematch" class="btn-rematch-same-seed bg-amber-600 hover:bg-amber-500 text-zinc-950 font-bold px-4 py-2.5 rounded-xl shadow transition">
+            Rematch (Same Seed)
           </button>
           <button id="btn-restart-match" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-2.5 rounded-xl shadow transition">
             Start New Game

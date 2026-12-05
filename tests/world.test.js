@@ -1,11 +1,12 @@
 // World layer tests: deterministic chunk generation, city queries/collision,
 // ring expansion and the spatial index. Written before the extraction (TDD).
 import { test, assert, assertEqual, assertDeepEqual } from './harness.js';
-import { Faction, TileType, PropType } from '../src/config/enums.js';
-import { INCOME_TIERS } from '../src/config/balance.js';
+import { Faction, LandmarkType, TileType, PropType } from '../src/config/enums.js';
+import { INCOME_TIERS, LANDMARK_TUNING } from '../src/config/balance.js';
 import { CHUNK_SIZE, TILE_SIZE } from '../src/config/constants.js';
 import { DistrictChunk } from '../src/world/chunk.js';
 import { CityMap, packChunkKey } from '../src/world/city.js';
+import { assignCityLandmarks } from '../src/world/landmarks.js';
 import { rebuildSpatialBuckets, rebuildCollisionBuckets, COLLISION_CELL_PX, packCollisionCell } from '../src/core/spatial.js';
 
 const ALL_FACTIONS = [Faction.PLAYER, Faction.RIVAL_1, Faction.RIVAL_2, Faction.RIVAL_3];
@@ -229,4 +230,81 @@ test('world: spatial buckets group units by chunk and recycle arrays', () => {
   assertEqual(buckets.size, 1);
   assertEqual(buckets.get(packChunkKey(0, 0))[0], a);
   assert(pool.length >= 2, 'recycled buckets should return to the pool');
+});
+
+function buildLandmarkCity(seed = 98765, gridSize = 15) {
+  const map = new CityMap({ ...GENERATION, seed, gridSize });
+  for (let cy = 0; cy < gridSize; cy++) {
+    for (let cx = 0; cx < gridSize; cx++) map.generateChunk(cx, cy);
+  }
+  const placed = assignCityLandmarks(map, seed, gridSize);
+  return { map, placed };
+}
+
+test('world: landmarks exclude HQ corners and respect counts, spacing and income', () => {
+  const gridSize = 15;
+  const { map } = buildLandmarkCity(98765, gridSize);
+  const byType = {};
+  for (const chunk of map.chunks.values()) {
+    if (!chunk.landmark) continue;
+    (byType[chunk.landmark] ||= []).push(chunk);
+  }
+  const total = gridSize * gridSize;
+  for (const type of Object.values(LandmarkType)) {
+    const tuning = LANDMARK_TUNING[type];
+    const expected = Math.max(1, Math.round(total * tuning.ratio));
+    const chunks = byType[type] || [];
+    assertEqual(chunks.length, expected, `${type} count`);
+    for (let i = 0; i < chunks.length; i++) {
+      const chunk = chunks[i];
+      assertEqual(
+        chunk.income,
+        Math.round(chunk.baseIncome * tuning.incomeMultiplier),
+        `${type} income multiplier`
+      );
+      for (let j = i + 1; j < chunks.length; j++) {
+        const other = chunks[j];
+        const distance = Math.max(
+          Math.abs(chunk.cx - other.cx),
+          Math.abs(chunk.cy - other.cy)
+        );
+        assert(distance >= LANDMARK_TUNING.minSameTypeDistance, `${type} spacing`);
+      }
+    }
+  }
+
+  const last = gridSize - 1;
+  for (const [cx, cy] of [[0, 0], [last, 0], [0, last], [last, last]]) {
+    assertEqual(map.getChunk(cx, cy).landmark, null, `HQ corner ${cx},${cy} must stay clear`);
+  }
+});
+
+test('world: landmark placement is deterministic for a seed', () => {
+  const a = buildLandmarkCity(555, 15).map;
+  const b = buildLandmarkCity(555, 15).map;
+  const signature = (map) =>
+    [...map.chunks.values()]
+      .map((chunk) => `${chunk.cx},${chunk.cy}:${chunk.landmark || ''}`)
+      .join('|');
+  assertEqual(signature(a), signature(b));
+});
+
+test('world: chunk.setLandmark applies the income multiplier from the base income', () => {
+  const chunk = new DistrictChunk(2, 2, GENERATION);
+  const base = chunk.income;
+  assertEqual(chunk.landmark, null);
+  assertEqual(chunk.setLandmark(LandmarkType.CASINO), true);
+  assertEqual(chunk.landmark, LandmarkType.CASINO);
+  assertEqual(chunk.income, Math.round(base * 4));
+
+  const bank = new DistrictChunk(3, 2, GENERATION);
+  const bankBase = bank.income;
+  bank.setLandmark(LandmarkType.BANK);
+  assertEqual(bank.income, Math.round(bankBase * 2));
+
+  const armory = new DistrictChunk(4, 2, GENERATION);
+  const armoryBase = armory.income;
+  armory.setLandmark(LandmarkType.ARMORY);
+  assertEqual(armory.income, armoryBase);
+  assertEqual(armory.setLandmark('NOPE'), false);
 });

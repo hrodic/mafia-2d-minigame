@@ -2,9 +2,11 @@
 
 import { Faction, UnitRank } from '../config/enums.js';
 import { CHUNK_PX } from '../config/constants.js';
+import { LANDMARK_TUNING } from '../config/balance.js';
 import { FACTION_META } from '../config/organizations.js';
 import { state, getLocalBoss, getLocalFaction } from '../core/state.js';
 import { canvas, minimapCanvas, minimapCtx } from './canvas.js';
+import { factionMarkerColor, factionMarkerOutline } from './markerColor.js';
 import {
   getMinimapLayout,
   chunkToMinimap,
@@ -21,10 +23,10 @@ const coordsEl = typeof document !== 'undefined' ? document.getElementById('mini
 let hoverCell = null;
 let minimapExpanded = false;
 
-/** Resize the radar between its default 168px and expanded 336px backing store. */
+/** Resize the radar between its default 168px and expanded 672px backing store. */
 export function setMinimapExpanded(expanded) {
   minimapExpanded = Boolean(expanded);
-  const size = minimapExpanded ? 336 : 168;
+  const size = minimapExpanded ? 672 : 168;
   if (minimapCanvas) {
     minimapCanvas.width = size;
     minimapCanvas.height = size;
@@ -93,6 +95,28 @@ export function renderMinimap(dt = 1 / 60) {
       const meta = FACTION_META[chunk.faction] || FACTION_META[Faction.NEUTRAL];
       minimapCacheCtx.fillStyle = chunk.faction === Faction.NEUTRAL ? '#34343a' : meta.badge;
       minimapCacheCtx.fillRect(rx, ry, cellSize, cellSize);
+      if (chunk.landmark) {
+        const tuning = LANDMARK_TUNING[chunk.landmark];
+        if (tuning) {
+          const bx = rx + cellSize / 2;
+          const by = ry + cellSize / 2;
+          const markerColor = factionMarkerColor(chunk.faction);
+          minimapCacheCtx.save();
+          minimapCacheCtx.font = `bold ${Math.max(
+            6,
+            Math.round(cellSize * 0.66 * (tuning.glyphScale || 1))
+          )}px Inter, sans-serif`;
+          minimapCacheCtx.textAlign = 'center';
+          minimapCacheCtx.textBaseline = 'middle';
+          minimapCacheCtx.lineJoin = 'round';
+          minimapCacheCtx.strokeStyle = factionMarkerOutline(chunk.faction);
+          minimapCacheCtx.lineWidth = 2;
+          minimapCacheCtx.strokeText(tuning.glyph, bx, by + 0.5);
+          minimapCacheCtx.fillStyle = markerColor;
+          minimapCacheCtx.fillText(tuning.glyph, bx, by + 0.5);
+          minimapCacheCtx.restore();
+        }
+      }
     }
 
     // Crisp 1px gridlines on top of the cached territory colors.

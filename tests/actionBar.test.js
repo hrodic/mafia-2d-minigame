@@ -1,6 +1,6 @@
 // Action bar tests: cooldown overlays, disabled states and secondary costs.
 import { test, assert, assertEqual } from './harness.js';
-import { Faction } from '../src/config/enums.js';
+import { Faction, LandmarkType, UnitRank } from '../src/config/enums.js';
 import { GLOBAL_STANCE, LOCAL_ORDER, createFactionTactics } from '../src/config/tactics.js';
 import { state } from '../src/core/state.js';
 import { updateActionBar } from '../src/ui/actionBar.js';
@@ -14,6 +14,8 @@ const STATE_KEYS = [
   'tickDuration',
   'world',
   'factionTactics',
+  'isSpectating',
+  'spectateFollowFaction',
 ];
 
 function withActionState(opts, fn) {
@@ -22,7 +24,10 @@ function withActionState(opts, fn) {
   state.net = null;
   state.world = {
     worldToTile: () => ({ cx: 0, cy: 0 }),
-    getChunk: () => ({ faction: (opts.friendly ?? true) ? Faction.PLAYER : Faction.RIVAL_1 }),
+    getChunk: () => ({
+      faction: (opts.friendly ?? true) ? Faction.PLAYER : Faction.RIVAL_1,
+      landmark: opts.landmark ?? null,
+    }),
   };
   state.gameStarted = true;
   state.tickDuration = 10;
@@ -34,8 +39,11 @@ function withActionState(opts, fn) {
     [Faction.RIVAL_2]: createFactionTactics(),
     [Faction.RIVAL_3]: createFactionTactics(),
   };
+  state.isSpectating = Boolean(opts.isSpectating);
+  state.spectateFollowFaction = opts.spectateFollowFaction ?? null;
   state.player = {
     faction: Faction.PLAYER,
+    rank: UnitRank.BOSS,
     alive: opts.alive ?? true,
     hp: 400,
     maxHp: 400,
@@ -208,6 +216,31 @@ test('action bar: a knife-only boss shows the knife and locks the MP9 behind the
   );
 });
 
+test('action bar: an owned Armory shows FREE shop prices', () => {
+  withActionState(
+    {
+      cash: 0,
+      weapon: 'pistol',
+      pistolOwned: true,
+      mp9Owned: false,
+      ammo: 10,
+      spareMags: 0,
+      pistolMags: 0,
+      armor: 0,
+      landmark: LandmarkType.ARMORY,
+    },
+    () => {
+      updateActionBar();
+      assertEqual($('action-status-armor').textContent, 'FREE');
+      assertEqual($('action-status-ammo').textContent, '20 rds · FREE');
+      assertEqual($('action-status-glock').textContent, 'OWNED');
+      assertEqual($('action-status-mp9').textContent, 'FREE');
+      assert(!$('btn-buy-armor').classList.contains('is-disabled'), 'free armor is buyable');
+      assert(!$('btn-buy-mp9').classList.contains('is-disabled'), 'free MP9 is buyable');
+    }
+  );
+});
+
 test('action bar: shops lock outside friendly turf', () => {
   withActionState(
     {
@@ -262,4 +295,28 @@ test('action bar: order buttons show the local faction posture', () => {
     assertEqual($('btn-order-global').dataset.state, 'defend');
     assertEqual($('btn-order-local').dataset.state, 'guard');
   });
+});
+
+test('action bar: order strip follows the spectated faction posture', () => {
+  withActionState(
+    { isSpectating: true, spectateFollowFaction: Faction.RIVAL_1 },
+    () => {
+      state.factionTactics[Faction.RIVAL_1].globalStance = GLOBAL_STANCE.DEFEND;
+      state.factionTactics[Faction.RIVAL_1].localOrder = LOCAL_ORDER.GUARD;
+      updateActionBar();
+      assertEqual($('order-global-value').textContent, 'Defend');
+      assertEqual($('order-local-value').textContent, 'Guard');
+      assertEqual($('btn-order-global').dataset.state, 'defend');
+      assertEqual($('btn-order-local').dataset.state, 'guard');
+
+      state.spectateFollowFaction = Faction.RIVAL_2;
+      state.factionTactics[Faction.RIVAL_2].globalStance = GLOBAL_STANCE.EXPAND;
+      state.factionTactics[Faction.RIVAL_2].localOrder = LOCAL_ORDER.ATTACK;
+      updateActionBar();
+      assertEqual($('order-global-value').textContent, 'Expand');
+      assertEqual($('order-local-value').textContent, 'Attack');
+      assertEqual($('btn-order-global').dataset.state, 'expand');
+      assertEqual($('btn-order-local').dataset.state, 'attack');
+    }
+  );
 });

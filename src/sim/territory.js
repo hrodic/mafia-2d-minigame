@@ -1,12 +1,14 @@
 // Territory capture, faction elimination and victory/defeat transitions.
 // Emits facts; presentation lives in subscribers (see EVENTS.md).
 
-import { Faction, UnitRank } from '../config/enums.js';
+import { Faction, LandmarkType, UnitRank } from '../config/enums.js';
 import { RANK_STATS } from '../config/balance.js';
 import { CHUNK_PX } from '../config/constants.js';
 import { packChunkKey } from '../world/city.js';
 import { state, getLocalFaction } from '../core/state.js';
 import { emit } from '../core/events.js';
+// Runtime-only cycle: police imports territory helpers, territory triggers a reprisal raid.
+import { triggerPrecinctLossRaid } from './police.js';
 
 export const CAPTURE_PER_TICK = {
   [UnitRank.BOSS]: RANK_STATS[UnitRank.BOSS].capturePerTick,
@@ -125,20 +127,72 @@ export function progressCapture(chunk, faction, dt, pointsPerTick) {
   const tickSeconds = Math.max(1, Number(state.tickDuration) || 1);
   chunk.captureProgress += (pointsPerTick * dt) / tickSeconds;
   if (chunk.captureProgress >= 1) {
+    const previousFaction = chunk.faction;
+    const wasPrecinct = chunk.landmark === LandmarkType.PRECINCT;
     const nextFaction = isPolice ? Faction.NEUTRAL : faction;
     chunk.faction = nextFaction;
     chunk.captureProgress = 0;
     chunk.capturingFaction = null;
+    recordCaptureStats(chunk, nextFaction);
     emit('chunk:captured', { chunk, faction: nextFaction, neutralized: isPolice });
+    if (
+      wasPrecinct &&
+      previousFaction !== Faction.NEUTRAL &&
+      previousFaction !== Faction.POLICE &&
+      previousFaction !== nextFaction
+    ) {
+      triggerPrecinctLossRaid(previousFaction);
+    }
     return true;
   }
   return false;
 }
 
+/** Track landmark captures and the faction's peak territory after a flip. */
+function recordCaptureStats(chunk, faction) {
+  const stats = state.matchStats;
+  if (!stats || faction === Faction.NEUTRAL) return;
+  if (chunk.landmark) {
+    stats.landmarksCaptured[faction] = (stats.landmarksCaptured[faction] || 0) + 1;
+  }
+  if (!state.world || !state.world.chunks) return;
+  let owned = 0;
+  for (const c of state.world.chunks.values()) {
+    if (c.faction === faction) owned++;
+  }
+  if (owned > (stats.peakTurf[faction] || 0)) stats.peakTurf[faction] = owned;
+}
+
+/** Any living police unit still on the map? */
+export function anyPoliceUnitAlive() {
+  for (let i = 0; i < state.npcs.length; i++) {
+    const unit = state.npcs[i];
+    if (unit && unit.hp > 0 && unit.faction === Faction.POLICE) return true;
+  }
+  return false;
+}
+
+/** Every Boss is dead: leaderless crews and police leave the city. */
+export function finishCityFree() {
+  if (state.cityFreeShown || !state.gameStarted) return false;
+  state.cityFreeShown = true;
+  state.gameOver = true;
+  state.gameStarted = false;
+  state.npcs.length = 0;
+  emit('match:city-free', {});
+  return true;
+}
+
 export function checkVictoryCondition() {
+  const aliveFactions = state.activeFactions.filter((faction) => state.factionAlive[faction]);
+  if (aliveFactions.length === 0) {
+    finishCityFree();
+    return;
+  }
+  if (anyPoliceUnitAlive()) return;
   if (state.spectatorMode) {
     if (state.victoryShown || state.gameOver) return;
-    const alive = state.activeFactions.filter((f) => state.factionAlive[f]);
+    const alive = aliveFactions;
     if (alive.length !== 1) return;
     const winner = alive[0];
     state.victoryShown = true;

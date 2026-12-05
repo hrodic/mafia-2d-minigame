@@ -1,6 +1,6 @@
 // Render layer tests: canvas sizing, primitive drawing and full-frame smoke tests.
 import { test, assert, assertEqual } from './harness.js';
-import { Faction, UnitRank } from '../src/config/enums.js';
+import { Faction, LandmarkType, UnitRank } from '../src/config/enums.js';
 import { ALL_FACTION_SLOTS, FACTION_META } from '../src/config/organizations.js';
 import { TILE_SIZE, CHUNK_PX } from '../src/config/constants.js';
 import { state } from '../src/core/state.js';
@@ -442,6 +442,34 @@ test('render: visible chunks draw their income labels', () => {
   );
 });
 
+test('render: landmark income pills draw their type name', () => {
+  withRenderState(
+    {
+      prepareMap: (map) => {
+        const chunk = map.generateChunk(0, 0);
+        chunk.setLandmark(LandmarkType.CASINO);
+      },
+    },
+    ({ map }) => {
+      const chunk = map.getChunk(0, 0);
+      const ctx2 = canvas.getContext('2d');
+      const originalFillText = ctx2.fillText.bind(ctx2);
+      const texts = [];
+      ctx2.fillText = (text, x, y) => {
+        texts.push(text);
+        return originalFillText(text, x, y);
+      };
+      try {
+        render();
+      } finally {
+        ctx2.fillText = originalFillText;
+      }
+      assert(texts.includes('Casino'), `expected Casino label; got ${texts.join(' | ')}`);
+      assert(texts.includes(chunk.incomeLabel), 'landmark income label still drawn');
+    }
+  );
+});
+
 test('render: every boss radar marker is the same glowing faction-colored circle', () => {
   const bossNpc = { x: 330, y: 330, rank: UnitRank.BOSS, faction: Faction.RIVAL_1 };
   withRenderState(
@@ -513,8 +541,8 @@ test('render: radar expands to double size and shrinks back', () => {
   assertEqual(setMinimapExpanded(false), false);
   assertEqual(minimapCanvas.width, 168);
   assertEqual(setMinimapExpanded(true), true);
-  assertEqual(minimapCanvas.width, 336);
-  assertEqual(minimapCanvas.height, 336);
+  assertEqual(minimapCanvas.width, 672);
+  assertEqual(minimapCanvas.height, 672);
   assertEqual(setMinimapExpanded(false), false);
   assertEqual(minimapCanvas.width, 168);
   assertEqual(minimapCanvas.height, 168);

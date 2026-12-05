@@ -353,11 +353,49 @@
       padding-bottom: 0;
       border-bottom-color: transparent;
     }
+    .faction-row {
+      border-radius: 4px;
+      transition: background-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    body.spectating .faction-row {
+      cursor: pointer;
+    }
+    body.spectating .faction-row:hover {
+      background: rgba(245, 158, 11, 0.08);
+    }
+    .faction-row.is-followed {
+      background: rgba(245, 158, 11, 0.14);
+      box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.6);
+    }
+    .faction-row:focus-visible {
+      outline: 2px solid rgba(245, 158, 11, 0.7);
+      outline-offset: 1px;
+    }
+    .spectate-speed-btn {
+      min-width: 2.4rem;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      background: rgba(245, 158, 11, 0.12);
+      color: #fbbf24;
+      font-size: 11px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .spectate-speed-btn:hover {
+      background: rgba(245, 158, 11, 0.25);
+      border-color: rgba(245, 158, 11, 0.85);
+    }
+    .spectate-speed-btn.hidden {
+      display: none;
+    }
     #radar-panel.is-expanded {
       max-width: calc(100vw - 2rem);
     }
     #radar-panel.is-expanded canvas {
-      width: min(336px, calc(100vw - 2rem));
+      width: min(672px, calc(100vw - 2rem), calc(100vh - 10rem));
       height: auto;
     }
     .mgmt-body {
@@ -1155,6 +1193,91 @@
       color: #71717a;
       white-space: nowrap;
     }
+    .manual-quick-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px;
+    }
+    .manual-quick-card {
+      border: 1px solid rgba(63, 63, 70, 0.82);
+      border-radius: 9px;
+      background: rgba(24, 24, 27, 0.72);
+      padding: 9px 10px;
+    }
+    .manual-quick-title {
+      margin-bottom: 5px;
+      color: #fde68a;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .manual-quick-list {
+      margin: 0;
+      padding-left: 14px;
+      color: #a1a1aa;
+      font-size: 10px;
+      line-height: 1.55;
+    }
+    .manual-quick-list li + li { margin-top: 3px; }
+    .manual-quick-list b { color: #e4e4e7; }
+    .manual-quick-keys {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px 8px;
+      color: #a1a1aa;
+      font-size: 10px;
+    }
+    .manual-quick-keys span {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .manual-wiki-head {
+      padding-top: 4px;
+      border-top: 1px solid rgba(63, 63, 70, 0.75);
+    }
+    .manual-changelog-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .manual-changelog-list li {
+      display: grid;
+      grid-template-columns: 5.6rem 3.4rem minmax(0, 1fr);
+      gap: 8px;
+      align-items: baseline;
+      padding: 6px 8px;
+      border: 1px solid rgba(63, 63, 70, 0.7);
+      border-radius: 7px;
+      background: rgba(24, 24, 27, 0.6);
+      color: #a1a1aa;
+      font-size: 10px;
+      line-height: 1.45;
+    }
+    .manual-changelog-date {
+      color: #71717a;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9px;
+    }
+    .manual-changelog-version {
+      color: #fde68a;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      font-weight: 800;
+    }
+    @media (max-width: 640px) {
+      .manual-changelog-list li {
+        grid-template-columns: 5.2rem 1fr;
+      }
+      .manual-changelog-list li > span:last-child {
+        grid-column: 1 / -1;
+      }
+    }
     .manual-key {
       display: inline-block;
       padding: 1px 5px;
@@ -1204,11 +1327,6 @@
     }
     .manual-card-rose { border-color: rgba(244, 63, 94, 0.32); }
     .manual-card-gun { border-color: rgba(161, 161, 170, 0.32); }
-    .manual-card-gun .manual-card-tag {
-      border-color: rgba(161, 161, 170, 0.35);
-      background: rgba(161, 161, 170, 0.08);
-      color: #d4d4d8;
-    }
     .manual-card-head {
       display: flex;
       align-items: center;
@@ -1255,19 +1373,14 @@
     .manual-card-tag {
       margin-left: auto;
       padding: 1px 6px;
-      border: 1px solid rgba(251, 191, 36, 0.35);
+      border: 1px solid rgba(161, 161, 170, 0.35);
       border-radius: 999px;
-      background: rgba(251, 191, 36, 0.08);
-      color: #fbbf24;
+      background: rgba(161, 161, 170, 0.08);
+      color: #a1a1aa;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 8px;
       font-weight: 800;
       white-space: nowrap;
-    }
-    .manual-card-rose .manual-card-tag {
-      border-color: rgba(244, 63, 94, 0.35);
-      background: rgba(244, 63, 94, 0.08);
-      color: #fb7185;
     }
     .manual-stats {
       display: flex;
@@ -1585,26 +1698,37 @@
     }
   
 
-/* Police raid alert: black/white minimal warning for the targeted human player. */
+/* Police raid tracker: persistent while cops are alive, collapsible details. */
 .police-alert {
   display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.45rem 0.9rem;
-  border-radius: 999px;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 220px;
+  max-width: min(92vw, 360px);
+  padding: 0.4rem 0.6rem;
+  border-radius: 12px;
   background: rgba(9, 9, 11, 0.94);
   border: 1px solid rgba(244, 244, 245, 0.7);
   color: #f4f4f5;
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.035em;
-  white-space: nowrap;
   box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55);
+  animation: police-alert-in 160ms ease-out;
+}
+
+.police-alert.is-pulsing {
   animation: police-alert-in 160ms ease-out, police-alert-pulse 1.3s ease-in-out infinite;
 }
 
 .police-alert.hidden {
   display: none;
+}
+
+.police-alert-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .police-alert-badge {
@@ -1615,6 +1739,199 @@
   font-size: 0.58rem;
   font-weight: 900;
   letter-spacing: 0.14em;
+}
+
+#police-alert-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.police-alert-toggle {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid rgba(244, 244, 245, 0.35);
+  background: transparent;
+  color: #d4d4d8;
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.police-alert-toggle:hover {
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.6);
+}
+
+.police-alert-details {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  padding-top: 0.35rem;
+  border-top: 1px solid rgba(244, 244, 245, 0.18);
+  font-size: 0.66rem;
+  font-weight: 600;
+}
+
+.police-alert-details.hidden {
+  display: none;
+}
+
+.police-alert-stat {
+  display: contents;
+}
+
+.police-alert-stat span:first-child {
+  color: #a1a1aa;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.58rem;
+}
+
+.police-alert-stat span:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #f4f4f5;
+}
+
+.radar-legend-item[data-landmark='CASINO'] {
+  font-size: 12px;
+}
+
+/* Live action feed: compact bottom-left event log. */
+.event-feed {
+  width: clamp(195px, 22vw, 300px);
+  max-width: calc(100vw - 2rem);
+  padding: 0.5rem 0.6rem;
+  border-radius: 12px;
+}
+
+.radar-legend {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+
+.radar-legend-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid rgba(244, 244, 245, 0.32);
+  background: rgba(9, 9, 11, 0.9);
+  color: #e4e4e7;
+  font-family: Inter, sans-serif;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* Keep the feed low; only lift it on narrow screens where the spectator pill overlaps. */
+body.spectating .event-feed {
+  bottom: 1rem;
+}
+
+@media (max-width: 720px) {
+  body.spectating .event-feed {
+    bottom: 5rem;
+  }
+}
+
+.event-feed-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid rgba(63, 63, 70, 0.8);
+  color: #a1a1aa;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.event-feed-count {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  color: #71717a;
+}
+
+.event-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 0.3rem;
+  max-height: 180px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(113, 113, 122, 0.7) transparent;
+}
+
+.event-feed.is-collapsed .event-feed-list {
+  display: none;
+}
+
+.event-feed-empty {
+  padding: 0.25rem 0.15rem;
+  color: #52525b;
+  font-size: 0.66rem;
+  font-style: italic;
+}
+
+.event-feed-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.22rem 0.3rem;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #d4d4d8;
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.event-feed-row:disabled {
+  color: #d4d4d8;
+}
+
+.event-feed-row.is-pan {
+  cursor: pointer;
+}
+
+.event-feed-row.is-pan:hover {
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.event-feed-icon {
+  flex: 0 0 auto;
+  width: 1rem;
+  text-align: center;
+  text-shadow: 0 0 2px rgba(9, 9, 11, 0.95), 0 0 3px rgba(244, 244, 245, 0.18);
+}
+
+.event-feed-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.event-feed-time {
+  flex: 0 0 auto;
+  color: #71717a;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.56rem;
 }
 
 @keyframes police-alert-in {
@@ -1641,12 +1958,14 @@
   flex-direction: column;
   align-items: center;
   gap: 0.45rem;
+  width: min(672px, calc(100vw - 2rem));
   padding: 1.6rem 2.4rem;
   border-radius: 1rem;
   background: #09090b;
   border: 1px solid rgba(244, 244, 245, 0.8);
   box-shadow: 0 18px 60px rgba(0, 0, 0, 0.7);
   text-align: center;
+  pointer-events: auto;
 }
 
 .police-victory-badge {
@@ -1672,6 +1991,107 @@
   color: #a1a1aa;
   font-size: 0.8rem;
   font-weight: 600;
+}
+
+/* Final match summary: winner-focused title and everyone's scoreboard. */
+#victory-outcome[data-outcome='win'] {
+  color: #6ee7b7;
+}
+
+#victory-outcome[data-outcome='loss'] {
+  color: #fda4af;
+}
+
+.match-scoreboard {
+  margin: 0 0 1rem;
+  border: 1px solid rgba(63, 63, 70, 0.8);
+  border-radius: 10px;
+  overflow-x: auto;
+  font-size: 11px;
+}
+
+.post-match-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem 1rem;
+  padding: 6px 8px;
+  background: rgba(24, 24, 27, 0.92);
+  border-bottom: 1px solid rgba(63, 63, 70, 0.8);
+  color: #71717a;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.post-match-meta strong {
+  color: #d4d4d8;
+  font-weight: 800;
+}
+
+.match-scoreboard-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 2.6rem 2.6rem 2.6rem 2.6rem 4.8rem 2.8rem 4.6rem;
+  gap: 6px;
+  align-items: center;
+  min-width: 460px;
+  padding: 5px 8px;
+  text-align: right;
+  color: #d4d4d8;
+  font-variant-numeric: tabular-nums;
+}
+
+.match-scoreboard-row.is-header {
+  background: rgba(24, 24, 27, 0.92);
+  color: #71717a;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.match-scoreboard-row:not(.is-header):nth-child(even) {
+  background: rgba(24, 24, 27, 0.45);
+}
+
+.match-scoreboard-row.is-winner {
+  background: rgba(245, 158, 11, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.55);
+}
+
+.match-scoreboard-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  text-align: left;
+  font-weight: 700;
+}
+
+.match-scoreboard-name span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.match-scoreboard-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.match-scoreboard-status {
+  font-weight: 800;
+}
+
+.match-scoreboard-status.is-winner {
+  color: #fbbf24;
+}
+
+.match-scoreboard-status.is-out {
+  color: #71717a;
 }
 
 /* Spectator mode: the camera is the only control, so hide the player action UI. */

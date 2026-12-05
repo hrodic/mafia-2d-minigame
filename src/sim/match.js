@@ -10,6 +10,7 @@ import { state, createGameState, getLocalBoss } from '../core/state.js';
 import { emit } from '../core/events.js';
 import { updateWeatherForHour } from '../core/weather.js';
 import { resetDefaultPlayerSpawnCaps, spawnStartingSquad, spawnUnitInChunk } from './units.js';
+import { assignCityLandmarks } from '../world/landmarks.js';
 
 
 export function initWorld(
@@ -58,6 +59,7 @@ export function initWorld(
       state.world.generateChunk(cx, cy);
     }
   }
+  assignCityLandmarks(state.world, state.currentWorldSeed, state.currentGridSize);
 
   const playerSpawn = state.world.findNearestWalkablePoint(
     state.player.x,

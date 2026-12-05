@@ -8,6 +8,11 @@ import {
   syncRecruitButtonLabels,
   toggleCrewPanel,
   toggleFactionBoard,
+  togglePoliceAlertDetails,
+  toggleSpectateFollow,
+  toggleEventFeed,
+  pushEventFeed,
+  EVENT_FEED_CAP,
   setRecruitCapMin,
   setRecruitCapMax,
 } from '../src/ui/hud.js';
@@ -16,6 +21,7 @@ const KEYS = [
   'world',
   'player',
   'npcs',
+  'eventFeed',
   'treasuries',
   'factionAlive',
   'factionKills',
@@ -32,6 +38,10 @@ const KEYS = [
   'matchUnitCaps',
   'net',
   'weather',
+  'isSpectating',
+  'spectatorMode',
+  'spectateFollowFaction',
+  'simSpeedMultiplier',
 ];
 
 function makeWorld() {
@@ -69,6 +79,7 @@ function withHudState(opts, fn) {
   state.world = opts.world || makeWorld();
   state.player = opts.player || makePlayer();
   state.npcs = opts.npcs || [];
+  state.eventFeed = opts.eventFeed ? [...opts.eventFeed] : [];
   state.treasuries = { ...saved.treasuries, ...(opts.treasuries || {}) };
   state.factionAlive = { ...saved.factionAlive, ...(opts.factionAlive || {}) };
   state.factionKills = { ...saved.factionKills, ...(opts.factionKills || {}) };
@@ -91,6 +102,10 @@ function withHudState(opts, fn) {
   state.matchUnitCaps = opts.matchUnitCaps ? { ...opts.matchUnitCaps } : null;
   state.net = null;
   state.weather = opts.weather || { raining: false };
+  state.isSpectating = Boolean(opts.isSpectating);
+  state.spectatorMode = Boolean(opts.spectatorMode);
+  state.spectateFollowFaction = opts.spectateFollowFaction ?? null;
+  state.simSpeedMultiplier = opts.simSpeedMultiplier ?? 1;
 
   try {
     return fn();
@@ -206,6 +221,182 @@ test('hud: faction leaderboard collapses to its header and restores', () => {
     assertEqual(button.getAttribute('aria-expanded'), 'true');
     assertEqual(button.textContent, '▴');
   });
+});
+
+test('hud: leaderboard rows expose faction follow targets and highlight the lock', () => {
+  withHudState(
+    { isSpectating: true, spectateFollowFaction: Faction.RIVAL_2 },
+    () => {
+      updateHUD();
+      const body = document.getElementById('faction-board-body');
+      const rows = body.querySelectorAll('[data-faction]');
+      assertEqual(rows.length, 4);
+      const followed = body.querySelector('[data-faction="RIVAL_2"]');
+      assert(followed, 'followed row must exist');
+      assert(followed.classList.contains('is-followed'));
+      assertEqual(followed.getAttribute('data-followed'), 'true');
+      assertEqual(followed.getAttribute('aria-pressed'), 'true');
+      assert(followed.textContent.includes('🎥'), followed.textContent);
+      const other = body.querySelector('[data-faction="RIVAL_1"]');
+      assert(!other.classList.contains('is-followed'));
+      assertEqual(other.getAttribute('data-followed'), 'false');
+    }
+  );
+});
+
+test('hud: leaderboard follow toggles only while spectating', () => {
+  withHudState({ isSpectating: false }, () => {
+    assertEqual(toggleSpectateFollow(Faction.RIVAL_1), undefined);
+    assertEqual(state.spectateFollowFaction, null);
+  });
+  withHudState({ isSpectating: true }, () => {
+    assertEqual(toggleSpectateFollow(Faction.RIVAL_1), Faction.RIVAL_1);
+    assertEqual(state.spectateFollowFaction, Faction.RIVAL_1);
+    assertEqual(toggleSpectateFollow(Faction.RIVAL_2), Faction.RIVAL_2);
+    assertEqual(state.spectateFollowFaction, Faction.RIVAL_2);
+    assertEqual(toggleSpectateFollow(Faction.RIVAL_2), null);
+    assertEqual(state.spectateFollowFaction, null);
+  });
+});
+
+test('hud: police tracker stays visible with living police and hides when none remain', () => {
+  withHudState(
+    {
+      npcs: [
+        { faction: Faction.POLICE, rank: UnitRank.COP, hp: 60, policeTarget: Faction.RIVAL_1 },
+        { faction: Faction.POLICE, rank: UnitRank.SPECIAL_FORCE, hp: 120, policeTarget: Faction.RIVAL_1 },
+        { faction: Faction.RIVAL_1, rank: UnitRank.SOLDIER, hp: 50 },
+      ],
+      factionKills: { [Faction.POLICE]: 3 },
+    },
+    () => {
+      const alert = document.getElementById('police-alert');
+      alert.classList.remove('is-pulsing');
+      updateHUD();
+      assert(!alert.classList.contains('hidden'));
+      assertEqual(document.getElementById('police-alert-cops').textContent, '1');
+      assertEqual(document.getElementById('police-alert-special').textContent, '1');
+      assertEqual(document.getElementById('police-alert-kills').textContent, '3');
+      assert(
+        document.getElementById('police-alert-targets').textContent.includes('Russian Bratva'),
+        document.getElementById('police-alert-targets').textContent
+      );
+
+      state.npcs = [];
+      updateHUD();
+      assert(alert.classList.contains('hidden'));
+      assert(!alert.classList.contains('is-pulsing'));
+    }
+  );
+});
+
+test('hud: police tracker collapse state survives HUD refreshes', () => {
+  withHudState(
+    { npcs: [{ faction: Faction.POLICE, rank: UnitRank.COP, hp: 60 }] },
+    () => {
+      updateHUD();
+      togglePoliceAlertDetails(true);
+      updateHUD();
+      const details = document.getElementById('police-alert-details');
+      const button = document.getElementById('btn-police-alert-toggle');
+      assert(!details.classList.contains('hidden'));
+      assertEqual(button.getAttribute('aria-expanded'), 'true');
+
+      togglePoliceAlertDetails(false);
+      updateHUD();
+      assert(details.classList.contains('hidden'));
+      assertEqual(button.getAttribute('aria-expanded'), 'false');
+    }
+  );
+});
+
+test('hud: live feed caps at 100 entries and renders newest first', () => {
+  withHudState({ eventFeed: [] }, () => {
+    for (let i = 0; i < 105; i++) {
+      pushEventFeed({ kind: 'info', text: `event ${i}`, x: i, y: i });
+    }
+    assertEqual(state.eventFeed.length, EVENT_FEED_CAP);
+    assertEqual(EVENT_FEED_CAP, 100);
+    assertEqual(state.eventFeed[0].text, 'event 104');
+    updateHUD();
+    const rows = document.querySelectorAll('#event-feed-list .event-feed-row');
+    assertEqual(rows.length, EVENT_FEED_CAP);
+    assertEqual(document.getElementById('event-feed-count').textContent, '100');
+    assert(rows[0].textContent.includes('event 104'), rows[0].textContent);
+    assert(rows[0].classList.contains('is-pan'));
+    assertEqual(rows[0].getAttribute('data-feed-x'), '104');
+  });
+});
+
+test('hud: live feed collapses and expands from its header', () => {
+  withHudState({ eventFeed: [] }, () => {
+    pushEventFeed({ kind: 'landmark', text: 'Casino captured', icon: '♠', color: '#ff00ff' });
+    updateHUD();
+    assertEqual(toggleEventFeed(true), true);
+    assert(document.getElementById('event-feed').classList.contains('is-collapsed'));
+    assert(document.getElementById('event-feed-list').classList.contains('hidden'));
+    assertEqual(
+      document.getElementById('btn-event-feed-toggle').getAttribute('aria-expanded'),
+      'false'
+    );
+    updateHUD();
+    assert(document.getElementById('event-feed-list').classList.contains('hidden'));
+
+    assertEqual(toggleEventFeed(false), false);
+    assert(!document.getElementById('event-feed-list').classList.contains('hidden'));
+    assertEqual(
+      document.getElementById('btn-event-feed-toggle').getAttribute('aria-expanded'),
+      'true'
+    );
+  });
+});
+
+test('hud: live feed icons use the entry symbol and faction colour', () => {
+  withHudState({ eventFeed: [] }, () => {
+    pushEventFeed({
+      kind: 'landmark',
+      text: 'Casino captured',
+      icon: '♠',
+      color: '#ff66ff',
+    });
+    updateHUD();
+    const icon = document.querySelector('#event-feed-list .event-feed-icon');
+    assertEqual(icon.textContent, '♠');
+    assert(icon.getAttribute('style').includes('color'), icon.getAttribute('style'));
+  });
+});
+
+test('hud: top bar follows the spectated faction boss and treasury', () => {
+  const rivalBoss = {
+    id: 71,
+    faction: Faction.RIVAL_2,
+    rank: UnitRank.BOSS,
+    control: 'ai',
+    x: 0,
+    y: 0,
+    hp: 500,
+    maxHp: BOSS_MAX_HP,
+    armor: 75,
+    maxArmor: 600,
+    alive: true,
+    sprintCooldown: 0,
+    sprintTimer: 0,
+    isSprinting: false,
+  };
+  withHudState(
+    {
+      isSpectating: true,
+      spectateFollowFaction: Faction.RIVAL_2,
+      npcs: [rivalBoss],
+      treasuries: { [Faction.RIVAL_2]: 4321 },
+    },
+    () => {
+      updateHUD();
+      assertEqual(document.getElementById('hp-text').textContent, '500/800');
+      assertEqual(document.getElementById('armor-text').textContent, '75');
+      assertEqual(document.getElementById('cash-text').textContent, '$4,321');
+    }
+  );
 });
 
 test('hud: expenses split upkeep, crew corruption and turf administration', () => {

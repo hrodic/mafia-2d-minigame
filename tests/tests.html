@@ -197,9 +197,41 @@
       <span id="mgmt-turf-admin"></span>
       <span id="mgmt-total-expenses"></span>
       <div id="toast"></div>
-      <div id="defeat-banner" class="hidden"></div>
+      <div id="defeat-banner" class="hidden">
+        <div id="defeat-post-match-stats" class="post-match-stats"></div>
+        <button id="btn-defeat-rematch" class="btn-rematch-same-seed"></button>
+      </div>
       <div id="victory-banner" class="hidden"></div>
-      <div id="spectator-banner" class="hidden"></div>
+      <h2 id="victory-title"></h2>
+      <p id="victory-outcome"></p>
+      <div id="post-match-stats" class="post-match-stats"></div>
+      <button id="btn-victory-rematch" class="btn-rematch-same-seed"></button>
+      <div id="police-victory-notice" class="hidden">
+        <span id="police-victory-badge"></span>
+        <h2 id="police-victory-title"></h2>
+        <p id="police-victory-text"></p>
+        <div id="police-post-match-stats" class="post-match-stats"></div>
+        <button id="btn-police-new-game"></button>
+        <button id="btn-police-rematch" class="btn-rematch-same-seed"></button>
+      </div>
+      <div id="spectator-banner" class="hidden">
+        <button id="btn-spectate-speed" type="button">1×</button>
+      </div>
+      <div id="police-alert" class="police-alert hidden">
+        <span id="police-alert-text"></span>
+        <button id="btn-police-alert-toggle" aria-expanded="false"></button>
+        <div id="police-alert-details" class="hidden">
+          <span id="police-alert-cops"></span>
+          <span id="police-alert-special"></span>
+          <span id="police-alert-kills"></span>
+          <span id="police-alert-targets"></span>
+        </div>
+      </div>
+      <div id="event-feed">
+        <span id="event-feed-count"></span>
+        <button id="btn-event-feed-toggle" aria-expanded="true">▴</button>
+        <div id="event-feed-list"></div>
+      </div>
       <span id="victory-summary"></span>
       <div id="hour-hud-box"></div>
     </div>

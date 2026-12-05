@@ -152,7 +152,11 @@ test('ui: setup screen has a visible CTA, unified manual and live impact summary
   assertEqual(doc.getElementById('btn-manual-play').textContent.trim(), 'Play');
 
   assertEqual(doc.querySelectorAll('#setup-panel-manual .manual-tab').length, 0);
-  assertEqual(doc.querySelectorAll('#setup-panel-manual .manual-section').length, 2);
+  assertEqual(doc.querySelectorAll('#setup-panel-manual .manual-section').length, 4);
+  const manualText = doc.getElementById('setup-panel-manual').textContent;
+  assert(manualText.includes('Quick Summary'), 'quick summary section missing');
+  assert(manualText.includes('Manual & Wiki'), 'manual/wiki section missing');
+  assert(manualText.includes('Changelog'), 'changelog section missing');
   const guide = doc.getElementById('multiplayer-guide');
   assert(guide, 'multiplayer guide missing');
   assert(doc.getElementById('mp-join-panel').contains(guide), 'multiplayer guide belongs in the Join tab');
@@ -322,7 +326,9 @@ test('ui: floating HUD panels use noir glass and pass map clicks through', async
   assert(overlay.querySelector('#action-bar'), 'action bar should live in the HUD overlay');
   assert(overlay.querySelector('#radar-panel'), 'radar should live in the HUD overlay');
   assert(overlay.querySelector('#orders-strip'), 'orders strip should live in the HUD overlay');
-  assertEqual(doc.querySelectorAll('.hud-interactive').length, 6);
+  assert(overlay.querySelector('#police-alert'), 'police tracker should live in the HUD overlay');
+  assert(overlay.querySelector('#event-feed'), 'live feed should live in the HUD overlay');
+  assertEqual(doc.querySelectorAll('.hud-interactive').length, 8);
 
   const css = await (await fetch('../styles.css', { cache: 'no-store' })).text();
   assert(

@@ -18,13 +18,21 @@ import { sendOrDispatchCommand } from './commandBridge.js';
 import {
   syncRecruitButtonLabels,
   toggleCrewPanel,
+  toggleEventFeed,
   toggleFactionBoard,
+  togglePoliceAlertDetails,
+  toggleSpectateFollow,
+  updateHUD,
   setRecruitCapMin,
   setRecruitCapMax,
 } from './hud.js';
 import { showToast } from './menus.js';
 
 export function initInput() {
+function releaseSpectateFollow() {
+  if (state.isSpectating) state.spectateFollowFaction = null;
+}
+
 function requestSlash() {
   if (!state.gameStarted || !isLocalBossAlive()) return;
   sendOrDispatchCommand({ cmd: 'SLASH' });
@@ -283,11 +291,13 @@ canvas.addEventListener('mousedown', (e) => {
 
   if (state.net && state.net.isGuest()) {
     if (!isLocalBossAlive()) {
+      releaseSpectateFollow();
       state.camera.x = wx;
       state.camera.y = wy;
       return;
     }
   } else if (state.gameOver || !state.player.alive) {
+    releaseSpectateFollow();
     state.camera.x = wx;
     state.camera.y = wy;
     return;
@@ -340,11 +350,13 @@ minimapCanvas.addEventListener('mousedown', (e) => {
 
   if (state.net && state.net.isGuest()) {
     if (!isLocalBossAlive()) {
+      releaseSpectateFollow();
       state.camera.x = worldX;
       state.camera.y = worldY;
       return;
     }
   } else if (state.gameOver || !state.player.alive) {
+    releaseSpectateFollow();
     state.camera.x = worldX;
     state.camera.y = worldY;
     return;
@@ -384,11 +396,42 @@ bindCapPresets('underboss', UnitRank.UNDERBOSS);
 
 document.getElementById('btn-management-collapse')?.addEventListener('click', () => toggleCrewPanel());
 document.getElementById('btn-faction-collapse')?.addEventListener('click', () => toggleFactionBoard());
+
+// Spectator follow: click a leaderboard row to lock the camera on that Boss.
+document.getElementById('faction-board-body')?.addEventListener('click', (e) => {
+  if (!state.isSpectating) return;
+  const row = e.target.closest('[data-faction]');
+  if (!row) return;
+  toggleSpectateFollow(row.getAttribute('data-faction'));
+  updateHUD();
+});
+
+document.getElementById('btn-police-alert-toggle')?.addEventListener('click', () => {
+  togglePoliceAlertDetails();
+});
+
+document.getElementById('btn-event-feed-toggle')?.addEventListener('click', () => {
+  toggleEventFeed();
+});
+
+// Live feed rows with coordinates pan the spectator camera to the action.
+document.getElementById('event-feed')?.addEventListener('click', (e) => {
+  if (!state.isSpectating) return;
+  const row = e.target.closest('[data-feed-x]');
+  if (!row || row.disabled) return;
+  const x = Number(row.getAttribute('data-feed-x'));
+  const y = Number(row.getAttribute('data-feed-y'));
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  state.spectateFollowFaction = null;
+  state.camera.x = x;
+  state.camera.y = y;
+});
+
 document.getElementById('btn-radar-expand')?.addEventListener('click', (e) => {
   const expanded = toggleMinimapExpanded();
   const panel = document.getElementById('radar-panel');
   if (panel) panel.classList.toggle('is-expanded', expanded);
-  e.currentTarget.textContent = expanded ? 'â¤¡' : 'â¤¢';
+  e.currentTarget.textContent = expanded ? '⤡' : '⤢';
   e.currentTarget.setAttribute('aria-expanded', expanded ? 'true' : 'false');
   e.currentTarget.setAttribute('aria-label', expanded ? 'Shrink radar' : 'Expand radar');
   e.currentTarget.title = expanded ? 'Shrink radar' : 'Expand radar';

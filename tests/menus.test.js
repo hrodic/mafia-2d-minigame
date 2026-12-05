@@ -1,5 +1,6 @@
 // Menu tests: toast, banners, map-size preview and faction slot rendering.
 import { test, assert, assertEqual, assertDeepEqual } from './harness.js';
+import { Faction } from '../src/config/enums.js';
 import { state } from '../src/core/state.js';
 import {
   showToast,
@@ -11,13 +12,17 @@ import {
   showVictoryBanner,
   showDefeatBanner,
   showPoliceVictoryNotice,
+  showCityFreeNotice,
   hidePoliceVictoryNotice,
+  getRematchConfig,
   setWorldSeedDisplay,
   toggleHudInfo,
   setSetupTab,
   setSetupUnitCap,
   applyMatchPreset,
   updateMatchImpactSummary,
+  syncSpectateSpeedButton,
+  cycleSpectateSpeed,
 } from '../src/ui/menus.js';
 
 test('menus: showToast writes the message and makes it visible', () => {
@@ -28,16 +33,14 @@ test('menus: showToast writes the message and makes it visible', () => {
 });
 
 test('menus: police raid alert shows the cop count, then hides', () => {
-  const alert = document.createElement('div');
-  alert.id = 'police-alert';
-  alert.className = 'police-alert hidden';
-  const text = document.createElement('span');
-  text.id = 'police-alert-text';
-  alert.append(text);
-  document.body.append(alert);
+  const alert = document.getElementById('police-alert');
+  const text = document.getElementById('police-alert-text');
+  alert.classList.add('hidden');
+  alert.classList.remove('is-pulsing');
   try {
     showPoliceRaidAlert(9);
     assert(!alert.classList.contains('hidden'));
+    assert(alert.classList.contains('is-pulsing'));
     assertEqual(text.textContent, '9 cops are hitting your turf');
 
     showPoliceRaidAlert(1);
@@ -51,9 +54,9 @@ test('menus: police raid alert shows the cop count, then hides', () => {
 
     hidePoliceRaidAlert();
     assert(alert.classList.contains('hidden'));
+    assert(!alert.classList.contains('is-pulsing'));
   } finally {
     hidePoliceRaidAlert();
-    alert.remove();
   }
 });
 
@@ -87,18 +90,86 @@ test('menus: session info popover toggles visibility and aria-expanded', () => {
   }
 });
 
-test('menus: resetMatchUI hides banners and sets the tick tooltip', () => {
+test('menus: resetMatchUI hides banners, clears the feed and sets the tick tooltip', () => {
   document.getElementById('defeat-banner').classList.remove('hidden');
   document.getElementById('victory-banner').classList.remove('hidden');
   document.getElementById('spectator-banner').classList.remove('hidden');
+  state.eventFeed = [
+    { kind: 'raid', text: 'Raid on Russian Bratva', x: 1, y: 2, hour: 20 },
+    { kind: 'boss', text: 'Don down', x: 3, y: 4, hour: 20 },
+  ];
   resetMatchUI(12);
   assert(document.getElementById('defeat-banner').classList.contains('hidden'));
   assert(document.getElementById('victory-banner').classList.contains('hidden'));
   assert(document.getElementById('spectator-banner').classList.contains('hidden'));
+  assertEqual(state.eventFeed.length, 0);
   assertEqual(
     document.getElementById('hour-hud-box').title,
     'Every 12 seconds an hour passes: blocks pay & toggled units spawn'
   );
+});
+
+test('menus: spectator speed cycles 1× → 2× → 4× and resets with the match', () => {
+  const button = document.getElementById('btn-spectate-speed');
+  const saved = {
+    net: state.net,
+    speed: state.simSpeedMultiplier,
+    follow: state.spectateFollowFaction,
+    spectator: state.spectatorMode,
+  };
+  try {
+    state.net = null;
+    state.spectatorMode = true;
+    state.simSpeedMultiplier = 1;
+    state.spectateFollowFaction = null;
+    syncSpectateSpeedButton();
+    assertEqual(button.textContent, '1×');
+    assertEqual(button.getAttribute('aria-label'), 'Simulation speed 1x');
+    assert(!button.classList.contains('hidden'));
+
+    assertEqual(cycleSpectateSpeed(), 2);
+    assertEqual(button.textContent, '2×');
+    assertEqual(state.simSpeedMultiplier, 2);
+    assertEqual(cycleSpectateSpeed(), 4);
+    assertEqual(button.textContent, '4×');
+    assertEqual(cycleSpectateSpeed(), 1);
+    assertEqual(button.textContent, '1×');
+
+    state.simSpeedMultiplier = 4;
+    state.spectateFollowFaction = 'RIVAL_3';
+    resetMatchUI(10);
+    assertEqual(state.simSpeedMultiplier, 1);
+    assertEqual(state.spectateFollowFaction, null);
+    assertEqual(button.textContent, '1×');
+  } finally {
+    state.net = saved.net;
+    state.simSpeedMultiplier = saved.speed;
+    state.spectateFollowFaction = saved.follow;
+    state.spectatorMode = saved.spectator;
+    syncSpectateSpeedButton();
+  }
+});
+
+test('menus: spectator speed hides while a multiplayer room is active', () => {
+  const button = document.getElementById('btn-spectate-speed');
+  const savedNet = state.net;
+  const savedSpeed = state.simSpeedMultiplier;
+  try {
+    state.net = { isActive: () => true };
+    state.simSpeedMultiplier = 4;
+    syncSpectateSpeedButton();
+    assert(button.classList.contains('hidden'));
+    assertEqual(button.disabled, true);
+
+    state.net = null;
+    syncSpectateSpeedButton();
+    assert(!button.classList.contains('hidden'));
+    assertEqual(button.disabled, false);
+  } finally {
+    state.net = savedNet;
+    state.simSpeedMultiplier = savedSpeed;
+    syncSpectateSpeedButton();
+  }
 });
 
 test('menus: victory and defeat banners show their content', () => {
@@ -112,18 +183,163 @@ test('menus: victory and defeat banners show their content', () => {
   assert(!document.getElementById('defeat-banner').classList.contains('hidden'));
 });
 
+test('menus: victory banner names the winner and shows everyone final stats', () => {
+  const saved = {
+    world: state.world,
+    activeFactions: state.activeFactions,
+    factionKills: state.factionKills,
+    factionDeaths: state.factionDeaths,
+    factionAlive: state.factionAlive,
+    treasuries: state.treasuries,
+    matchStats: state.matchStats,
+    currentWorldSeed: state.currentWorldSeed,
+    tickDuration: state.tickDuration,
+    spectatorMode: state.spectatorMode,
+    isSpectating: state.isSpectating,
+    net: state.net,
+  };
+  try {
+    state.world = {
+      chunks: new Map([
+        ['a', { faction: Faction.RIVAL_1 }],
+        ['b', { faction: Faction.RIVAL_1 }],
+        ['c', { faction: Faction.PLAYER }],
+      ]),
+    };
+    state.activeFactions = [Faction.PLAYER, Faction.RIVAL_1];
+    state.factionKills = { [Faction.PLAYER]: 3, [Faction.RIVAL_1]: 7 };
+    state.factionDeaths = { [Faction.PLAYER]: 4, [Faction.RIVAL_1]: 1 };
+    state.factionAlive = { [Faction.PLAYER]: false, [Faction.RIVAL_1]: true };
+    state.treasuries = { [Faction.PLAYER]: 0, [Faction.RIVAL_1]: 900 };
+    state.matchStats = {
+      ticksElapsed: 12,
+      peakTurf: { [Faction.PLAYER]: 2, [Faction.RIVAL_1]: 3 },
+      totalCashEarned: { [Faction.PLAYER]: 1200, [Faction.RIVAL_1]: 3400 },
+      raidsSurvived: { [Faction.PLAYER]: 1, [Faction.RIVAL_1]: 2 },
+      landmarksCaptured: { [Faction.PLAYER]: 0, [Faction.RIVAL_1]: 0 },
+    };
+    state.currentWorldSeed = 4242;
+    state.tickDuration = 10;
+    state.spectatorMode = false;
+    state.isSpectating = false;
+    state.net = null;
+
+    showVictoryBanner({
+      faction: Faction.RIVAL_1,
+      blocks: 2,
+      totalBlocks: 3,
+      cash: 900,
+      crew: 5,
+    });
+
+    const title = document.getElementById('victory-title');
+    const outcome = document.getElementById('victory-outcome');
+    assert(title.textContent.includes('Russian Bratva'), title.textContent);
+    assert(title.textContent.includes('wins'), title.textContent);
+    assertEqual(outcome.textContent, 'You lost the turf war.');
+    assertEqual(outcome.dataset.outcome, 'loss');
+    assert(
+      document.getElementById('victory-summary').textContent.includes('2/3 neighborhoods'),
+      document.getElementById('victory-summary').textContent
+    );
+
+    const rows = document.querySelectorAll(
+      '#post-match-stats .match-scoreboard-row:not(.is-header)'
+    );
+    assertEqual(rows.length, 2);
+    assert(rows[0].classList.contains('is-winner'));
+    assert(rows[0].textContent.includes('Russian Bratva'));
+    assert(rows[0].textContent.includes('Winner'));
+    assert(rows[0].textContent.includes('$3,400'), rows[0].textContent);
+    assert(rows[0].textContent.includes('2'), rows[0].textContent);
+    assert(rows[1].textContent.includes('(You)'));
+    assert(rows[1].textContent.includes('Out'));
+    assert(
+      document.getElementById('post-match-stats').textContent.includes('2m 0s'),
+      document.getElementById('post-match-stats').textContent
+    );
+    assert(
+      document.getElementById('post-match-stats').textContent.includes('4242'),
+      document.getElementById('post-match-stats').textContent
+    );
+    assert(document.getElementById('defeat-post-match-stats').innerHTML.length > 0);
+    assert(document.getElementById('police-post-match-stats').innerHTML.length > 0);
+
+    showPoliceVictoryNotice();
+    const policeRows = document.querySelectorAll(
+      '#police-post-match-stats .match-scoreboard-row:not(.is-header)'
+    );
+    assertEqual(policeRows.length, 2);
+    assert(policeRows[0].textContent.includes('Out'), policeRows[0].textContent);
+    assert(!document.getElementById('police-victory-notice').classList.contains('hidden'));
+  } finally {
+    Object.assign(state, saved);
+  }
+});
+
 test('menus: police city-sweep notice shows and clears', () => {
-  const notice = document.createElement('div');
-  notice.id = 'police-victory-notice';
-  notice.className = 'hidden';
-  document.body.append(notice);
+  const notice = document.getElementById('police-victory-notice');
+  notice.classList.add('hidden');
   try {
     showPoliceVictoryNotice();
     assert(!notice.classList.contains('hidden'));
     hidePoliceVictoryNotice();
     assert(notice.classList.contains('hidden'));
   } finally {
-    notice.remove();
+    hidePoliceVictoryNotice();
+  }
+});
+
+test('menus: rematch config reuses the current seed and settings', () => {
+  const saved = {
+    currentWorldSeed: state.currentWorldSeed,
+    currentGridSize: state.currentGridSize,
+    tickDuration: state.tickDuration,
+    currentIncomeTier: state.currentIncomeTier,
+    activeFactionCount: state.activeFactionCount,
+    selectedFactionOrgs: state.selectedFactionOrgs,
+    matchUnitCaps: state.matchUnitCaps,
+    spectatorMode: state.spectatorMode,
+  };
+  try {
+    state.currentWorldSeed = 4242;
+    state.currentGridSize = 10;
+    state.tickDuration = 12;
+    state.currentIncomeTier = 'LOW';
+    state.activeFactionCount = 3;
+    state.selectedFactionOrgs = ['BRATVA', 'CARTEL', 'TRIADS', 'YAKUZA'];
+    state.matchUnitCaps = { maxSoldiers: 120, maxCaptains: 20, maxUnderbosses: 10 };
+    state.spectatorMode = true;
+
+    const config = getRematchConfig();
+    assertEqual(config.seed, 4242);
+    assertEqual(config.gridSize, 10);
+    assertEqual(config.tickDuration, 12);
+    assertEqual(config.incomeTier, 'LOW');
+    assertEqual(config.factionCount, 3);
+    assertDeepEqual(config.orgRoster, ['BRATVA', 'CARTEL', 'TRIADS', 'YAKUZA']);
+    assertDeepEqual(config.unitCaps, { maxSoldiers: 120, maxCaptains: 20, maxUnderbosses: 10 });
+    assertEqual(config.spectatorMode, true);
+  } finally {
+    Object.assign(state, saved);
+  }
+});
+
+test('menus: city-free notice reports that the syndicates retreated', () => {
+  const notice = document.getElementById('police-victory-notice');
+  notice.classList.add('hidden');
+  try {
+    showCityFreeNotice();
+    assert(!notice.classList.contains('hidden'));
+    assertEqual(document.getElementById('police-victory-badge').textContent, 'NO BOSSES');
+    assertEqual(document.getElementById('police-victory-title').textContent, 'Syndicates retreat!');
+    assertEqual(
+      document.getElementById('police-victory-text').textContent,
+      'Every Boss is dead. The city is free again.'
+    );
+    assert(!document.getElementById('btn-police-rematch').classList.contains('hidden'));
+  } finally {
+    hidePoliceVictoryNotice();
   }
 });
 

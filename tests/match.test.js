@@ -1,7 +1,7 @@
 // Match setup tests: initWorld configuration, resets, factions and boss spawning.
 import { test, assert, assertEqual, assertDeepEqual } from './harness.js';
 import { Faction, UnitRank } from '../src/config/enums.js';
-import { INCOME_TIERS } from '../src/config/balance.js';
+import { INCOME_TIERS, LANDMARK_TUNING } from '../src/config/balance.js';
 import { TILE_SIZE } from '../src/config/constants.js';
 import { FACTION_META, ORGANIZATIONS } from '../src/config/organizations.js';
 import { state, getLocalBoss, isLocalBossAlive } from '../src/core/state.js';
@@ -229,15 +229,19 @@ test('match: the opening squad respects lowered user caps', () => {
   });
 });
 
-test('match: neighborhood income uses the selected tier', () => {
+test('match: neighborhood base income uses the selected tier', () => {
   withMatchState(() => {
     initWorld(5, false, 10, 'MID', 2, ['COSA_NOSTRA', 'BRATVA'], 2024);
     const tier = INCOME_TIERS.MID;
     for (const chunk of state.world.chunks.values()) {
       assert(
-        chunk.income >= tier.min && chunk.income <= tier.max,
-        `income ${chunk.income} outside ${tier.min}-${tier.max}`
+        chunk.baseIncome >= tier.min && chunk.baseIncome <= tier.max,
+        `base income ${chunk.baseIncome} outside ${tier.min}-${tier.max}`
       );
+      const multiplier = chunk.landmark
+        ? LANDMARK_TUNING[chunk.landmark].incomeMultiplier
+        : 1;
+      assertEqual(chunk.income, Math.round(chunk.baseIncome * multiplier));
     }
   });
 });

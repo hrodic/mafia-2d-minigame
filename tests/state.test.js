@@ -12,6 +12,10 @@ import {
   getUnitById,
   getLocalFaction,
   getLocalBoss,
+  getBossForFaction,
+  getHudFaction,
+  getHudBoss,
+  isHudBossAlive,
   isLocalBossAlive,
 } from '../src/core/state.js';
 
@@ -58,6 +62,8 @@ test('state: collections and match flags have the expected initial values', () =
   assert(Array.isArray(state.npcs));
   assertEqual(state.npcs.length, 0);
   assert(Array.isArray(state.floatingTexts));
+  assert(Array.isArray(state.eventFeed));
+  assertEqual(state.eventFeed.length, 0);
   assert(state.spatialBuckets instanceof Map);
   assert(Array.isArray(state.bucketPool));
   assert(state.keys instanceof Set);
@@ -191,6 +197,63 @@ test('state: isLocalBossAlive requires faction alive AND a boss NPC for rivals',
   });
 });
 
+test('state: getBossForFaction resolves the living boss for any faction', () => {
+  const rivalBoss = { id: 31, faction: Faction.RIVAL_1, rank: UnitRank.BOSS, hp: 100, alive: true };
+  const deadBoss = { id: 32, faction: Faction.RIVAL_2, rank: UnitRank.BOSS, hp: 0, alive: false };
+  const soldier = { id: 33, faction: Faction.RIVAL_3, rank: UnitRank.SOLDIER, hp: 50, alive: true };
+  withState({ net: null, spectatorMode: false, npcs: [rivalBoss, deadBoss, soldier] }, () => {
+    assert(getBossForFaction(Faction.PLAYER) === state.player);
+    assert(getBossForFaction(Faction.RIVAL_1) === rivalBoss);
+    assertEqual(getBossForFaction(Faction.RIVAL_2), null);
+    assertEqual(getBossForFaction(Faction.RIVAL_3), null);
+  });
+});
+
+test('state: getBossForFaction in spectator mode uses the PLAYER boss NPC', () => {
+  const playerBoss = { id: 41, faction: Faction.PLAYER, rank: UnitRank.BOSS, hp: 100, alive: true };
+  withState({ net: null, spectatorMode: true, npcs: [playerBoss] }, () => {
+    assert(getBossForFaction(Faction.PLAYER) === playerBoss);
+  });
+});
+
+test('state: getBossForFaction clears the follow target when the boss dies', () => {
+  const boss = { id: 51, faction: Faction.RIVAL_1, rank: UnitRank.BOSS, hp: 100, alive: true };
+  const npcs = [boss];
+  withState({ net: null, npcs }, () => {
+    assert(getBossForFaction(Faction.RIVAL_1) === boss);
+    npcs.length = 0;
+    assertEqual(getBossForFaction(Faction.RIVAL_1), null);
+  });
+});
+
+test('state: HUD focus follows the selected spectator faction', () => {
+  const rivalBoss = { id: 61, faction: Faction.RIVAL_2, rank: UnitRank.BOSS, hp: 100, alive: true };
+  withState(
+    { net: null, isSpectating: true, spectateFollowFaction: Faction.RIVAL_2, npcs: [rivalBoss] },
+    () => {
+      assertEqual(getHudFaction(), Faction.RIVAL_2);
+      assert(getHudBoss() === rivalBoss);
+      assertEqual(isHudBossAlive(), true);
+    }
+  );
+  withState(
+    { net: null, isSpectating: false, spectateFollowFaction: Faction.RIVAL_2, npcs: [rivalBoss] },
+    () => {
+      assertEqual(getHudFaction(), Faction.PLAYER);
+      assert(getHudBoss() === state.player);
+    }
+  );
+});
+
+test('state factory: spectate follow and simulation speed start neutral', () => {
+  const fresh = createGameState();
+  assertEqual(fresh.spectateFollowFaction, null);
+  assertEqual(fresh.simSpeedMultiplier, 1);
+  const other = createGameState({ spectatorMode: true });
+  assertEqual(other.spectateFollowFaction, null);
+  assertEqual(other.simSpeedMultiplier, 1);
+});
+
 // --- createGameState: match reset factory ----------------------------------
 
 test('state factory: fresh default state matches the exported initial values', () => {
@@ -200,12 +263,18 @@ test('state factory: fresh default state matches the exported initial values', (
   assertEqual(fresh.net, null);
   assertEqual(fresh.npcs.length, 0);
   assertEqual(fresh.floatingTexts.length, 0);
+  assertEqual(fresh.eventFeed.length, 0);
   assert(fresh.spatialBuckets instanceof Map);
   assertEqual(fresh.spatialBuckets.size, 0);
   assert(Array.isArray(fresh.bucketPool));
   assertEqual(fresh.bucketPool.length, 0);
   assertEqual(fresh.nextNpcId, 1);
   assertEqual(fresh.astarBudgetThisFrame, 0);
+  assertEqual(fresh.matchStats.ticksElapsed, 0);
+  assertEqual(fresh.matchStats.peakTurf[Faction.PLAYER], 0);
+  assertEqual(fresh.matchStats.totalCashEarned[Faction.PLAYER], 0);
+  assertEqual(fresh.matchStats.raidsSurvived[Faction.PLAYER], 0);
+  assertEqual(fresh.matchStats.landmarksCaptured[Faction.PLAYER], 0);
   assertEqual(fresh.gameStarted, false);
   assertEqual(fresh.isSpectating, false);
   assertEqual(fresh.gameOver, false);
@@ -378,6 +447,9 @@ test('state factory: each call returns independent nested containers', () => {
   const second = createGameState();
   assert(first.npcs !== second.npcs);
   assert(first.floatingTexts !== second.floatingTexts);
+  assert(first.eventFeed !== second.eventFeed);
+  assert(first.matchStats !== second.matchStats);
+  assert(first.matchStats.peakTurf !== second.matchStats.peakTurf);
   assert(first.spatialBuckets !== second.spatialBuckets);
   assert(first.bucketPool !== second.bucketPool);
   assert(first.treasuries !== second.treasuries);

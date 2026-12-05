@@ -2,7 +2,7 @@
 
 import { CHUNK_PX, TILE_SIZE } from '../config/constants.js';
 import { Faction, UnitRank, PropType } from '../config/enums.js';
-import { SLASH } from '../config/balance.js';
+import { SLASH, LANDMARK_TUNING } from '../config/balance.js';
 import {
   DEFAULT_SINGLE_BOSS_NAME,
   FACTION_META,
@@ -12,6 +12,7 @@ import {
 } from '../config/organizations.js';
 import { state, getLocalFaction, getLocalBoss, isLocalBossAlive } from '../core/state.js';
 import { getPistolAim, getWeaponAccuracyInfo, getWeaponStats } from '../sim/combat.js';
+import { factionMarkerColor, factionMarkerOutline } from './markerColor.js';
 import {
   bloodParticles,
   bloodDecals,
@@ -366,21 +367,60 @@ export function render(dt = 1 / 60) {
       const chunk = state.world.getChunk(cx, cy);
       if (!chunk) continue;
       const meta = FACTION_META[chunk.faction] || FACTION_META[Faction.NEUTRAL];
+      const landmark = chunk.landmark ? LANDMARK_TUNING[chunk.landmark] : null;
       const label = chunk.incomeLabel;
       const centerX = cx * CHUNK_PX + CHUNK_PX / 2;
       const labelY = cy * CHUNK_PX + 29;
-      const halfWidth = ctx.measureText(label).width / 2;
-      const pillW = halfWidth * 2 + 12;
       const pillH = 16;
-      ctx.beginPath();
-      ctx.roundRect(centerX - pillW / 2, labelY - pillH / 2, pillW, pillH, 5);
-      ctx.fillStyle = 'rgba(9, 9, 11, 0.82)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.34)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.fillStyle = chunk.faction === Faction.NEUTRAL ? '#d4d4d8' : meta.accent;
-      ctx.fillText(label, centerX, labelY);
+
+      if (!landmark) {
+        const halfWidth = ctx.measureText(label).width / 2;
+        const pillW = halfWidth * 2 + 12;
+        ctx.beginPath();
+        ctx.roundRect(centerX - pillW / 2, labelY - pillH / 2, pillW, pillH, 5);
+        ctx.fillStyle = 'rgba(9, 9, 11, 0.82)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.34)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = chunk.faction === Faction.NEUTRAL ? '#d4d4d8' : meta.accent;
+        ctx.fillText(label, centerX, labelY);
+      } else {
+        const mapLabel = landmark.mapLabel || landmark.label;
+        const gap = 6;
+        ctx.font = 'bold 9px Inter, sans-serif';
+        const mapLabelW = ctx.measureText(mapLabel).width;
+        ctx.font = 'bold 10px Inter, sans-serif';
+        const incomeW = ctx.measureText(label).width;
+        const pillW = mapLabelW + gap + incomeW + 12;
+        const left = centerX - pillW / 2;
+        const markerColor = factionMarkerColor(chunk.faction);
+        const markerOutline = factionMarkerOutline(chunk.faction);
+        const borderColor =
+          chunk.faction === Faction.NEUTRAL ? 'rgba(244, 244, 245, 0.38)' : markerColor;
+
+        ctx.beginPath();
+        ctx.roundRect(left, labelY - pillH / 2, pillW, pillH, 5);
+        ctx.fillStyle = 'rgba(9, 9, 11, 0.9)';
+        ctx.fill();
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.font = 'bold 9px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = markerOutline;
+        ctx.lineWidth = 2.2;
+        ctx.strokeText(mapLabel, left + 6, labelY + 0.5);
+        ctx.fillStyle = markerColor;
+        ctx.fillText(mapLabel, left + 6, labelY + 0.5);
+
+        ctx.font = 'bold 10px Inter, sans-serif';
+        ctx.fillStyle = chunk.faction === Faction.NEUTRAL ? '#d4d4d8' : meta.accent;
+        ctx.fillText(label, left + 6 + mapLabelW + gap, labelY);
+        ctx.textAlign = 'center';
+      }
     }
   }
   ctx.restore();

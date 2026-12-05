@@ -53,6 +53,23 @@ source module with esbuild (no bundling).
   `Patrón <Name> (Mexican Cartel)`.
 - Territory capture block by block; boss death eliminates a syndicate; victory/defeat
   with spectator mode. Single-player can also start as an AI-only spectator match.
+- **Spectator controls:** click a faction leaderboard row to follow that Boss; `WASD`/arrows
+  or right-click releases the lock. Single-player spectating supports **1× / 2× / 4×** speed.
+- **City landmarks:** deterministic Armory, Police Precinct, Casino and Bank blocks.
+  Owned Armories make Boss gear free, Precincts cut 20 heat each (and losing one triggers an
+  immediate reprisal raid), Casinos pay 4× income and Banks 2×. Same-type landmarks stay at
+  least 2 blocks apart; HQ corners are excluded.
+- **Police tracker & live feed:** a persistent collapsible police card shows living cops,
+  Special Force, police kills and targeted syndicates. The collapsible/scrolling live feed
+  keeps the last 100 boss kills, eliminations, raids, cleared raids and turf/landmark flips.
+- **Winner-first match summary:** the end screen names the winning syndicate, shows a
+  “You won / You lost / Spectating” line and a full per-faction scoreboard (turf, peak,
+  kills, deaths, earned cash, raids, status), plus **Rematch (Same Seed)**.
+- **City-free ending:** if every Boss dies, the syndicates retreat, orphan units leave and
+  the city is free. If police wipe out every syndicate unit first, police win.
+- **Adaptive AI orders:** AI factions switch Global Expand/Defend and Local Attack/Guard
+  from danger, police pressure, threatened turf and empire size with a 4 s cooldown; human
+  orders are never overwritten.
 - Police heat: every syndicate's turf share plus kill heat is shown in the HUD. Kill heat is
   map-size scaled: at 15×15 it is **+0.1 per kill** and **−0.5 per hour**; smaller maps gain
   more and cool slower, larger maps gain less and cool faster. Raids scale with heat:
@@ -71,7 +88,8 @@ source module with esbuild (no bundling).
   black-and-white **POLICE** alert. There is no bribe mechanic.
 - Boss/economy HUD, crew management, bottom combat bar with cooldowns and a faction
   leaderboard (turf, kills, deaths, police heat).
-- City radar minimap with a 168px default view and a 336px expanded view.
+- City radar minimap with a 168px default view and a 672px expanded view (capped by the
+  viewport); landmark glyphs are tinted by the owning faction.
 - Synthesized Web Audio SFX (on by default, 100% master) and a static soundtrack playlist
   from `docs/assets/music/` (off by default; 50% volume, auto-advances and loops while ON).
 - Host-authoritative P2P multiplayer with lobby, short invite codes/links, human/AI

@@ -33,6 +33,14 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Single-player setup -> **Spectate an AI-only match**: no human boss spawns, the spectator
   banner shows, the action bar/management panel hide, WASD/arrows and minimap right-click pan
   the camera, and gameplay commands do nothing.
+- [ ] Spectator: click a leaderboard row to follow that Boss; the row highlights with 🎥, the
+  top bar/treasury/orders switch to that faction, WASD/right-click releases the lock, and the
+  speed pill cycles 1×/2×/4× (multiplayer forces 1× and hides it).
+- [ ] Landmarks: at least one Armory, Precinct, Casino and Bank exist away from the four HQ
+  corners; map pills read `Armory/Casino/Bank/Precinct $X/hr`, radar shows tinted glyphs, and
+  the legend matches.
+- [ ] Armory: stand on your own Armory and buy Glock/MP9/ammo/armor for FREE; the armor cooldown
+  still applies. Casino/Bank blocks pay 4×/2× income at the hourly tick.
 - [ ] While moving, right-click a new street point: the boss immediately switches to the new target.
 - [ ] Attack with LMB or Space; the knife and gun buttons are merged into one active-weapon button.
 - [ ] Left-click gun fires (tracer + accuracy label); R reloads early.
@@ -50,6 +58,14 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] One economy tick fires (hour advances, gross income, upkeep, crew corruption and turf admin applied).
 - [ ] Heat is visible in the top-bar stats and faction leaderboard; raising it past 30% spawns
   cops on your least-defended turf at the next hourly tick.
+- [ ] Police tracker: while any living cop remains, the collapsible police card stays visible
+  and shows cops/Special Force/kills/targets; it hides when no police remain.
+- [ ] Live feed: boss kills, eliminations, raids, cleared raids and captures append; the header
+  toggles collapse, and the list scrolls through up to 100 entries.
+- [ ] Match end: a winner is named, the personal “You won / You lost / Spectating” line shows,
+  the full scoreboard renders, and **Rematch (Same Seed)** restarts with the same seed.
+- [ ] Police victory and every-Boss-dead endings both offer Rematch/New Turf War; the
+  city-free ending clears orphan crews (“Syndicates retreat!”).
 - [ ] `http://localhost:8123/tests/tests.html` → all tests green, title says `PASS`.
 
 ## Multiplayer quick check (two tabs) — any change touching sim/net/shared state

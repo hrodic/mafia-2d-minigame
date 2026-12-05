@@ -1,6 +1,6 @@
 // Setup modal, lobby buttons, banners, toasts and map-size controls.
 
-import { UnitRank } from '../config/enums.js';
+import { Faction, UnitRank } from '../config/enums.js';
 import {
   INCOME_TIERS,
   UNIT_CAPS,
@@ -11,6 +11,7 @@ import {
   getGridUnitCaps,
 } from '../config/balance.js';
 import {
+  FACTION_META,
   ORGANIZATIONS,
   ALL_ORG_IDS,
   DEFAULT_SINGLE_BOSS_NAME,
@@ -18,7 +19,8 @@ import {
   ensureUniqueOrgs,
   sanitizeBossName,
 } from '../config/organizations.js';
-import { state } from '../core/state.js';
+import { state, getLocalFaction } from '../core/state.js';
+import { clearEventFeed } from './hud.js';
 import { parseWorldSeed, randomWorldSeed } from '../core/rng.js';
 import { getAudioCtx } from '../audio/engine.js';
 import { initWorld } from '../sim/match.js';
@@ -56,9 +58,12 @@ export function showPoliceRaidAlert(cops, turfs = 1, specialForces = 0) {
     text.textContent = `${force} ${verb} hitting ${target}`;
   }
   el.classList.remove('hidden');
+  el.classList.add('is-pulsing');
   clearTimeout(policeAlertTimeout);
   policeAlertTimeout = setTimeout(() => {
-    el.classList.add('hidden');
+    // The tracker stays visible while police remain; only the pulse stops.
+    el.classList.remove('is-pulsing');
+    policeAlertTimeout = null;
   }, 10000);
 }
 
@@ -66,7 +71,10 @@ export function showPoliceRaidAlert(cops, turfs = 1, specialForces = 0) {
 export function hidePoliceRaidAlert() {
   clearTimeout(policeAlertTimeout);
   policeAlertTimeout = null;
-  document.getElementById('police-alert')?.classList.add('hidden');
+  const el = document.getElementById('police-alert');
+  if (!el) return;
+  el.classList.add('hidden');
+  el.classList.remove('is-pulsing');
 }
 
 function readRequestedSeed() {
@@ -395,10 +403,46 @@ function setSpectatorChrome(active) {
   document.body.classList.toggle('spectating', Boolean(active));
 }
 
+const SPECTATE_SPEED_STEPS = [1, 2, 4];
+
+/** Sync the 1×/2×/4× spectator pill; multiplayer rooms force real time. */
+export function syncSpectateSpeedButton() {
+  const button = document.getElementById('btn-spectate-speed');
+  if (!button) return;
+  const mpActive = Boolean(
+    state.net &&
+      (typeof state.net.isActive === 'function'
+        ? state.net.isActive()
+        : state.net.mode === 'HOST' || state.net.mode === 'JOIN')
+  );
+  const speed = SPECTATE_SPEED_STEPS.includes(state.simSpeedMultiplier)
+    ? state.simSpeedMultiplier
+    : 1;
+  button.textContent = `${speed}\u00d7`;
+  button.setAttribute('aria-label', `Simulation speed ${speed}x`);
+  button.disabled = mpActive;
+  button.classList.toggle('hidden', mpActive);
+}
+
+/** Cycle single-player spectator simulation speed 1× → 2× → 4× → 1×. */
+export function cycleSpectateSpeed() {
+  const index = SPECTATE_SPEED_STEPS.indexOf(state.simSpeedMultiplier);
+  state.simSpeedMultiplier = SPECTATE_SPEED_STEPS[(index + 1) % SPECTATE_SPEED_STEPS.length];
+  syncSpectateSpeedButton();
+  return state.simSpeedMultiplier;
+}
+
+function resetSpectateState() {
+  state.spectateFollowFaction = null;
+  state.simSpeedMultiplier = 1;
+  syncSpectateSpeedButton();
+}
+
 function openSetupMenu() {
   state.net.cleanup(true);
   state.net.setMode('SINGLE');
   state.gameStarted = false;
+  resetSpectateState();
   setSpectatorChrome(false);
   document.getElementById('defeat-banner').classList.add('hidden');
   document.getElementById('victory-banner').classList.add('hidden');
@@ -417,30 +461,279 @@ export function resetMatchUI(tickSeconds) {
   document.getElementById('victory-banner').classList.add('hidden');
   document.getElementById('spectator-banner').classList.add('hidden');
   document.getElementById('police-victory-notice')?.classList.add('hidden');
+  const policeAlert = document.getElementById('police-alert');
+  if (policeAlert) {
+    policeAlert.classList.add('hidden');
+    policeAlert.classList.remove('is-pulsing');
+  }
+  clearEventFeed();
+  resetSpectateState();
   setSpectatorChrome(state.spectatorMode);
   document.getElementById('hour-hud-box').title =
     `Every ${tickSeconds} seconds an hour passes: blocks pay & toggled units spawn`;
 }
 
-export function showVictoryBanner(summary) {
-  document.getElementById('victory-summary').textContent = summary;
-  document.getElementById('victory-banner').classList.remove('hidden');
+function escapeResultHtml(value) {
+  return String(value).replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  }[ch]));
+}
+
+function factionTurfCount(faction) {
+  let count = 0;
+  if (!state.world || !state.world.chunks) return count;
+  for (const chunk of state.world.chunks.values()) {
+    if (chunk.faction === faction) count++;
+  }
+  return count;
+}
+
+function victoryOutcome(winner) {
+  if (state.spectatorMode) {
+    return { text: 'AI syndicate match · you are spectating', tone: 'neutral' };
+  }
+  if (state.isSpectating) {
+    return { text: 'Spectating · your syndicate was eliminated', tone: 'neutral' };
+  }
+  return getLocalFaction() === winner
+    ? { text: 'You won the turf war.', tone: 'win' }
+    : { text: 'You lost the turf war.', tone: 'loss' };
+}
+
+function formatMatchDuration(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  if (total < 60) return `${total}s`;
+  const minutes = Math.floor(total / 60);
+  if (minutes < 60) return `${minutes}m ${total % 60}s`;
+  const hours = Math.floor(minutes / 60);
+  return `${hours}h ${minutes % 60}m`;
+}
+
+function buildPostMatchStatsHtml(winner, { policeWin = false } = {}) {
+  const stats = state.matchStats || {};
+  const peakTurf = stats.peakTurf || {};
+  const cashEarned = stats.totalCashEarned || {};
+  const raidsSurvived = stats.raidsSurvived || {};
+  const landmarksCaptured = stats.landmarksCaptured || {};
+  const factions = [...(state.activeFactions || [])];
+  const localFaction = getLocalFaction();
+  const rows = factions.map((faction) => {
+    const meta = FACTION_META[faction] || { name: faction, badge: '#71717a' };
+    const isWinner = faction === winner;
+    const finalTurf = factionTurfCount(faction);
+    const peak = Math.max(finalTurf, peakTurf[faction] || 0);
+    const status = policeWin
+      ? 'Out'
+      : isWinner
+        ? 'Winner'
+        : state.factionAlive?.[faction]
+          ? 'Alive'
+          : 'Out';
+    return {
+      faction,
+      meta,
+      isWinner,
+      isLocal: !state.spectatorMode && faction === localFaction,
+      turf: finalTurf,
+      peak,
+      kills: state.factionKills?.[faction] || 0,
+      deaths: state.factionDeaths?.[faction] || 0,
+      earned: Number.isFinite(cashEarned[faction])
+        ? cashEarned[faction]
+        : state.treasuries?.[faction] || 0,
+      raids: raidsSurvived[faction] || 0,
+      landmarks: landmarksCaptured[faction] || 0,
+      status,
+    };
+  });
+  rows.sort(
+    (a, b) =>
+      Number(b.isWinner) - Number(a.isWinner) ||
+      b.turf - a.turf ||
+      b.kills - a.kills ||
+      a.deaths - b.deaths
+  );
+  const totalLandmarks = rows.reduce((sum, row) => sum + row.landmarks, 0);
+  const duration = formatMatchDuration((stats.ticksElapsed || 0) * (state.tickDuration || 0));
+  const seed = escapeResultHtml(state.currentWorldSeed ?? '—');
+  const metaRow = `
+    <div class="post-match-meta">
+      <span>Duration <strong>${duration}</strong></span>
+      <span>Seed <strong>${seed}</strong></span>
+      <span>Landmarks <strong>${totalLandmarks}</strong></span>
+    </div>
+  `;
+  const header = `
+    <div class="match-scoreboard-row is-header" aria-hidden="true">
+      <span>Syndicate</span><span>Turf</span><span>Peak</span><span>Kills</span>
+      <span>Deaths</span><span>Earned</span><span>Raids</span><span>Status</span>
+    </div>
+  `;
+  const body = rows
+    .map((row) => {
+      const name = `${escapeResultHtml(row.meta.name)}${row.isLocal ? ' (You)' : ''}`;
+      const earned = row.earned < 0
+        ? `-$${Math.abs(row.earned).toLocaleString()}`
+        : `$${row.earned.toLocaleString()}`;
+      const statusClass = row.isWinner ? 'is-winner' : row.status === 'Out' ? 'is-out' : '';
+      return `
+        <div class="match-scoreboard-row ${row.isWinner ? 'is-winner' : ''}" data-faction="${row.faction}">
+          <span class="match-scoreboard-name">
+            <span class="match-scoreboard-dot" style="background:${row.meta.badge}"></span>
+            <span>${name}</span>
+          </span>
+          <span>${row.turf}</span>
+          <span>${row.peak}</span>
+          <span>${row.kills}</span>
+          <span>${row.deaths}</span>
+          <span>${earned}</span>
+          <span>${row.raids}</span>
+          <span class="match-scoreboard-status ${statusClass}">${row.status}</span>
+        </div>
+      `;
+    })
+    .join('');
+  return metaRow + header + body;
+}
+
+function renderPostMatchStats(winner, options) {
+  const html = buildPostMatchStatsHtml(winner, options);
+  for (const el of document.querySelectorAll('.post-match-stats')) {
+    el.innerHTML = html;
+  }
+}
+
+function syncRematchButtons() {
+  const mpActive = Boolean(state.net && state.net.isActive());
+  for (const button of document.querySelectorAll('.btn-rematch-same-seed')) {
+    button.classList.toggle('hidden', mpActive);
+  }
+}
+
+/** Snapshot of the current match settings, used to replay the same seed. */
+export function getRematchConfig() {
+  return {
+    seed: state.currentWorldSeed,
+    gridSize: state.currentGridSize,
+    tickDuration: state.tickDuration,
+    incomeTier: state.currentIncomeTier,
+    factionCount: state.activeFactionCount,
+    orgRoster: [...state.selectedFactionOrgs],
+    unitCaps: { ...state.matchUnitCaps },
+    spectatorMode: Boolean(state.spectatorMode),
+  };
+}
+
+/** Restart immediately with the previous seed and match settings. */
+export function startRematchSameSeed() {
+  const config = getRematchConfig();
+  if (config.seed === null || config.seed === undefined) return false;
+  const bossName = state.playerBossName;
+  document.getElementById('victory-banner')?.classList.add('hidden');
+  document.getElementById('defeat-banner')?.classList.add('hidden');
+  document.getElementById('police-victory-notice')?.classList.add('hidden');
+  document.getElementById('setup-modal')?.classList.add('hidden');
+  if (state.net) {
+    state.net.cleanup(true);
+    state.net.setMode('SINGLE');
+  }
+  initWorld(
+    config.gridSize,
+    true,
+    config.tickDuration,
+    config.incomeTier,
+    config.factionCount,
+    config.orgRoster,
+    config.seed,
+    config.unitCaps,
+    config.spectatorMode
+  );
+  state.playerBossName = config.spectatorMode ? 'Spectator' : bossName;
+  if (config.spectatorMode) showSpectatorBanner();
+  setWorldSeedDisplay(config.seed);
+  return true;
+}
+
+export function showVictoryBanner(result = {}) {
+  const detail = result && typeof result === 'object' ? result : { summary: String(result ?? '') };
+  const winner = detail.faction ?? null;
+  const meta = winner ? FACTION_META[winner] : null;
+  const title = document.getElementById('victory-title');
+  const outcome = document.getElementById('victory-outcome');
+  const summary = document.getElementById('victory-summary');
+
+  if (title) title.textContent = meta ? `${meta.name} wins!` : 'Match Over';
+  if (outcome) {
+    const line = winner ? victoryOutcome(winner) : { text: '', tone: 'neutral' };
+    outcome.textContent = line.text;
+    outcome.dataset.outcome = line.tone;
+    outcome.classList.toggle('hidden', !line.text);
+  }
+  if (summary) {
+    if (detail.summary) {
+      summary.textContent = detail.summary;
+    } else if (meta) {
+      const blocks = detail.blocks ?? factionTurfCount(winner);
+      const total = detail.totalBlocks ?? state.world?.chunks?.size ?? 0;
+      const cash = detail.cash ?? state.treasuries?.[winner] ?? 0;
+      const crew = detail.crew ?? 0;
+      summary.textContent =
+        `${meta.ranks.BOSS} (${meta.name}) rules ${blocks}/${total} neighborhoods with ` +
+        `$${Number(cash).toLocaleString()} and ${crew} surviving crew.`;
+    } else {
+      summary.textContent = '';
+    }
+  }
+  renderPostMatchStats(winner);
+  syncRematchButtons();
+  document.getElementById('victory-banner')?.classList.remove('hidden');
 }
 
 export function showDefeatBanner() {
+  renderPostMatchStats(null);
+  syncRematchButtons();
   document.getElementById('defeat-banner').classList.remove('hidden');
 }
 
 export function showSpectatorBanner() {
   setSpectatorChrome(true);
+  syncSpectateSpeedButton();
   document.getElementById('spectator-banner')?.classList.remove('hidden');
 }
 
-export function showPoliceVictoryNotice() {
+function showEndNotice({ badge, title, text }) {
+  const badgeEl = document.getElementById('police-victory-badge');
+  const titleEl = document.getElementById('police-victory-title');
+  const textEl = document.getElementById('police-victory-text');
+  if (badgeEl) badgeEl.textContent = badge;
+  if (titleEl) titleEl.textContent = title;
+  if (textEl) textEl.textContent = text;
   document.getElementById('victory-banner')?.classList.add('hidden');
   document.getElementById('defeat-banner')?.classList.add('hidden');
   document.getElementById('spectator-banner')?.classList.add('hidden');
+  renderPostMatchStats(null, { policeWin: true });
+  syncRematchButtons();
   document.getElementById('police-victory-notice')?.classList.remove('hidden');
+}
+
+export function showPoliceVictoryNotice() {
+  showEndNotice({
+    badge: 'POLICE',
+    title: 'Police cleaned the city!',
+    text: 'Every syndicate unit has been eliminated.',
+  });
+}
+
+export function showCityFreeNotice() {
+  showEndNotice({
+    badge: 'NO BOSSES',
+    title: 'Syndicates retreat!',
+    text: 'Every Boss is dead. The city is free again.',
+  });
 }
 
 export function hidePoliceVictoryNotice() {
@@ -574,6 +867,10 @@ if (singleSpectator) {
   });
 }
 
+document.getElementById('btn-spectate-speed')?.addEventListener('click', () => {
+  cycleSpectateSpeed();
+});
+
 document.getElementById('btn-start-game').addEventListener('click', () => {
   getAudioCtx();
   const gridSize = Number(document.getElementById('map-size-slider').value) || 15;
@@ -621,6 +918,10 @@ document.getElementById('btn-start-game').addEventListener('click', () => {
 document.getElementById('btn-reset').addEventListener('click', openSetupMenu);
 document.getElementById('btn-victory-restart').addEventListener('click', openSetupMenu);
 document.getElementById('btn-restart-match').addEventListener('click', openSetupMenu);
+document.getElementById('btn-police-new-game')?.addEventListener('click', openSetupMenu);
+for (const button of document.querySelectorAll('.btn-rematch-same-seed')) {
+  button.addEventListener('click', startRematchSameSeed);
+}
 document.getElementById('btn-spectate-new-game').addEventListener('click', openSetupMenu);
 document.getElementById('btn-disconnect-return').addEventListener('click', openSetupMenu);
 

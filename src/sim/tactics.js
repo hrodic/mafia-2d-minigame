@@ -8,6 +8,7 @@
 import { Faction, UnitRank } from '../config/enums.js';
 import { CHUNK_PX } from '../config/constants.js';
 import {
+  GLOBAL_STANCE,
   LOCAL_ORDER,
   TACTICS,
   isGlobalStance,
@@ -29,6 +30,96 @@ function bossForFaction(faction) {
     }
   }
   return null;
+}
+
+/** PLAYER is AI only in spectator mode; rivals are AI unless a human occupies one. */
+export function isAiControlledFaction(faction) {
+  if (faction === Faction.PLAYER) return Boolean(state.spectatorMode);
+  if (state.net && typeof state.net.isActive === 'function' && state.net.isActive()) {
+    if (typeof state.net.isHumanFaction === 'function') {
+      return !state.net.isHumanFaction(faction);
+    }
+  }
+  return true;
+}
+
+function countOwnedTurf(faction) {
+  let owned = 0;
+  if (!state.world || !state.world.chunks) return owned;
+  for (const chunk of state.world.chunks.values()) {
+    if (chunk.faction === faction) owned++;
+  }
+  return owned;
+}
+
+function policeRaidersForFaction(faction) {
+  let count = 0;
+  for (let i = 0; i < state.npcs.length; i++) {
+    const unit = state.npcs[i];
+    if (unit && unit.hp > 0 && unit.faction === Faction.POLICE && unit.policeTarget === faction) {
+      count++;
+    }
+  }
+  return count;
+}
+
+function policeRaidersNearBoss(boss, faction) {
+  for (let i = 0; i < state.npcs.length; i++) {
+    const unit = state.npcs[i];
+    if (!unit || unit.hp <= 0 || unit.faction !== Faction.POLICE) continue;
+    if (unit.policeTarget !== faction) continue;
+    if (Math.hypot(unit.x - boss.x, unit.y - boss.y) <= TACTICS.localFocusRadius) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Stance/order switching for AI-controlled factions. Human orders are never
+ * touched. The per-faction cooldown keeps the AI from oscillating every tick.
+ */
+export function evaluateAiFactionOrders(faction, boss, record) {
+  if (!record || !boss || !isAiControlledFaction(faction)) return false;
+  if (record.aiOrderCooldown > 0) {
+    record.aiOrderCooldown = Math.max(0, record.aiOrderCooldown - TACTICS.updateInterval);
+    return false;
+  }
+
+  const hpRatio = boss.maxHp > 0 ? boss.hp / boss.maxHp : 0;
+  const danger = Boolean(record.bossInDanger);
+  const nearbyEnemies = record.localFocusId !== null;
+  const policeNear = policeRaidersNearBoss(boss, faction);
+  const policeRaid = policeRaidersForFaction(faction) > 0;
+  const threatened = record.threatenedChunks ? record.threatenedChunks.length : 0;
+  const owned = countOwnedTurf(faction);
+  const total = state.world && state.world.chunks ? state.world.chunks.size : 0;
+  const turfShare = total > 0 ? owned / total : 0;
+
+  let localOrder = record.localOrder;
+  if (danger || (hpRatio < TACTICS.aiGuardHpFraction && nearbyEnemies) || policeNear) {
+    localOrder = LOCAL_ORDER.GUARD;
+  } else if (hpRatio >= TACTICS.aiAttackHpFraction && !danger && !policeNear) {
+    localOrder = LOCAL_ORDER.ATTACK;
+  }
+
+  let globalStance = record.globalStance;
+  const holdLargeEmpire =
+    turfShare >= TACTICS.aiLargeEmpireTurfFraction && threatened > 0;
+  if ((danger && owned >= 2) || (policeRaid && threatened >= 2) || holdLargeEmpire) {
+    globalStance = GLOBAL_STANCE.DEFEND;
+  } else if (
+    (threatened === 0 && !danger && !policeRaid) ||
+    turfShare < TACTICS.aiLowTurfFraction
+  ) {
+    globalStance = GLOBAL_STANCE.EXPAND;
+  }
+
+  const changed = localOrder !== record.localOrder || globalStance !== record.globalStance;
+  record.localOrder = localOrder;
+  record.globalStance = globalStance;
+  record.aiOrderCooldown = TACTICS.aiOrderCooldown;
+  return changed;
 }
 
 function isLivingEnemy(unit, faction) {
@@ -179,6 +270,7 @@ function refreshFaction(faction) {
   }
 
   refreshThreatenedChunks(record, faction);
+  if (boss) evaluateAiFactionOrders(faction, boss, record);
   record.updatedAt += TACTICS.updateInterval;
   record.revision = (record.revision || 0) + 1;
   return boss;

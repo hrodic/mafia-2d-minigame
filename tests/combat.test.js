@@ -1,6 +1,6 @@
 // Combat tests: damage/armor, slash/pistol, accuracy, raycast and armor purchases.
 import { test, assert, assertEqual, assertDeepEqual, assertClose } from './harness.js';
-import { Faction, UnitRank, PropType } from '../src/config/enums.js';
+import { Faction, LandmarkType, UnitRank, PropType } from '../src/config/enums.js';
 import { CHUNK_SIZE, TILE_SIZE, MAX_PISTOL_RANGE, MAX_MP9_RANGE, HIT_FLASH_DURATION } from '../src/config/constants.js';
 import {
   BOSS_MAX_HP,
@@ -201,6 +201,7 @@ const STATE_KEYS = [
   'factionKillHeat',
   'gameOver',
   'victoryShown',
+  'spectatorMode',
   'activeFactions',
   'net',
   'gameStarted',
@@ -252,6 +253,7 @@ function withCombatState(opts, fn) {
   };
   state.gameOver = false;
   state.victoryShown = false;
+  state.spectatorMode = opts.spectatorMode ?? false;
   state.activeFactions = [Faction.PLAYER, Faction.RIVAL_1, Faction.RIVAL_2, Faction.RIVAL_3];
   state.net = opts.net || null;
   state.gameStarted = true;
@@ -648,6 +650,31 @@ test('combat: killing a boss eliminates the syndicate', () => {
     assertEqual(deaths[0].payload.isBoss, true);
     assertEqual(deaths[0].payload.faction, Faction.RIVAL_1);
   });
+});
+
+test('combat: killing the last police unit triggers the syndicate victory', () => {
+  withCombatState(
+    {
+      spectatorMode: true,
+      activeFactions: [Faction.PLAYER, Faction.RIVAL_1],
+      factionAlive: {
+        [Faction.PLAYER]: false,
+        [Faction.RIVAL_1]: true,
+        [Faction.RIVAL_2]: false,
+        [Faction.RIVAL_3]: false,
+      },
+      npcs: [
+        { id: 900, faction: Faction.POLICE, rank: UnitRank.COP, hp: 10, maxHp: 100, x: 0, y: 0 },
+      ],
+    },
+    ({ events }) => {
+      const cop = state.npcs[0];
+      assertEqual(applyDamageToNpc(cop, 20, '#fbbf24', '', null, Faction.RIVAL_1), true);
+      const victories = eventsOf(events, 'match:victory');
+      assertEqual(victories.length, 1);
+      assertEqual(victories[0].payload.faction, Faction.RIVAL_1);
+    }
+  );
 });
 
 test('combat: boss damage is absorbed by armor and death is a defeat', () => {
@@ -1292,6 +1319,41 @@ test('combat: shops require the boss to stand on friendly turf', () => {
     () => {
       assertEqual(executeBuyGlockForFaction(Faction.PLAYER), true, 'friendly turf allows shopping');
       assertEqual(executeBuyArmorForFaction(Faction.PLAYER), true);
+    }
+  );
+});
+
+test('combat: an owned Armory makes boss equipment free but keeps cooldowns', () => {
+  const world = makeWorld({ chunkFaction: Faction.PLAYER });
+  world.getChunk().landmark = LandmarkType.ARMORY;
+  withCombatState(
+    {
+      world,
+      player: makePlayer({
+        x: 0,
+        y: 0,
+        weapon: 'none',
+        pistolOwned: false,
+        ammo: 0,
+        spareMags: 0,
+        pistolMags: 0,
+        armor: 0,
+        armorCooldown: 0,
+      }),
+      treasuries: { [Faction.PLAYER]: 0 },
+    },
+    () => {
+      assertEqual(executeBuyGlockForFaction(Faction.PLAYER), true, 'free Glock');
+      assertEqual(state.treasuries[Faction.PLAYER], 0);
+      assertEqual(executeBuyMp9ForFaction(Faction.PLAYER), true, 'free MP9 after Glock');
+      assertEqual(state.treasuries[Faction.PLAYER], 0);
+      assertEqual(executeBuyAmmoForFaction(Faction.PLAYER), true, 'free ammo');
+      assertEqual(state.treasuries[Faction.PLAYER], 0);
+      assertEqual(executeBuyArmorForFaction(Faction.PLAYER), true, 'free armor');
+      assertEqual(state.treasuries[Faction.PLAYER], 0);
+      assertEqual(state.player.armor, MAX_BOSS_ARMOR);
+      assert(state.player.armorCooldown > 0, 'armor cooldown still applies');
+      assertEqual(executeBuyArmorForFaction(Faction.PLAYER), false, 'cooldown blocks refill');
     }
   );
 });

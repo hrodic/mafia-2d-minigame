@@ -15,8 +15,8 @@ import {
 } from '../config/balance.js';
 import { SPRINT_COOLDOWN_DURATION } from '../config/constants.js';
 import { GLOBAL_STANCE, GLOBAL_STANCE_LABELS, LOCAL_ORDER, LOCAL_ORDER_LABELS } from '../config/tactics.js';
-import { state, getLocalBoss, getLocalFaction, isLocalBossAlive } from '../core/state.js';
-import { isOnFriendlyTurf } from '../sim/combat.js';
+import { state, getLocalBoss, getLocalFaction, getHudFaction, isLocalBossAlive } from '../core/state.js';
+import { isOnFriendlyTurf, isOnOwnedArmory } from '../sim/combat.js';
 
 const els = {
   weapon: document.getElementById('btn-weapon'),
@@ -125,6 +125,11 @@ export function updateActionBar() {
   const armorFull = armorVal >= MAX_BOSS_ARMOR;
   const friendly = Boolean(boss) && isOnFriendlyTurf(boss);
   const shopLocked = Boolean(alive && boss && !friendly);
+  const freeArmory = Boolean(boss) && isOnOwnedArmory(boss);
+  const armorCost = freeArmory ? 0 : COST_BOSS_ARMOR;
+  const ammoCost = freeArmory ? 0 : COST_BOSS_AMMO;
+  const glockCost = freeArmory ? 0 : COST_BOSS_GLOCK;
+  const mp9Cost = freeArmory ? 0 : COST_BOSS_MP9;
 
   const outOfAmmo = hasGun && ammo <= 0 && mags !== null && mags <= 0;
   const canAttack = isKnife
@@ -206,15 +211,21 @@ export function updateActionBar() {
       ? 'full'
       : armorCd > 0
         ? 'cooldown'
-        : cash >= COST_BOSS_ARMOR
+        : cash >= armorCost
           ? 'affordable'
           : 'unaffordable';
-  setDisabled(els.armor, !alive || shopLocked || armorFull || armorCd > 0 || cash < COST_BOSS_ARMOR);
+  setDisabled(els.armor, !alive || shopLocked || armorFull || armorCd > 0 || cash < armorCost);
   setCooldown(els.armorCd, armorCd, state.tickDuration * ARMOR_COOLDOWN_TICKS);
   setState(els.armor, armorState);
   setStatus(
     els.armorStatus,
-    armorFull ? 'FULL' : shopLocked ? 'OWN TURF' : `$${COST_BOSS_ARMOR.toLocaleString()}`
+    armorFull
+      ? 'FULL'
+      : shopLocked
+        ? 'OWN TURF'
+        : freeArmory
+          ? 'FREE'
+          : `$${COST_BOSS_ARMOR.toLocaleString()}`
   );
 
   const ammoState = !alive || shopLocked
@@ -223,10 +234,10 @@ export function updateActionBar() {
       ? 'disabled'
       : !canBuyAmmo
         ? 'full'
-        : cash >= COST_BOSS_AMMO
+        : cash >= ammoCost
           ? 'affordable'
           : 'unaffordable';
-  setDisabled(els.ammo, !alive || shopLocked || !rearmWeapon || !canBuyAmmo || cash < COST_BOSS_AMMO);
+  setDisabled(els.ammo, !alive || shopLocked || !rearmWeapon || !canBuyAmmo || cash < ammoCost);
   setState(els.ammo, ammoState);
   setStatus(
     els.ammoStatus,
@@ -236,21 +247,29 @@ export function updateActionBar() {
         ? 'OWN TURF'
         : !canBuyAmmo
           ? 'MAX'
-          : `${AMMO_ROUNDS_PER_PURCHASE} rds · $${COST_BOSS_AMMO.toLocaleString()}`
+          : freeArmory
+            ? `${AMMO_ROUNDS_PER_PURCHASE} rds · FREE`
+            : `${AMMO_ROUNDS_PER_PURCHASE} rds · $${COST_BOSS_AMMO.toLocaleString()}`
   );
 
   const glockState = !alive || shopLocked
     ? 'disabled'
     : pistolOwned
       ? 'full'
-      : cash >= COST_BOSS_GLOCK
+      : cash >= glockCost
         ? 'affordable'
         : 'unaffordable';
-  setDisabled(els.glock, !alive || shopLocked || pistolOwned || cash < COST_BOSS_GLOCK);
+  setDisabled(els.glock, !alive || shopLocked || pistolOwned || cash < glockCost);
   setState(els.glock, glockState);
   setStatus(
     els.glockStatus,
-    pistolOwned ? 'OWNED' : shopLocked ? 'OWN TURF' : `$${COST_BOSS_GLOCK.toLocaleString()}`
+    pistolOwned
+      ? 'OWNED'
+      : shopLocked
+        ? 'OWN TURF'
+        : freeArmory
+          ? 'FREE'
+          : `$${COST_BOSS_GLOCK.toLocaleString()}`
   );
 
   const mp9State = !alive || shopLocked
@@ -259,14 +278,22 @@ export function updateActionBar() {
       ? 'full'
       : !pistolOwned
         ? 'disabled'
-        : cash >= COST_BOSS_MP9
+        : cash >= mp9Cost
           ? 'affordable'
           : 'unaffordable';
-  setDisabled(els.mp9, !alive || shopLocked || !pistolOwned || mp9Owned || cash < COST_BOSS_MP9);
+  setDisabled(els.mp9, !alive || shopLocked || !pistolOwned || mp9Owned || cash < mp9Cost);
   setState(els.mp9, mp9State);
   setStatus(
     els.mp9Status,
-    mp9Owned ? 'OWNED' : !pistolOwned ? 'LOCKED' : shopLocked ? 'OWN TURF' : `$${COST_BOSS_MP9.toLocaleString()}`
+    mp9Owned
+      ? 'OWNED'
+      : !pistolOwned
+        ? 'LOCKED'
+        : shopLocked
+          ? 'OWN TURF'
+          : freeArmory
+            ? 'FREE'
+            : `$${COST_BOSS_MP9.toLocaleString()}`
   );
 
   const sprintActive = Boolean(boss && boss.isSprinting);
@@ -283,7 +310,7 @@ export function updateActionBar() {
   setStatus(els.sprintStatus, sprintActive ? 'RUN' : sprintCd > 0 ? `${sprintCd.toFixed(1)}s` : 'RDY');
   if (els.sprint) els.sprint.classList.toggle('is-active', sprintActive);
 
-  const tactics = state.factionTactics ? state.factionTactics[getLocalFaction()] : null;
+  const tactics = state.factionTactics ? state.factionTactics[getHudFaction()] : null;
   if (els.orderGlobalValue) {
     els.orderGlobalValue.textContent = tactics ? GLOBAL_STANCE_LABELS[tactics.globalStance] : 'Expand';
   }

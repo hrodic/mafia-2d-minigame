@@ -22,7 +22,7 @@ import {
   getUnitCaps,
   recruitUnit,
 } from './units.js';
-import { processPoliceTick } from './police.js';
+import { processPoliceTick, precinctHeatReduction } from './police.js';
 
 
 export function calculateFactionUpkeep() {
@@ -123,7 +123,7 @@ export function calculateEconomySummary() {
     const turfAdmin = turfAdminPercent(turfCount, totalTurf);
     const killHeat = Number(state.factionKillHeat?.[faction]) || 0;
     const baseHeat = totalTurf > 0 ? (turfCount / totalTurf) * 100 : 0;
-    const heat = totalHeat(baseHeat, killHeat);
+    const heat = Math.max(0, totalHeat(baseHeat, killHeat) - precinctHeatReduction(faction));
     const crewCorruptionCost = Math.round((grossIncome * crewCorruption) / 100);
     const turfAdminCost = Math.round((grossIncome * turfAdmin) / 100);
     const totalExpenses = upkeep + crewCorruptionCost + turfAdminCost;
@@ -150,6 +150,7 @@ export function calculateEconomySummary() {
 export function processHourlyTick() {
   state.gameHour = (state.gameHour + 1) % 24;
   updateWeatherForHour(state.weather, state.gameHour);
+  if (state.matchStats) state.matchStats.ticksElapsed += 1;
 
   // Kill heat cools off by a map-size-scaled amount per hourly tick.
   const heatDecay = killHeatDecayForGrid(state.currentGridSize);
@@ -165,6 +166,11 @@ export function processHourlyTick() {
   for (const f of state.activeFactions) {
     if (!state.factionAlive[f]) continue;
     state.treasuries[f] += summary.factions[f]?.net || 0;
+    if (state.matchStats) {
+      const earned = Math.max(0, summary.factions[f]?.grossIncome || 0);
+      state.matchStats.totalCashEarned[f] =
+        (state.matchStats.totalCashEarned[f] || 0) + earned;
+    }
   }
 
   const cachedCounts = {};
@@ -184,6 +190,14 @@ export function processHourlyTick() {
   for (const chunk of state.world.chunks.values()) {
     if (cachedOwned[chunk.faction]) {
       cachedOwned[chunk.faction].push(chunk);
+    }
+  }
+  if (state.matchStats) {
+    for (const f of state.activeFactions) {
+      const owned = cachedOwned[f] ? cachedOwned[f].length : 0;
+      if (owned > (state.matchStats.peakTurf[f] || 0)) {
+        state.matchStats.peakTurf[f] = owned;
+      }
     }
   }
 

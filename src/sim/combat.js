@@ -1,6 +1,6 @@
 // Combat: shared damage/armor pipeline, melee slashes, pistol raycast and armor purchases.
 
-import { Faction, UnitRank, PropType } from '../config/enums.js';
+import { Faction, LandmarkType, UnitRank, PropType } from '../config/enums.js';
 import { CHUNK_SIZE, TILE_SIZE, HIT_FLASH_DURATION, BULLET_BODY_LOW_OFFSET, BULLET_BODY_MID_OFFSET, BULLET_BODY_HIGH_OFFSET } from '../config/constants.js';
 import {
   COST_BOSS_ARMOR,
@@ -30,7 +30,7 @@ import { state, forEachUnit } from '../core/state.js';
 import { isDayHour } from '../core/weather.js';
 import { emit } from '../core/events.js';
 import { canOccupyPosition, getEntityCollisionRadius } from './movement.js';
-import { eliminateFaction, checkPoliceVictoryCondition } from './territory.js';
+import { eliminateFaction, checkPoliceVictoryCondition, checkVictoryCondition } from './territory.js';
 
 
 export function rollDamage(min, max) {
@@ -144,6 +144,7 @@ export function applyDamageToNpc(
     if (wasBoss) {
       eliminateFaction(deadFaction);
     }
+    if (deadFaction === Faction.POLICE) checkVictoryCondition();
     checkPoliceVictoryCondition();
   }
   return isKill;
@@ -700,15 +701,34 @@ export function isOnFriendlyTurf(unit) {
   return Boolean(chunk && chunk.faction === unit.faction);
 }
 
+/** Boss standing on its own faction's Armory block. */
+export function isOnOwnedArmory(unit) {
+  if (!unit || unit.rank !== UnitRank.BOSS) return false;
+  if (!state.world || !state.world.worldToTile || !state.world.getChunk) return false;
+  const tile = state.world.worldToTile(unit.x, unit.y);
+  const chunk = state.world.getChunk(tile.cx, tile.cy);
+  return Boolean(
+    chunk &&
+      chunk.faction === unit.faction &&
+      chunk.landmark === LandmarkType.ARMORY
+  );
+}
+
+/** Armory stock is free for its owner's Boss; other shops use the base cost. */
+export function getBossShopCost(unit, baseCost) {
+  return isOnOwnedArmory(unit) ? 0 : baseCost;
+}
+
 /** One-time boss-only Glock 19 purchase. Includes one loaded magazine. */
 export function executeBuyGlockForFaction(faction) {
   if (!state.factionAlive[faction]) return false;
   const boss = getBossForFaction(faction);
   if (!boss || boss.pistolOwned) return false;
   if (!isOnFriendlyTurf(boss)) return false;
-  if (state.treasuries[faction] < COST_BOSS_GLOCK) return false;
+  const cost = getBossShopCost(boss, COST_BOSS_GLOCK);
+  if (state.treasuries[faction] < cost) return false;
 
-  state.treasuries[faction] -= COST_BOSS_GLOCK;
+  state.treasuries[faction] -= cost;
   boss.pistolOwned = true;
   boss.weapon = 'pistol';
   boss.ammo = PISTOL.magazine;
@@ -733,8 +753,9 @@ export function buyBossGlock() {
     emit('ui:toast', { message: 'Glock 19 is already owned.' });
     return;
   }
-  if (state.treasuries[Faction.PLAYER] < COST_BOSS_GLOCK) {
-    emit('ui:toast', { message: `Need $${COST_BOSS_GLOCK.toLocaleString()} for the Glock 19!` });
+  const cost = getBossShopCost(state.player, COST_BOSS_GLOCK);
+  if (state.treasuries[Faction.PLAYER] < cost) {
+    emit('ui:toast', { message: `Need $${cost.toLocaleString()} for the Glock 19!` });
     return;
   }
   if (executeBuyGlockForFaction(Faction.PLAYER)) {
@@ -748,9 +769,10 @@ export function executeBuyMp9ForFaction(faction) {
   const boss = getBossForFaction(faction);
   if (!boss || !boss.pistolOwned || boss.mp9Owned) return false;
   if (!isOnFriendlyTurf(boss)) return false;
-  if (state.treasuries[faction] < COST_BOSS_MP9) return false;
+  const cost = getBossShopCost(boss, COST_BOSS_MP9);
+  if (state.treasuries[faction] < cost) return false;
 
-  state.treasuries[faction] -= COST_BOSS_MP9;
+  state.treasuries[faction] -= cost;
   boss.mp9Owned = true;
   boss.mp9Ammo = MP9.magazine;
   boss.mp9Mags = 0;
@@ -776,8 +798,9 @@ export function buyBossMp9() {
     emit('ui:toast', { message: 'MP9 is already owned. Press E to switch weapons.' });
     return;
   }
-  if (state.treasuries[Faction.PLAYER] < COST_BOSS_MP9) {
-    emit('ui:toast', { message: `Need $${COST_BOSS_MP9.toLocaleString()} for the MP9!` });
+  const cost = getBossShopCost(state.player, COST_BOSS_MP9);
+  if (state.treasuries[Faction.PLAYER] < cost) {
+    emit('ui:toast', { message: `Need $${cost.toLocaleString()} for the MP9!` });
     return;
   }
 
@@ -796,7 +819,8 @@ export function executeBuyAmmoForFaction(faction) {
   const weapon = getWeaponStats(gunKey);
   if (!weapon) return false;
   if (!isOnFriendlyTurf(boss)) return false;
-  if (state.treasuries[faction] < COST_BOSS_AMMO) return false;
+  const cost = getBossShopCost(boss, COST_BOSS_AMMO);
+  if (state.treasuries[faction] < cost) return false;
 
   const isMp9 = gunKey === 'mp9';
   const field = isMp9 ? 'mp9Mags' : 'pistolMags';
@@ -804,7 +828,7 @@ export function executeBuyAmmoForFaction(faction) {
   const current = Number.isFinite(boss[field]) ? boss[field] : boss.spareMags;
   if (current >= cap) return false;
 
-  state.treasuries[faction] -= COST_BOSS_AMMO;
+  state.treasuries[faction] -= cost;
   boss[field] = Math.min(cap, current + (isMp9 ? 1 : 2));
   if (boss.weapon === gunKey) boss.spareMags = boss[field];
   if (boss.weapon === gunKey && boss.ammo <= 0 && !isActiveWeaponReloading(boss)) startReload(boss);
@@ -825,8 +849,9 @@ export function buyBossAmmo() {
     emit('ui:toast', { message: 'Buy the Glock 19 first (B → 3).' });
     return;
   }
-  if (state.treasuries[Faction.PLAYER] < COST_BOSS_AMMO) {
-    emit('ui:toast', { message: `Need $${COST_BOSS_AMMO.toLocaleString()} for 9mm ammo!` });
+  const ammoCost = getBossShopCost(state.player, COST_BOSS_AMMO);
+  if (state.treasuries[Faction.PLAYER] < ammoCost) {
+    emit('ui:toast', { message: `Need $${ammoCost.toLocaleString()} for 9mm ammo!` });
     return;
   }
   if (executeBuyAmmoForFaction(Faction.PLAYER)) {
@@ -844,7 +869,7 @@ function countFactionTurf(faction) {
 }
 
 function shouldBuyMp9(bossNpc) {
-  if (state.treasuries[bossNpc.faction] < COST_BOSS_MP9) return false;
+  if (state.treasuries[bossNpc.faction] < getBossShopCost(bossNpc, COST_BOSS_MP9)) return false;
   let crew = 0;
   for (const unit of state.npcs) {
     if (unit && unit.faction === bossNpc.faction) crew++;
@@ -889,8 +914,9 @@ export function executeBuyArmorForFaction(faction) {
   if (!boss || !isOnFriendlyTurf(boss)) return false;
   if (faction === Faction.PLAYER) {
     if (!state.player.alive || state.player.armorCooldown > 0 || state.player.armor >= MAX_BOSS_ARMOR) return false;
-    if (state.treasuries[Faction.PLAYER] < COST_BOSS_ARMOR) return false;
-    state.treasuries[Faction.PLAYER] -= COST_BOSS_ARMOR;
+    const cost = getBossShopCost(state.player, COST_BOSS_ARMOR);
+    if (state.treasuries[Faction.PLAYER] < cost) return false;
+    state.treasuries[Faction.PLAYER] -= cost;
     state.player.armor = MAX_BOSS_ARMOR;
     state.player.armorCooldown = state.tickDuration * ARMOR_COOLDOWN_TICKS;
     emit('armor:equipped', {
@@ -904,8 +930,9 @@ export function executeBuyArmorForFaction(faction) {
   } else {
     const bossNpc = state.npcs.find((n) => n.faction === faction && n.rank === UnitRank.BOSS);
     if (!bossNpc || (bossNpc.armorCooldown || 0) > 0 || (bossNpc.armor || 0) >= MAX_BOSS_ARMOR) return false;
-    if (state.treasuries[faction] < COST_BOSS_ARMOR) return false;
-    state.treasuries[faction] -= COST_BOSS_ARMOR;
+    const cost = getBossShopCost(bossNpc, COST_BOSS_ARMOR);
+    if (state.treasuries[faction] < cost) return false;
+    state.treasuries[faction] -= cost;
     bossNpc.armor = MAX_BOSS_ARMOR;
     bossNpc.armorCooldown = state.tickDuration * ARMOR_COOLDOWN_TICKS;
     emit('armor:equipped', {
@@ -941,9 +968,10 @@ export function buyBossArmor() {
     });
     return;
   }
-  if (state.treasuries[Faction.PLAYER] < COST_BOSS_ARMOR) {
+  const armorCost = getBossShopCost(state.player, COST_BOSS_ARMOR);
+  if (state.treasuries[Faction.PLAYER] < armorCost) {
     emit('ui:toast', {
-      message: `Need $${COST_BOSS_ARMOR.toLocaleString()} for Boss Kevlar Armor!`,
+      message: `Need $${armorCost.toLocaleString()} for Boss Kevlar Armor!`,
     });
     return;
   }
@@ -961,7 +989,8 @@ export function tryBuyNpcBossArmor(bossNpc, nearbyEnemies = 0, nearbyAllies = 0)
   const faction = bossNpc.faction;
   if (!state.factionAlive[faction]) return false;
   if ((bossNpc.armorCooldown || 0) > 0) return false;
-  if (state.treasuries[faction] < COST_BOSS_ARMOR) return false;
+  const armorCost = getBossShopCost(bossNpc, COST_BOSS_ARMOR);
+  if (state.treasuries[faction] < armorCost) return false;
 
   const currentArmor = bossNpc.armor || 0;
   const isHpWounded = bossNpc.hp < bossNpc.maxHp * 0.85;
@@ -973,7 +1002,7 @@ export function tryBuyNpcBossArmor(bossNpc, nearbyEnemies = 0, nearbyAllies = 0)
 
   if (!needsSurvivalRefresh && !needsInitialVest) return false;
 
-  state.treasuries[faction] -= COST_BOSS_ARMOR;
+  state.treasuries[faction] -= armorCost;
   bossNpc.armor = MAX_BOSS_ARMOR;
   bossNpc.armorCooldown = state.tickDuration * ARMOR_COOLDOWN_TICKS;
   emit('armor:equipped', {

@@ -11,6 +11,7 @@ import {
   progressCapture,
   checkVictoryCondition,
   checkPoliceVictoryCondition,
+  anyPoliceUnitAlive,
   countLivingSyndicateUnits,
   eliminateFaction,
 } from '../src/sim/territory.js';
@@ -23,6 +24,7 @@ const STATE_KEYS = [
   'player',
   'gameOver',
   'victoryShown',
+  'cityFreeShown',
   'policeVictoryShown',
   'gameStarted',
   'activeFactions',
@@ -31,7 +33,20 @@ const STATE_KEYS = [
   'spatialBuckets',
   'minimapCacheTimer',
   'floatingTexts',
+  'matchStats',
+  'spectatorMode',
 ];
+
+function makeMatchStats() {
+  const zero = { [Faction.PLAYER]: 0, [Faction.RIVAL_1]: 0, [Faction.RIVAL_2]: 0, [Faction.RIVAL_3]: 0 };
+  return {
+    ticksElapsed: 0,
+    peakTurf: { ...zero },
+    totalCashEarned: { ...zero },
+    raidsSurvived: { ...zero },
+    landmarksCaptured: { ...zero },
+  };
+}
 
 function makeWorld(chunks = []) {
   const map = new Map();
@@ -43,7 +58,7 @@ function makeChunk(cx, cy, faction = Faction.NEUTRAL) {
   return { cx, cy, faction, captureProgress: 0, capturingFaction: null, income: 1000 };
 }
 
-const CAPTURED_EVENTS = ['chunk:captured', 'faction:eliminated', 'match:victory', 'match:defeat', 'match:police-victory'];
+const CAPTURED_EVENTS = ['chunk:captured', 'faction:eliminated', 'match:victory', 'match:defeat', 'match:city-free', 'match:police-victory'];
 
 function eventsOf(events, type) {
   return events.filter((entry) => entry.type === type);
@@ -60,6 +75,7 @@ function withTerritoryState(opts, fn) {
   state.player = { ...saved.player, alive: true, ...(opts.player || {}) };
   state.gameOver = opts.gameOver ?? false;
   state.victoryShown = opts.victoryShown ?? false;
+  state.cityFreeShown = opts.cityFreeShown ?? false;
   state.policeVictoryShown = opts.policeVictoryShown ?? false;
   state.gameStarted = opts.gameStarted ?? true;
   state.activeFactions = [...(opts.activeFactions || [Faction.PLAYER, Faction.RIVAL_1, Faction.RIVAL_2, Faction.RIVAL_3])];
@@ -68,6 +84,8 @@ function withTerritoryState(opts, fn) {
   state.spatialBuckets = opts.spatialBuckets || null;
   state.minimapCacheTimer = 0;
   state.floatingTexts = [];
+  state.matchStats = opts.matchStats || makeMatchStats();
+  state.spectatorMode = opts.spectatorMode ?? false;
 
   const events = [];
   const unsubscribers = [
@@ -324,6 +342,75 @@ test('territory: no victory while a rival is alive or the local boss is dead', (
     ({ events }) => {
       checkVictoryCondition();
       assertEqual(eventsOf(events, 'match:victory').length, 0);
+    }
+  );
+});
+
+test('territory: living police block a lone syndicate from winning', () => {
+  withTerritoryState(
+    {
+      spectatorMode: true,
+      activeFactions: [Faction.PLAYER, Faction.RIVAL_1],
+      factionAlive: {
+        [Faction.PLAYER]: false,
+        [Faction.RIVAL_1]: true,
+        [Faction.POLICE]: true,
+      },
+      npcs: [{ id: 1, faction: Faction.POLICE, rank: UnitRank.COP, hp: 100 }],
+    },
+    ({ events }) => {
+      assertEqual(anyPoliceUnitAlive(), true);
+      checkVictoryCondition();
+      assertEqual(
+        eventsOf(events, 'match:victory').length,
+        0,
+        'syndicate must not win while police remain'
+      );
+
+      state.npcs.length = 0;
+      assertEqual(anyPoliceUnitAlive(), false);
+      checkVictoryCondition();
+      const victories = eventsOf(events, 'match:victory');
+      assertEqual(victories.length, 1, 'the last syndicate wins once police are gone');
+      assertEqual(victories[0].payload.faction, Faction.RIVAL_1);
+    }
+  );
+});
+
+test('territory: capture completion tracks peak turf and landmarks', () => {
+  const chunk = makeChunk(0, 0, Faction.NEUTRAL);
+  chunk.landmark = { type: 'BANK' };
+  withTerritoryState({ world: makeWorld([chunk]) }, () => {
+    assertEqual(progressCapture(chunk, Faction.PLAYER, 10, 1), true);
+    assertEqual(state.matchStats.peakTurf[Faction.PLAYER], 1);
+    assertEqual(state.matchStats.landmarksCaptured[Faction.PLAYER], 1);
+  });
+});
+
+test('territory: all bosses dead ends the match and clears orphan units', () => {
+  withTerritoryState(
+    {
+      spectatorMode: true,
+      activeFactions: [Faction.PLAYER, Faction.RIVAL_1],
+      factionAlive: {
+        [Faction.PLAYER]: false,
+        [Faction.RIVAL_1]: false,
+      },
+      npcs: [
+        { id: 11, faction: Faction.RIVAL_1, rank: UnitRank.SOLDIER, hp: 100 },
+        { id: 12, faction: Faction.PLAYER, rank: UnitRank.SOLDIER, hp: 100 },
+      ],
+    },
+    ({ events }) => {
+      checkVictoryCondition();
+      assertEqual(state.cityFreeShown, true);
+      assertEqual(state.gameOver, true);
+      assertEqual(state.gameStarted, false);
+      assertEqual(state.npcs.length, 0, 'orphan crews leave with their bosses');
+      assertEqual(eventsOf(events, 'match:city-free').length, 1);
+
+      checkVictoryCondition();
+      assertEqual(eventsOf(events, 'match:city-free').length, 1, 'must not repeat');
     }
   );
 });

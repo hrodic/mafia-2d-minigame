@@ -30,6 +30,21 @@ import { createWeatherState } from './weather.js';
 
 const DEFAULT_ORG_ROSTER = ['COSA_NOSTRA', 'BRATVA', 'TRIADS', 'CARTEL'];
 
+/** Fresh aggregate/per-faction post-match statistics. */
+function createMatchStats() {
+  const peakTurf = {};
+  const totalCashEarned = {};
+  const raidsSurvived = {};
+  const landmarksCaptured = {};
+  for (const faction of ALL_FACTION_SLOTS) {
+    peakTurf[faction] = 0;
+    totalCashEarned[faction] = 0;
+    raidsSurvived[faction] = 0;
+    landmarksCaptured[faction] = 0;
+  }
+  return { ticksElapsed: 0, peakTurf, totalCashEarned, raidsSurvived, landmarksCaptured };
+}
+
 /**
  * Build a complete fresh state object for a new match.
  *
@@ -81,6 +96,7 @@ export function createGameState(config = {}) {
     world: config.world ?? null,
     npcs: [],
     floatingTexts: [],
+    eventFeed: [],
     spatialBuckets: new Map(),
     bucketPool: [],
     collisionBuckets: new Map(),
@@ -166,6 +182,7 @@ export function createGameState(config = {}) {
     tickDuration,
     currentIncomeTier,
     currentWorldSeed: config.seed ?? null,
+    matchStats: createMatchStats(),
 
     // --- recruitment --------------------------------------------------------
     matchUnitCaps,
@@ -185,8 +202,11 @@ export function createGameState(config = {}) {
     gameStarted: Boolean(config.autoStart),
     isSpectating: Boolean(config.spectatorMode),
     spectatorMode: Boolean(config.spectatorMode),
+    spectateFollowFaction: null,
+    simSpeedMultiplier: 1,
     gameOver: false,
     victoryShown: false,
+    cityFreeShown: false,
     policeVictoryShown: false,
     tickTimer: 0,
     gameHour: 19,
@@ -275,4 +295,46 @@ export function isLocalBossAlive() {
     state.factionAlive[faction] &&
       state.npcs.some((n) => n.faction === faction && n.rank === UnitRank.BOSS)
   );
+}
+
+/**
+ * Resolve the living Boss for any faction (spectator camera follow target).
+ * The local player counts for PLAYER outside spectator mode; otherwise the
+ * faction's Boss NPC must still be alive in `state.npcs`.
+ */
+export function getBossForFaction(faction) {
+  if (faction === Faction.PLAYER && !state.spectatorMode && state.player.alive) {
+    return state.player;
+  }
+  for (let i = 0; i < state.npcs.length; i++) {
+    const unit = state.npcs[i];
+    if (!unit || unit.faction !== faction || unit.rank !== UnitRank.BOSS) continue;
+    if (unit.alive === false || unit.hp <= 0) continue;
+    return unit;
+  }
+  return null;
+}
+
+/** Faction that drives the top-bar readouts: followed faction while spectating. */
+export function getHudFaction() {
+  if (state.isSpectating && state.spectateFollowFaction) return state.spectateFollowFaction;
+  return getLocalFaction();
+}
+
+/** Boss that drives the top-bar HP/armor readouts for the focused faction. */
+export function getHudBoss() {
+  const faction = getHudFaction();
+  if (faction === Faction.PLAYER && !state.spectatorMode) return state.player;
+  const boss = getBossForFaction(faction);
+  if (boss) return boss;
+  deadLocalBoss.x = state.camera.x;
+  deadLocalBoss.y = state.camera.y;
+  return deadLocalBoss;
+}
+
+/** Whether the focused HUD boss is currently alive. */
+export function isHudBossAlive() {
+  const faction = getHudFaction();
+  if (faction === Faction.PLAYER && !state.spectatorMode) return state.player.alive;
+  return Boolean(getBossForFaction(faction));
 }

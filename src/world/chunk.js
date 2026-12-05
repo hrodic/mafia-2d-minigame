@@ -2,7 +2,7 @@
 
 import { CHUNK_SIZE, TILE_SIZE, CHUNK_PX, DEFAULT_GRID_SIZE } from '../config/constants.js';
 import { TileType, PropType, Faction } from '../config/enums.js';
-import { INCOME_TIERS } from '../config/balance.js';
+import { INCOME_TIERS, LANDMARK_TUNING } from '../config/balance.js';
 import { ALL_FACTION_SLOTS } from '../config/organizations.js';
 import { hashChunkSeed, createMulberry32 } from '../core/rng.js';
 import { getCarFootprint } from './geometry.js';
@@ -43,11 +43,23 @@ export class DistrictChunk {
     const tier = INCOME_TIERS[this.generation.incomeTier] || INCOME_TIERS.HIGH;
     this.income = tier.min + Math.floor(rng() * (tier.max - tier.min + 1));
     this.incomeLabel = `$${this.income.toLocaleString()}/hr`;
+    this.baseIncome = this.income;
+    this.landmark = null;
     this.generateUrbanBlock(rng);
 
     this.buildSolidMask();
     this.buildPropRects();
     this.buildStaticRenderLists();
+  }
+
+  /** Assign a landmark after worldgen and apply its income multiplier. */
+  setLandmark(type) {
+    const tuning = LANDMARK_TUNING[type];
+    if (!tuning) return false;
+    this.landmark = type;
+    this.income = Math.round(this.baseIncome * (tuning.incomeMultiplier || 1));
+    this.incomeLabel = `$${this.income.toLocaleString()}/hr`;
+    return true;
   }
 
   buildStaticRenderLists() {

@@ -14,7 +14,7 @@ import {
 } from '../config/balance.js';
 import { SPRINT_MAX_DURATION, SPRINT_COOLDOWN_DURATION } from '../config/constants.js';
 import { FACTION_META } from '../config/organizations.js';
-import { state, forEachUnit, getLocalFaction, getLocalBoss, isLocalBossAlive } from '../core/state.js';
+import { state, forEachUnit, getLocalFaction, getHudFaction, getHudBoss, isHudBossAlive } from '../core/state.js';
 import { isDayHour, isRaining } from '../core/weather.js';
 import { clampPlayerSpawnCaps, getUnitCaps, getUnitCapMin } from '../sim/units.js';
 import { calculateEconomySummary } from '../sim/economy.js';
@@ -28,6 +28,87 @@ function escapeHtml(value) {
     '"': '&quot;',
     "'": '&#39;',
   }[ch]));
+}
+
+// --- live action feed ------------------------------------------------------
+export const EVENT_FEED_CAP = 100;
+
+const FEED_ICONS = {
+  boss: '☠',
+  eliminated: '🏴',
+  raid: '🚨',
+  'raid-cleared': '✅',
+  capture: '🚩',
+  landmark: '⭐',
+  info: '•',
+};
+
+let lastEventFeedSignature = '';
+
+/**
+ * Prepend one live-feed entry (newest first) and cap the list.
+ * HUD rendering happens on the normal cadence, not inside this call.
+ */
+export function pushEventFeed(entry) {
+  if (!entry || !entry.text) return null;
+  if (!Array.isArray(state.eventFeed)) state.eventFeed = [];
+  state.eventFeed.unshift({
+    kind: entry.kind || 'info',
+    text: String(entry.text),
+    x: Number.isFinite(entry.x) ? entry.x : null,
+    y: Number.isFinite(entry.y) ? entry.y : null,
+    faction: entry.faction ?? null,
+    icon: entry.icon || null,
+    color: entry.color || null,
+    iconScale: Number.isFinite(entry.iconScale) ? entry.iconScale : null,
+    hour: Number.isFinite(entry.hour) ? entry.hour : state.gameHour,
+  });
+  if (state.eventFeed.length > EVENT_FEED_CAP) state.eventFeed.length = EVENT_FEED_CAP;
+  lastEventFeedSignature = '';
+  return state.eventFeed[0];
+}
+
+/** Empty the live feed (match reset). */
+export function clearEventFeed() {
+  if (Array.isArray(state.eventFeed)) state.eventFeed.length = 0;
+  else state.eventFeed = [];
+  lastEventFeedSignature = '';
+}
+
+let eventFeedCollapsed = false;
+
+/** Collapse/expand the live feed while keeping its header visible. */
+export function toggleEventFeed(forceCollapsed) {
+  const panel = document.getElementById('event-feed');
+  const list = document.getElementById('event-feed-list');
+  const button = document.getElementById('btn-event-feed-toggle');
+  if (!panel || !list || !button) return eventFeedCollapsed;
+  const collapsed = typeof forceCollapsed === 'boolean'
+    ? forceCollapsed
+    : !panel.classList.contains('is-collapsed');
+  eventFeedCollapsed = collapsed;
+  panel.classList.toggle('is-collapsed', collapsed);
+  list.classList.toggle('hidden', collapsed);
+  button.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  button.setAttribute('aria-label', collapsed ? 'Expand live feed' : 'Collapse live feed');
+  button.setAttribute('title', collapsed ? 'Expand live feed' : 'Collapse live feed');
+  button.textContent = collapsed ? '▾' : '▴';
+  return collapsed;
+}
+
+/** Collapse/expand the persistent police raid tracker details. */
+export function togglePoliceAlertDetails(forceExpanded) {
+  const details = document.getElementById('police-alert-details');
+  const button = document.getElementById('btn-police-alert-toggle');
+  if (!details || !button) return false;
+  const expanded = typeof forceExpanded === 'boolean'
+    ? forceExpanded
+    : details.classList.contains('hidden');
+  details.classList.toggle('hidden', !expanded);
+  button.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  button.setAttribute('aria-label', expanded ? 'Collapse raid details' : 'Expand raid details');
+  button.textContent = expanded ? '▴' : '▾';
+  return expanded;
 }
 
 function setBarFill(el, ratio) {
@@ -104,6 +185,16 @@ export function toggleFactionBoard(forceCollapsed) {
   button.textContent = collapsed ? '▾' : '▴';
 }
 
+/**
+ * Toggle the spectator camera follow target from a leaderboard row.
+ * Returns the new target (null when released) or undefined when not spectating.
+ */
+export function toggleSpectateFollow(faction) {
+  if (!state.isSpectating) return undefined;
+  state.spectateFollowFaction = state.spectateFollowFaction === faction ? null : faction;
+  return state.spectateFollowFaction;
+}
+
 /** Collapse/expand the crew panel while keeping its summary visible. */
 export function toggleCrewPanel(forceCollapsed) {
   const panel = document.getElementById('management-panel');
@@ -137,6 +228,14 @@ const hudEls = {
   factionBoard: document.getElementById('faction-board'),
   factionBoardBody: document.getElementById('faction-board-body'),
   factionCountLabel: document.getElementById('faction-count-label'),
+  policeAlert: document.getElementById('police-alert'),
+  policeAlertText: document.getElementById('police-alert-text'),
+  policeAlertCops: document.getElementById('police-alert-cops'),
+  policeAlertSpecial: document.getElementById('police-alert-special'),
+  policeAlertKills: document.getElementById('police-alert-kills'),
+  policeAlertTargets: document.getElementById('police-alert-targets'),
+  eventFeedList: document.getElementById('event-feed-list'),
+  eventFeedCount: document.getElementById('event-feed-count'),
   totalCash: document.getElementById('mgmt-total-cash'),
   incomeTurf: document.getElementById('mgmt-income-turf'),
   totalGross: document.getElementById('mgmt-total-gross'),
@@ -225,10 +324,95 @@ export function syncRecruitButtonLabels() {
   syncRankAliveCounts();
 }
 
+function collectPoliceStats() {
+  let cops = 0;
+  let special = 0;
+  const targets = new Set();
+  for (const unit of state.npcs) {
+    if (!unit || unit.faction !== Faction.POLICE) continue;
+    if (unit.alive === false || unit.hp <= 0) continue;
+    if (unit.rank === UnitRank.SPECIAL_FORCE) special++;
+    else cops++;
+    if (unit.policeTarget) targets.add(unit.policeTarget);
+  }
+  return { total: cops + special, cops, special, targets: [...targets] };
+}
+
+/** Keep the police tracker visible while any living police unit remains. */
+function syncPoliceAlert() {
+  if (!hudEls.policeAlert) return;
+  const stats = collectPoliceStats();
+  const alive = stats.total > 0;
+  hudEls.policeAlert.classList.toggle('hidden', !alive);
+  if (!alive) {
+    hudEls.policeAlert.classList.remove('is-pulsing');
+    return;
+  }
+  if (hudEls.policeAlertText && !hudEls.policeAlert.classList.contains('is-pulsing')) {
+    hudEls.policeAlertText.textContent =
+      `${stats.total} police ${stats.total === 1 ? 'unit' : 'units'} active`;
+  }
+  if (hudEls.policeAlertCops) hudEls.policeAlertCops.textContent = String(stats.cops);
+  if (hudEls.policeAlertSpecial) hudEls.policeAlertSpecial.textContent = String(stats.special);
+  if (hudEls.policeAlertKills) {
+    hudEls.policeAlertKills.textContent = String(state.factionKills?.[Faction.POLICE] || 0);
+  }
+  if (hudEls.policeAlertTargets) {
+    hudEls.policeAlertTargets.textContent = stats.targets.length
+      ? stats.targets.map((f) => FACTION_META[f]?.name || String(f)).join(', ')
+      : '—';
+  }
+}
+
+function renderEventFeed() {
+  const list = hudEls.eventFeedList;
+  if (!list) return;
+  const entries = Array.isArray(state.eventFeed) ? state.eventFeed : [];
+  const signature = entries
+    .map(
+      (entry) =>
+        `${entry.kind}|${entry.text}|${entry.x}|${entry.y}|${entry.hour}|${entry.icon}|${entry.color}|${entry.iconScale}`
+    )
+    .join('\n');
+  if (signature === lastEventFeedSignature) return;
+  lastEventFeedSignature = signature;
+  if (entries.length === 0) {
+    list.innerHTML = '<div class="event-feed-empty">Waiting for action…</div>';
+  } else {
+    list.innerHTML = entries
+      .map((entry) => {
+        const x = Number.isFinite(entry.x) ? entry.x : null;
+        const y = Number.isFinite(entry.y) ? entry.y : null;
+        const clickable = x !== null && y !== null;
+        const icon = entry.icon || FEED_ICONS[entry.kind] || FEED_ICONS.info;
+        const iconStyles = [];
+        if (entry.color) iconStyles.push(`color:${entry.color}`);
+        if (Number.isFinite(entry.iconScale) && entry.iconScale !== 1) {
+          iconStyles.push(`font-size:${entry.iconScale}em`);
+        }
+        const iconStyle = iconStyles.length ? ` style="${iconStyles.join(';')}"` : '';
+        const hour = Number.isFinite(entry.hour)
+          ? `${String(entry.hour).padStart(2, '0')}:00`
+          : '';
+        const panAttrs = clickable
+          ? `data-feed-x="${Math.round(x)}" data-feed-y="${Math.round(y)}" title="Pan camera to this event"`
+          : 'disabled';
+        return `<button type="button" class="event-feed-row ${clickable ? 'is-pan' : ''}" ${panAttrs}>` +
+          `<span class="event-feed-icon"${iconStyle} aria-hidden="true">${icon}</span>` +
+          `<span class="event-feed-text">${escapeHtml(entry.text)}</span>` +
+          `<span class="event-feed-time">${hour}</span>` +
+          `</button>`;
+      })
+      .join('');
+  }
+  if (hudEls.eventFeedCount) hudEls.eventFeedCount.textContent = String(entries.length);
+}
+
 export function updateHUD() {
   const myFac = getLocalFaction();
-  const myBoss = getLocalBoss();
-  const myAlive = isLocalBossAlive();
+  const hudFac = getHudFaction();
+  const myBoss = getHudBoss();
+  const myAlive = isHudBossAlive();
 
   const hpVal = myAlive ? Math.max(0, Math.round(myBoss.hp)) : 0;
   const maxHpVal = myBoss.maxHp || BOSS_MAX_HP;
@@ -246,7 +430,7 @@ export function updateHUD() {
     hudEls.armorBox.classList.remove('flex');
   }
 
-  const myCash = state.treasuries[myFac] || 0;
+  const myCash = state.treasuries[hudFac] || 0;
   hudEls.cashText.textContent = myCash < 0
     ? `-$${Math.abs(myCash).toLocaleString()}`
     : `$${myCash.toLocaleString()}`;
@@ -286,7 +470,7 @@ export function updateHUD() {
   setBarFill(hudEls.tickBarFill, state.tickTimer / (state.tickDuration || 1));
 
   const economy = calculateEconomySummary();
-  const myEconomy = economy.factions[myFac] || {
+  const myEconomy = economy.factions[hudFac] || {
     grossIncome: 0,
     upkeep: 0,
     turfCount: 0,
@@ -374,7 +558,7 @@ export function updateHUD() {
     hudEls.totalNet.classList.toggle('is-positive', myNetIncome >= 0);
     hudEls.totalNet.classList.toggle('is-negative', myNetIncome < 0);
   }
-  hudEls.statsBadge.textContent = `Turf: ${blockCounts[myFac] || 0}/${totalBlocks} | Crew: ${myEconomy.crewCount}/${economy.crewCap} | Heat: ${Math.round(myEconomy.totalHeat || 0)}% | Net: ${netText}`;
+  hudEls.statsBadge.textContent = `Turf: ${blockCounts[hudFac] || 0}/${totalBlocks} | Crew: ${myEconomy.crewCount}/${economy.crewCap} | Heat: ${Math.round(myEconomy.totalHeat || 0)}% | Net: ${netText}`;
 
   if (hudEls.factionCountLabel) {
     hudEls.factionCountLabel.textContent = `${state.activeFactions.length} syndicates`;
@@ -399,6 +583,7 @@ export function updateHUD() {
     const meta = FACTION_META[f];
     const alive = state.factionAlive[f];
     const isMe = !state.spectatorMode && f === myFac;
+    const isFollowed = state.spectateFollowFaction === f;
     const alias = state.net && state.net.isActive() ? state.net.getAliasForFaction(f) : null;
     const displayName = alias ? `${meta.name} · ${escapeHtml(alias)}` : meta.name;
     const heat = heatCounts[f] || 0;
@@ -409,11 +594,16 @@ export function updateHUD() {
           ? 'text-amber-300'
           : 'text-zinc-500';
     boardHtml += `
-      <div class="grid grid-cols-[1fr_2.4rem_2.3rem_2.6rem_3.1rem] items-center gap-1 ${!alive ? 'opacity-45 line-through' : ''} ${isMe ? 'bg-amber-500/5 -mx-1 px-1 rounded' : ''}">
+      <div class="faction-row grid grid-cols-[1fr_2.4rem_2.3rem_2.6rem_3.1rem] items-center gap-1 ${!alive ? 'opacity-45 line-through' : ''} ${isMe ? 'bg-amber-500/5 -mx-1 px-1 rounded' : ''} ${isFollowed ? 'is-followed -mx-1 px-1' : ''}"
+           data-faction="${f}" data-followed="${isFollowed ? 'true' : 'false'}"
+           role="button" tabindex="${state.isSpectating ? '0' : '-1'}"
+           aria-pressed="${isFollowed ? 'true' : 'false'}"
+           aria-label="${escapeHtml(meta.name)}${state.isSpectating ? ' — follow Boss' : ''}">
         <div class="flex items-center gap-1.5 min-w-0">
           <span class="text-[9px] font-mono text-zinc-600 w-3">${index + 1}</span>
           <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${meta.badge}"></span>
           <span class="font-bold truncate ${isMe ? 'text-amber-300' : 'text-zinc-200'}">${displayName}${isMe ? ' (You)' : ''}</span>
+          ${isFollowed ? '<span class="text-[10px] leading-none" title="Camera following this Boss" aria-label="Camera following this Boss">🎥</span>' : ''}
         </div>
         <span class="text-right font-mono text-[11px] text-zinc-300">${blockCounts[f] || 0}</span>
         <span class="text-right font-mono text-[11px] ${killCounts[f] ? 'text-emerald-300' : 'text-zinc-500'}">${killCounts[f] || 0}</span>
@@ -423,4 +613,7 @@ export function updateHUD() {
     `;
   });
   if (hudEls.factionBoardBody) hudEls.factionBoardBody.innerHTML = boardHtml;
+
+  syncPoliceAlert();
+  renderEventFeed();
 }

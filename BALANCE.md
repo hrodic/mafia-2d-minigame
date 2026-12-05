@@ -1,6 +1,6 @@
 # BALANCE.md — current tuning reference
 
-Snapshot for **0.9.0**. The executable source of truth is
+Snapshot for **0.11.0**. The executable source of truth is
 `src/config/balance.js` + `src/config/constants.js`; this file exists so the full
 stat surface can be read and compared in one place. Update it in the same commit as
 any intentional tuning change.
@@ -460,6 +460,36 @@ matters less and cools faster.
 - **Cleanup fallback:** after every syndicate turf is Neutral, police hunt any surviving
   enemy unit anywhere on the map. If the last syndicate unit dies while police survive, the
   match stops and shows **“Police cleaned the city!”**.
+
+### City landmarks
+
+Landmarks are assigned after normal chunk generation with a dedicated seeded PRNG
+(`hashChunkSeed(seed, 999, 999)`). HQ corners are excluded, one landmark per block, and
+same-type landmarks keep Chebyshev distance **≥ 2**. Placement is deterministic per seed.
+
+| Landmark | Ratio | Income | Effect |
+|---|---:|---:|---|
+| Armory | 1% | 1× | Boss gear is free on a friendly owned Armory |
+| Police Precinct | 1% | 1× | −20 heat per owned precinct; losing one triggers an immediate reprisal raid |
+| Casino | 2% | 4× | 4× neighborhood income |
+| Bank | 4% | 2× | 2× neighborhood income |
+
+`chunk.baseIncome` keeps the generated tier value; `chunk.setLandmark(type)` applies the
+multiplier to `chunk.income`. A 15×15 city gets 2 Armories, 2 Precincts, 5 Casinos and 9 Banks.
+
+### AI order switching
+
+AI factions evaluate orders every tactical refresh (250 ms) with a **4 s per-faction
+cooldown**. Human seats are never overwritten.
+
+- Local Guard: boss danger, HP < **55%** with nearby enemies, or police raiders near the boss.
+- Local Attack: HP ≥ **65%**, no danger, no immediate police threat.
+- Global Defend: danger with ≥ 2 owned chunks, a police raid with ≥ 2 threatened chunks,
+  or ≥ **38%** turf with a contested chunk.
+- Global Expand: threats clear, or turf below **25%**.
+
+Landmark AI bias: patrols slightly prefer unowned neutral landmark blocks; a safe boss
+missing a gun or armor prefers an owned Armory.
 
 ### Setup presets
 
