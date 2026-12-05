@@ -171,11 +171,16 @@ function gameLoop(now) {
     updateGuest(frameDt);
   } else {
     updateLocalAim();
+    // Single-player spectator speed: scale the host simulation, never presentation.
+    const simSpeed =
+      state.isSpectating && !(state.net && state.net.isActive())
+        ? Math.max(1, Math.min(4, state.simSpeedMultiplier || 1))
+        : 1;
     const advanced = advanceFixedStep(
       simAccumulator,
-      frameDt,
+      frameDt * simSpeed,
       SIM_DT,
-      MAX_SIM_STEPS,
+      MAX_SIM_STEPS * simSpeed,
       update
     );
     simAccumulator = advanced.accumulator;

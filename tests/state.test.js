@@ -12,6 +12,7 @@ import {
   getUnitById,
   getLocalFaction,
   getLocalBoss,
+  getBossForFaction,
   isLocalBossAlive,
 } from '../src/core/state.js';
 
@@ -189,6 +190,44 @@ test('state: isLocalBossAlive requires faction alive AND a boss NPC for rivals',
   withState({ net, npcs: [bossNpc], factionAlive: { ...state.factionAlive, [Faction.RIVAL_1]: false } }, () => {
     assertEqual(isLocalBossAlive(), false);
   });
+});
+
+test('state: getBossForFaction resolves the living boss for any faction', () => {
+  const rivalBoss = { id: 31, faction: Faction.RIVAL_1, rank: UnitRank.BOSS, hp: 100, alive: true };
+  const deadBoss = { id: 32, faction: Faction.RIVAL_2, rank: UnitRank.BOSS, hp: 0, alive: false };
+  const soldier = { id: 33, faction: Faction.RIVAL_3, rank: UnitRank.SOLDIER, hp: 50, alive: true };
+  withState({ net: null, spectatorMode: false, npcs: [rivalBoss, deadBoss, soldier] }, () => {
+    assert(getBossForFaction(Faction.PLAYER) === state.player);
+    assert(getBossForFaction(Faction.RIVAL_1) === rivalBoss);
+    assertEqual(getBossForFaction(Faction.RIVAL_2), null);
+    assertEqual(getBossForFaction(Faction.RIVAL_3), null);
+  });
+});
+
+test('state: getBossForFaction in spectator mode uses the PLAYER boss NPC', () => {
+  const playerBoss = { id: 41, faction: Faction.PLAYER, rank: UnitRank.BOSS, hp: 100, alive: true };
+  withState({ net: null, spectatorMode: true, npcs: [playerBoss] }, () => {
+    assert(getBossForFaction(Faction.PLAYER) === playerBoss);
+  });
+});
+
+test('state: getBossForFaction clears the follow target when the boss dies', () => {
+  const boss = { id: 51, faction: Faction.RIVAL_1, rank: UnitRank.BOSS, hp: 100, alive: true };
+  const npcs = [boss];
+  withState({ net: null, npcs }, () => {
+    assert(getBossForFaction(Faction.RIVAL_1) === boss);
+    npcs.length = 0;
+    assertEqual(getBossForFaction(Faction.RIVAL_1), null);
+  });
+});
+
+test('state factory: spectate follow and simulation speed start neutral', () => {
+  const fresh = createGameState();
+  assertEqual(fresh.spectateFollowFaction, null);
+  assertEqual(fresh.simSpeedMultiplier, 1);
+  const other = createGameState({ spectatorMode: true });
+  assertEqual(other.spectateFollowFaction, null);
+  assertEqual(other.simSpeedMultiplier, 1);
 });
 
 // --- createGameState: match reset factory ----------------------------------

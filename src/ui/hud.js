@@ -104,6 +104,16 @@ export function toggleFactionBoard(forceCollapsed) {
   button.textContent = collapsed ? '▾' : '▴';
 }
 
+/**
+ * Toggle the spectator camera follow target from a leaderboard row.
+ * Returns the new target (null when released) or undefined when not spectating.
+ */
+export function toggleSpectateFollow(faction) {
+  if (!state.isSpectating) return undefined;
+  state.spectateFollowFaction = state.spectateFollowFaction === faction ? null : faction;
+  return state.spectateFollowFaction;
+}
+
 /** Collapse/expand the crew panel while keeping its summary visible. */
 export function toggleCrewPanel(forceCollapsed) {
   const panel = document.getElementById('management-panel');
@@ -399,6 +409,7 @@ export function updateHUD() {
     const meta = FACTION_META[f];
     const alive = state.factionAlive[f];
     const isMe = !state.spectatorMode && f === myFac;
+    const isFollowed = state.spectateFollowFaction === f;
     const alias = state.net && state.net.isActive() ? state.net.getAliasForFaction(f) : null;
     const displayName = alias ? `${meta.name} · ${escapeHtml(alias)}` : meta.name;
     const heat = heatCounts[f] || 0;
@@ -409,11 +420,16 @@ export function updateHUD() {
           ? 'text-amber-300'
           : 'text-zinc-500';
     boardHtml += `
-      <div class="grid grid-cols-[1fr_2.4rem_2.3rem_2.6rem_3.1rem] items-center gap-1 ${!alive ? 'opacity-45 line-through' : ''} ${isMe ? 'bg-amber-500/5 -mx-1 px-1 rounded' : ''}">
+      <div class="faction-row grid grid-cols-[1fr_2.4rem_2.3rem_2.6rem_3.1rem] items-center gap-1 ${!alive ? 'opacity-45 line-through' : ''} ${isMe ? 'bg-amber-500/5 -mx-1 px-1 rounded' : ''} ${isFollowed ? 'is-followed -mx-1 px-1' : ''}"
+           data-faction="${f}" data-followed="${isFollowed ? 'true' : 'false'}"
+           role="button" tabindex="${state.isSpectating ? '0' : '-1'}"
+           aria-pressed="${isFollowed ? 'true' : 'false'}"
+           aria-label="${escapeHtml(meta.name)}${state.isSpectating ? ' — follow Boss' : ''}">
         <div class="flex items-center gap-1.5 min-w-0">
           <span class="text-[9px] font-mono text-zinc-600 w-3">${index + 1}</span>
           <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${meta.badge}"></span>
           <span class="font-bold truncate ${isMe ? 'text-amber-300' : 'text-zinc-200'}">${displayName}${isMe ? ' (You)' : ''}</span>
+          ${isFollowed ? '<span class="text-[10px] leading-none" title="Camera following this Boss" aria-label="Camera following this Boss">🎥</span>' : ''}
         </div>
         <span class="text-right font-mono text-[11px] text-zinc-300">${blockCounts[f] || 0}</span>
         <span class="text-right font-mono text-[11px] ${killCounts[f] ? 'text-emerald-300' : 'text-zinc-500'}">${killCounts[f] || 0}</span>

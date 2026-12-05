@@ -395,10 +395,46 @@ function setSpectatorChrome(active) {
   document.body.classList.toggle('spectating', Boolean(active));
 }
 
+const SPECTATE_SPEED_STEPS = [1, 2, 4];
+
+/** Sync the 1×/2×/4× spectator pill; multiplayer rooms force real time. */
+export function syncSpectateSpeedButton() {
+  const button = document.getElementById('btn-spectate-speed');
+  if (!button) return;
+  const mpActive = Boolean(
+    state.net &&
+      (typeof state.net.isActive === 'function'
+        ? state.net.isActive()
+        : state.net.mode === 'HOST' || state.net.mode === 'JOIN')
+  );
+  const speed = SPECTATE_SPEED_STEPS.includes(state.simSpeedMultiplier)
+    ? state.simSpeedMultiplier
+    : 1;
+  button.textContent = `${speed}\u00d7`;
+  button.setAttribute('aria-label', `Simulation speed ${speed}x`);
+  button.disabled = mpActive;
+  button.classList.toggle('hidden', mpActive);
+}
+
+/** Cycle single-player spectator simulation speed 1× → 2× → 4× → 1×. */
+export function cycleSpectateSpeed() {
+  const index = SPECTATE_SPEED_STEPS.indexOf(state.simSpeedMultiplier);
+  state.simSpeedMultiplier = SPECTATE_SPEED_STEPS[(index + 1) % SPECTATE_SPEED_STEPS.length];
+  syncSpectateSpeedButton();
+  return state.simSpeedMultiplier;
+}
+
+function resetSpectateState() {
+  state.spectateFollowFaction = null;
+  state.simSpeedMultiplier = 1;
+  syncSpectateSpeedButton();
+}
+
 function openSetupMenu() {
   state.net.cleanup(true);
   state.net.setMode('SINGLE');
   state.gameStarted = false;
+  resetSpectateState();
   setSpectatorChrome(false);
   document.getElementById('defeat-banner').classList.add('hidden');
   document.getElementById('victory-banner').classList.add('hidden');
@@ -417,6 +453,7 @@ export function resetMatchUI(tickSeconds) {
   document.getElementById('victory-banner').classList.add('hidden');
   document.getElementById('spectator-banner').classList.add('hidden');
   document.getElementById('police-victory-notice')?.classList.add('hidden');
+  resetSpectateState();
   setSpectatorChrome(state.spectatorMode);
   document.getElementById('hour-hud-box').title =
     `Every ${tickSeconds} seconds an hour passes: blocks pay & toggled units spawn`;
@@ -433,6 +470,7 @@ export function showDefeatBanner() {
 
 export function showSpectatorBanner() {
   setSpectatorChrome(true);
+  syncSpectateSpeedButton();
   document.getElementById('spectator-banner')?.classList.remove('hidden');
 }
 
@@ -573,6 +611,10 @@ if (singleSpectator) {
     }
   });
 }
+
+document.getElementById('btn-spectate-speed')?.addEventListener('click', () => {
+  cycleSpectateSpeed();
+});
 
 document.getElementById('btn-start-game').addEventListener('click', () => {
   getAudioCtx();

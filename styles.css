@@ -353,6 +353,44 @@
       padding-bottom: 0;
       border-bottom-color: transparent;
     }
+    .faction-row {
+      border-radius: 4px;
+      transition: background-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    body.spectating .faction-row {
+      cursor: pointer;
+    }
+    body.spectating .faction-row:hover {
+      background: rgba(245, 158, 11, 0.08);
+    }
+    .faction-row.is-followed {
+      background: rgba(245, 158, 11, 0.14);
+      box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.6);
+    }
+    .faction-row:focus-visible {
+      outline: 2px solid rgba(245, 158, 11, 0.7);
+      outline-offset: 1px;
+    }
+    .spectate-speed-btn {
+      min-width: 2.4rem;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      background: rgba(245, 158, 11, 0.12);
+      color: #fbbf24;
+      font-size: 11px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .spectate-speed-btn:hover {
+      background: rgba(245, 158, 11, 0.25);
+      border-color: rgba(245, 158, 11, 0.85);
+    }
+    .spectate-speed-btn.hidden {
+      display: none;
+    }
     #radar-panel.is-expanded {
       max-width: calc(100vw - 2rem);
     }

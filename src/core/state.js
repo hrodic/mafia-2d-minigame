@@ -185,6 +185,8 @@ export function createGameState(config = {}) {
     gameStarted: Boolean(config.autoStart),
     isSpectating: Boolean(config.spectatorMode),
     spectatorMode: Boolean(config.spectatorMode),
+    spectateFollowFaction: null,
+    simSpeedMultiplier: 1,
     gameOver: false,
     victoryShown: false,
     policeVictoryShown: false,
@@ -275,4 +277,22 @@ export function isLocalBossAlive() {
     state.factionAlive[faction] &&
       state.npcs.some((n) => n.faction === faction && n.rank === UnitRank.BOSS)
   );
+}
+
+/**
+ * Resolve the living Boss for any faction (spectator camera follow target).
+ * The local player counts for PLAYER outside spectator mode; otherwise the
+ * faction's Boss NPC must still be alive in `state.npcs`.
+ */
+export function getBossForFaction(faction) {
+  if (faction === Faction.PLAYER && !state.spectatorMode && state.player.alive) {
+    return state.player;
+  }
+  for (let i = 0; i < state.npcs.length; i++) {
+    const unit = state.npcs[i];
+    if (!unit || unit.faction !== faction || unit.rank !== UnitRank.BOSS) continue;
+    if (unit.alive === false || unit.hp <= 0) continue;
+    return unit;
+  }
+  return null;
 }

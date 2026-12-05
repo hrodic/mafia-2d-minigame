@@ -1,7 +1,7 @@
 // Presentation orchestration: guest smoothing, camera follow/spectate and particles.
 // Runs once per rendered frame, never inside the fixed simulation loop.
 
-import { state, getLocalBoss, isLocalBossAlive } from '../core/state.js';
+import { state, getLocalBoss, isLocalBossAlive, getBossForFaction } from '../core/state.js';
 import {
   CAMERA_AIM_DEADZONE_PX,
   CAMERA_AIM_FULL_DISTANCE_PX,
@@ -98,11 +98,25 @@ function updateSpectatorCamera(dt) {
   if (state.keys.has('a') || state.keys.has('arrowleft')) mx -= 1;
   if (state.keys.has('d') || state.keys.has('arrowright')) mx += 1;
   if (mx !== 0 || my !== 0) {
+    // Manual panning always breaks the leaderboard follow lock.
+    state.spectateFollowFaction = null;
     const len = Math.hypot(mx, my);
     const panSpeed = state.keys.has('shift') ? 820 : 480;
     state.camera.x += (mx / len) * panSpeed * dt;
     state.camera.y += (my / len) * panSpeed * dt;
+    return;
   }
+
+  const followFaction = state.spectateFollowFaction;
+  if (!followFaction) return;
+  const boss = getBossForFaction(followFaction);
+  if (!boss) {
+    state.spectateFollowFaction = null;
+    return;
+  }
+  const follow = Math.min(1, dt * CAMERA_FOLLOW_RATE);
+  state.camera.x += (boss.x - state.camera.x) * follow;
+  state.camera.y += (boss.y - state.camera.y) * follow;
 }
 
 /** Host/single-player mouse aim: turn the boss toward the cursor in world space. */

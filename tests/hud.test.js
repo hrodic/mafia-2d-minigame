@@ -8,6 +8,7 @@ import {
   syncRecruitButtonLabels,
   toggleCrewPanel,
   toggleFactionBoard,
+  toggleSpectateFollow,
   setRecruitCapMin,
   setRecruitCapMax,
 } from '../src/ui/hud.js';
@@ -32,6 +33,10 @@ const KEYS = [
   'matchUnitCaps',
   'net',
   'weather',
+  'isSpectating',
+  'spectatorMode',
+  'spectateFollowFaction',
+  'simSpeedMultiplier',
 ];
 
 function makeWorld() {
@@ -91,6 +96,10 @@ function withHudState(opts, fn) {
   state.matchUnitCaps = opts.matchUnitCaps ? { ...opts.matchUnitCaps } : null;
   state.net = null;
   state.weather = opts.weather || { raining: false };
+  state.isSpectating = Boolean(opts.isSpectating);
+  state.spectatorMode = Boolean(opts.spectatorMode);
+  state.spectateFollowFaction = opts.spectateFollowFaction ?? null;
+  state.simSpeedMultiplier = opts.simSpeedMultiplier ?? 1;
 
   try {
     return fn();
@@ -205,6 +214,42 @@ test('hud: faction leaderboard collapses to its header and restores', () => {
     assert(!body.classList.contains('hidden'));
     assertEqual(button.getAttribute('aria-expanded'), 'true');
     assertEqual(button.textContent, '▴');
+  });
+});
+
+test('hud: leaderboard rows expose faction follow targets and highlight the lock', () => {
+  withHudState(
+    { isSpectating: true, spectateFollowFaction: Faction.RIVAL_2 },
+    () => {
+      updateHUD();
+      const body = document.getElementById('faction-board-body');
+      const rows = body.querySelectorAll('[data-faction]');
+      assertEqual(rows.length, 4);
+      const followed = body.querySelector('[data-faction="RIVAL_2"]');
+      assert(followed, 'followed row must exist');
+      assert(followed.classList.contains('is-followed'));
+      assertEqual(followed.getAttribute('data-followed'), 'true');
+      assertEqual(followed.getAttribute('aria-pressed'), 'true');
+      assert(followed.textContent.includes('🎥'), followed.textContent);
+      const other = body.querySelector('[data-faction="RIVAL_1"]');
+      assert(!other.classList.contains('is-followed'));
+      assertEqual(other.getAttribute('data-followed'), 'false');
+    }
+  );
+});
+
+test('hud: leaderboard follow toggles only while spectating', () => {
+  withHudState({ isSpectating: false }, () => {
+    assertEqual(toggleSpectateFollow(Faction.RIVAL_1), undefined);
+    assertEqual(state.spectateFollowFaction, null);
+  });
+  withHudState({ isSpectating: true }, () => {
+    assertEqual(toggleSpectateFollow(Faction.RIVAL_1), Faction.RIVAL_1);
+    assertEqual(state.spectateFollowFaction, Faction.RIVAL_1);
+    assertEqual(toggleSpectateFollow(Faction.RIVAL_2), Faction.RIVAL_2);
+    assertEqual(state.spectateFollowFaction, Faction.RIVAL_2);
+    assertEqual(toggleSpectateFollow(Faction.RIVAL_2), null);
+    assertEqual(state.spectateFollowFaction, null);
   });
 });
 

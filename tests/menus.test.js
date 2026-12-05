@@ -18,6 +18,8 @@ import {
   setSetupUnitCap,
   applyMatchPreset,
   updateMatchImpactSummary,
+  syncSpectateSpeedButton,
+  cycleSpectateSpeed,
 } from '../src/ui/menus.js';
 
 test('menus: showToast writes the message and makes it visible', () => {
@@ -99,6 +101,69 @@ test('menus: resetMatchUI hides banners and sets the tick tooltip', () => {
     document.getElementById('hour-hud-box').title,
     'Every 12 seconds an hour passes: blocks pay & toggled units spawn'
   );
+});
+
+test('menus: spectator speed cycles 1× → 2× → 4× and resets with the match', () => {
+  const button = document.getElementById('btn-spectate-speed');
+  const saved = {
+    net: state.net,
+    speed: state.simSpeedMultiplier,
+    follow: state.spectateFollowFaction,
+    spectator: state.spectatorMode,
+  };
+  try {
+    state.net = null;
+    state.spectatorMode = true;
+    state.simSpeedMultiplier = 1;
+    state.spectateFollowFaction = null;
+    syncSpectateSpeedButton();
+    assertEqual(button.textContent, '1×');
+    assertEqual(button.getAttribute('aria-label'), 'Simulation speed 1x');
+    assert(!button.classList.contains('hidden'));
+
+    assertEqual(cycleSpectateSpeed(), 2);
+    assertEqual(button.textContent, '2×');
+    assertEqual(state.simSpeedMultiplier, 2);
+    assertEqual(cycleSpectateSpeed(), 4);
+    assertEqual(button.textContent, '4×');
+    assertEqual(cycleSpectateSpeed(), 1);
+    assertEqual(button.textContent, '1×');
+
+    state.simSpeedMultiplier = 4;
+    state.spectateFollowFaction = 'RIVAL_3';
+    resetMatchUI(10);
+    assertEqual(state.simSpeedMultiplier, 1);
+    assertEqual(state.spectateFollowFaction, null);
+    assertEqual(button.textContent, '1×');
+  } finally {
+    state.net = saved.net;
+    state.simSpeedMultiplier = saved.speed;
+    state.spectateFollowFaction = saved.follow;
+    state.spectatorMode = saved.spectator;
+    syncSpectateSpeedButton();
+  }
+});
+
+test('menus: spectator speed hides while a multiplayer room is active', () => {
+  const button = document.getElementById('btn-spectate-speed');
+  const savedNet = state.net;
+  const savedSpeed = state.simSpeedMultiplier;
+  try {
+    state.net = { isActive: () => true };
+    state.simSpeedMultiplier = 4;
+    syncSpectateSpeedButton();
+    assert(button.classList.contains('hidden'));
+    assertEqual(button.disabled, true);
+
+    state.net = null;
+    syncSpectateSpeedButton();
+    assert(!button.classList.contains('hidden'));
+    assertEqual(button.disabled, false);
+  } finally {
+    state.net = savedNet;
+    state.simSpeedMultiplier = savedSpeed;
+    syncSpectateSpeedButton();
+  }
 });
 
 test('menus: victory and defeat banners show their content', () => {

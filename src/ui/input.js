@@ -19,12 +19,18 @@ import {
   syncRecruitButtonLabels,
   toggleCrewPanel,
   toggleFactionBoard,
+  toggleSpectateFollow,
+  updateHUD,
   setRecruitCapMin,
   setRecruitCapMax,
 } from './hud.js';
 import { showToast } from './menus.js';
 
 export function initInput() {
+function releaseSpectateFollow() {
+  if (state.isSpectating) state.spectateFollowFaction = null;
+}
+
 function requestSlash() {
   if (!state.gameStarted || !isLocalBossAlive()) return;
   sendOrDispatchCommand({ cmd: 'SLASH' });
@@ -283,11 +289,13 @@ canvas.addEventListener('mousedown', (e) => {
 
   if (state.net && state.net.isGuest()) {
     if (!isLocalBossAlive()) {
+      releaseSpectateFollow();
       state.camera.x = wx;
       state.camera.y = wy;
       return;
     }
   } else if (state.gameOver || !state.player.alive) {
+    releaseSpectateFollow();
     state.camera.x = wx;
     state.camera.y = wy;
     return;
@@ -340,11 +348,13 @@ minimapCanvas.addEventListener('mousedown', (e) => {
 
   if (state.net && state.net.isGuest()) {
     if (!isLocalBossAlive()) {
+      releaseSpectateFollow();
       state.camera.x = worldX;
       state.camera.y = worldY;
       return;
     }
   } else if (state.gameOver || !state.player.alive) {
+    releaseSpectateFollow();
     state.camera.x = worldX;
     state.camera.y = worldY;
     return;
@@ -384,6 +394,16 @@ bindCapPresets('underboss', UnitRank.UNDERBOSS);
 
 document.getElementById('btn-management-collapse')?.addEventListener('click', () => toggleCrewPanel());
 document.getElementById('btn-faction-collapse')?.addEventListener('click', () => toggleFactionBoard());
+
+// Spectator follow: click a leaderboard row to lock the camera on that Boss.
+document.getElementById('faction-board-body')?.addEventListener('click', (e) => {
+  if (!state.isSpectating) return;
+  const row = e.target.closest('[data-faction]');
+  if (!row) return;
+  toggleSpectateFollow(row.getAttribute('data-faction'));
+  updateHUD();
+});
+
 document.getElementById('btn-radar-expand')?.addEventListener('click', (e) => {
   const expanded = toggleMinimapExpanded();
   const panel = document.getElementById('radar-panel');
