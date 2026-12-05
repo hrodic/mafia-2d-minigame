@@ -1327,11 +1327,6 @@
     }
     .manual-card-rose { border-color: rgba(244, 63, 94, 0.32); }
     .manual-card-gun { border-color: rgba(161, 161, 170, 0.32); }
-    .manual-card-gun .manual-card-tag {
-      border-color: rgba(161, 161, 170, 0.35);
-      background: rgba(161, 161, 170, 0.08);
-      color: #d4d4d8;
-    }
     .manual-card-head {
       display: flex;
       align-items: center;
@@ -1378,19 +1373,14 @@
     .manual-card-tag {
       margin-left: auto;
       padding: 1px 6px;
-      border: 1px solid rgba(251, 191, 36, 0.35);
+      border: 1px solid rgba(161, 161, 170, 0.35);
       border-radius: 999px;
-      background: rgba(251, 191, 36, 0.08);
-      color: #fbbf24;
+      background: rgba(161, 161, 170, 0.08);
+      color: #a1a1aa;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 8px;
       font-weight: 800;
       white-space: nowrap;
-    }
-    .manual-card-rose .manual-card-tag {
-      border-color: rgba(244, 63, 94, 0.35);
-      background: rgba(244, 63, 94, 0.08);
-      color: #fb7185;
     }
     .manual-stats {
       display: flex;
