@@ -6,8 +6,10 @@ high-level AI posture and rules of engagement. `BALANCE.md` owns tuning numbers,
 
 ## Bottom line
 
-There is a **faction command layer** for the human player, but every AI unit still acts as an
-independent agent with no squad coordination.
+There is a **faction command layer** for the human player, and AI factions switch their own
+global/local orders from danger, police pressure, threatened turf and empire size. Individual
+units still act without squad formations; the AI does not mass a front or execute coordinated
+multi-squad attacks.
 
 The current command posture defaults to:
 
@@ -17,9 +19,10 @@ The current grand posture remains:
 
 > **Opportunistic local territorial creep with nearest-enemy skirmishing.**
 
-AI factions do not form fronts, mass forces, defend strategically, or coordinate attacks.
-They expand into whatever non-owned block is nearest, fight whatever enemy is nearest, and
-otherwise walk to a random point inside the target block and capture it.
+AI factions still creep opportunistically and skirmish with the nearest enemy, but they now
+pull back to **Defend/Guard** when the boss is threatened, police raid pressure stacks up, or a
+large empire has contested turf. They return to **Expand/Attack** when threats clear or turf
+falls below the comeback threshold.
 
 ## Command layer
 
@@ -58,6 +61,24 @@ Soldiers/Captains at **50–150 px** and Underbosses at **200–300 px**, coveri
 directions. Attack crews collapse into the same guard ring when the boss is in danger.
 All other behavior is unchanged.
 
+## AI stance switching (`0.11.0`)
+
+AI-controlled factions now evaluate their own orders on the same **250 ms** tactical refresh,
+with a **4 s per-faction cooldown**:
+
+- **Local Guard** — boss in danger, HP below **55%** with nearby enemies, or police raiders
+  near the boss.
+- **Local Attack** — HP at least **65%**, no danger, no immediate police threat.
+- **Global Defend** — danger with 2+ owned chunks, a police raid with 2+ threatened chunks,
+  or a large empire (**38%+** turf) with a contested chunk.
+- **Global Expand** — threats clear, or turf below **25%**.
+
+`PLAYER` is AI-controlled only in spectator mode. Rival factions are AI unless a human
+occupies the seat online. Human-controlled factions keep their manual orders.
+
+AI patrols slightly prefer **unowned neutral landmark blocks**, and a safe boss missing a gun
+or armor prefers an owned **Armory**. This is a soft bias; danger and survival still win.
+
 ## Operational directives
 
 ### 1. Expand — nearest non-owned block
@@ -65,23 +86,24 @@ All other behavior is unchanged.
 When no enemy is in aggro range, each unit periodically picks a patrol target:
 
 - scans a **7×7 chunk neighborhood** around itself,
-- chooses the nearest chunk where `chunk.faction !== unit.faction`,
-- treats **neutral and enemy turf equally**,
+- scores chunks where `chunk.faction !== unit.faction` by distance, with a small bonus for
+  **unowned neutral landmarks**,
+- treats other neutral and enemy turf equally,
 - walks to a **random walkable point** inside that chunk,
 - captures the chunk on arrival.
 
-If no non-owned chunk exists in that neighborhood, it falls back to the **first non-owned
-chunk in the global chunk map**, not the nearest one.
+If no non-owned chunk exists in that neighborhood, it falls back to an unowned landmark or
+the **first non-owned chunk in the global chunk map**, not the nearest one.
 
 Patrol retargeting happens every **1.6–3.4 s**.
 
 There is no preference for:
 
-- neutral over enemy turf,
-- high-income neighborhoods,
+- neutral over enemy turf outside the landmark bonus,
+- high-income non-landmark neighborhoods,
 - weakly defended blocks,
 - blocks adjacent to the current front,
-- or any strategic objective.
+- or any other strategic objective.
 
 ### 2. Defend — owned turf only
 

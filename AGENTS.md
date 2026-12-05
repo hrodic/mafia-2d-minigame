@@ -5,7 +5,7 @@ Rules for AI/human contributors. One source of truth per topic:
 - `README.md` — what the game is, controls, run/deploy.
 - `ARCHITECTURE.md` — layers, modules, data flow, invariants.
 - `TACTICS.md` — current AI operational stance, directives and rules of engagement.
-- `PLAN.md` — phase status and future ideas. **Current: `0.9.0` anti-snowball patch** (Phases 0–5 complete).
+- `PLAN.md` — phase status and future ideas. **Current: `0.11.0` landmarks, spectator & match summary.**
 - `EVENTS.md` — event-bus contract (implemented).
 - `.opencode/skills/` — task skills (zero-build refactor, multiplayer debug).
 

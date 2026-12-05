@@ -53,6 +53,7 @@ Naming: `domain:pastTense` (`unit:damaged`, `chunk:captured`, `match:victory`).
 | `match:victory` | `{ faction, blocks, totalBlocks, cash, crew }` | territory |
 | `match:defeat` | `{ faction }` | territory |
 | `match:police-victory` | `{ faction }` | territory (no syndicate units remain) |
+| `match:city-free` | `{}` | territory (every active Boss is dead; orphan crews/police leave) |
 | `ui:toast` | `{ message }` | any sim system |
 
 `shot:started` and `shot:fired` are split deliberately: cosmetic casing randomness runs
@@ -71,9 +72,10 @@ the simulation RNG sequence.
 | `main.js` → `showToast` | `ui:toast` | toast text |
 | `main.js` → `showPoliceRaidAlert` | `police:raid`, `police:raid:alert` | black-and-white 10 s raid warning for the targeted human |
 | `main.js` → `showPoliceVictoryNotice` | `match:police-victory` | persistent “Police cleaned the city!” notice |
-| `main.js` (presentation) | `faction:eliminated`, `match:victory`, `match:defeat` | elimination SFX/toast; victory/defeat banners |
+| `main.js` → `showCityFreeNotice` | `match:city-free` | persistent “Syndicates retreat!” city-free notice |
+| `main.js` (presentation) | `faction:eliminated`, `match:victory`, `match:defeat`, `match:city-free` | elimination SFX/toast; victory/defeat/city-free end screens |
 | `main.js` (match setup) | `match:initialized` | reset effects, setup UI, recruit labels, HUD |
-| `net/mpNet.js` (host, wired in `main.js`) | `shot:fired`, `police:raid`, `match:police-victory` | broadcast the ephemeral SHOT tracer/miss/impact / POLICE_RAID alert / POLICE_VICTORY notice to guests |
+| `net/mpNet.js` (host, wired in `main.js`) | `shot:fired`, `police:raid`, `match:police-victory`, `match:city-free`, `match:victory` | broadcast ephemeral SHOT / POLICE_RAID / POLICE_VICTORY / CITY_FREE / MATCH_VICTORY to guests |
 
 Snapshot state still comes from the host; events are only for ephemeral presentation.
 

@@ -33,6 +33,10 @@ architecture description here.
   Attack danger collapse, self-defense, guard recall). Defaults **Expand + Attack** preserve
   the pre-command behavior. A* quick wins, collision safe passes, chain push, 64 px
   broad-phase collision and depenetration are complete.
+- **`0.11.0` — DONE:** landmarks (Armory/Precinct/Casino/Bank), spectator follow-boss
+  camera + 1×/2×/4× speed, persistent police tracker + 100-entry live feed, winner-first
+  post-match summary with same-seed rematch, police-aware and city-free endings, and adaptive
+  AI global/local orders with landmark patrol bias.
 - **Previous balance pass — `0.8.2`:** balance pass on armor, corruption, tier-1
   economy/capture/caps, weapon handling and weather accuracy. Kevlar is now +600 on a
   3-tick cooldown; Underboss armor 200 and Captain armor 100; Soldiers cost $400 / $40
@@ -70,7 +74,7 @@ architecture description here.
   `clamp(floor(sqrt(owned) × 1.4), 4, 16)`.
   `BALANCE.md`, the field manual and locked tests are updated in the same change.
   Version `0.8.2`.
-- **Current work — `refactor/0.9.0-anti-snowball`:** anti-snowball pass.
+- **Earlier work — `refactor/0.9.0-anti-snowball`:** anti-snowball pass.
   - **Night/rain stealth:** ranged AI aggro is scaled by **1.0** day clear, **0.8** night
     clear, **0.9** day rain and **0.7** night rain; melee aggro stays 500 px.
   - **Police faction:** non-playable `POLICE` with pistol-armed `COP` units (450 HP, 100

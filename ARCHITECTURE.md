@@ -41,6 +41,7 @@ src/
   world/
     chunk.js               DistrictChunk: seeded 15×15 blocks, solid mask + car rect cache
     city.js                CityMap: chunk store, tile queries, collision, ring expansion
+    landmarks.js           deterministic post-gen Armory/Precinct/Casino/Bank placement
     geometry.js            prop footprints (collision + raycast + drawing source)
     pathfinding.js         A* over tiles: LOS pre-check, binary heap, per-frame budget
   sim/                     headless gameplay logic (no DOM, no audio)
@@ -77,6 +78,7 @@ src/
     territoryFx.js         event subscriber: chunk:captured -> turf text + radar
     minimap.js             cached radar layer + live dots/viewport
     minimapLayout.js       bounds/cell math shared by radar drawing + click mapping
+    markerColor.js         boosted faction marker colours + neutral outline rules
     interpolation.js       guest-side position smoothing + animation timer decay
     presentation.js        guest frame step, local aim, camera/spectate, particles
   audio/
@@ -676,6 +678,10 @@ distance from the camera.
   simulation fallback.
 - Phase 5 complete: targeted tests and dedup, `jsconfig`/`// @ts-check` typing with
   `tools/typecheck.ps1`, `docs/` deploy guidance and generated-artifact rules.
+- **0.11.0 complete:** deterministic landmarks (`world/landmarks.js`), faction-tinted
+  marker colours (`render/markerColor.js`), police-aware victory, city-free ending,
+  match statistics/summary + same-seed rematch, spectator follow/speed, persistent police
+  tracker, live feed, and adaptive AI orders (`sim/tactics.js`).
 - No active phase. Deployed Pages validation and optional netcode ideas are tracked under
   FUTURE in `PLAN.md`.
 

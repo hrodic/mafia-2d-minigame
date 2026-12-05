@@ -1193,6 +1193,91 @@
       color: #71717a;
       white-space: nowrap;
     }
+    .manual-quick-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px;
+    }
+    .manual-quick-card {
+      border: 1px solid rgba(63, 63, 70, 0.82);
+      border-radius: 9px;
+      background: rgba(24, 24, 27, 0.72);
+      padding: 9px 10px;
+    }
+    .manual-quick-title {
+      margin-bottom: 5px;
+      color: #fde68a;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .manual-quick-list {
+      margin: 0;
+      padding-left: 14px;
+      color: #a1a1aa;
+      font-size: 10px;
+      line-height: 1.55;
+    }
+    .manual-quick-list li + li { margin-top: 3px; }
+    .manual-quick-list b { color: #e4e4e7; }
+    .manual-quick-keys {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px 8px;
+      color: #a1a1aa;
+      font-size: 10px;
+    }
+    .manual-quick-keys span {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .manual-wiki-head {
+      padding-top: 4px;
+      border-top: 1px solid rgba(63, 63, 70, 0.75);
+    }
+    .manual-changelog-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .manual-changelog-list li {
+      display: grid;
+      grid-template-columns: 5.6rem 3.4rem minmax(0, 1fr);
+      gap: 8px;
+      align-items: baseline;
+      padding: 6px 8px;
+      border: 1px solid rgba(63, 63, 70, 0.7);
+      border-radius: 7px;
+      background: rgba(24, 24, 27, 0.6);
+      color: #a1a1aa;
+      font-size: 10px;
+      line-height: 1.45;
+    }
+    .manual-changelog-date {
+      color: #71717a;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9px;
+    }
+    .manual-changelog-version {
+      color: #fde68a;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      font-weight: 800;
+    }
+    @media (max-width: 640px) {
+      .manual-changelog-list li {
+        grid-template-columns: 5.2rem 1fr;
+      }
+      .manual-changelog-list li > span:last-child {
+        grid-column: 1 / -1;
+      }
+    }
     .manual-key {
       display: inline-block;
       padding: 1px 5px;

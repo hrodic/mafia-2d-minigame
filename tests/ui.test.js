@@ -152,7 +152,11 @@ test('ui: setup screen has a visible CTA, unified manual and live impact summary
   assertEqual(doc.getElementById('btn-manual-play').textContent.trim(), 'Play');
 
   assertEqual(doc.querySelectorAll('#setup-panel-manual .manual-tab').length, 0);
-  assertEqual(doc.querySelectorAll('#setup-panel-manual .manual-section').length, 2);
+  assertEqual(doc.querySelectorAll('#setup-panel-manual .manual-section').length, 4);
+  const manualText = doc.getElementById('setup-panel-manual').textContent;
+  assert(manualText.includes('Quick Summary'), 'quick summary section missing');
+  assert(manualText.includes('Manual & Wiki'), 'manual/wiki section missing');
+  assert(manualText.includes('Changelog'), 'changelog section missing');
   const guide = doc.getElementById('multiplayer-guide');
   assert(guide, 'multiplayer guide missing');
   assert(doc.getElementById('mp-join-panel').contains(guide), 'multiplayer guide belongs in the Join tab');
