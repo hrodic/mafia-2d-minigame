@@ -2,7 +2,7 @@
 // Presentation-only values (effect lifetimes, UI sizes) and AI decision logic stay
 // in their own modules. Characterisation tests lock the current values.
 
-import { UnitRank } from './enums.js';
+import { LandmarkType, UnitRank } from './enums.js';
 import { MAX_PISTOL_RANGE, MAX_MP9_RANGE } from './constants.js';
 
 export const INCOME_TIERS = {
@@ -10,6 +10,47 @@ export const INCOME_TIERS = {
   MID: { label: 'Mid', min: 500, max: 1000 },
   HIGH: { label: 'High', min: 1000, max: 1500 },
 };
+
+// City landmarks: rare special blocks placed after normal chunk generation.
+export const LANDMARK_TUNING = Object.freeze({
+  minSameTypeDistance: 2,
+  [LandmarkType.ARMORY]: Object.freeze({
+    label: 'Armory',
+    icon: '🔫',
+    glyph: '⚒',
+    ratio: 0.01,
+    incomeMultiplier: 1,
+    heatReduction: 0,
+    color: '#f59e0b',
+  }),
+  [LandmarkType.PRECINCT]: Object.freeze({
+    label: 'Police Precinct',
+    icon: '🚔',
+    glyph: '✚',
+    ratio: 0.01,
+    incomeMultiplier: 1,
+    heatReduction: 20,
+    color: '#60a5fa',
+  }),
+  [LandmarkType.CASINO]: Object.freeze({
+    label: 'Casino',
+    icon: '🎰',
+    glyph: '♠',
+    ratio: 0.02,
+    incomeMultiplier: 4,
+    heatReduction: 0,
+    color: '#a855f7',
+  }),
+  [LandmarkType.BANK]: Object.freeze({
+    label: 'Bank',
+    icon: '🏦',
+    glyph: '$',
+    ratio: 0.04,
+    incomeMultiplier: 2,
+    heatReduction: 0,
+    color: '#22c55e',
+  }),
+});
 
 // Non-boss AI ranks use per-rank speeds; human-controlled bosses still use speedHuman.
 export const RANK_STATS = {

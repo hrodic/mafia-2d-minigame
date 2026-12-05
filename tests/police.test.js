@@ -1,6 +1,6 @@
 // Police heat and raid tests: heat math, safe target selection and squad cadence.
 import { test, assert, assertEqual } from './harness.js';
-import { Faction, UnitRank } from '../src/config/enums.js';
+import { Faction, LandmarkType, UnitRank } from '../src/config/enums.js';
 import { policeCopCount, policeRaidIntervalTicks } from '../src/config/balance.js';
 import { ALL_FACTION_SLOTS } from '../src/config/organizations.js';
 import { CHUNK_PX } from '../src/config/constants.js';
@@ -10,7 +10,9 @@ import {
   choosePoliceRaidChunk,
   factionHeat,
   policeSquadAliveFor,
+  precinctHeatReduction,
   processPoliceTick,
+  triggerPrecinctLossRaid,
 } from '../src/sim/police.js';
 
 const STATE_KEYS = [
@@ -146,6 +148,47 @@ test('police: heat combines owned map share and kill heat', () => {
     state.factionKillHeat[Faction.PLAYER] = 100;
     assertEqual(factionHeat(Faction.PLAYER), 100, 'heat caps at 100');
   });
+});
+
+test('police: each owned precinct cuts heat by 20 points', () => {
+  withPoliceState({ map: new CityMap({ seed: 11, gridSize: 15, incomeTier: 'HIGH' }) }, ({ map }) => {
+    for (let i = 0; i < 10; i++) {
+      ownChunk(map, i < 5 ? Faction.PLAYER : Faction.NEUTRAL, i, 0);
+    }
+    assertEqual(factionHeat(Faction.PLAYER), 50);
+    map.getChunk(0, 0).landmark = LandmarkType.PRECINCT;
+    assertEqual(precinctHeatReduction(Faction.PLAYER), 20);
+    assertEqual(factionHeat(Faction.PLAYER), 30);
+    map.getChunk(0, 0).landmark = null;
+    assertEqual(factionHeat(Faction.PLAYER), 50);
+  });
+});
+
+test('police: losing a precinct triggers an immediate reprisal raid', () => {
+  withPoliceState(
+    {
+      map: new CityMap({ seed: 12, gridSize: 15, incomeTier: 'HIGH' }),
+      currentGridSize: 5,
+      activeFactions: [Faction.PLAYER],
+    },
+    ({ map }) => {
+      for (let i = 0; i < 10; i++) {
+        ownChunk(map, i < 5 ? Faction.PLAYER : Faction.NEUTRAL, i, 0);
+      }
+      map.getChunk(0, 0).landmark = LandmarkType.PRECINCT;
+      state.npcs = [];
+      const spawned = triggerPrecinctLossRaid(Faction.PLAYER);
+      assert(spawned > 0, 'precinct loss should send police');
+      assert(
+        state.npcs.some(
+          (unit) =>
+            unit.faction === Faction.POLICE && unit.policeTarget === Faction.PLAYER
+        ),
+        'raid must target the losing faction'
+      );
+      assertEqual(state.policeRaids[Faction.PLAYER].wasActive, true);
+    }
+  );
 });
 
 test('police: raid target is the least-defended, lowest-enemy owned block', () => {

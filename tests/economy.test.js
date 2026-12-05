@@ -1,6 +1,6 @@
 // Economy tests: faction upkeep, neighborhood income and the hourly tick.
 import { test, assert, assertEqual, assertClose } from './harness.js';
-import { Faction, UnitRank } from '../src/config/enums.js';
+import { Faction, LandmarkType, UnitRank } from '../src/config/enums.js';
 import { UPKEEP_SOLDIER, UPKEEP_CAPTAIN, UPKEEP_UNDERBOSS, COST_SOLDIER, POLICE_TUNING, killHeatDecayForGrid } from '../src/config/balance.js';
 import { ALL_FACTION_SLOTS } from '../src/config/organizations.js';
 import { state } from '../src/core/state.js';
@@ -302,6 +302,26 @@ test('economy: hourly income sums owned neighborhoods only', () => {
       assertEqual(totals[Faction.RIVAL_1], 500);
       assertEqual(totals[Faction.RIVAL_2], 0);
       assertEqual(totals[Faction.RIVAL_3], 0);
+    }
+  );
+});
+
+test('economy: landmark multipliers feed hourly income', () => {
+  withEconomyState(
+    {
+      prepareMap: (map) => {
+        const casino = withChunk(map, 0, 0, Faction.PLAYER);
+        casino.baseIncome = 1000;
+        casino.setLandmark(LandmarkType.CASINO);
+        const bank = withChunk(map, 1, 0, Faction.PLAYER);
+        bank.baseIncome = 1000;
+        bank.setLandmark(LandmarkType.BANK);
+        withChunk(map, 2, 0, Faction.PLAYER, 500);
+      },
+    },
+    () => {
+      const totals = recalculateHourlyIncome();
+      assertEqual(totals[Faction.PLAYER], 4000 + 2000 + 500);
     }
   );
 });

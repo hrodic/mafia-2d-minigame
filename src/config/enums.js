@@ -35,3 +35,10 @@ export const UnitRank = {
   COP: 'COP',
   SPECIAL_FORCE: 'SPECIAL_FORCE',
 };
+
+export const LandmarkType = {
+  ARMORY: 'ARMORY',
+  PRECINCT: 'PRECINCT',
+  CASINO: 'CASINO',
+  BANK: 'BANK',
+};

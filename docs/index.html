@@ -453,13 +453,24 @@
         </div>
       </div>
       <canvas id="minimapCanvas" width="168" height="168" class="rounded-lg border border-zinc-800 cursor-crosshair"></canvas>
+      <div id="radar-legend" class="radar-legend" aria-label="Landmark key">
+        <span class="radar-legend-item" title="Armory">⚒</span>
+        <span class="radar-legend-item" title="Police Precinct">✚</span>
+        <span class="radar-legend-item" title="Casino">♠</span>
+        <span class="radar-legend-item" title="Bank">$</span>
+      </div>
     </div>
 
     <!-- Live Action Feed (Bottom-Left) -->
     <div id="event-feed" class="glass-panel hud-interactive event-feed absolute bottom-4 left-4 z-10">
       <div class="event-feed-header">
         <span>Live Feed</span>
-        <span id="event-feed-count" class="event-feed-count">0</span>
+        <span class="flex items-center gap-1.5">
+          <span id="event-feed-count" class="event-feed-count">0</span>
+          <button id="btn-event-feed-toggle" type="button" class="hud-icon-btn"
+                  aria-expanded="true" aria-controls="event-feed-list"
+                  aria-label="Collapse live feed" title="Collapse / expand live feed">▴</button>
+        </span>
       </div>
       <div id="event-feed-list" class="event-feed-list">
         <div class="event-feed-empty">Waiting for action…</div>

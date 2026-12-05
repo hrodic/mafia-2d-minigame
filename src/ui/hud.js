@@ -31,7 +31,7 @@ function escapeHtml(value) {
 }
 
 // --- live action feed ------------------------------------------------------
-export const EVENT_FEED_CAP = 5;
+export const EVENT_FEED_CAP = 100;
 
 const FEED_ICONS = {
   boss: '☠',
@@ -58,6 +58,8 @@ export function pushEventFeed(entry) {
     x: Number.isFinite(entry.x) ? entry.x : null,
     y: Number.isFinite(entry.y) ? entry.y : null,
     faction: entry.faction ?? null,
+    icon: entry.icon || null,
+    color: entry.color || null,
     hour: Number.isFinite(entry.hour) ? entry.hour : state.gameHour,
   });
   if (state.eventFeed.length > EVENT_FEED_CAP) state.eventFeed.length = EVENT_FEED_CAP;
@@ -70,6 +72,27 @@ export function clearEventFeed() {
   if (Array.isArray(state.eventFeed)) state.eventFeed.length = 0;
   else state.eventFeed = [];
   lastEventFeedSignature = '';
+}
+
+let eventFeedCollapsed = false;
+
+/** Collapse/expand the live feed while keeping its header visible. */
+export function toggleEventFeed(forceCollapsed) {
+  const panel = document.getElementById('event-feed');
+  const list = document.getElementById('event-feed-list');
+  const button = document.getElementById('btn-event-feed-toggle');
+  if (!panel || !list || !button) return eventFeedCollapsed;
+  const collapsed = typeof forceCollapsed === 'boolean'
+    ? forceCollapsed
+    : !panel.classList.contains('is-collapsed');
+  eventFeedCollapsed = collapsed;
+  panel.classList.toggle('is-collapsed', collapsed);
+  list.classList.toggle('hidden', collapsed);
+  button.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  button.setAttribute('aria-label', collapsed ? 'Expand live feed' : 'Collapse live feed');
+  button.setAttribute('title', collapsed ? 'Expand live feed' : 'Collapse live feed');
+  button.textContent = collapsed ? '▾' : '▴';
+  return collapsed;
 }
 
 /** Collapse/expand the persistent police raid tracker details. */
@@ -345,7 +368,10 @@ function renderEventFeed() {
   if (!list) return;
   const entries = Array.isArray(state.eventFeed) ? state.eventFeed : [];
   const signature = entries
-    .map((entry) => `${entry.kind}|${entry.text}|${entry.x}|${entry.y}|${entry.hour}`)
+    .map(
+      (entry) =>
+        `${entry.kind}|${entry.text}|${entry.x}|${entry.y}|${entry.hour}|${entry.icon}|${entry.color}`
+    )
     .join('\n');
   if (signature === lastEventFeedSignature) return;
   lastEventFeedSignature = signature;
@@ -357,7 +383,8 @@ function renderEventFeed() {
         const x = Number.isFinite(entry.x) ? entry.x : null;
         const y = Number.isFinite(entry.y) ? entry.y : null;
         const clickable = x !== null && y !== null;
-        const icon = FEED_ICONS[entry.kind] || FEED_ICONS.info;
+        const icon = entry.icon || FEED_ICONS[entry.kind] || FEED_ICONS.info;
+        const iconStyle = entry.color ? ` style="color:${entry.color}"` : '';
         const hour = Number.isFinite(entry.hour)
           ? `${String(entry.hour).padStart(2, '0')}:00`
           : '';
@@ -365,7 +392,7 @@ function renderEventFeed() {
           ? `data-feed-x="${Math.round(x)}" data-feed-y="${Math.round(y)}" title="Pan camera to this event"`
           : 'disabled';
         return `<button type="button" class="event-feed-row ${clickable ? 'is-pan' : ''}" ${panAttrs}>` +
-          `<span class="event-feed-icon" aria-hidden="true">${icon}</span>` +
+          `<span class="event-feed-icon"${iconStyle} aria-hidden="true">${icon}</span>` +
           `<span class="event-feed-text">${escapeHtml(entry.text)}</span>` +
           `<span class="event-feed-time">${hour}</span>` +
           `</button>`;

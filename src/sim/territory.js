@@ -1,12 +1,14 @@
 // Territory capture, faction elimination and victory/defeat transitions.
 // Emits facts; presentation lives in subscribers (see EVENTS.md).
 
-import { Faction, UnitRank } from '../config/enums.js';
+import { Faction, LandmarkType, UnitRank } from '../config/enums.js';
 import { RANK_STATS } from '../config/balance.js';
 import { CHUNK_PX } from '../config/constants.js';
 import { packChunkKey } from '../world/city.js';
 import { state, getLocalFaction } from '../core/state.js';
 import { emit } from '../core/events.js';
+// Runtime-only cycle: police imports territory helpers, territory triggers a reprisal raid.
+import { triggerPrecinctLossRaid } from './police.js';
 
 export const CAPTURE_PER_TICK = {
   [UnitRank.BOSS]: RANK_STATS[UnitRank.BOSS].capturePerTick,
@@ -125,12 +127,22 @@ export function progressCapture(chunk, faction, dt, pointsPerTick) {
   const tickSeconds = Math.max(1, Number(state.tickDuration) || 1);
   chunk.captureProgress += (pointsPerTick * dt) / tickSeconds;
   if (chunk.captureProgress >= 1) {
+    const previousFaction = chunk.faction;
+    const wasPrecinct = chunk.landmark === LandmarkType.PRECINCT;
     const nextFaction = isPolice ? Faction.NEUTRAL : faction;
     chunk.faction = nextFaction;
     chunk.captureProgress = 0;
     chunk.capturingFaction = null;
     recordCaptureStats(chunk, nextFaction);
     emit('chunk:captured', { chunk, faction: nextFaction, neutralized: isPolice });
+    if (
+      wasPrecinct &&
+      previousFaction !== Faction.NEUTRAL &&
+      previousFaction !== Faction.POLICE &&
+      previousFaction !== nextFaction
+    ) {
+      triggerPrecinctLossRaid(previousFaction);
+    }
     return true;
   }
   return false;

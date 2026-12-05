@@ -395,7 +395,7 @@
       max-width: calc(100vw - 2rem);
     }
     #radar-panel.is-expanded canvas {
-      width: min(336px, calc(100vw - 2rem));
+      width: min(672px, calc(100vw - 2rem), calc(100vh - 10rem));
       height: auto;
     }
     .mgmt-body {
@@ -1726,15 +1726,43 @@
 
 /* Live action feed: compact bottom-left event log. */
 .event-feed {
-  width: clamp(210px, 22vw, 300px);
+  width: clamp(195px, 22vw, 300px);
   max-width: calc(100vw - 2rem);
   padding: 0.5rem 0.6rem;
   border-radius: 12px;
 }
 
-/* Keep the feed clear of the bottom-centered spectator pill. */
+.radar-legend {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+
+.radar-legend-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid rgba(244, 244, 245, 0.32);
+  background: rgba(9, 9, 11, 0.9);
+  color: #e4e4e7;
+  font-family: Inter, sans-serif;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* Keep the feed low; only lift it on narrow screens where the spectator pill overlaps. */
 body.spectating .event-feed {
-  bottom: 5rem;
+  bottom: 1rem;
+}
+
+@media (max-width: 720px) {
+  body.spectating .event-feed {
+    bottom: 5rem;
+  }
 }
 
 .event-feed-header {
@@ -1760,6 +1788,15 @@ body.spectating .event-feed {
   flex-direction: column;
   gap: 1px;
   margin-top: 0.3rem;
+  max-height: 180px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(113, 113, 122, 0.7) transparent;
+}
+
+.event-feed.is-collapsed .event-feed-list {
+  display: none;
 }
 
 .event-feed-empty {
@@ -1800,6 +1837,7 @@ body.spectating .event-feed {
   flex: 0 0 auto;
   width: 1rem;
   text-align: center;
+  text-shadow: 0 0 2px rgba(9, 9, 11, 0.95), 0 0 3px rgba(244, 244, 245, 0.18);
 }
 
 .event-feed-text {

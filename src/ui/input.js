@@ -18,6 +18,7 @@ import { sendOrDispatchCommand } from './commandBridge.js';
 import {
   syncRecruitButtonLabels,
   toggleCrewPanel,
+  toggleEventFeed,
   toggleFactionBoard,
   togglePoliceAlertDetails,
   toggleSpectateFollow,
@@ -409,6 +410,10 @@ document.getElementById('btn-police-alert-toggle')?.addEventListener('click', ()
   togglePoliceAlertDetails();
 });
 
+document.getElementById('btn-event-feed-toggle')?.addEventListener('click', () => {
+  toggleEventFeed();
+});
+
 // Live feed rows with coordinates pan the spectator camera to the action.
 document.getElementById('event-feed')?.addEventListener('click', (e) => {
   if (!state.isSpectating) return;
@@ -426,7 +431,7 @@ document.getElementById('btn-radar-expand')?.addEventListener('click', (e) => {
   const expanded = toggleMinimapExpanded();
   const panel = document.getElementById('radar-panel');
   if (panel) panel.classList.toggle('is-expanded', expanded);
-  e.currentTarget.textContent = expanded ? 'â¤¡' : 'â¤¢';
+  e.currentTarget.textContent = expanded ? '⤡' : '⤢';
   e.currentTarget.setAttribute('aria-expanded', expanded ? 'true' : 'false');
   e.currentTarget.setAttribute('aria-label', expanded ? 'Shrink radar' : 'Expand radar');
   e.currentTarget.title = expanded ? 'Shrink radar' : 'Expand radar';

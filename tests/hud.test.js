@@ -10,6 +10,7 @@ import {
   toggleFactionBoard,
   togglePoliceAlertDetails,
   toggleSpectateFollow,
+  toggleEventFeed,
   pushEventFeed,
   EVENT_FEED_CAP,
   setRecruitCapMin,
@@ -309,20 +310,59 @@ test('hud: police tracker collapse state survives HUD refreshes', () => {
   );
 });
 
-test('hud: live feed caps at five entries and renders newest first', () => {
+test('hud: live feed caps at 100 entries and renders newest first', () => {
   withHudState({ eventFeed: [] }, () => {
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 105; i++) {
       pushEventFeed({ kind: 'info', text: `event ${i}`, x: i, y: i });
     }
     assertEqual(state.eventFeed.length, EVENT_FEED_CAP);
-    assertEqual(state.eventFeed[0].text, 'event 6');
+    assertEqual(EVENT_FEED_CAP, 100);
+    assertEqual(state.eventFeed[0].text, 'event 104');
     updateHUD();
     const rows = document.querySelectorAll('#event-feed-list .event-feed-row');
     assertEqual(rows.length, EVENT_FEED_CAP);
-    assertEqual(document.getElementById('event-feed-count').textContent, '5');
-    assert(rows[0].textContent.includes('event 6'), rows[0].textContent);
+    assertEqual(document.getElementById('event-feed-count').textContent, '100');
+    assert(rows[0].textContent.includes('event 104'), rows[0].textContent);
     assert(rows[0].classList.contains('is-pan'));
-    assertEqual(rows[0].getAttribute('data-feed-x'), '6');
+    assertEqual(rows[0].getAttribute('data-feed-x'), '104');
+  });
+});
+
+test('hud: live feed collapses and expands from its header', () => {
+  withHudState({ eventFeed: [] }, () => {
+    pushEventFeed({ kind: 'landmark', text: 'Casino captured', icon: '♠', color: '#ff00ff' });
+    updateHUD();
+    assertEqual(toggleEventFeed(true), true);
+    assert(document.getElementById('event-feed').classList.contains('is-collapsed'));
+    assert(document.getElementById('event-feed-list').classList.contains('hidden'));
+    assertEqual(
+      document.getElementById('btn-event-feed-toggle').getAttribute('aria-expanded'),
+      'false'
+    );
+    updateHUD();
+    assert(document.getElementById('event-feed-list').classList.contains('hidden'));
+
+    assertEqual(toggleEventFeed(false), false);
+    assert(!document.getElementById('event-feed-list').classList.contains('hidden'));
+    assertEqual(
+      document.getElementById('btn-event-feed-toggle').getAttribute('aria-expanded'),
+      'true'
+    );
+  });
+});
+
+test('hud: live feed icons use the entry symbol and faction colour', () => {
+  withHudState({ eventFeed: [] }, () => {
+    pushEventFeed({
+      kind: 'landmark',
+      text: 'Casino captured',
+      icon: '♠',
+      color: '#ff66ff',
+    });
+    updateHUD();
+    const icon = document.querySelector('#event-feed-list .event-feed-icon');
+    assertEqual(icon.textContent, '♠');
+    assert(icon.getAttribute('style').includes('color'), icon.getAttribute('style'));
   });
 });
 

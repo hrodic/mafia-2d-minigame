@@ -9,6 +9,7 @@ import {
   MAX_SIM_STEPS,
 } from './config/constants.js';
 import { Faction } from './config/enums.js';
+import { LANDMARK_TUNING } from './config/balance.js';
 import { FACTION_META } from './config/organizations.js';
 import { state, getLocalFaction } from './core/state.js';
 import { on } from './core/events.js';
@@ -20,6 +21,7 @@ import { resetEffects } from './render/effects.js';
 import * as combatFx from './render/combatFx.js';
 import * as recruitFx from './render/recruitFx.js';
 import * as territoryFx from './render/territoryFx.js';
+import { factionMarkerColor } from './render/markerColor.js';
 import { updateHUD, syncRecruitButtonLabels, pushEventFeed } from './ui/hud.js';
 import {
   initMenus,
@@ -72,6 +74,7 @@ function feedBossKill(event) {
   pushEventFeed({
     kind: 'boss',
     faction: event.faction,
+    color: factionMarkerColor(event.faction),
     text: `${meta ? meta.ranks.BOSS : 'Boss'} (${factionLabel(event.faction)}) was killed`,
     x: event.x,
     y: event.y,
@@ -85,10 +88,13 @@ function feedChunkCaptured(event) {
   const y = (chunk.cy + 0.5) * CHUNK_PX;
   const coords = `${chunk.cx}, ${chunk.cy}`;
   if (chunk.landmark) {
-    const label = chunk.landmark.label || chunk.landmark.type || 'Landmark';
+    const tuning = LANDMARK_TUNING[chunk.landmark];
+    const label = tuning ? tuning.label : 'Landmark';
     pushEventFeed({
       kind: 'landmark',
       faction: event.faction,
+      icon: tuning ? tuning.glyph : null,
+      color: factionMarkerColor(event.faction),
       text: `${label} at (${coords}) seized by ${factionLabel(event.faction)}`,
       x,
       y,
@@ -99,6 +105,7 @@ function feedChunkCaptured(event) {
     pushEventFeed({
       kind: 'raid',
       faction: event.faction,
+      color: factionMarkerColor(event.faction),
       text: `Police cleared turf at (${coords})`,
       x,
       y,
@@ -108,6 +115,7 @@ function feedChunkCaptured(event) {
   pushEventFeed({
     kind: 'capture',
     faction: event.faction,
+    color: factionMarkerColor(event.faction),
     text: `${factionLabel(event.faction)} took a block at (${coords})`,
     x,
     y,
@@ -170,6 +178,7 @@ on('police:raid', ({ faction, cops, turfs, specialForces, x, y }) => {
   pushEventFeed({
     kind: 'raid',
     faction,
+    color: factionMarkerColor(faction),
     text: `Raid on ${factionLabel(faction)}: ${force}`,
     x,
     y,
@@ -182,6 +191,7 @@ on('police:squad:cleared', ({ faction }) => {
   pushEventFeed({
     kind: 'raid-cleared',
     faction,
+    color: factionMarkerColor(faction),
     text: `${factionLabel(faction)} police raid cleared`,
   });
 });
@@ -203,6 +213,7 @@ on('faction:eliminated', (event) => {
   pushEventFeed({
     kind: 'eliminated',
     faction: event.faction,
+    color: factionMarkerColor(event.faction),
     text: `${meta.name} eliminated — turf neutral`,
   });
 });

@@ -22,7 +22,7 @@ import {
   getUnitCaps,
   recruitUnit,
 } from './units.js';
-import { processPoliceTick } from './police.js';
+import { processPoliceTick, precinctHeatReduction } from './police.js';
 
 
 export function calculateFactionUpkeep() {
@@ -123,7 +123,7 @@ export function calculateEconomySummary() {
     const turfAdmin = turfAdminPercent(turfCount, totalTurf);
     const killHeat = Number(state.factionKillHeat?.[faction]) || 0;
     const baseHeat = totalTurf > 0 ? (turfCount / totalTurf) * 100 : 0;
-    const heat = totalHeat(baseHeat, killHeat);
+    const heat = Math.max(0, totalHeat(baseHeat, killHeat) - precinctHeatReduction(faction));
     const crewCorruptionCost = Math.round((grossIncome * crewCorruption) / 100);
     const turfAdminCost = Math.round((grossIncome * turfAdmin) / 100);
     const totalExpenses = upkeep + crewCorruptionCost + turfAdminCost;

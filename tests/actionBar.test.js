@@ -1,6 +1,6 @@
 // Action bar tests: cooldown overlays, disabled states and secondary costs.
 import { test, assert, assertEqual } from './harness.js';
-import { Faction } from '../src/config/enums.js';
+import { Faction, LandmarkType, UnitRank } from '../src/config/enums.js';
 import { GLOBAL_STANCE, LOCAL_ORDER, createFactionTactics } from '../src/config/tactics.js';
 import { state } from '../src/core/state.js';
 import { updateActionBar } from '../src/ui/actionBar.js';
@@ -24,7 +24,10 @@ function withActionState(opts, fn) {
   state.net = null;
   state.world = {
     worldToTile: () => ({ cx: 0, cy: 0 }),
-    getChunk: () => ({ faction: (opts.friendly ?? true) ? Faction.PLAYER : Faction.RIVAL_1 }),
+    getChunk: () => ({
+      faction: (opts.friendly ?? true) ? Faction.PLAYER : Faction.RIVAL_1,
+      landmark: opts.landmark ?? null,
+    }),
   };
   state.gameStarted = true;
   state.tickDuration = 10;
@@ -40,6 +43,7 @@ function withActionState(opts, fn) {
   state.spectateFollowFaction = opts.spectateFollowFaction ?? null;
   state.player = {
     faction: Faction.PLAYER,
+    rank: UnitRank.BOSS,
     alive: opts.alive ?? true,
     hp: 400,
     maxHp: 400,
@@ -208,6 +212,31 @@ test('action bar: a knife-only boss shows the knife and locks the MP9 behind the
       assertEqual($('btn-buy-glock').dataset.state, 'full');
       assertEqual($('action-status-glock').textContent, 'OWNED');
       assertEqual($('btn-buy-mp9').dataset.state, 'unaffordable');
+    }
+  );
+});
+
+test('action bar: an owned Armory shows FREE shop prices', () => {
+  withActionState(
+    {
+      cash: 0,
+      weapon: 'pistol',
+      pistolOwned: true,
+      mp9Owned: false,
+      ammo: 10,
+      spareMags: 0,
+      pistolMags: 0,
+      armor: 0,
+      landmark: LandmarkType.ARMORY,
+    },
+    () => {
+      updateActionBar();
+      assertEqual($('action-status-armor').textContent, 'FREE');
+      assertEqual($('action-status-ammo').textContent, '20 rds · FREE');
+      assertEqual($('action-status-glock').textContent, 'OWNED');
+      assertEqual($('action-status-mp9').textContent, 'FREE');
+      assert(!$('btn-buy-armor').classList.contains('is-disabled'), 'free armor is buyable');
+      assert(!$('btn-buy-mp9').classList.contains('is-disabled'), 'free MP9 is buyable');
     }
   );
 });
