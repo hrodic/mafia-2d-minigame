@@ -150,6 +150,7 @@ export function calculateEconomySummary() {
 export function processHourlyTick() {
   state.gameHour = (state.gameHour + 1) % 24;
   updateWeatherForHour(state.weather, state.gameHour);
+  if (state.matchStats) state.matchStats.ticksElapsed += 1;
 
   // Kill heat cools off by a map-size-scaled amount per hourly tick.
   const heatDecay = killHeatDecayForGrid(state.currentGridSize);
@@ -165,6 +166,11 @@ export function processHourlyTick() {
   for (const f of state.activeFactions) {
     if (!state.factionAlive[f]) continue;
     state.treasuries[f] += summary.factions[f]?.net || 0;
+    if (state.matchStats) {
+      const earned = Math.max(0, summary.factions[f]?.grossIncome || 0);
+      state.matchStats.totalCashEarned[f] =
+        (state.matchStats.totalCashEarned[f] || 0) + earned;
+    }
   }
 
   const cachedCounts = {};
@@ -184,6 +190,14 @@ export function processHourlyTick() {
   for (const chunk of state.world.chunks.values()) {
     if (cachedOwned[chunk.faction]) {
       cachedOwned[chunk.faction].push(chunk);
+    }
+  }
+  if (state.matchStats) {
+    for (const f of state.activeFactions) {
+      const owned = cachedOwned[f] ? cachedOwned[f].length : 0;
+      if (owned > (state.matchStats.peakTurf[f] || 0)) {
+        state.matchStats.peakTurf[f] = owned;
+      }
     }
   }
 

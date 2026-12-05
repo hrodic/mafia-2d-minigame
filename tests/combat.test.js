@@ -201,6 +201,7 @@ const STATE_KEYS = [
   'factionKillHeat',
   'gameOver',
   'victoryShown',
+  'spectatorMode',
   'activeFactions',
   'net',
   'gameStarted',
@@ -252,6 +253,7 @@ function withCombatState(opts, fn) {
   };
   state.gameOver = false;
   state.victoryShown = false;
+  state.spectatorMode = opts.spectatorMode ?? false;
   state.activeFactions = [Faction.PLAYER, Faction.RIVAL_1, Faction.RIVAL_2, Faction.RIVAL_3];
   state.net = opts.net || null;
   state.gameStarted = true;
@@ -648,6 +650,31 @@ test('combat: killing a boss eliminates the syndicate', () => {
     assertEqual(deaths[0].payload.isBoss, true);
     assertEqual(deaths[0].payload.faction, Faction.RIVAL_1);
   });
+});
+
+test('combat: killing the last police unit triggers the syndicate victory', () => {
+  withCombatState(
+    {
+      spectatorMode: true,
+      activeFactions: [Faction.PLAYER, Faction.RIVAL_1],
+      factionAlive: {
+        [Faction.PLAYER]: false,
+        [Faction.RIVAL_1]: true,
+        [Faction.RIVAL_2]: false,
+        [Faction.RIVAL_3]: false,
+      },
+      npcs: [
+        { id: 900, faction: Faction.POLICE, rank: UnitRank.COP, hp: 10, maxHp: 100, x: 0, y: 0 },
+      ],
+    },
+    ({ events }) => {
+      const cop = state.npcs[0];
+      assertEqual(applyDamageToNpc(cop, 20, '#fbbf24', '', null, Faction.RIVAL_1), true);
+      const victories = eventsOf(events, 'match:victory');
+      assertEqual(victories.length, 1);
+      assertEqual(victories[0].payload.faction, Faction.RIVAL_1);
+    }
+  );
 });
 
 test('combat: boss damage is absorbed by armor and death is a defeat', () => {

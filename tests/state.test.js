@@ -270,6 +270,11 @@ test('state factory: fresh default state matches the exported initial values', (
   assertEqual(fresh.bucketPool.length, 0);
   assertEqual(fresh.nextNpcId, 1);
   assertEqual(fresh.astarBudgetThisFrame, 0);
+  assertEqual(fresh.matchStats.ticksElapsed, 0);
+  assertEqual(fresh.matchStats.peakTurf[Faction.PLAYER], 0);
+  assertEqual(fresh.matchStats.totalCashEarned[Faction.PLAYER], 0);
+  assertEqual(fresh.matchStats.raidsSurvived[Faction.PLAYER], 0);
+  assertEqual(fresh.matchStats.landmarksCaptured[Faction.PLAYER], 0);
   assertEqual(fresh.gameStarted, false);
   assertEqual(fresh.isSpectating, false);
   assertEqual(fresh.gameOver, false);
@@ -443,6 +448,8 @@ test('state factory: each call returns independent nested containers', () => {
   assert(first.npcs !== second.npcs);
   assert(first.floatingTexts !== second.floatingTexts);
   assert(first.eventFeed !== second.eventFeed);
+  assert(first.matchStats !== second.matchStats);
+  assert(first.matchStats.peakTurf !== second.matchStats.peakTurf);
   assert(first.spatialBuckets !== second.spatialBuckets);
   assert(first.bucketPool !== second.bucketPool);
   assert(first.treasuries !== second.treasuries);

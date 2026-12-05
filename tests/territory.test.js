@@ -11,6 +11,7 @@ import {
   progressCapture,
   checkVictoryCondition,
   checkPoliceVictoryCondition,
+  anyPoliceUnitAlive,
   countLivingSyndicateUnits,
   eliminateFaction,
 } from '../src/sim/territory.js';
@@ -31,7 +32,20 @@ const STATE_KEYS = [
   'spatialBuckets',
   'minimapCacheTimer',
   'floatingTexts',
+  'matchStats',
+  'spectatorMode',
 ];
+
+function makeMatchStats() {
+  const zero = { [Faction.PLAYER]: 0, [Faction.RIVAL_1]: 0, [Faction.RIVAL_2]: 0, [Faction.RIVAL_3]: 0 };
+  return {
+    ticksElapsed: 0,
+    peakTurf: { ...zero },
+    totalCashEarned: { ...zero },
+    raidsSurvived: { ...zero },
+    landmarksCaptured: { ...zero },
+  };
+}
 
 function makeWorld(chunks = []) {
   const map = new Map();
@@ -68,6 +82,8 @@ function withTerritoryState(opts, fn) {
   state.spatialBuckets = opts.spatialBuckets || null;
   state.minimapCacheTimer = 0;
   state.floatingTexts = [];
+  state.matchStats = opts.matchStats || makeMatchStats();
+  state.spectatorMode = opts.spectatorMode ?? false;
 
   const events = [];
   const unsubscribers = [
@@ -326,6 +342,47 @@ test('territory: no victory while a rival is alive or the local boss is dead', (
       assertEqual(eventsOf(events, 'match:victory').length, 0);
     }
   );
+});
+
+test('territory: living police block a lone syndicate from winning', () => {
+  withTerritoryState(
+    {
+      spectatorMode: true,
+      activeFactions: [Faction.PLAYER, Faction.RIVAL_1],
+      factionAlive: {
+        [Faction.PLAYER]: false,
+        [Faction.RIVAL_1]: true,
+        [Faction.POLICE]: true,
+      },
+      npcs: [{ id: 1, faction: Faction.POLICE, rank: UnitRank.COP, hp: 100 }],
+    },
+    ({ events }) => {
+      assertEqual(anyPoliceUnitAlive(), true);
+      checkVictoryCondition();
+      assertEqual(
+        eventsOf(events, 'match:victory').length,
+        0,
+        'syndicate must not win while police remain'
+      );
+
+      state.npcs.length = 0;
+      assertEqual(anyPoliceUnitAlive(), false);
+      checkVictoryCondition();
+      const victories = eventsOf(events, 'match:victory');
+      assertEqual(victories.length, 1, 'the last syndicate wins once police are gone');
+      assertEqual(victories[0].payload.faction, Faction.RIVAL_1);
+    }
+  );
+});
+
+test('territory: capture completion tracks peak turf and landmarks', () => {
+  const chunk = makeChunk(0, 0, Faction.NEUTRAL);
+  chunk.landmark = { type: 'BANK' };
+  withTerritoryState({ world: makeWorld([chunk]) }, () => {
+    assertEqual(progressCapture(chunk, Faction.PLAYER, 10, 1), true);
+    assertEqual(state.matchStats.peakTurf[Faction.PLAYER], 1);
+    assertEqual(state.matchStats.landmarksCaptured[Faction.PLAYER], 1);
+  });
 });
 
 test('territory: police victory fires when no syndicate units remain', () => {

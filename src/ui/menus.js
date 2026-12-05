@@ -1,6 +1,6 @@
 // Setup modal, lobby buttons, banners, toasts and map-size controls.
 
-import { UnitRank } from '../config/enums.js';
+import { Faction, UnitRank } from '../config/enums.js';
 import {
   INCOME_TIERS,
   UNIT_CAPS,
@@ -504,22 +504,50 @@ function victoryOutcome(winner) {
     : { text: 'You lost the turf war.', tone: 'loss' };
 }
 
-function buildMatchScoreboard(winner) {
+function formatMatchDuration(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  if (total < 60) return `${total}s`;
+  const minutes = Math.floor(total / 60);
+  if (minutes < 60) return `${minutes}m ${total % 60}s`;
+  const hours = Math.floor(minutes / 60);
+  return `${hours}h ${minutes % 60}m`;
+}
+
+function buildPostMatchStatsHtml(winner, { policeWin = false } = {}) {
+  const stats = state.matchStats || {};
+  const peakTurf = stats.peakTurf || {};
+  const cashEarned = stats.totalCashEarned || {};
+  const raidsSurvived = stats.raidsSurvived || {};
+  const landmarksCaptured = stats.landmarksCaptured || {};
   const factions = [...(state.activeFactions || [])];
   const localFaction = getLocalFaction();
   const rows = factions.map((faction) => {
     const meta = FACTION_META[faction] || { name: faction, badge: '#71717a' };
     const isWinner = faction === winner;
+    const finalTurf = factionTurfCount(faction);
+    const peak = Math.max(finalTurf, peakTurf[faction] || 0);
+    const status = policeWin
+      ? 'Out'
+      : isWinner
+        ? 'Winner'
+        : state.factionAlive?.[faction]
+          ? 'Alive'
+          : 'Out';
     return {
       faction,
       meta,
       isWinner,
       isLocal: !state.spectatorMode && faction === localFaction,
-      turf: factionTurfCount(faction),
+      turf: finalTurf,
+      peak,
       kills: state.factionKills?.[faction] || 0,
       deaths: state.factionDeaths?.[faction] || 0,
-      cash: state.treasuries?.[faction] || 0,
-      status: isWinner ? 'Winner' : state.factionAlive?.[faction] ? 'Alive' : 'Out',
+      earned: Number.isFinite(cashEarned[faction])
+        ? cashEarned[faction]
+        : state.treasuries?.[faction] || 0,
+      raids: raidsSurvived[faction] || 0,
+      landmarks: landmarksCaptured[faction] || 0,
+      status,
     };
   });
   rows.sort(
@@ -529,17 +557,28 @@ function buildMatchScoreboard(winner) {
       b.kills - a.kills ||
       a.deaths - b.deaths
   );
+  const totalLandmarks = rows.reduce((sum, row) => sum + row.landmarks, 0);
+  const duration = formatMatchDuration((stats.ticksElapsed || 0) * (state.tickDuration || 0));
+  const seed = escapeResultHtml(state.currentWorldSeed ?? '—');
+  const metaRow = `
+    <div class="post-match-meta">
+      <span>Duration <strong>${duration}</strong></span>
+      <span>Seed <strong>${seed}</strong></span>
+      <span>Landmarks <strong>${totalLandmarks}</strong></span>
+    </div>
+  `;
   const header = `
     <div class="match-scoreboard-row is-header" aria-hidden="true">
-      <span>Syndicate</span><span>Turf</span><span>Kills</span><span>Deaths</span><span>Cash</span><span>Status</span>
+      <span>Syndicate</span><span>Turf</span><span>Peak</span><span>Kills</span>
+      <span>Deaths</span><span>Earned</span><span>Raids</span><span>Status</span>
     </div>
   `;
   const body = rows
     .map((row) => {
       const name = `${escapeResultHtml(row.meta.name)}${row.isLocal ? ' (You)' : ''}`;
-      const cash = row.cash < 0
-        ? `-$${Math.abs(row.cash).toLocaleString()}`
-        : `$${row.cash.toLocaleString()}`;
+      const earned = row.earned < 0
+        ? `-$${Math.abs(row.earned).toLocaleString()}`
+        : `$${row.earned.toLocaleString()}`;
       const statusClass = row.isWinner ? 'is-winner' : row.status === 'Out' ? 'is-out' : '';
       return `
         <div class="match-scoreboard-row ${row.isWinner ? 'is-winner' : ''}" data-faction="${row.faction}">
@@ -548,15 +587,75 @@ function buildMatchScoreboard(winner) {
             <span>${name}</span>
           </span>
           <span>${row.turf}</span>
+          <span>${row.peak}</span>
           <span>${row.kills}</span>
           <span>${row.deaths}</span>
-          <span>${cash}</span>
+          <span>${earned}</span>
+          <span>${row.raids}</span>
           <span class="match-scoreboard-status ${statusClass}">${row.status}</span>
         </div>
       `;
     })
     .join('');
-  return header + body;
+  return metaRow + header + body;
+}
+
+function renderPostMatchStats(winner, options) {
+  const html = buildPostMatchStatsHtml(winner, options);
+  for (const el of document.querySelectorAll('.post-match-stats')) {
+    el.innerHTML = html;
+  }
+}
+
+function syncRematchButtons() {
+  const mpActive = Boolean(state.net && state.net.isActive());
+  for (const button of document.querySelectorAll('.btn-rematch-same-seed')) {
+    button.classList.toggle('hidden', mpActive);
+  }
+}
+
+/** Snapshot of the current match settings, used to replay the same seed. */
+export function getRematchConfig() {
+  return {
+    seed: state.currentWorldSeed,
+    gridSize: state.currentGridSize,
+    tickDuration: state.tickDuration,
+    incomeTier: state.currentIncomeTier,
+    factionCount: state.activeFactionCount,
+    orgRoster: [...state.selectedFactionOrgs],
+    unitCaps: { ...state.matchUnitCaps },
+    spectatorMode: Boolean(state.spectatorMode),
+  };
+}
+
+/** Restart immediately with the previous seed and match settings. */
+export function startRematchSameSeed() {
+  const config = getRematchConfig();
+  if (config.seed === null || config.seed === undefined) return false;
+  const bossName = state.playerBossName;
+  document.getElementById('victory-banner')?.classList.add('hidden');
+  document.getElementById('defeat-banner')?.classList.add('hidden');
+  document.getElementById('police-victory-notice')?.classList.add('hidden');
+  document.getElementById('setup-modal')?.classList.add('hidden');
+  if (state.net) {
+    state.net.cleanup(true);
+    state.net.setMode('SINGLE');
+  }
+  initWorld(
+    config.gridSize,
+    true,
+    config.tickDuration,
+    config.incomeTier,
+    config.factionCount,
+    config.orgRoster,
+    config.seed,
+    config.unitCaps,
+    config.spectatorMode
+  );
+  state.playerBossName = config.spectatorMode ? 'Spectator' : bossName;
+  if (config.spectatorMode) showSpectatorBanner();
+  setWorldSeedDisplay(config.seed);
+  return true;
 }
 
 export function showVictoryBanner(result = {}) {
@@ -566,7 +665,6 @@ export function showVictoryBanner(result = {}) {
   const title = document.getElementById('victory-title');
   const outcome = document.getElementById('victory-outcome');
   const summary = document.getElementById('victory-summary');
-  const scoreboard = document.getElementById('victory-scoreboard');
 
   if (title) title.textContent = meta ? `${meta.name} wins!` : 'Match Over';
   if (outcome) {
@@ -590,11 +688,14 @@ export function showVictoryBanner(result = {}) {
       summary.textContent = '';
     }
   }
-  if (scoreboard) scoreboard.innerHTML = buildMatchScoreboard(winner);
+  renderPostMatchStats(winner);
+  syncRematchButtons();
   document.getElementById('victory-banner')?.classList.remove('hidden');
 }
 
 export function showDefeatBanner() {
+  renderPostMatchStats(null);
+  syncRematchButtons();
   document.getElementById('defeat-banner').classList.remove('hidden');
 }
 
@@ -608,6 +709,8 @@ export function showPoliceVictoryNotice() {
   document.getElementById('victory-banner')?.classList.add('hidden');
   document.getElementById('defeat-banner')?.classList.add('hidden');
   document.getElementById('spectator-banner')?.classList.add('hidden');
+  renderPostMatchStats(null, { policeWin: true });
+  syncRematchButtons();
   document.getElementById('police-victory-notice')?.classList.remove('hidden');
 }
 
@@ -794,6 +897,9 @@ document.getElementById('btn-reset').addEventListener('click', openSetupMenu);
 document.getElementById('btn-victory-restart').addEventListener('click', openSetupMenu);
 document.getElementById('btn-restart-match').addEventListener('click', openSetupMenu);
 document.getElementById('btn-police-new-game')?.addEventListener('click', openSetupMenu);
+for (const button of document.querySelectorAll('.btn-rematch-same-seed')) {
+  button.addEventListener('click', startRematchSameSeed);
+}
 document.getElementById('btn-spectate-new-game').addEventListener('click', openSetupMenu);
 document.getElementById('btn-disconnect-return').addEventListener('click', openSetupMenu);
 

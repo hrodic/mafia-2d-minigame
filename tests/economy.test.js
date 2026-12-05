@@ -40,6 +40,7 @@ const STATE_KEYS = [
   'factionKillHeat',
   'policeRaids',
   'weather',
+  'matchStats',
 ];
 
 function withEconomyState(opts, fn) {
@@ -79,6 +80,19 @@ function withEconomyState(opts, fn) {
     }
   }
   state.weather = opts.weather || saved.weather;
+  const zero = {
+    [Faction.PLAYER]: 0,
+    [Faction.RIVAL_1]: 0,
+    [Faction.RIVAL_2]: 0,
+    [Faction.RIVAL_3]: 0,
+  };
+  state.matchStats = opts.matchStats || {
+    ticksElapsed: 0,
+    peakTurf: { ...zero },
+    totalCashEarned: { ...zero },
+    raidsSurvived: { ...zero },
+    landmarksCaptured: { ...zero },
+  };
 
   const events = [];
   const unsubscribers = [
@@ -166,6 +180,24 @@ test('economy: the hourly tick cools kill heat and reports it', () => {
       const ticks = eventsOf(events, 'hour:tick');
       assertEqual(ticks.length, 1);
       assertEqual(ticks[0].payload.heat[Faction.PLAYER], 36.5);
+    }
+  );
+});
+
+test('economy: hourly tick records elapsed time, earned cash and peak turf', () => {
+  withEconomyState(
+    {
+      prepareMap: (map) => {
+        for (let i = 0; i < 10; i++) {
+          withChunk(map, i, 0, i < 3 ? Faction.PLAYER : Faction.NEUTRAL, 100);
+        }
+      },
+    },
+    () => {
+      processHourlyTick();
+      assertEqual(state.matchStats.ticksElapsed, 1);
+      assertEqual(state.matchStats.totalCashEarned[Faction.PLAYER], 300);
+      assertEqual(state.matchStats.peakTurf[Faction.PLAYER], 3);
     }
   );
 });

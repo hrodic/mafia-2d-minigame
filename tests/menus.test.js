@@ -13,6 +13,7 @@ import {
   showDefeatBanner,
   showPoliceVictoryNotice,
   hidePoliceVictoryNotice,
+  getRematchConfig,
   setWorldSeedDisplay,
   toggleHudInfo,
   setSetupTab,
@@ -189,6 +190,9 @@ test('menus: victory banner names the winner and shows everyone final stats', ()
     factionDeaths: state.factionDeaths,
     factionAlive: state.factionAlive,
     treasuries: state.treasuries,
+    matchStats: state.matchStats,
+    currentWorldSeed: state.currentWorldSeed,
+    tickDuration: state.tickDuration,
     spectatorMode: state.spectatorMode,
     isSpectating: state.isSpectating,
     net: state.net,
@@ -206,6 +210,15 @@ test('menus: victory banner names the winner and shows everyone final stats', ()
     state.factionDeaths = { [Faction.PLAYER]: 4, [Faction.RIVAL_1]: 1 };
     state.factionAlive = { [Faction.PLAYER]: false, [Faction.RIVAL_1]: true };
     state.treasuries = { [Faction.PLAYER]: 0, [Faction.RIVAL_1]: 900 };
+    state.matchStats = {
+      ticksElapsed: 12,
+      peakTurf: { [Faction.PLAYER]: 2, [Faction.RIVAL_1]: 3 },
+      totalCashEarned: { [Faction.PLAYER]: 1200, [Faction.RIVAL_1]: 3400 },
+      raidsSurvived: { [Faction.PLAYER]: 1, [Faction.RIVAL_1]: 2 },
+      landmarksCaptured: { [Faction.PLAYER]: 0, [Faction.RIVAL_1]: 0 },
+    };
+    state.currentWorldSeed = 4242;
+    state.tickDuration = 10;
     state.spectatorMode = false;
     state.isSpectating = false;
     state.net = null;
@@ -230,14 +243,34 @@ test('menus: victory banner names the winner and shows everyone final stats', ()
     );
 
     const rows = document.querySelectorAll(
-      '#victory-scoreboard .match-scoreboard-row:not(.is-header)'
+      '#post-match-stats .match-scoreboard-row:not(.is-header)'
     );
     assertEqual(rows.length, 2);
     assert(rows[0].classList.contains('is-winner'));
     assert(rows[0].textContent.includes('Russian Bratva'));
     assert(rows[0].textContent.includes('Winner'));
+    assert(rows[0].textContent.includes('$3,400'), rows[0].textContent);
+    assert(rows[0].textContent.includes('2'), rows[0].textContent);
     assert(rows[1].textContent.includes('(You)'));
     assert(rows[1].textContent.includes('Out'));
+    assert(
+      document.getElementById('post-match-stats').textContent.includes('2m 0s'),
+      document.getElementById('post-match-stats').textContent
+    );
+    assert(
+      document.getElementById('post-match-stats').textContent.includes('4242'),
+      document.getElementById('post-match-stats').textContent
+    );
+    assert(document.getElementById('defeat-post-match-stats').innerHTML.length > 0);
+    assert(document.getElementById('police-post-match-stats').innerHTML.length > 0);
+
+    showPoliceVictoryNotice();
+    const policeRows = document.querySelectorAll(
+      '#police-post-match-stats .match-scoreboard-row:not(.is-header)'
+    );
+    assertEqual(policeRows.length, 2);
+    assert(policeRows[0].textContent.includes('Out'), policeRows[0].textContent);
+    assert(!document.getElementById('police-victory-notice').classList.contains('hidden'));
   } finally {
     Object.assign(state, saved);
   }
@@ -253,6 +286,41 @@ test('menus: police city-sweep notice shows and clears', () => {
     assert(notice.classList.contains('hidden'));
   } finally {
     hidePoliceVictoryNotice();
+  }
+});
+
+test('menus: rematch config reuses the current seed and settings', () => {
+  const saved = {
+    currentWorldSeed: state.currentWorldSeed,
+    currentGridSize: state.currentGridSize,
+    tickDuration: state.tickDuration,
+    currentIncomeTier: state.currentIncomeTier,
+    activeFactionCount: state.activeFactionCount,
+    selectedFactionOrgs: state.selectedFactionOrgs,
+    matchUnitCaps: state.matchUnitCaps,
+    spectatorMode: state.spectatorMode,
+  };
+  try {
+    state.currentWorldSeed = 4242;
+    state.currentGridSize = 10;
+    state.tickDuration = 12;
+    state.currentIncomeTier = 'LOW';
+    state.activeFactionCount = 3;
+    state.selectedFactionOrgs = ['BRATVA', 'CARTEL', 'TRIADS', 'YAKUZA'];
+    state.matchUnitCaps = { maxSoldiers: 120, maxCaptains: 20, maxUnderbosses: 10 };
+    state.spectatorMode = true;
+
+    const config = getRematchConfig();
+    assertEqual(config.seed, 4242);
+    assertEqual(config.gridSize, 10);
+    assertEqual(config.tickDuration, 12);
+    assertEqual(config.incomeTier, 'LOW');
+    assertEqual(config.factionCount, 3);
+    assertDeepEqual(config.orgRoster, ['BRATVA', 'CARTEL', 'TRIADS', 'YAKUZA']);
+    assertDeepEqual(config.unitCaps, { maxSoldiers: 120, maxCaptains: 20, maxUnderbosses: 10 });
+    assertEqual(config.spectatorMode, true);
+  } finally {
+    Object.assign(state, saved);
   }
 });
 

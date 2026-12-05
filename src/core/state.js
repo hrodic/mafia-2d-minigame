@@ -30,6 +30,21 @@ import { createWeatherState } from './weather.js';
 
 const DEFAULT_ORG_ROSTER = ['COSA_NOSTRA', 'BRATVA', 'TRIADS', 'CARTEL'];
 
+/** Fresh aggregate/per-faction post-match statistics. */
+function createMatchStats() {
+  const peakTurf = {};
+  const totalCashEarned = {};
+  const raidsSurvived = {};
+  const landmarksCaptured = {};
+  for (const faction of ALL_FACTION_SLOTS) {
+    peakTurf[faction] = 0;
+    totalCashEarned[faction] = 0;
+    raidsSurvived[faction] = 0;
+    landmarksCaptured[faction] = 0;
+  }
+  return { ticksElapsed: 0, peakTurf, totalCashEarned, raidsSurvived, landmarksCaptured };
+}
+
 /**
  * Build a complete fresh state object for a new match.
  *
@@ -167,6 +182,7 @@ export function createGameState(config = {}) {
     tickDuration,
     currentIncomeTier,
     currentWorldSeed: config.seed ?? null,
+    matchStats: createMatchStats(),
 
     // --- recruitment --------------------------------------------------------
     matchUnitCaps,

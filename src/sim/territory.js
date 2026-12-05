@@ -129,13 +129,39 @@ export function progressCapture(chunk, faction, dt, pointsPerTick) {
     chunk.faction = nextFaction;
     chunk.captureProgress = 0;
     chunk.capturingFaction = null;
+    recordCaptureStats(chunk, nextFaction);
     emit('chunk:captured', { chunk, faction: nextFaction, neutralized: isPolice });
     return true;
   }
   return false;
 }
 
+/** Track landmark captures and the faction's peak territory after a flip. */
+function recordCaptureStats(chunk, faction) {
+  const stats = state.matchStats;
+  if (!stats || faction === Faction.NEUTRAL) return;
+  if (chunk.landmark) {
+    stats.landmarksCaptured[faction] = (stats.landmarksCaptured[faction] || 0) + 1;
+  }
+  if (!state.world || !state.world.chunks) return;
+  let owned = 0;
+  for (const c of state.world.chunks.values()) {
+    if (c.faction === faction) owned++;
+  }
+  if (owned > (stats.peakTurf[faction] || 0)) stats.peakTurf[faction] = owned;
+}
+
+/** Any living police unit still on the map? */
+export function anyPoliceUnitAlive() {
+  for (let i = 0; i < state.npcs.length; i++) {
+    const unit = state.npcs[i];
+    if (unit && unit.hp > 0 && unit.faction === Faction.POLICE) return true;
+  }
+  return false;
+}
+
 export function checkVictoryCondition() {
+  if (anyPoliceUnitAlive()) return;
   if (state.spectatorMode) {
     if (state.victoryShown || state.gameOver) return;
     const alive = state.activeFactions.filter((f) => state.factionAlive[f]);

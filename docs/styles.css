@@ -1841,6 +1841,7 @@ body.spectating .event-feed {
   flex-direction: column;
   align-items: center;
   gap: 0.45rem;
+  width: min(672px, calc(100vw - 2rem));
   padding: 1.6rem 2.4rem;
   border-radius: 1rem;
   background: #09090b;
@@ -1888,15 +1889,36 @@ body.spectating .event-feed {
   margin: 0 0 1rem;
   border: 1px solid rgba(63, 63, 70, 0.8);
   border-radius: 10px;
-  overflow: hidden;
+  overflow-x: auto;
   font-size: 11px;
+}
+
+.post-match-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem 1rem;
+  padding: 6px 8px;
+  background: rgba(24, 24, 27, 0.92);
+  border-bottom: 1px solid rgba(63, 63, 70, 0.8);
+  color: #71717a;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.post-match-meta strong {
+  color: #d4d4d8;
+  font-weight: 800;
 }
 
 .match-scoreboard-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 3rem 3rem 3rem 5rem 5.5rem;
+  grid-template-columns: minmax(0, 1fr) 2.6rem 2.6rem 2.6rem 2.6rem 4.8rem 2.8rem 4.6rem;
   gap: 6px;
   align-items: center;
+  min-width: 460px;
   padding: 5px 8px;
   text-align: right;
   color: #d4d4d8;

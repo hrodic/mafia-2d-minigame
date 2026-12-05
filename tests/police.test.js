@@ -29,6 +29,7 @@ const STATE_KEYS = [
   'collisionBuckets',
   'collisionBucketPool',
   'currentGridSize',
+  'matchStats',
 ];
 
 function withFixedRandom(value, fn) {
@@ -87,6 +88,19 @@ function withPoliceState(opts, fn) {
   state.spatialBuckets = new Map();
   state.collisionBuckets = new Map();
   state.collisionBucketPool = [];
+  const zero = {
+    [Faction.PLAYER]: 0,
+    [Faction.RIVAL_1]: 0,
+    [Faction.RIVAL_2]: 0,
+    [Faction.RIVAL_3]: 0,
+  };
+  state.matchStats = opts.matchStats || {
+    ticksElapsed: 0,
+    peakTurf: { ...zero },
+    totalCashEarned: { ...zero },
+    raidsSurvived: { ...zero },
+    landmarksCaptured: { ...zero },
+  };
 
   try {
     return fn({ map });
@@ -272,6 +286,22 @@ test('police: 60% heat sends one special force total', () => {
       const special = units.filter((unit) => unit.rank === UnitRank.SPECIAL_FORCE);
       assertEqual(cops.length, 8 * 2, '60% sends 8 cops on each of two turfs');
       assertEqual(special.length, 1, '60% sends exactly one special force total');
+    }
+  );
+});
+
+test('police: cleared squads count toward raids survived', () => {
+  withPoliceState(
+    {
+      activeFactions: [Faction.PLAYER],
+      policeRaids: {
+        [Faction.PLAYER]: { cooldown: 0, wasActive: true },
+      },
+    },
+    () => {
+      processPoliceTick();
+      assertEqual(state.matchStats.raidsSurvived[Faction.PLAYER], 1);
+      assertEqual(state.policeRaids[Faction.PLAYER].wasActive, false);
     }
   );
 });

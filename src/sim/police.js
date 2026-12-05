@@ -217,6 +217,10 @@ export function processPoliceTick() {
     const squadAlive = policeSquadAliveFor(faction);
     if (raid.wasActive && !squadAlive) {
       raid.wasActive = false;
+      if (state.matchStats?.raidsSurvived) {
+        state.matchStats.raidsSurvived[faction] =
+          (state.matchStats.raidsSurvived[faction] || 0) + 1;
+      }
       emit('police:squad:cleared', { faction });
     }
 
