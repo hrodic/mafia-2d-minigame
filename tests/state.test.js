@@ -13,6 +13,9 @@ import {
   getLocalFaction,
   getLocalBoss,
   getBossForFaction,
+  getHudFaction,
+  getHudBoss,
+  isHudBossAlive,
   isLocalBossAlive,
 } from '../src/core/state.js';
 
@@ -221,6 +224,25 @@ test('state: getBossForFaction clears the follow target when the boss dies', () 
     npcs.length = 0;
     assertEqual(getBossForFaction(Faction.RIVAL_1), null);
   });
+});
+
+test('state: HUD focus follows the selected spectator faction', () => {
+  const rivalBoss = { id: 61, faction: Faction.RIVAL_2, rank: UnitRank.BOSS, hp: 100, alive: true };
+  withState(
+    { net: null, isSpectating: true, spectateFollowFaction: Faction.RIVAL_2, npcs: [rivalBoss] },
+    () => {
+      assertEqual(getHudFaction(), Faction.RIVAL_2);
+      assert(getHudBoss() === rivalBoss);
+      assertEqual(isHudBossAlive(), true);
+    }
+  );
+  withState(
+    { net: null, isSpectating: false, spectateFollowFaction: Faction.RIVAL_2, npcs: [rivalBoss] },
+    () => {
+      assertEqual(getHudFaction(), Faction.PLAYER);
+      assert(getHudBoss() === state.player);
+    }
+  );
 });
 
 test('state factory: spectate follow and simulation speed start neutral', () => {

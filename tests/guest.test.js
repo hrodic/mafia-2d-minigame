@@ -542,6 +542,44 @@ test('guest: POLICE_VICTORY stops the match and emits the local notice', () => {
   });
 });
 
+test('guest: MATCH_VICTORY emits the winner summary locally', () => {
+  withSnapshotState(() => {
+    const { controller, setMatchStarted } = makeController();
+    controller.handleLobby({ type: MSG.LOBBY_STATE, payload: {} }, 'host');
+    setMatchStarted(true);
+    state.victoryShown = false;
+
+    const results = [];
+    const unsubscribe = on('match:victory', (payload) => results.push(payload));
+    try {
+      controller.handleEvent(
+        {
+          type: MSG.EVENT,
+          seq: 1,
+          payload: {
+            kind: EVENT_KIND.MATCH_VICTORY,
+            faction: 'RIVAL_1',
+            blocks: 40,
+            totalBlocks: 100,
+            cash: 5000,
+            crew: 12,
+          },
+        },
+        'host'
+      );
+      assertEqual(state.victoryShown, true);
+      assertEqual(results.length, 1);
+      assertEqual(results[0].faction, 'RIVAL_1');
+      assertEqual(results[0].blocks, 40);
+      assertEqual(results[0].totalBlocks, 100);
+      assertEqual(results[0].cash, 5000);
+      assertEqual(results[0].crew, 12);
+    } finally {
+      unsubscribe();
+    }
+  });
+});
+
 test('guest: snapshot applies faction global stance and local order codes', () => {
   withSnapshotState(() => {
     const { controller, setMatchStarted } = makeController();

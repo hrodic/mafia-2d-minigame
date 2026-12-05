@@ -297,3 +297,27 @@ export function getBossForFaction(faction) {
   }
   return null;
 }
+
+/** Faction that drives the top-bar readouts: followed faction while spectating. */
+export function getHudFaction() {
+  if (state.isSpectating && state.spectateFollowFaction) return state.spectateFollowFaction;
+  return getLocalFaction();
+}
+
+/** Boss that drives the top-bar HP/armor readouts for the focused faction. */
+export function getHudBoss() {
+  const faction = getHudFaction();
+  if (faction === Faction.PLAYER && !state.spectatorMode) return state.player;
+  const boss = getBossForFaction(faction);
+  if (boss) return boss;
+  deadLocalBoss.x = state.camera.x;
+  deadLocalBoss.y = state.camera.y;
+  return deadLocalBoss;
+}
+
+/** Whether the focused HUD boss is currently alive. */
+export function isHudBossAlive() {
+  const faction = getHudFaction();
+  if (faction === Faction.PLAYER && !state.spectatorMode) return state.player.alive;
+  return Boolean(getBossForFaction(faction));
+}

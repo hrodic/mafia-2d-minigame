@@ -207,14 +207,12 @@ on('faction:eliminated', (event) => {
   });
 });
 on('faction:eliminated', updateHUD);
-on('match:victory', ({ faction, blocks, totalBlocks, cash, crew }) => {
+on('match:victory', (result) => {
   sfx.playVictory();
-  const meta = FACTION_META[faction];
-  showVictoryBanner(
-    `All rival Bosses have been eliminated! ${meta.ranks.BOSS} (${meta.name}) rules ` +
-      `${blocks}/${totalBlocks} neighborhoods with $${cash.toLocaleString()} in cash and ` +
-      `${crew} surviving crew.`
-  );
+  if (state.net && state.net.isHost()) {
+    state.net.broadcastEvent({ kind: 'MATCH_VICTORY', ...result });
+  }
+  showVictoryBanner(result);
 });
 on('match:defeat', () => showDefeatBanner());
 on('match:defeat', updateHUD);

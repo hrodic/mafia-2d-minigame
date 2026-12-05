@@ -15,7 +15,7 @@ import {
 } from '../config/balance.js';
 import { SPRINT_COOLDOWN_DURATION } from '../config/constants.js';
 import { GLOBAL_STANCE, GLOBAL_STANCE_LABELS, LOCAL_ORDER, LOCAL_ORDER_LABELS } from '../config/tactics.js';
-import { state, getLocalBoss, getLocalFaction, isLocalBossAlive } from '../core/state.js';
+import { state, getLocalBoss, getLocalFaction, getHudFaction, isLocalBossAlive } from '../core/state.js';
 import { isOnFriendlyTurf } from '../sim/combat.js';
 
 const els = {
@@ -283,7 +283,7 @@ export function updateActionBar() {
   setStatus(els.sprintStatus, sprintActive ? 'RUN' : sprintCd > 0 ? `${sprintCd.toFixed(1)}s` : 'RDY');
   if (els.sprint) els.sprint.classList.toggle('is-active', sprintActive);
 
-  const tactics = state.factionTactics ? state.factionTactics[getLocalFaction()] : null;
+  const tactics = state.factionTactics ? state.factionTactics[getHudFaction()] : null;
   if (els.orderGlobalValue) {
     els.orderGlobalValue.textContent = tactics ? GLOBAL_STANCE_LABELS[tactics.globalStance] : 'Expand';
   }

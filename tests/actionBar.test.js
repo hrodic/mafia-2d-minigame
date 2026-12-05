@@ -14,6 +14,8 @@ const STATE_KEYS = [
   'tickDuration',
   'world',
   'factionTactics',
+  'isSpectating',
+  'spectateFollowFaction',
 ];
 
 function withActionState(opts, fn) {
@@ -34,6 +36,8 @@ function withActionState(opts, fn) {
     [Faction.RIVAL_2]: createFactionTactics(),
     [Faction.RIVAL_3]: createFactionTactics(),
   };
+  state.isSpectating = Boolean(opts.isSpectating);
+  state.spectateFollowFaction = opts.spectateFollowFaction ?? null;
   state.player = {
     faction: Faction.PLAYER,
     alive: opts.alive ?? true,
@@ -262,4 +266,28 @@ test('action bar: order buttons show the local faction posture', () => {
     assertEqual($('btn-order-global').dataset.state, 'defend');
     assertEqual($('btn-order-local').dataset.state, 'guard');
   });
+});
+
+test('action bar: order strip follows the spectated faction posture', () => {
+  withActionState(
+    { isSpectating: true, spectateFollowFaction: Faction.RIVAL_1 },
+    () => {
+      state.factionTactics[Faction.RIVAL_1].globalStance = GLOBAL_STANCE.DEFEND;
+      state.factionTactics[Faction.RIVAL_1].localOrder = LOCAL_ORDER.GUARD;
+      updateActionBar();
+      assertEqual($('order-global-value').textContent, 'Defend');
+      assertEqual($('order-local-value').textContent, 'Guard');
+      assertEqual($('btn-order-global').dataset.state, 'defend');
+      assertEqual($('btn-order-local').dataset.state, 'guard');
+
+      state.spectateFollowFaction = Faction.RIVAL_2;
+      state.factionTactics[Faction.RIVAL_2].globalStance = GLOBAL_STANCE.EXPAND;
+      state.factionTactics[Faction.RIVAL_2].localOrder = LOCAL_ORDER.ATTACK;
+      updateActionBar();
+      assertEqual($('order-global-value').textContent, 'Expand');
+      assertEqual($('order-local-value').textContent, 'Attack');
+      assertEqual($('btn-order-global').dataset.state, 'expand');
+      assertEqual($('btn-order-local').dataset.state, 'attack');
+    }
+  );
 });

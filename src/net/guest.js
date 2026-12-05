@@ -194,6 +194,11 @@ export function createGuestController(deps) {
       state.policeVictoryShown = true;
       emit('match:police-victory', { faction: 'POLICE' });
     }
+    if (env.type === MSG.EVENT && env.payload?.kind === EVENT_KIND.MATCH_VICTORY) {
+      const { faction, blocks, totalBlocks, cash, crew } = env.payload;
+      state.victoryShown = true;
+      emit('match:victory', { faction, blocks, totalBlocks, cash, crew });
+    }
   }
 
   function handlePeerLeave(peerId) {

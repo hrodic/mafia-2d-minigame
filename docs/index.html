@@ -400,16 +400,19 @@
         <span class="police-victory-badge">POLICE</span>
         <h2>Police cleaned the city!</h2>
         <p>Every syndicate unit has been eliminated.</p>
+        <button id="btn-police-new-game" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-2.5 rounded-xl shadow transition mt-2">
+          New Turf War
+        </button>
       </div>
     </div>
 
     <!-- Spectator Mode Pill (Shown when spectating after defeat) -->
-    <div id="spectator-banner" class="hud-interactive hidden glass-panel fixed top-16 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full border border-amber-500/60 flex items-center gap-3 text-xs z-20">
+    <div id="spectator-banner" class="hud-interactive hidden glass-panel fixed bottom-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full border border-amber-500/60 flex items-center gap-3 text-xs z-20">
       <span class="flex items-center gap-1.5 font-bold text-amber-400 uppercase tracking-wider">
         <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
         Spectator Mode
       </span>
-      <span class="text-zinc-300 hidden sm:inline">WASD / radar to pan · click a syndicate to follow its Boss</span>
+      <span class="text-zinc-300 hidden lg:inline">WASD / radar to pan · click a syndicate to follow its Boss</span>
       <button id="btn-spectate-speed" type="button" class="spectate-speed-btn"
               title="Simulation speed" aria-label="Simulation speed 1x">1×</button>
       <button id="btn-spectate-new-game" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1 rounded-full transition">
@@ -1241,14 +1244,16 @@
 
     <!-- Victory Popup Modal -->
     <div id="victory-banner" class="hidden fixed inset-0 bg-zinc-950/85 flex items-center justify-center z-30">
-      <div class="bg-zinc-900 border-2 border-amber-500 p-7 rounded-2xl shadow-2xl text-center max-w-md mx-4">
+      <div class="bg-zinc-900 border-2 border-amber-500 p-7 rounded-2xl shadow-2xl text-center max-w-2xl w-full mx-4">
         <div class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold uppercase tracking-widest mb-2">
           City Conquered
         </div>
-        <h2 class="text-3xl font-extrabold text-white mb-2">Syndicate Victory!</h2>
-        <p id="victory-summary" class="text-sm text-zinc-300 mb-5">
+        <h2 id="victory-title" class="text-3xl font-extrabold text-white mb-1">Match Over</h2>
+        <p id="victory-outcome" class="text-sm font-bold text-zinc-400 mb-2"></p>
+        <p id="victory-summary" class="text-sm text-zinc-300 mb-3">
           All rival Bosses have been eliminated.
         </p>
+        <div id="victory-scoreboard" class="match-scoreboard"></div>
         <div class="flex items-center justify-center gap-3">
           <button id="btn-victory-continue" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-200 font-semibold px-4 py-2.5 rounded-xl transition">
             Keep Playing

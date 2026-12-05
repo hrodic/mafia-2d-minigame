@@ -326,6 +326,39 @@ test('hud: live feed caps at five entries and renders newest first', () => {
   });
 });
 
+test('hud: top bar follows the spectated faction boss and treasury', () => {
+  const rivalBoss = {
+    id: 71,
+    faction: Faction.RIVAL_2,
+    rank: UnitRank.BOSS,
+    control: 'ai',
+    x: 0,
+    y: 0,
+    hp: 500,
+    maxHp: BOSS_MAX_HP,
+    armor: 75,
+    maxArmor: 600,
+    alive: true,
+    sprintCooldown: 0,
+    sprintTimer: 0,
+    isSprinting: false,
+  };
+  withHudState(
+    {
+      isSpectating: true,
+      spectateFollowFaction: Faction.RIVAL_2,
+      npcs: [rivalBoss],
+      treasuries: { [Faction.RIVAL_2]: 4321 },
+    },
+    () => {
+      updateHUD();
+      assertEqual(document.getElementById('hp-text').textContent, '500/800');
+      assertEqual(document.getElementById('armor-text').textContent, '75');
+      assertEqual(document.getElementById('cash-text').textContent, '$4,321');
+    }
+  );
+});
+
 test('hud: expenses split upkeep, crew corruption and turf administration', () => {
   const chunks = new Map();
   for (let i = 0; i < 10; i++) {

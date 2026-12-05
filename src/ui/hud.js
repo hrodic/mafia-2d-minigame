@@ -14,7 +14,7 @@ import {
 } from '../config/balance.js';
 import { SPRINT_MAX_DURATION, SPRINT_COOLDOWN_DURATION } from '../config/constants.js';
 import { FACTION_META } from '../config/organizations.js';
-import { state, forEachUnit, getLocalFaction, getLocalBoss, isLocalBossAlive } from '../core/state.js';
+import { state, forEachUnit, getLocalFaction, getHudFaction, getHudBoss, isHudBossAlive } from '../core/state.js';
 import { isDayHour, isRaining } from '../core/weather.js';
 import { clampPlayerSpawnCaps, getUnitCaps, getUnitCapMin } from '../sim/units.js';
 import { calculateEconomySummary } from '../sim/economy.js';
@@ -377,8 +377,9 @@ function renderEventFeed() {
 
 export function updateHUD() {
   const myFac = getLocalFaction();
-  const myBoss = getLocalBoss();
-  const myAlive = isLocalBossAlive();
+  const hudFac = getHudFaction();
+  const myBoss = getHudBoss();
+  const myAlive = isHudBossAlive();
 
   const hpVal = myAlive ? Math.max(0, Math.round(myBoss.hp)) : 0;
   const maxHpVal = myBoss.maxHp || BOSS_MAX_HP;
@@ -396,7 +397,7 @@ export function updateHUD() {
     hudEls.armorBox.classList.remove('flex');
   }
 
-  const myCash = state.treasuries[myFac] || 0;
+  const myCash = state.treasuries[hudFac] || 0;
   hudEls.cashText.textContent = myCash < 0
     ? `-$${Math.abs(myCash).toLocaleString()}`
     : `$${myCash.toLocaleString()}`;
@@ -436,7 +437,7 @@ export function updateHUD() {
   setBarFill(hudEls.tickBarFill, state.tickTimer / (state.tickDuration || 1));
 
   const economy = calculateEconomySummary();
-  const myEconomy = economy.factions[myFac] || {
+  const myEconomy = economy.factions[hudFac] || {
     grossIncome: 0,
     upkeep: 0,
     turfCount: 0,
@@ -524,7 +525,7 @@ export function updateHUD() {
     hudEls.totalNet.classList.toggle('is-positive', myNetIncome >= 0);
     hudEls.totalNet.classList.toggle('is-negative', myNetIncome < 0);
   }
-  hudEls.statsBadge.textContent = `Turf: ${blockCounts[myFac] || 0}/${totalBlocks} | Crew: ${myEconomy.crewCount}/${economy.crewCap} | Heat: ${Math.round(myEconomy.totalHeat || 0)}% | Net: ${netText}`;
+  hudEls.statsBadge.textContent = `Turf: ${blockCounts[hudFac] || 0}/${totalBlocks} | Crew: ${myEconomy.crewCount}/${economy.crewCap} | Heat: ${Math.round(myEconomy.totalHeat || 0)}% | Net: ${netText}`;
 
   if (hudEls.factionCountLabel) {
     hudEls.factionCountLabel.textContent = `${state.activeFactions.length} syndicates`;

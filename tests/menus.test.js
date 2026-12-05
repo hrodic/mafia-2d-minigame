@@ -1,5 +1,6 @@
 // Menu tests: toast, banners, map-size preview and faction slot rendering.
 import { test, assert, assertEqual, assertDeepEqual } from './harness.js';
+import { Faction } from '../src/config/enums.js';
 import { state } from '../src/core/state.js';
 import {
   showToast,
@@ -180,18 +181,78 @@ test('menus: victory and defeat banners show their content', () => {
   assert(!document.getElementById('defeat-banner').classList.contains('hidden'));
 });
 
+test('menus: victory banner names the winner and shows everyone final stats', () => {
+  const saved = {
+    world: state.world,
+    activeFactions: state.activeFactions,
+    factionKills: state.factionKills,
+    factionDeaths: state.factionDeaths,
+    factionAlive: state.factionAlive,
+    treasuries: state.treasuries,
+    spectatorMode: state.spectatorMode,
+    isSpectating: state.isSpectating,
+    net: state.net,
+  };
+  try {
+    state.world = {
+      chunks: new Map([
+        ['a', { faction: Faction.RIVAL_1 }],
+        ['b', { faction: Faction.RIVAL_1 }],
+        ['c', { faction: Faction.PLAYER }],
+      ]),
+    };
+    state.activeFactions = [Faction.PLAYER, Faction.RIVAL_1];
+    state.factionKills = { [Faction.PLAYER]: 3, [Faction.RIVAL_1]: 7 };
+    state.factionDeaths = { [Faction.PLAYER]: 4, [Faction.RIVAL_1]: 1 };
+    state.factionAlive = { [Faction.PLAYER]: false, [Faction.RIVAL_1]: true };
+    state.treasuries = { [Faction.PLAYER]: 0, [Faction.RIVAL_1]: 900 };
+    state.spectatorMode = false;
+    state.isSpectating = false;
+    state.net = null;
+
+    showVictoryBanner({
+      faction: Faction.RIVAL_1,
+      blocks: 2,
+      totalBlocks: 3,
+      cash: 900,
+      crew: 5,
+    });
+
+    const title = document.getElementById('victory-title');
+    const outcome = document.getElementById('victory-outcome');
+    assert(title.textContent.includes('Russian Bratva'), title.textContent);
+    assert(title.textContent.includes('wins'), title.textContent);
+    assertEqual(outcome.textContent, 'You lost the turf war.');
+    assertEqual(outcome.dataset.outcome, 'loss');
+    assert(
+      document.getElementById('victory-summary').textContent.includes('2/3 neighborhoods'),
+      document.getElementById('victory-summary').textContent
+    );
+
+    const rows = document.querySelectorAll(
+      '#victory-scoreboard .match-scoreboard-row:not(.is-header)'
+    );
+    assertEqual(rows.length, 2);
+    assert(rows[0].classList.contains('is-winner'));
+    assert(rows[0].textContent.includes('Russian Bratva'));
+    assert(rows[0].textContent.includes('Winner'));
+    assert(rows[1].textContent.includes('(You)'));
+    assert(rows[1].textContent.includes('Out'));
+  } finally {
+    Object.assign(state, saved);
+  }
+});
+
 test('menus: police city-sweep notice shows and clears', () => {
-  const notice = document.createElement('div');
-  notice.id = 'police-victory-notice';
-  notice.className = 'hidden';
-  document.body.append(notice);
+  const notice = document.getElementById('police-victory-notice');
+  notice.classList.add('hidden');
   try {
     showPoliceVictoryNotice();
     assert(!notice.classList.contains('hidden'));
     hidePoliceVictoryNotice();
     assert(notice.classList.contains('hidden'));
   } finally {
-    notice.remove();
+    hidePoliceVictoryNotice();
   }
 });
 

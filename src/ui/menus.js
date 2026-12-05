@@ -11,6 +11,7 @@ import {
   getGridUnitCaps,
 } from '../config/balance.js';
 import {
+  FACTION_META,
   ORGANIZATIONS,
   ALL_ORG_IDS,
   DEFAULT_SINGLE_BOSS_NAME,
@@ -18,7 +19,7 @@ import {
   ensureUniqueOrgs,
   sanitizeBossName,
 } from '../config/organizations.js';
-import { state } from '../core/state.js';
+import { state, getLocalFaction } from '../core/state.js';
 import { clearEventFeed } from './hud.js';
 import { parseWorldSeed, randomWorldSeed } from '../core/rng.js';
 import { getAudioCtx } from '../audio/engine.js';
@@ -472,9 +473,125 @@ export function resetMatchUI(tickSeconds) {
     `Every ${tickSeconds} seconds an hour passes: blocks pay & toggled units spawn`;
 }
 
-export function showVictoryBanner(summary) {
-  document.getElementById('victory-summary').textContent = summary;
-  document.getElementById('victory-banner').classList.remove('hidden');
+function escapeResultHtml(value) {
+  return String(value).replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  }[ch]));
+}
+
+function factionTurfCount(faction) {
+  let count = 0;
+  if (!state.world || !state.world.chunks) return count;
+  for (const chunk of state.world.chunks.values()) {
+    if (chunk.faction === faction) count++;
+  }
+  return count;
+}
+
+function victoryOutcome(winner) {
+  if (state.spectatorMode) {
+    return { text: 'AI syndicate match · you are spectating', tone: 'neutral' };
+  }
+  if (state.isSpectating) {
+    return { text: 'Spectating · your syndicate was eliminated', tone: 'neutral' };
+  }
+  return getLocalFaction() === winner
+    ? { text: 'You won the turf war.', tone: 'win' }
+    : { text: 'You lost the turf war.', tone: 'loss' };
+}
+
+function buildMatchScoreboard(winner) {
+  const factions = [...(state.activeFactions || [])];
+  const localFaction = getLocalFaction();
+  const rows = factions.map((faction) => {
+    const meta = FACTION_META[faction] || { name: faction, badge: '#71717a' };
+    const isWinner = faction === winner;
+    return {
+      faction,
+      meta,
+      isWinner,
+      isLocal: !state.spectatorMode && faction === localFaction,
+      turf: factionTurfCount(faction),
+      kills: state.factionKills?.[faction] || 0,
+      deaths: state.factionDeaths?.[faction] || 0,
+      cash: state.treasuries?.[faction] || 0,
+      status: isWinner ? 'Winner' : state.factionAlive?.[faction] ? 'Alive' : 'Out',
+    };
+  });
+  rows.sort(
+    (a, b) =>
+      Number(b.isWinner) - Number(a.isWinner) ||
+      b.turf - a.turf ||
+      b.kills - a.kills ||
+      a.deaths - b.deaths
+  );
+  const header = `
+    <div class="match-scoreboard-row is-header" aria-hidden="true">
+      <span>Syndicate</span><span>Turf</span><span>Kills</span><span>Deaths</span><span>Cash</span><span>Status</span>
+    </div>
+  `;
+  const body = rows
+    .map((row) => {
+      const name = `${escapeResultHtml(row.meta.name)}${row.isLocal ? ' (You)' : ''}`;
+      const cash = row.cash < 0
+        ? `-$${Math.abs(row.cash).toLocaleString()}`
+        : `$${row.cash.toLocaleString()}`;
+      const statusClass = row.isWinner ? 'is-winner' : row.status === 'Out' ? 'is-out' : '';
+      return `
+        <div class="match-scoreboard-row ${row.isWinner ? 'is-winner' : ''}" data-faction="${row.faction}">
+          <span class="match-scoreboard-name">
+            <span class="match-scoreboard-dot" style="background:${row.meta.badge}"></span>
+            <span>${name}</span>
+          </span>
+          <span>${row.turf}</span>
+          <span>${row.kills}</span>
+          <span>${row.deaths}</span>
+          <span>${cash}</span>
+          <span class="match-scoreboard-status ${statusClass}">${row.status}</span>
+        </div>
+      `;
+    })
+    .join('');
+  return header + body;
+}
+
+export function showVictoryBanner(result = {}) {
+  const detail = result && typeof result === 'object' ? result : { summary: String(result ?? '') };
+  const winner = detail.faction ?? null;
+  const meta = winner ? FACTION_META[winner] : null;
+  const title = document.getElementById('victory-title');
+  const outcome = document.getElementById('victory-outcome');
+  const summary = document.getElementById('victory-summary');
+  const scoreboard = document.getElementById('victory-scoreboard');
+
+  if (title) title.textContent = meta ? `${meta.name} wins!` : 'Match Over';
+  if (outcome) {
+    const line = winner ? victoryOutcome(winner) : { text: '', tone: 'neutral' };
+    outcome.textContent = line.text;
+    outcome.dataset.outcome = line.tone;
+    outcome.classList.toggle('hidden', !line.text);
+  }
+  if (summary) {
+    if (detail.summary) {
+      summary.textContent = detail.summary;
+    } else if (meta) {
+      const blocks = detail.blocks ?? factionTurfCount(winner);
+      const total = detail.totalBlocks ?? state.world?.chunks?.size ?? 0;
+      const cash = detail.cash ?? state.treasuries?.[winner] ?? 0;
+      const crew = detail.crew ?? 0;
+      summary.textContent =
+        `${meta.ranks.BOSS} (${meta.name}) rules ${blocks}/${total} neighborhoods with ` +
+        `$${Number(cash).toLocaleString()} and ${crew} surviving crew.`;
+    } else {
+      summary.textContent = '';
+    }
+  }
+  if (scoreboard) scoreboard.innerHTML = buildMatchScoreboard(winner);
+  document.getElementById('victory-banner')?.classList.remove('hidden');
 }
 
 export function showDefeatBanner() {
@@ -676,6 +793,7 @@ document.getElementById('btn-start-game').addEventListener('click', () => {
 document.getElementById('btn-reset').addEventListener('click', openSetupMenu);
 document.getElementById('btn-victory-restart').addEventListener('click', openSetupMenu);
 document.getElementById('btn-restart-match').addEventListener('click', openSetupMenu);
+document.getElementById('btn-police-new-game')?.addEventListener('click', openSetupMenu);
 document.getElementById('btn-spectate-new-game').addEventListener('click', openSetupMenu);
 document.getElementById('btn-disconnect-return').addEventListener('click', openSetupMenu);
 
