@@ -206,6 +206,7 @@ export function createGameState(config = {}) {
     simSpeedMultiplier: 1,
     gameOver: false,
     victoryShown: false,
+    cityFreeShown: false,
     policeVictoryShown: false,
     tickTimer: 0,
     gameHour: 19,

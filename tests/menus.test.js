@@ -12,6 +12,7 @@ import {
   showVictoryBanner,
   showDefeatBanner,
   showPoliceVictoryNotice,
+  showCityFreeNotice,
   hidePoliceVictoryNotice,
   getRematchConfig,
   setWorldSeedDisplay,
@@ -321,6 +322,24 @@ test('menus: rematch config reuses the current seed and settings', () => {
     assertEqual(config.spectatorMode, true);
   } finally {
     Object.assign(state, saved);
+  }
+});
+
+test('menus: city-free notice reports that the syndicates retreated', () => {
+  const notice = document.getElementById('police-victory-notice');
+  notice.classList.add('hidden');
+  try {
+    showCityFreeNotice();
+    assert(!notice.classList.contains('hidden'));
+    assertEqual(document.getElementById('police-victory-badge').textContent, 'NO BOSSES');
+    assertEqual(document.getElementById('police-victory-title').textContent, 'Syndicates retreat!');
+    assertEqual(
+      document.getElementById('police-victory-text').textContent,
+      'Every Boss is dead. The city is free again.'
+    );
+    assert(!document.getElementById('btn-police-rematch').classList.contains('hidden'));
+  } finally {
+    hidePoliceVictoryNotice();
   }
 });
 

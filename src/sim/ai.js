@@ -1,7 +1,7 @@
 // NPC AI: perception, armor, attacks, patrol goals, A* steering and capture.
 // Headless gameplay logic; presentation goes through events.
 
-import { Faction, UnitRank } from '../config/enums.js';
+import { Faction, LandmarkType, UnitRank } from '../config/enums.js';
 import { CHUNK_SIZE, CHUNK_PX, TILE_SIZE } from '../config/constants.js';
 import { SLASH, AI_TACTICS, rangedAggroMultiplier } from '../config/balance.js';
 import { GLOBAL_STANCE, LOCAL_ORDER, TACTICS } from '../config/tactics.js';
@@ -174,16 +174,29 @@ export function computeBossDanger(boss) {
 }
 
 /** Pick the nearest non-owned chunk in a 7x7 neighborhood, with a global fallback. */
-export function choosePatrolChunk(u, uCx, uCy) {  let targetChunk = null;
-  let bestChunkDist = Infinity;
+export function choosePatrolChunk(u, uCx, uCy) {
+  let targetChunk = null;
+  let bestScore = Infinity;
   for (let cy = uCy - 3; cy <= uCy + 3; cy++) {
     for (let cx = uCx - 3; cx <= uCx + 3; cx++) {
       const c = state.world.getChunk(cx, cy);
       if (!c || c.faction === u.faction) continue;
       const d = Math.hypot((cx + 0.5) * CHUNK_PX - u.x, (cy + 0.5) * CHUNK_PX - u.y);
-      if (d < bestChunkDist) {
-        bestChunkDist = d;
+      const landmarkBias =
+        c.landmark && c.faction === Faction.NEUTRAL ? CHUNK_PX * 0.75 : 0;
+      const score = d - landmarkBias;
+      if (score < bestScore) {
+        bestScore = score;
         targetChunk = c;
+      }
+    }
+  }
+  if (!targetChunk) {
+    // Global fallback: unowned landmarks first, then any non-owned block.
+    for (const c of state.world.chunks.values()) {
+      if (c.faction === Faction.NEUTRAL && c.landmark) {
+        targetChunk = c;
+        break;
       }
     }
   }
@@ -199,10 +212,29 @@ export function choosePatrolChunk(u, uCx, uCy) {  let targetChunk = null;
 }
 
 /**
- * Boss patrol fallback when no allies are nearby. Prefer joining friendly
- * troops anywhere on the map, then the nearest owned block, then normal patrol.
+ * Boss patrol fallback when no allies are nearby. A safe boss missing a gun or
+ * armor prefers an owned Armory; otherwise join friendly troops, then patrol.
  */
 export function chooseBossPatrolChunk(u, uCx, uCy) {
+  const record = state.factionTactics && state.factionTactics[u.faction];
+  const needsArmory =
+    record &&
+    !record.bossInDanger &&
+    (!u.pistolOwned || (u.armor || 0) <= 0);
+  if (needsArmory) {
+    let armory = null;
+    let armoryDist = Infinity;
+    for (const chunk of state.world.chunks.values()) {
+      if (chunk.faction !== u.faction || chunk.landmark !== LandmarkType.ARMORY) continue;
+      const d = chunkCenterDistance(u, chunk);
+      if (d < armoryDist) {
+        armoryDist = d;
+        armory = chunk;
+      }
+    }
+    if (armory) return armory;
+  }
+
   const { friends } = countBossRetreatUnits(u);
   let best = null;
   let bestDist = Infinity;

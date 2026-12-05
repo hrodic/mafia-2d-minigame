@@ -13,7 +13,9 @@ import {
 import { state } from '../src/core/state.js';
 import { packChunkKey } from '../src/world/city.js';
 import {
+  evaluateAiFactionOrders,
   findLocalFocus,
+  isAiControlledFaction,
   setGlobalStance,
   setLocalOrder,
   updateFactionTactics,
@@ -28,6 +30,8 @@ const STATE_KEYS = [
   'activeFactions',
   'gameStarted',
   'tacticsTimer',
+  'net',
+  'spectatorMode',
 ];
 
 const ALL = [Faction.PLAYER, Faction.RIVAL_1, Faction.RIVAL_2, Faction.RIVAL_3];
@@ -58,6 +62,12 @@ function withTacticsState(opts, fn) {
   for (const faction of ALL) state.factionTactics[faction] = createFactionTactics();
   state.gameStarted = true;
   state.tacticsTimer = opts.tacticsTimer || 0;
+  // Existing command-layer tests assume RIVAL_1 is a human-controlled faction.
+  // AI-order tests pass `net: null` to let the evaluator own the orders.
+  state.net = opts.net !== undefined
+    ? opts.net
+    : { isActive: () => true, isHumanFaction: () => true };
+  state.spectatorMode = opts.spectatorMode ?? false;
   try {
     return fn();
   } finally {
@@ -404,4 +414,173 @@ test('tactics: chunk math keeps finding the boss chunk across a border', () => {
       assertEqual(findLocalFocus(boss), nextChunk.id);
     }
   );
+});
+
+test('tactics: AI control follows spectator mode and online human seats', () => {
+  withTacticsState({ net: null }, () => {
+    assertEqual(isAiControlledFaction(Faction.PLAYER), false);
+    assertEqual(isAiControlledFaction(Faction.RIVAL_1), true);
+  });
+  withTacticsState({ net: null, spectatorMode: true }, () => {
+    assertEqual(isAiControlledFaction(Faction.PLAYER), true);
+  });
+  withTacticsState(
+    {
+      net: {
+        isActive: () => true,
+        isHumanFaction: (faction) => faction === Faction.RIVAL_1,
+      },
+    },
+    () => {
+      assertEqual(isAiControlledFaction(Faction.RIVAL_1), false);
+      assertEqual(isAiControlledFaction(Faction.RIVAL_2), true);
+    }
+  );
+});
+
+test('tactics: AI orders react to danger and clear back to Attack/Expand', () => {
+  const boss = unit({
+    id: 1,
+    rank: UnitRank.BOSS,
+    x: 100,
+    y: 100,
+    hp: 300,
+    maxHp: 1000,
+  });
+  const world = makeWorld([
+    { cx: 0, cy: 0, faction: Faction.RIVAL_1 },
+    { cx: 1, cy: 0, faction: Faction.RIVAL_1 },
+    { cx: 2, cy: 0, faction: Faction.NEUTRAL },
+  ]);
+  withTacticsState({ npcs: [boss], world, net: null }, () => {
+    updateFactionTactics(0.25);
+    const record = state.factionTactics[Faction.RIVAL_1];
+    assertEqual(record.bossInDanger, true);
+    assertEqual(record.localOrder, LOCAL_ORDER.GUARD);
+    assertEqual(record.globalStance, GLOBAL_STANCE.DEFEND);
+
+    boss.hp = boss.maxHp;
+    record.aiOrderCooldown = 0;
+    updateFactionTactics(0.25);
+    assertEqual(record.localOrder, LOCAL_ORDER.ATTACK);
+    assertEqual(record.globalStance, GLOBAL_STANCE.EXPAND);
+  });
+});
+
+test('tactics: AI guards and defends under police raid pressure', () => {
+  const boss = unit({
+    id: 1,
+    rank: UnitRank.BOSS,
+    x: 100,
+    y: 100,
+    hp: 1000,
+    maxHp: 1000,
+  });
+  const enemyA = unit({ id: 2, faction: Faction.RIVAL_2, x: 120, y: 100, hp: 100 });
+  const enemyB = unit({
+    id: 3,
+    faction: Faction.RIVAL_2,
+    x: CHUNK_PX + 10,
+    y: 100,
+    hp: 100,
+  });
+  const police = unit({
+    id: 4,
+    faction: Faction.POLICE,
+    rank: UnitRank.COP,
+    x: 150,
+    y: 100,
+    hp: 100,
+    policeTarget: Faction.RIVAL_1,
+  });
+  const world = makeWorld([
+    { cx: 0, cy: 0, faction: Faction.RIVAL_1 },
+    { cx: 1, cy: 0, faction: Faction.RIVAL_1 },
+    { cx: 2, cy: 0, faction: Faction.NEUTRAL },
+  ]);
+  withTacticsState(
+    {
+      npcs: [boss, police],
+      world,
+      net: null,
+      buckets: new Map([
+        [packChunkKey(0, 0), [boss, enemyA]],
+        [packChunkKey(1, 0), [enemyB]],
+      ]),
+    },
+    () => {
+      updateFactionTactics(0.25);
+      const record = state.factionTactics[Faction.RIVAL_1];
+      assertEqual(record.localOrder, LOCAL_ORDER.GUARD);
+      assertEqual(record.globalStance, GLOBAL_STANCE.DEFEND);
+      assertEqual(record.threatenedChunks.length, 2);
+    }
+  );
+});
+
+test('tactics: human-controlled factions keep their manual orders', () => {
+  const boss = unit({
+    id: 1,
+    rank: UnitRank.BOSS,
+    x: 100,
+    y: 100,
+    hp: 300,
+    maxHp: 1000,
+  });
+  const world = makeWorld([
+    { cx: 0, cy: 0, faction: Faction.RIVAL_1 },
+    { cx: 1, cy: 0, faction: Faction.RIVAL_1 },
+  ]);
+  withTacticsState({ npcs: [boss], world }, () => {
+    const record = state.factionTactics[Faction.RIVAL_1];
+    record.localOrder = LOCAL_ORDER.ATTACK;
+    record.globalStance = GLOBAL_STANCE.EXPAND;
+    assertEqual(isAiControlledFaction(Faction.RIVAL_1), false);
+    updateFactionTactics(0.25);
+    assertEqual(record.localOrder, LOCAL_ORDER.ATTACK);
+    assertEqual(record.globalStance, GLOBAL_STANCE.EXPAND);
+  });
+});
+
+test('tactics: AI order cooldown prevents rapid oscillation', () => {
+  const boss = unit({
+    id: 1,
+    rank: UnitRank.BOSS,
+    x: 100,
+    y: 100,
+    hp: 1000,
+    maxHp: 1000,
+  });
+  const world = makeWorld([
+    { cx: 0, cy: 0, faction: Faction.RIVAL_1 },
+    { cx: 1, cy: 0, faction: Faction.RIVAL_1 },
+  ]);
+  withTacticsState({ npcs: [boss], world, net: null }, () => {
+    const record = state.factionTactics[Faction.RIVAL_1];
+    updateFactionTactics(0.25);
+    assertEqual(record.localOrder, LOCAL_ORDER.ATTACK);
+    assertEqual(record.globalStance, GLOBAL_STANCE.EXPAND);
+
+    boss.hp = 300;
+    for (let i = 0; i < 16; i++) updateFactionTactics(0.25);
+    assertEqual(record.localOrder, LOCAL_ORDER.ATTACK, 'cooldown still active');
+    assertEqual(record.globalStance, GLOBAL_STANCE.EXPAND, 'cooldown still active');
+
+    updateFactionTactics(0.25);
+    assertEqual(record.localOrder, LOCAL_ORDER.GUARD);
+    assertEqual(record.globalStance, GLOBAL_STANCE.DEFEND);
+  });
+});
+
+test('tactics: evaluateAiFactionOrders ignores human factions directly', () => {
+  const boss = unit({ rank: UnitRank.BOSS, hp: 100, maxHp: 1000 });
+  withTacticsState({ npcs: [boss] }, () => {
+    const record = state.factionTactics[Faction.RIVAL_1];
+    record.localOrder = LOCAL_ORDER.ATTACK;
+    record.globalStance = GLOBAL_STANCE.EXPAND;
+    const changed = evaluateAiFactionOrders(Faction.RIVAL_1, boss, record);
+    assertEqual(changed, false);
+    assertEqual(record.localOrder, LOCAL_ORDER.ATTACK);
+    assertEqual(record.globalStance, GLOBAL_STANCE.EXPAND);
+  });
 });

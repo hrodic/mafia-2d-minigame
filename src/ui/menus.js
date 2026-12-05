@@ -705,13 +705,35 @@ export function showSpectatorBanner() {
   document.getElementById('spectator-banner')?.classList.remove('hidden');
 }
 
-export function showPoliceVictoryNotice() {
+function showEndNotice({ badge, title, text }) {
+  const badgeEl = document.getElementById('police-victory-badge');
+  const titleEl = document.getElementById('police-victory-title');
+  const textEl = document.getElementById('police-victory-text');
+  if (badgeEl) badgeEl.textContent = badge;
+  if (titleEl) titleEl.textContent = title;
+  if (textEl) textEl.textContent = text;
   document.getElementById('victory-banner')?.classList.add('hidden');
   document.getElementById('defeat-banner')?.classList.add('hidden');
   document.getElementById('spectator-banner')?.classList.add('hidden');
   renderPostMatchStats(null, { policeWin: true });
   syncRematchButtons();
   document.getElementById('police-victory-notice')?.classList.remove('hidden');
+}
+
+export function showPoliceVictoryNotice() {
+  showEndNotice({
+    badge: 'POLICE',
+    title: 'Police cleaned the city!',
+    text: 'Every syndicate unit has been eliminated.',
+  });
+}
+
+export function showCityFreeNotice() {
+  showEndNotice({
+    badge: 'NO BOSSES',
+    title: 'Syndicates retreat!',
+    text: 'Every Boss is dead. The city is free again.',
+  });
 }
 
 export function hidePoliceVictoryNotice() {

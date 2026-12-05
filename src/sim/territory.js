@@ -172,11 +172,27 @@ export function anyPoliceUnitAlive() {
   return false;
 }
 
+/** Every Boss is dead: leaderless crews and police leave the city. */
+export function finishCityFree() {
+  if (state.cityFreeShown || !state.gameStarted) return false;
+  state.cityFreeShown = true;
+  state.gameOver = true;
+  state.gameStarted = false;
+  state.npcs.length = 0;
+  emit('match:city-free', {});
+  return true;
+}
+
 export function checkVictoryCondition() {
+  const aliveFactions = state.activeFactions.filter((faction) => state.factionAlive[faction]);
+  if (aliveFactions.length === 0) {
+    finishCityFree();
+    return;
+  }
   if (anyPoliceUnitAlive()) return;
   if (state.spectatorMode) {
     if (state.victoryShown || state.gameOver) return;
-    const alive = state.activeFactions.filter((f) => state.factionAlive[f]);
+    const alive = aliveFactions;
     if (alive.length !== 1) return;
     const winner = alive[0];
     state.victoryShown = true;

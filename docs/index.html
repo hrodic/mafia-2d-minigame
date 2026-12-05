@@ -397,9 +397,9 @@
     <!-- Police city sweep notice -->
     <div id="police-victory-notice" class="police-victory hidden fixed inset-0 z-50 flex items-center justify-center pointer-events-none" role="status" aria-live="assertive">
       <div class="police-victory-card">
-        <span class="police-victory-badge">POLICE</span>
-        <h2>Police cleaned the city!</h2>
-        <p>Every syndicate unit has been eliminated.</p>
+        <span id="police-victory-badge" class="police-victory-badge">POLICE</span>
+        <h2 id="police-victory-title">Police cleaned the city!</h2>
+        <p id="police-victory-text">Every syndicate unit has been eliminated.</p>
         <div id="police-post-match-stats" class="match-scoreboard post-match-stats"></div>
         <div class="flex flex-wrap items-center justify-center gap-3">
           <button id="btn-police-rematch" class="btn-rematch-same-seed bg-amber-600 hover:bg-amber-500 text-zinc-950 font-bold px-4 py-2.5 rounded-xl shadow transition">
@@ -454,10 +454,10 @@
       </div>
       <canvas id="minimapCanvas" width="168" height="168" class="rounded-lg border border-zinc-800 cursor-crosshair"></canvas>
       <div id="radar-legend" class="radar-legend" aria-label="Landmark key">
-        <span class="radar-legend-item" title="Armory">⚒</span>
-        <span class="radar-legend-item" title="Police Precinct">✚</span>
-        <span class="radar-legend-item" title="Casino">♠</span>
-        <span class="radar-legend-item" title="Bank">$</span>
+        <span class="radar-legend-item" data-landmark="ARMORY" title="Armory">⚒</span>
+        <span class="radar-legend-item" data-landmark="PRECINCT" title="Police Precinct">🛡︎</span>
+        <span class="radar-legend-item" data-landmark="CASINO" title="Casino">♠</span>
+        <span class="radar-legend-item" data-landmark="BANK" title="Bank">$</span>
       </div>
     </div>
 

@@ -60,6 +60,7 @@ export function pushEventFeed(entry) {
     faction: entry.faction ?? null,
     icon: entry.icon || null,
     color: entry.color || null,
+    iconScale: Number.isFinite(entry.iconScale) ? entry.iconScale : null,
     hour: Number.isFinite(entry.hour) ? entry.hour : state.gameHour,
   });
   if (state.eventFeed.length > EVENT_FEED_CAP) state.eventFeed.length = EVENT_FEED_CAP;
@@ -370,7 +371,7 @@ function renderEventFeed() {
   const signature = entries
     .map(
       (entry) =>
-        `${entry.kind}|${entry.text}|${entry.x}|${entry.y}|${entry.hour}|${entry.icon}|${entry.color}`
+        `${entry.kind}|${entry.text}|${entry.x}|${entry.y}|${entry.hour}|${entry.icon}|${entry.color}|${entry.iconScale}`
     )
     .join('\n');
   if (signature === lastEventFeedSignature) return;
@@ -384,7 +385,12 @@ function renderEventFeed() {
         const y = Number.isFinite(entry.y) ? entry.y : null;
         const clickable = x !== null && y !== null;
         const icon = entry.icon || FEED_ICONS[entry.kind] || FEED_ICONS.info;
-        const iconStyle = entry.color ? ` style="color:${entry.color}"` : '';
+        const iconStyles = [];
+        if (entry.color) iconStyles.push(`color:${entry.color}`);
+        if (Number.isFinite(entry.iconScale) && entry.iconScale !== 1) {
+          iconStyles.push(`font-size:${entry.iconScale}em`);
+        }
+        const iconStyle = iconStyles.length ? ` style="${iconStyles.join(';')}"` : '';
         const hour = Number.isFinite(entry.hour)
           ? `${String(entry.hour).padStart(2, '0')}:00`
           : '';

@@ -1,12 +1,12 @@
 // AI decision tests: perception counts and patrol target selection (headless).
 import { test, assert, assertEqual } from './harness.js';
-import { Faction, UnitRank } from '../src/config/enums.js';
+import { Faction, LandmarkType, UnitRank } from '../src/config/enums.js';
 import { FACTION_META } from '../src/config/organizations.js';
 import { state } from '../src/core/state.js';
 import { on } from '../src/core/events.js';
 import { packChunkKey } from '../src/world/city.js';
 import { CHUNK_PX } from '../src/config/constants.js';
-import { scanNearby, choosePatrolChunk, chooseDefendChunk, choosePolicePatrolChunk, updateNpcAi } from '../src/sim/ai.js';
+import { scanNearby, choosePatrolChunk, chooseBossPatrolChunk, chooseDefendChunk, choosePolicePatrolChunk, updateNpcAi } from '../src/sim/ai.js';
 import { GLOBAL_STANCE, LOCAL_ORDER, TACTICS, createFactionTactics } from '../src/config/tactics.js';
 
 const STATE_KEYS = [
@@ -152,6 +152,64 @@ test('ai: patrol chooses the nearest non-owned chunk in scan range', () => {
       assert(target);
       assertEqual(target.cx, 1);
       assertEqual(target.cy, 0);
+    }
+  );
+});
+
+test('ai: patrol slightly prefers unowned landmark blocks', () => {
+  const chunks = [
+    { cx: 0, cy: 0, faction: Faction.RIVAL_1 },
+    { cx: 0, cy: 1, faction: Faction.NEUTRAL },
+    { cx: 1, cy: 1, faction: Faction.NEUTRAL, landmark: LandmarkType.CASINO },
+  ];
+  const map = new Map(chunks.map((c) => [`${c.cx},${c.cy}`, c]));
+  const unit = npc({ x: 0, y: 0 });
+  withAiState(
+    {
+      world: {
+        chunks: map,
+        getChunk: (cx, cy) => map.get(`${cx},${cy}`) || null,
+      },
+    },
+    () => {
+      const target = choosePatrolChunk(unit, 0, 0);
+      assert(target);
+      assertEqual(target.landmark, LandmarkType.CASINO);
+    }
+  );
+});
+
+test('ai: a safe boss missing a gun or armor prefers an owned Armory', () => {
+  const boss = npc({
+    rank: UnitRank.BOSS,
+    faction: Faction.RIVAL_1,
+    x: 0,
+    y: 0,
+    hp: 800,
+    maxHp: 800,
+    armor: 0,
+    maxArmor: 600,
+    pistolOwned: false,
+  });
+  const chunks = [
+    { cx: 0, cy: 0, faction: Faction.RIVAL_1 },
+    { cx: 1, cy: 0, faction: Faction.RIVAL_1 },
+    { cx: 0, cy: 2, faction: Faction.RIVAL_1, landmark: LandmarkType.ARMORY },
+  ];
+  const map = new Map(chunks.map((c) => [`${c.cx},${c.cy}`, c]));
+  withAiState(
+    {
+      npcs: [boss],
+      world: {
+        chunks: map,
+        getChunk: (cx, cy) => map.get(`${cx},${cy}`) || null,
+      },
+    },
+    () => {
+      state.factionTactics[Faction.RIVAL_1].bossInDanger = false;
+      const target = chooseBossPatrolChunk(boss, 0, 0);
+      assert(target);
+      assertEqual(target.landmark, LandmarkType.ARMORY);
     }
   );
 });

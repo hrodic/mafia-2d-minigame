@@ -386,10 +386,13 @@ export function render(dt = 1 / 60) {
         ctx.fillStyle = chunk.faction === Faction.NEUTRAL ? '#d4d4d8' : meta.accent;
         ctx.fillText(label, centerX, labelY);
       } else {
-        const glyphW = 11;
-        const gap = 4;
-        const textW = ctx.measureText(label).width;
-        const pillW = glyphW + gap + textW + 12;
+        const mapLabel = landmark.mapLabel || landmark.label;
+        const gap = 6;
+        ctx.font = 'bold 9px Inter, sans-serif';
+        const mapLabelW = ctx.measureText(mapLabel).width;
+        ctx.font = 'bold 10px Inter, sans-serif';
+        const incomeW = ctx.measureText(label).width;
+        const pillW = mapLabelW + gap + incomeW + 12;
         const left = centerX - pillW / 2;
         const markerColor = factionMarkerColor(chunk.faction);
         const markerOutline = factionMarkerOutline(chunk.faction);
@@ -404,19 +407,18 @@ export function render(dt = 1 / 60) {
         ctx.lineWidth = 1;
         ctx.stroke();
 
-        ctx.font = 'bold 10px Inter, sans-serif';
-        ctx.textAlign = 'center';
+        ctx.font = 'bold 9px Inter, sans-serif';
+        ctx.textAlign = 'left';
         ctx.lineJoin = 'round';
         ctx.strokeStyle = markerOutline;
-        ctx.lineWidth = 2.4;
-        ctx.strokeText(landmark.glyph, left + 6 + glyphW / 2, labelY + 0.5);
+        ctx.lineWidth = 2.2;
+        ctx.strokeText(mapLabel, left + 6, labelY + 0.5);
         ctx.fillStyle = markerColor;
-        ctx.fillText(landmark.glyph, left + 6 + glyphW / 2, labelY + 0.5);
+        ctx.fillText(mapLabel, left + 6, labelY + 0.5);
 
-        ctx.fillStyle = chunk.faction === Faction.NEUTRAL ? '#d4d4d8' : meta.accent;
         ctx.font = 'bold 10px Inter, sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText(label, left + 6 + glyphW + gap, labelY);
+        ctx.fillStyle = chunk.faction === Faction.NEUTRAL ? '#d4d4d8' : meta.accent;
+        ctx.fillText(label, left + 6 + mapLabelW + gap, labelY);
         ctx.textAlign = 'center';
       }
     }

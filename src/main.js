@@ -33,6 +33,7 @@ import {
   showDefeatBanner,
   showPoliceRaidAlert,
   showPoliceVictoryNotice,
+  showCityFreeNotice,
   setWorldSeedDisplay,
   setSetupTab,
 } from './ui/menus.js';
@@ -94,6 +95,7 @@ function feedChunkCaptured(event) {
       kind: 'landmark',
       faction: event.faction,
       icon: tuning ? tuning.glyph : null,
+      iconScale: tuning ? tuning.glyphScale : null,
       color: factionMarkerColor(event.faction),
       text: `${label} at (${coords}) seized by ${factionLabel(event.faction)}`,
       x,
@@ -200,6 +202,12 @@ on('match:police-victory', () => {
     state.net.broadcastEvent({ kind: 'POLICE_VICTORY' });
   }
   showPoliceVictoryNotice();
+});
+on('match:city-free', () => {
+  if (state.net && state.net.isHost()) {
+    state.net.broadcastEvent({ kind: 'CITY_FREE' });
+  }
+  showCityFreeNotice();
 });
 on('unit:recruited', recruitFx.onUnitRecruited);
 on('hour:tick', updateHUD);

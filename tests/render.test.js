@@ -442,7 +442,7 @@ test('render: visible chunks draw their income labels', () => {
   );
 });
 
-test('render: landmark income pills draw their type glyph', () => {
+test('render: landmark income pills draw their type name', () => {
   withRenderState(
     {
       prepareMap: (map) => {
@@ -464,7 +464,7 @@ test('render: landmark income pills draw their type glyph', () => {
       } finally {
         ctx2.fillText = originalFillText;
       }
-      assert(texts.includes('♠'), `expected casino glyph; got ${texts.join(' | ')}`);
+      assert(texts.includes('Casino'), `expected Casino label; got ${texts.join(' | ')}`);
       assert(texts.includes(chunk.incomeLabel), 'landmark income label still drawn');
     }
   );

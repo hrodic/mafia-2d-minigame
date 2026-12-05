@@ -1724,6 +1724,10 @@
   color: #f4f4f5;
 }
 
+.radar-legend-item[data-landmark='CASINO'] {
+  font-size: 12px;
+}
+
 /* Live action feed: compact bottom-left event log. */
 .event-feed {
   width: clamp(195px, 22vw, 300px);

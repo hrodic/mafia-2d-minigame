@@ -73,6 +73,8 @@ const SNAPSHOT_STATE_KEYS = [
   'factionTactics',
   'gameStarted',
   'gameOver',
+  'victoryShown',
+  'cityFreeShown',
   'policeVictoryShown',
 ];
 
@@ -574,6 +576,32 @@ test('guest: MATCH_VICTORY emits the winner summary locally', () => {
       assertEqual(results[0].totalBlocks, 100);
       assertEqual(results[0].cash, 5000);
       assertEqual(results[0].crew, 12);
+    } finally {
+      unsubscribe();
+    }
+  });
+});
+
+test('guest: CITY_FREE stops the match and emits the city-free notice', () => {
+  withSnapshotState(() => {
+    const { controller, setMatchStarted } = makeController();
+    controller.handleLobby({ type: MSG.LOBBY_STATE, payload: {} }, 'host');
+    setMatchStarted(true);
+    state.gameStarted = true;
+    state.gameOver = false;
+    state.cityFreeShown = false;
+
+    const notices = [];
+    const unsubscribe = on('match:city-free', () => notices.push(true));
+    try {
+      controller.handleEvent(
+        { type: MSG.EVENT, seq: 1, payload: { kind: EVENT_KIND.CITY_FREE } },
+        'host'
+      );
+      assertEqual(state.gameStarted, false);
+      assertEqual(state.gameOver, true);
+      assertEqual(state.cityFreeShown, true);
+      assertEqual(notices.length, 1);
     } finally {
       unsubscribe();
     }

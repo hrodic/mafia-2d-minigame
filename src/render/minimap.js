@@ -102,7 +102,10 @@ export function renderMinimap(dt = 1 / 60) {
           const by = ry + cellSize / 2;
           const markerColor = factionMarkerColor(chunk.faction);
           minimapCacheCtx.save();
-          minimapCacheCtx.font = `bold ${Math.max(6, Math.round(cellSize * 0.66))}px Inter, sans-serif`;
+          minimapCacheCtx.font = `bold ${Math.max(
+            6,
+            Math.round(cellSize * 0.66 * (tuning.glyphScale || 1))
+          )}px Inter, sans-serif`;
           minimapCacheCtx.textAlign = 'center';
           minimapCacheCtx.textBaseline = 'middle';
           minimapCacheCtx.lineJoin = 'round';

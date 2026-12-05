@@ -34,6 +34,11 @@ export const TACTICS = Object.freeze({
   guardUnderbossMinDistance: 200,
   guardUnderbossMaxDistance: 300,
   guardIdleRadius: 14,
+  aiOrderCooldown: 4,
+  aiGuardHpFraction: 0.55,
+  aiAttackHpFraction: 0.65,
+  aiLargeEmpireTurfFraction: 0.38,
+  aiLowTurfFraction: 0.25,
 });
 
 /** @param {number} value */
@@ -60,6 +65,7 @@ export function createFactionTactics() {
     localFocus: null,
     focusCandidateId: null,
     focusCandidateTicks: 0,
+    aiOrderCooldown: 0,
     revision: 0,
     updatedAt: 0,
   };
