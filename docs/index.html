@@ -377,10 +377,21 @@
       </div>
     </div>
 
-    <!-- Police Raid Alert (targeted at the human player being raided) -->
-    <div id="police-alert" class="police-alert hidden pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-40" role="status" aria-live="polite">
-      <span class="police-alert-badge">POLICE</span>
-      <span id="police-alert-text">Raid incoming</span>
+    <!-- Persistent Police Raid Tracker -->
+    <div id="police-alert" class="police-alert hud-interactive hidden fixed top-24 left-1/2 -translate-x-1/2 z-40" role="status" aria-live="polite">
+      <div class="police-alert-header">
+        <span class="police-alert-badge">POLICE</span>
+        <span id="police-alert-text">Raid incoming</span>
+        <button id="btn-police-alert-toggle" type="button" class="police-alert-toggle"
+                aria-expanded="false" aria-controls="police-alert-details"
+                aria-label="Expand raid details" title="Show / hide raid details">▾</button>
+      </div>
+      <div id="police-alert-details" class="police-alert-details hidden">
+        <div class="police-alert-stat"><span>Living cops</span><span id="police-alert-cops">0</span></div>
+        <div class="police-alert-stat"><span>Special Force</span><span id="police-alert-special">0</span></div>
+        <div class="police-alert-stat"><span>Police kills</span><span id="police-alert-kills">0</span></div>
+        <div class="police-alert-stat"><span>Targeting</span><span id="police-alert-targets">—</span></div>
+      </div>
     </div>
 
     <!-- Police city sweep notice -->
@@ -433,6 +444,17 @@
         </div>
       </div>
       <canvas id="minimapCanvas" width="168" height="168" class="rounded-lg border border-zinc-800 cursor-crosshair"></canvas>
+    </div>
+
+    <!-- Live Action Feed (Bottom-Left) -->
+    <div id="event-feed" class="glass-panel hud-interactive event-feed absolute bottom-4 left-4 z-10">
+      <div class="event-feed-header">
+        <span>Live Feed</span>
+        <span id="event-feed-count" class="event-feed-count">0</span>
+      </div>
+      <div id="event-feed-list" class="event-feed-list">
+        <div class="event-feed-empty">Waiting for action…</div>
+      </div>
     </div>
     </div>
 

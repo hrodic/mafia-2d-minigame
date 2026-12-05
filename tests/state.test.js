@@ -59,6 +59,8 @@ test('state: collections and match flags have the expected initial values', () =
   assert(Array.isArray(state.npcs));
   assertEqual(state.npcs.length, 0);
   assert(Array.isArray(state.floatingTexts));
+  assert(Array.isArray(state.eventFeed));
+  assertEqual(state.eventFeed.length, 0);
   assert(state.spatialBuckets instanceof Map);
   assert(Array.isArray(state.bucketPool));
   assert(state.keys instanceof Set);
@@ -239,6 +241,7 @@ test('state factory: fresh default state matches the exported initial values', (
   assertEqual(fresh.net, null);
   assertEqual(fresh.npcs.length, 0);
   assertEqual(fresh.floatingTexts.length, 0);
+  assertEqual(fresh.eventFeed.length, 0);
   assert(fresh.spatialBuckets instanceof Map);
   assertEqual(fresh.spatialBuckets.size, 0);
   assert(Array.isArray(fresh.bucketPool));
@@ -417,6 +420,7 @@ test('state factory: each call returns independent nested containers', () => {
   const second = createGameState();
   assert(first.npcs !== second.npcs);
   assert(first.floatingTexts !== second.floatingTexts);
+  assert(first.eventFeed !== second.eventFeed);
   assert(first.spatialBuckets !== second.spatialBuckets);
   assert(first.bucketPool !== second.bucketPool);
   assert(first.treasuries !== second.treasuries);

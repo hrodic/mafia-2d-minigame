@@ -30,6 +30,63 @@ function escapeHtml(value) {
   }[ch]));
 }
 
+// --- live action feed ------------------------------------------------------
+export const EVENT_FEED_CAP = 5;
+
+const FEED_ICONS = {
+  boss: '☠',
+  eliminated: '🏴',
+  raid: '🚨',
+  'raid-cleared': '✅',
+  capture: '🚩',
+  landmark: '⭐',
+  info: '•',
+};
+
+let lastEventFeedSignature = '';
+
+/**
+ * Prepend one live-feed entry (newest first) and cap the list.
+ * HUD rendering happens on the normal cadence, not inside this call.
+ */
+export function pushEventFeed(entry) {
+  if (!entry || !entry.text) return null;
+  if (!Array.isArray(state.eventFeed)) state.eventFeed = [];
+  state.eventFeed.unshift({
+    kind: entry.kind || 'info',
+    text: String(entry.text),
+    x: Number.isFinite(entry.x) ? entry.x : null,
+    y: Number.isFinite(entry.y) ? entry.y : null,
+    faction: entry.faction ?? null,
+    hour: Number.isFinite(entry.hour) ? entry.hour : state.gameHour,
+  });
+  if (state.eventFeed.length > EVENT_FEED_CAP) state.eventFeed.length = EVENT_FEED_CAP;
+  lastEventFeedSignature = '';
+  return state.eventFeed[0];
+}
+
+/** Empty the live feed (match reset). */
+export function clearEventFeed() {
+  if (Array.isArray(state.eventFeed)) state.eventFeed.length = 0;
+  else state.eventFeed = [];
+  lastEventFeedSignature = '';
+}
+
+/** Collapse/expand the persistent police raid tracker details. */
+export function togglePoliceAlertDetails(forceExpanded) {
+  const details = document.getElementById('police-alert-details');
+  const button = document.getElementById('btn-police-alert-toggle');
+  if (!details || !button) return false;
+  const expanded = typeof forceExpanded === 'boolean'
+    ? forceExpanded
+    : details.classList.contains('hidden');
+  details.classList.toggle('hidden', !expanded);
+  button.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  button.setAttribute('aria-label', expanded ? 'Collapse raid details' : 'Expand raid details');
+  button.textContent = expanded ? '▴' : '▾';
+  return expanded;
+}
+
 function setBarFill(el, ratio) {
   if (!el) return;
   const value = Number.isFinite(ratio) ? Math.max(0, Math.min(1, ratio)) : 0;
@@ -147,6 +204,14 @@ const hudEls = {
   factionBoard: document.getElementById('faction-board'),
   factionBoardBody: document.getElementById('faction-board-body'),
   factionCountLabel: document.getElementById('faction-count-label'),
+  policeAlert: document.getElementById('police-alert'),
+  policeAlertText: document.getElementById('police-alert-text'),
+  policeAlertCops: document.getElementById('police-alert-cops'),
+  policeAlertSpecial: document.getElementById('police-alert-special'),
+  policeAlertKills: document.getElementById('police-alert-kills'),
+  policeAlertTargets: document.getElementById('police-alert-targets'),
+  eventFeedList: document.getElementById('event-feed-list'),
+  eventFeedCount: document.getElementById('event-feed-count'),
   totalCash: document.getElementById('mgmt-total-cash'),
   incomeTurf: document.getElementById('mgmt-income-turf'),
   totalGross: document.getElementById('mgmt-total-gross'),
@@ -233,6 +298,81 @@ export function syncRecruitButtonLabels() {
 
   syncCapButtons();
   syncRankAliveCounts();
+}
+
+function collectPoliceStats() {
+  let cops = 0;
+  let special = 0;
+  const targets = new Set();
+  for (const unit of state.npcs) {
+    if (!unit || unit.faction !== Faction.POLICE) continue;
+    if (unit.alive === false || unit.hp <= 0) continue;
+    if (unit.rank === UnitRank.SPECIAL_FORCE) special++;
+    else cops++;
+    if (unit.policeTarget) targets.add(unit.policeTarget);
+  }
+  return { total: cops + special, cops, special, targets: [...targets] };
+}
+
+/** Keep the police tracker visible while any living police unit remains. */
+function syncPoliceAlert() {
+  if (!hudEls.policeAlert) return;
+  const stats = collectPoliceStats();
+  const alive = stats.total > 0;
+  hudEls.policeAlert.classList.toggle('hidden', !alive);
+  if (!alive) {
+    hudEls.policeAlert.classList.remove('is-pulsing');
+    return;
+  }
+  if (hudEls.policeAlertText && !hudEls.policeAlert.classList.contains('is-pulsing')) {
+    hudEls.policeAlertText.textContent =
+      `${stats.total} police ${stats.total === 1 ? 'unit' : 'units'} active`;
+  }
+  if (hudEls.policeAlertCops) hudEls.policeAlertCops.textContent = String(stats.cops);
+  if (hudEls.policeAlertSpecial) hudEls.policeAlertSpecial.textContent = String(stats.special);
+  if (hudEls.policeAlertKills) {
+    hudEls.policeAlertKills.textContent = String(state.factionKills?.[Faction.POLICE] || 0);
+  }
+  if (hudEls.policeAlertTargets) {
+    hudEls.policeAlertTargets.textContent = stats.targets.length
+      ? stats.targets.map((f) => FACTION_META[f]?.name || String(f)).join(', ')
+      : '—';
+  }
+}
+
+function renderEventFeed() {
+  const list = hudEls.eventFeedList;
+  if (!list) return;
+  const entries = Array.isArray(state.eventFeed) ? state.eventFeed : [];
+  const signature = entries
+    .map((entry) => `${entry.kind}|${entry.text}|${entry.x}|${entry.y}|${entry.hour}`)
+    .join('\n');
+  if (signature === lastEventFeedSignature) return;
+  lastEventFeedSignature = signature;
+  if (entries.length === 0) {
+    list.innerHTML = '<div class="event-feed-empty">Waiting for action…</div>';
+  } else {
+    list.innerHTML = entries
+      .map((entry) => {
+        const x = Number.isFinite(entry.x) ? entry.x : null;
+        const y = Number.isFinite(entry.y) ? entry.y : null;
+        const clickable = x !== null && y !== null;
+        const icon = FEED_ICONS[entry.kind] || FEED_ICONS.info;
+        const hour = Number.isFinite(entry.hour)
+          ? `${String(entry.hour).padStart(2, '0')}:00`
+          : '';
+        const panAttrs = clickable
+          ? `data-feed-x="${Math.round(x)}" data-feed-y="${Math.round(y)}" title="Pan camera to this event"`
+          : 'disabled';
+        return `<button type="button" class="event-feed-row ${clickable ? 'is-pan' : ''}" ${panAttrs}>` +
+          `<span class="event-feed-icon" aria-hidden="true">${icon}</span>` +
+          `<span class="event-feed-text">${escapeHtml(entry.text)}</span>` +
+          `<span class="event-feed-time">${hour}</span>` +
+          `</button>`;
+      })
+      .join('');
+  }
+  if (hudEls.eventFeedCount) hudEls.eventFeedCount.textContent = String(entries.length);
 }
 
 export function updateHUD() {
@@ -439,4 +579,7 @@ export function updateHUD() {
     `;
   });
   if (hudEls.factionBoardBody) hudEls.factionBoardBody.innerHTML = boardHtml;
+
+  syncPoliceAlert();
+  renderEventFeed();
 }

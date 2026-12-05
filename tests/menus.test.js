@@ -30,16 +30,14 @@ test('menus: showToast writes the message and makes it visible', () => {
 });
 
 test('menus: police raid alert shows the cop count, then hides', () => {
-  const alert = document.createElement('div');
-  alert.id = 'police-alert';
-  alert.className = 'police-alert hidden';
-  const text = document.createElement('span');
-  text.id = 'police-alert-text';
-  alert.append(text);
-  document.body.append(alert);
+  const alert = document.getElementById('police-alert');
+  const text = document.getElementById('police-alert-text');
+  alert.classList.add('hidden');
+  alert.classList.remove('is-pulsing');
   try {
     showPoliceRaidAlert(9);
     assert(!alert.classList.contains('hidden'));
+    assert(alert.classList.contains('is-pulsing'));
     assertEqual(text.textContent, '9 cops are hitting your turf');
 
     showPoliceRaidAlert(1);
@@ -53,9 +51,9 @@ test('menus: police raid alert shows the cop count, then hides', () => {
 
     hidePoliceRaidAlert();
     assert(alert.classList.contains('hidden'));
+    assert(!alert.classList.contains('is-pulsing'));
   } finally {
     hidePoliceRaidAlert();
-    alert.remove();
   }
 });
 
@@ -89,14 +87,19 @@ test('menus: session info popover toggles visibility and aria-expanded', () => {
   }
 });
 
-test('menus: resetMatchUI hides banners and sets the tick tooltip', () => {
+test('menus: resetMatchUI hides banners, clears the feed and sets the tick tooltip', () => {
   document.getElementById('defeat-banner').classList.remove('hidden');
   document.getElementById('victory-banner').classList.remove('hidden');
   document.getElementById('spectator-banner').classList.remove('hidden');
+  state.eventFeed = [
+    { kind: 'raid', text: 'Raid on Russian Bratva', x: 1, y: 2, hour: 20 },
+    { kind: 'boss', text: 'Don down', x: 3, y: 4, hour: 20 },
+  ];
   resetMatchUI(12);
   assert(document.getElementById('defeat-banner').classList.contains('hidden'));
   assert(document.getElementById('victory-banner').classList.contains('hidden'));
   assert(document.getElementById('spectator-banner').classList.contains('hidden'));
+  assertEqual(state.eventFeed.length, 0);
   assertEqual(
     document.getElementById('hour-hud-box').title,
     'Every 12 seconds an hour passes: blocks pay & toggled units spawn'

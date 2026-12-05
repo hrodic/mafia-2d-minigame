@@ -2,11 +2,13 @@
 // hooks and runs the requestAnimationFrame loop. Keep this file thin.
 
 import {
+  CHUNK_PX,
   DEFAULT_GRID_SIZE,
   SIM_DT,
   MAX_FRAME_DELTA,
   MAX_SIM_STEPS,
 } from './config/constants.js';
+import { Faction } from './config/enums.js';
 import { FACTION_META } from './config/organizations.js';
 import { state, getLocalFaction } from './core/state.js';
 import { on } from './core/events.js';
@@ -18,7 +20,7 @@ import { resetEffects } from './render/effects.js';
 import * as combatFx from './render/combatFx.js';
 import * as recruitFx from './render/recruitFx.js';
 import * as territoryFx from './render/territoryFx.js';
-import { updateHUD, syncRecruitButtonLabels } from './ui/hud.js';
+import { updateHUD, syncRecruitButtonLabels, pushEventFeed } from './ui/hud.js';
 import {
   initMenus,
   showToast,
@@ -59,10 +61,64 @@ const hiddenSim = createHiddenSim({
   isGuest: () => Boolean(state.net && state.net.isGuest()),
 });
 
+function factionLabel(faction) {
+  const meta = FACTION_META[faction];
+  return meta ? meta.name : String(faction);
+}
+
+function feedBossKill(event) {
+  if (!event.isBoss) return;
+  const meta = FACTION_META[event.faction];
+  pushEventFeed({
+    kind: 'boss',
+    faction: event.faction,
+    text: `${meta ? meta.ranks.BOSS : 'Boss'} (${factionLabel(event.faction)}) was killed`,
+    x: event.x,
+    y: event.y,
+  });
+}
+
+function feedChunkCaptured(event) {
+  const chunk = event.chunk;
+  if (!chunk) return;
+  const x = (chunk.cx + 0.5) * CHUNK_PX;
+  const y = (chunk.cy + 0.5) * CHUNK_PX;
+  const coords = `${chunk.cx}, ${chunk.cy}`;
+  if (chunk.landmark) {
+    const label = chunk.landmark.label || chunk.landmark.type || 'Landmark';
+    pushEventFeed({
+      kind: 'landmark',
+      faction: event.faction,
+      text: `${label} at (${coords}) seized by ${factionLabel(event.faction)}`,
+      x,
+      y,
+    });
+    return;
+  }
+  if (event.faction === Faction.NEUTRAL) {
+    pushEventFeed({
+      kind: 'raid',
+      faction: event.faction,
+      text: `Police cleared turf at (${coords})`,
+      x,
+      y,
+    });
+    return;
+  }
+  pushEventFeed({
+    kind: 'capture',
+    faction: event.faction,
+    text: `${factionLabel(event.faction)} took a block at (${coords})`,
+    x,
+    y,
+  });
+}
+
 // Combat facts -> presentation subscribers. sim/combat.js only emits events.
 on('unit:damaged', combatFx.onUnitDamaged);
 on('unit:died', combatFx.onUnitDied);
 on('unit:died', combatSfx.onUnitDied);
+on('unit:died', feedBossKill);
 on('armor:broken', combatFx.onArmorBroken);
 on('armor:equipped', combatFx.onArmorEquipped);
 on('armor:equipped', combatSfx.onArmorEquipped);
@@ -97,7 +153,7 @@ on('shot:fired', (event) => {
   });
 });
 on('ui:toast', ({ message }) => showToast(message));
-on('police:raid', ({ faction, cops, turfs, specialForces }) => {
+on('police:raid', ({ faction, cops, turfs, specialForces, x, y }) => {
   if (state.net && state.net.isHost()) {
     state.net.broadcastEvent({
       kind: 'POLICE_RAID',
@@ -108,10 +164,27 @@ on('police:raid', ({ faction, cops, turfs, specialForces }) => {
     });
   }
   if (faction === getLocalFaction()) showPoliceRaidAlert(cops, turfs, specialForces);
+  const force = specialForces > 0
+    ? `${cops} cops + ${specialForces} Special Force`
+    : `${cops} cops`;
+  pushEventFeed({
+    kind: 'raid',
+    faction,
+    text: `Raid on ${factionLabel(faction)}: ${force}`,
+    x,
+    y,
+  });
 });
 on('police:raid:alert', ({ cops, turfs, specialForces }) =>
   showPoliceRaidAlert(cops, turfs, specialForces)
 );
+on('police:squad:cleared', ({ faction }) => {
+  pushEventFeed({
+    kind: 'raid-cleared',
+    faction,
+    text: `${factionLabel(faction)} police raid cleared`,
+  });
+});
 on('match:police-victory', () => {
   if (state.net && state.net.isHost()) {
     state.net.broadcastEvent({ kind: 'POLICE_VICTORY' });
@@ -122,10 +195,16 @@ on('unit:recruited', recruitFx.onUnitRecruited);
 on('hour:tick', updateHUD);
 on('chunk:captured', territoryFx.onChunkCaptured);
 on('chunk:captured', updateHUD);
+on('chunk:captured', feedChunkCaptured);
 on('faction:eliminated', (event) => {
   sfx.playFactionEliminated();
   const meta = FACTION_META[event.faction];
   showToast(`${meta.ranks.BOSS} (${meta.name}) killed! Their turf is now Neutral.`);
+  pushEventFeed({
+    kind: 'eliminated',
+    faction: event.faction,
+    text: `${meta.name} eliminated — turf neutral`,
+  });
 });
 on('faction:eliminated', updateHUD);
 on('match:victory', ({ faction, blocks, totalBlocks, cash, crew }) => {

@@ -19,6 +19,7 @@ import {
   syncRecruitButtonLabels,
   toggleCrewPanel,
   toggleFactionBoard,
+  togglePoliceAlertDetails,
   toggleSpectateFollow,
   updateHUD,
   setRecruitCapMin,
@@ -402,6 +403,23 @@ document.getElementById('faction-board-body')?.addEventListener('click', (e) => 
   if (!row) return;
   toggleSpectateFollow(row.getAttribute('data-faction'));
   updateHUD();
+});
+
+document.getElementById('btn-police-alert-toggle')?.addEventListener('click', () => {
+  togglePoliceAlertDetails();
+});
+
+// Live feed rows with coordinates pan the spectator camera to the action.
+document.getElementById('event-feed')?.addEventListener('click', (e) => {
+  if (!state.isSpectating) return;
+  const row = e.target.closest('[data-feed-x]');
+  if (!row || row.disabled) return;
+  const x = Number(row.getAttribute('data-feed-x'));
+  const y = Number(row.getAttribute('data-feed-y'));
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  state.spectateFollowFaction = null;
+  state.camera.x = x;
+  state.camera.y = y;
 });
 
 document.getElementById('btn-radar-expand')?.addEventListener('click', (e) => {

@@ -322,7 +322,9 @@ test('ui: floating HUD panels use noir glass and pass map clicks through', async
   assert(overlay.querySelector('#action-bar'), 'action bar should live in the HUD overlay');
   assert(overlay.querySelector('#radar-panel'), 'radar should live in the HUD overlay');
   assert(overlay.querySelector('#orders-strip'), 'orders strip should live in the HUD overlay');
-  assertEqual(doc.querySelectorAll('.hud-interactive').length, 6);
+  assert(overlay.querySelector('#police-alert'), 'police tracker should live in the HUD overlay');
+  assert(overlay.querySelector('#event-feed'), 'live feed should live in the HUD overlay');
+  assertEqual(doc.querySelectorAll('.hud-interactive').length, 8);
 
   const css = await (await fetch('../styles.css', { cache: 'no-store' })).text();
   assert(

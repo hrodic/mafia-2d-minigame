@@ -8,7 +8,10 @@ import {
   syncRecruitButtonLabels,
   toggleCrewPanel,
   toggleFactionBoard,
+  togglePoliceAlertDetails,
   toggleSpectateFollow,
+  pushEventFeed,
+  EVENT_FEED_CAP,
   setRecruitCapMin,
   setRecruitCapMax,
 } from '../src/ui/hud.js';
@@ -17,6 +20,7 @@ const KEYS = [
   'world',
   'player',
   'npcs',
+  'eventFeed',
   'treasuries',
   'factionAlive',
   'factionKills',
@@ -74,6 +78,7 @@ function withHudState(opts, fn) {
   state.world = opts.world || makeWorld();
   state.player = opts.player || makePlayer();
   state.npcs = opts.npcs || [];
+  state.eventFeed = opts.eventFeed ? [...opts.eventFeed] : [];
   state.treasuries = { ...saved.treasuries, ...(opts.treasuries || {}) };
   state.factionAlive = { ...saved.factionAlive, ...(opts.factionAlive || {}) };
   state.factionKills = { ...saved.factionKills, ...(opts.factionKills || {}) };
@@ -250,6 +255,74 @@ test('hud: leaderboard follow toggles only while spectating', () => {
     assertEqual(state.spectateFollowFaction, Faction.RIVAL_2);
     assertEqual(toggleSpectateFollow(Faction.RIVAL_2), null);
     assertEqual(state.spectateFollowFaction, null);
+  });
+});
+
+test('hud: police tracker stays visible with living police and hides when none remain', () => {
+  withHudState(
+    {
+      npcs: [
+        { faction: Faction.POLICE, rank: UnitRank.COP, hp: 60, policeTarget: Faction.RIVAL_1 },
+        { faction: Faction.POLICE, rank: UnitRank.SPECIAL_FORCE, hp: 120, policeTarget: Faction.RIVAL_1 },
+        { faction: Faction.RIVAL_1, rank: UnitRank.SOLDIER, hp: 50 },
+      ],
+      factionKills: { [Faction.POLICE]: 3 },
+    },
+    () => {
+      const alert = document.getElementById('police-alert');
+      alert.classList.remove('is-pulsing');
+      updateHUD();
+      assert(!alert.classList.contains('hidden'));
+      assertEqual(document.getElementById('police-alert-cops').textContent, '1');
+      assertEqual(document.getElementById('police-alert-special').textContent, '1');
+      assertEqual(document.getElementById('police-alert-kills').textContent, '3');
+      assert(
+        document.getElementById('police-alert-targets').textContent.includes('Russian Bratva'),
+        document.getElementById('police-alert-targets').textContent
+      );
+
+      state.npcs = [];
+      updateHUD();
+      assert(alert.classList.contains('hidden'));
+      assert(!alert.classList.contains('is-pulsing'));
+    }
+  );
+});
+
+test('hud: police tracker collapse state survives HUD refreshes', () => {
+  withHudState(
+    { npcs: [{ faction: Faction.POLICE, rank: UnitRank.COP, hp: 60 }] },
+    () => {
+      updateHUD();
+      togglePoliceAlertDetails(true);
+      updateHUD();
+      const details = document.getElementById('police-alert-details');
+      const button = document.getElementById('btn-police-alert-toggle');
+      assert(!details.classList.contains('hidden'));
+      assertEqual(button.getAttribute('aria-expanded'), 'true');
+
+      togglePoliceAlertDetails(false);
+      updateHUD();
+      assert(details.classList.contains('hidden'));
+      assertEqual(button.getAttribute('aria-expanded'), 'false');
+    }
+  );
+});
+
+test('hud: live feed caps at five entries and renders newest first', () => {
+  withHudState({ eventFeed: [] }, () => {
+    for (let i = 0; i < 7; i++) {
+      pushEventFeed({ kind: 'info', text: `event ${i}`, x: i, y: i });
+    }
+    assertEqual(state.eventFeed.length, EVENT_FEED_CAP);
+    assertEqual(state.eventFeed[0].text, 'event 6');
+    updateHUD();
+    const rows = document.querySelectorAll('#event-feed-list .event-feed-row');
+    assertEqual(rows.length, EVENT_FEED_CAP);
+    assertEqual(document.getElementById('event-feed-count').textContent, '5');
+    assert(rows[0].textContent.includes('event 6'), rows[0].textContent);
+    assert(rows[0].classList.contains('is-pan'));
+    assertEqual(rows[0].getAttribute('data-feed-x'), '6');
   });
 });
 

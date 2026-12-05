@@ -19,6 +19,7 @@ import {
   sanitizeBossName,
 } from '../config/organizations.js';
 import { state } from '../core/state.js';
+import { clearEventFeed } from './hud.js';
 import { parseWorldSeed, randomWorldSeed } from '../core/rng.js';
 import { getAudioCtx } from '../audio/engine.js';
 import { initWorld } from '../sim/match.js';
@@ -56,9 +57,12 @@ export function showPoliceRaidAlert(cops, turfs = 1, specialForces = 0) {
     text.textContent = `${force} ${verb} hitting ${target}`;
   }
   el.classList.remove('hidden');
+  el.classList.add('is-pulsing');
   clearTimeout(policeAlertTimeout);
   policeAlertTimeout = setTimeout(() => {
-    el.classList.add('hidden');
+    // The tracker stays visible while police remain; only the pulse stops.
+    el.classList.remove('is-pulsing');
+    policeAlertTimeout = null;
   }, 10000);
 }
 
@@ -66,7 +70,10 @@ export function showPoliceRaidAlert(cops, turfs = 1, specialForces = 0) {
 export function hidePoliceRaidAlert() {
   clearTimeout(policeAlertTimeout);
   policeAlertTimeout = null;
-  document.getElementById('police-alert')?.classList.add('hidden');
+  const el = document.getElementById('police-alert');
+  if (!el) return;
+  el.classList.add('hidden');
+  el.classList.remove('is-pulsing');
 }
 
 function readRequestedSeed() {
@@ -453,6 +460,12 @@ export function resetMatchUI(tickSeconds) {
   document.getElementById('victory-banner').classList.add('hidden');
   document.getElementById('spectator-banner').classList.add('hidden');
   document.getElementById('police-victory-notice')?.classList.add('hidden');
+  const policeAlert = document.getElementById('police-alert');
+  if (policeAlert) {
+    policeAlert.classList.add('hidden');
+    policeAlert.classList.remove('is-pulsing');
+  }
+  clearEventFeed();
   resetSpectateState();
   setSpectatorChrome(state.spectatorMode);
   document.getElementById('hour-hud-box').title =

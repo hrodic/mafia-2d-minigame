@@ -81,6 +81,7 @@ export function createGameState(config = {}) {
     world: config.world ?? null,
     npcs: [],
     floatingTexts: [],
+    eventFeed: [],
     spatialBuckets: new Map(),
     bucketPool: [],
     collisionBuckets: new Map(),
