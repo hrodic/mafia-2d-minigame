@@ -252,8 +252,12 @@ Turf ownership does not decide danger; it only biases the retreat destination. T
 
 - Against other ranged units the boss keeps its gun and backs off below **180 px** toward its
   firing band; it does not voluntarily close to melee.
-- When no allies are nearby, the boss patrols toward the nearest friendly troops; if none
-  exist, toward the nearest owned turf. Normal patrol resumes only when neither is available.
+- **Escort gate:** fewer than **3 living non-boss allies within 360 px** means the boss is
+  isolated. It will not choose an enemy or neutral expansion target; it regroups to the
+  nearest friendly troops, owned Armory, or owned turf, and holds if none exists. Normal
+  expansion resumes once the escort reaches **3**.
+- When isolated with a local threat, the AI faction prefers **Local Guard** and
+  **Global Defend** so the crew rallies instead of letting the boss fight alone.
 
 When in danger:
 
@@ -393,7 +397,7 @@ Defense happens only when an enemy happens to enter a unit's local aggro range.
 
 | Rank | Primary posture | Engagement | Survival | Shopping / armor |
 |---|---|---|---|---|
-| **AI Boss** | Expand locally; regroup when alone; survive when in danger | Gun-first at its 180–420 px band; keeps range against ranged enemies; knife only when the gun is unusable or a point-blank shot is blocked | Retreats while HP ≤ 35% or threat-aware outnumbered; recovery at ≤ 55% until 68%; armor does not cancel | Glock (loaded) → reserve ammo when dry → MP9; buys armor |
+| **AI Boss** | Expand locally once escorted; regroup when isolated; survive when in danger | Gun-first at its 180–420 px band; keeps range against ranged enemies; knife only when the gun is unusable or a point-blank shot is blocked | Retreats while HP ≤ 35% or threat-aware outnumbered; recovery at ≤ 55% until 68%; armor does not cancel | Glock (loaded) → reserve ammo when dry → MP9; buys armor |
 | **AI Underboss** | Expand locally; ranged skirmisher | Gun-first at its 170–380 px band; fires while backing off; never knifes | None | None |
 | **AI Captain** | Expand locally; melee | Knife only; 48 px, 2 targets | None | None |
 | **AI Soldier** | Expand locally; melee | Knife only; 46 px, 1 target | None | None |
@@ -416,6 +420,8 @@ in directive 3; combat behavior is otherwise unchanged.
 - **Guard ring:** Soldiers/Captains **50–150 px**; Underbosses **200–300 px**; scattered all-around slots.
 - **Guard posts:** stable slot; **14 px** idle deadzone; chase up to **1000 px** from the boss, then return.
 - **Guard recall:** an assigned guard stays Guard outside the 325/360 bubble and returns after combat.
+- **Boss escort gate:** **3** living non-boss allies within **360 px**; below that the boss
+  never picks enemy/neutral expansion and holds or regroups instead.
 - **Local aura:** **325 px** enter / **360 px** exit for both Guard and Attack.
 - **Self-defense:** guards always engage the nearest enemy in their own aggro range, even without a focus.
 - **Self-defense priority:** an adjacent melee threat or a <180 px ranged threat overrides the shared focus.

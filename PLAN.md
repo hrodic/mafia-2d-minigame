@@ -40,11 +40,13 @@ architecture description here.
 - **`0.12.0` — DONE:** capped Local Guard ring (20 seats: 2 Underbosses /
   4 Captains / 14 Soldiers), stable guard posts/facing, low-health Boss recovery/safe
   retreat, shared ranged spacing, weapon discipline (Underbosses never knife; Boss
-  ranged-first, knife only as fallback), police anti-stack spacing, and police heat
+  ranged-first, knife only as fallback), police anti-stack spacing, police heat
   hardening: grid-invariant precinct shield, full-map 100% heat floor, +20 kill-heat cap,
   cooldown-protected precinct reprisals, weighted random raid targets, assigned-target
-  police pathing and floored HUD heat. Gates green: 654 tests, typecheck, Pages build,
-  10×10 and 25×25 Big Turbo simulations.
+  police pathing and floored HUD heat, plus a Boss escort gate (fewer than 3 nearby crew
+  stops solo enemy/neutral expansion; isolated + threatened AI switches to Guard/Defend).
+  Performance instrumentation and the optimization baseline live in `PERFORMANCE.md`.
+  Gates green: 658 tests, typecheck, Pages build, 10×10 and 25×25 Big Turbo simulations.
 - **Previous balance pass — `0.8.2`:** balance pass on armor, corruption, tier-1
   economy/capture/caps, weapon handling and weather accuracy. Kevlar is now +600 on a
   3-tick cooldown; Underboss armor 200 and Captain armor 100; Soldiers cost $400 / $40
@@ -136,9 +138,9 @@ architecture description here.
     syndicate units keep their coat visible under a translucent neutral vest.
   Version `0.10.1`.
 
-Phases 3, 4 and 5 are complete. `refactor/phase-5-quality` has merged into `master`.
-`0.8.0` and `0.8.2` have merged; `refactor/0.9.0-anti-snowball` is the active branch.
-Future ideas and optional tasks are listed below.
+Phases 3–5 are complete and merged. `0.8.x`, `0.9.0`, `0.10.1` and `0.11.0` have
+merged and been tagged. `0.12.0` is complete on `refactor/0.12.0-balance-mechanics` and
+awaiting merge and tagging. Future ideas and optional tasks are listed below.
 
 ## Phase 3 — DONE (`0.4.11`)
 

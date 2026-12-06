@@ -236,8 +236,9 @@ export function choosePatrolChunk(u, uCx, uCy) {
 }
 
 /**
- * Boss patrol fallback when no allies are nearby. A safe boss missing a gun or
- * armor prefers an owned Armory; otherwise join friendly troops, then patrol.
+ * Boss regroup patrol when the escort is below `bossEscortMin`. A safe boss
+ * missing a gun or armor prefers an owned Armory; otherwise join friendly
+ * troops, then hold own turf. It never falls back to solo expansion.
  */
 export function chooseBossPatrolChunk(u, uCx, uCy) {
   const record = state.factionTactics && state.factionTactics[u.faction];
@@ -283,7 +284,7 @@ export function chooseBossPatrolChunk(u, uCx, uCy) {
       owned = chunk;
     }
   }
-  return owned || choosePatrolChunk(u, uCx, uCy);
+  return owned;
 }
 
 /**
@@ -1316,7 +1317,7 @@ export function updateNpcAi(u, dt) {
     const targetChunk =
       u.faction === Faction.POLICE
         ? choosePolicePatrolChunk(u)
-        : u.rank === UnitRank.BOSS && nearbyAllyCount === 0
+        : u.rank === UnitRank.BOSS && nearbyAllyCount < TACTICS.bossEscortMin
           ? chooseBossPatrolChunk(u, uCx, uCy)
           : defending
             ? chooseDefendChunk(u)
@@ -1333,6 +1334,15 @@ export function updateNpcAi(u, dt) {
         u.goalX = snapped.x;
         u.goalY = snapped.y;
       }
+    } else if (
+      u.rank === UnitRank.BOSS &&
+      nearbyAllyCount < TACTICS.bossEscortMin
+    ) {
+      // No friendly staging turf or Armory: hold until the escort catches up.
+      u.goalX = u.x;
+      u.goalY = u.y;
+      u.path = null;
+      u.pathTimer = 0;
     } else if (defending) {
       // No owned turf to defend: hold position instead of marching to old turf.
       u.goalX = u.x;

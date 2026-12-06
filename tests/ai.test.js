@@ -2317,6 +2317,36 @@ test('ai: lone bosses patrol toward friendly troops', () => {
   );
 });
 
+test('ai: an under-escorted boss holds instead of expanding solo', () => {
+  const boss = madeBoss({
+    x: 500,
+    y: 500,
+    hp: 800,
+    armor: 300,
+    armorCooldown: 0,
+    aiTimer: 0,
+    shopTimer: 10,
+  });
+  const chunks = [
+    { cx: 0, cy: 0, faction: Faction.NEUTRAL },
+    { cx: 0, cy: 1, faction: Faction.RIVAL_2 },
+  ];
+  withAiState(
+    {
+      world: defendWorld(chunks),
+      player: { id: 0, faction: Faction.PLAYER, alive: false, x: -5000, y: -5000 },
+      npcs: [boss],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assertEqual(boss.goalX, boss.x, 'boss should not path toward enemy or neutral turf');
+      assertEqual(boss.goalY, boss.y);
+    }
+  );
+});
+
 test('ai: lone bosses without allies patrol toward owned turf', () => {
   const boss = madeBoss({
     x: 500,

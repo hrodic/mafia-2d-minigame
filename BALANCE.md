@@ -545,6 +545,12 @@ moving across retreat legs instead of stopping near the threat. Recovery Bosses 
 to melee. Danger retreat itself still starts at **35% HP** or when 3+ threats outnumber
 support.
 
+**Boss escort gate:** fewer than **3 living non-boss allies within 360 px** makes the Boss
+isolated. An isolated Boss does not choose enemy/neutral expansion: it regroups to the nearest
+friendly troops, owned Armory, or owned turf, and holds if none exists. Normal expansion
+resumes at **3 nearby crew**. An isolated Boss with a local threat makes the AI faction prefer
+Local Guard and Global Defend.
+
 ### Guard ring
 
 Local Guard / danger collapse assigns at most **20 guards per Boss**:

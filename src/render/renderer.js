@@ -11,6 +11,7 @@ import {
   sanitizeBossName,
 } from '../config/organizations.js';
 import { state, getLocalFaction, getLocalBoss, isLocalBossAlive } from '../core/state.js';
+import { perf } from '../core/perf.js';
 import { getPistolAim, getWeaponAccuracyInfo, getWeaponStats } from '../sim/combat.js';
 import { factionMarkerColor, factionMarkerOutline } from './markerColor.js';
 import {
@@ -117,6 +118,7 @@ function getChunkGroundCache(chunk) {
 }
 
 export function render(dt = 1 / 60) {
+  perf.start('render');
   resizeCanvas();
   const viewW = canvas.width;
   const viewH = canvas.height;
@@ -529,4 +531,5 @@ export function render(dt = 1 / 60) {
   drawAmbientLight(ctx, viewW, viewH, atmosphereHour);
   updateAndDrawRain(ctx, viewW, viewH, dt, isRaining(state.weather));
   renderMinimap(dt);
+  perf.end('render');
 }

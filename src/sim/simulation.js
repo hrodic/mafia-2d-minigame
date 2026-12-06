@@ -3,6 +3,7 @@
 import { Faction, UnitRank } from '../config/enums.js';
 import { MP9 } from '../config/balance.js';
 import { state } from '../core/state.js';
+import { perf } from '../core/perf.js';
 import { rebuildSpatialBuckets, rebuildCollisionBuckets } from '../core/spatial.js';
 import {
   moveUnit,
@@ -22,10 +23,16 @@ export function update(dt) {
   if (!state.gameStarted) return;
 
   state.astarBudgetThisFrame = 0;
+  perf.start('simBuckets');
   rebuildSpatialBuckets();
   rebuildCollisionBuckets();
-  updateFactionTactics(dt);
+  perf.end('simBuckets');
 
+  perf.start('simTactics');
+  updateFactionTactics(dt);
+  perf.end('simTactics');
+
+  perf.start('simPlayer');
   if (state.player.attackCooldown > 0) state.player.attackCooldown = Math.max(0, state.player.attackCooldown - dt);
   tickWeapon(state.player, dt);
   if (state.player.slashAnimTimer > 0) state.player.slashAnimTimer = Math.max(0, state.player.slashAnimTimer - dt);
@@ -83,8 +90,10 @@ export function update(dt) {
       performBossPistolShot(state.player, true, state.aimWorldX, state.aimWorldY);
     }
   }
+  perf.end('simPlayer');
 
   // Update NPCs & Human-Controlled Rival Bosses
+  perf.start('simNpcs');
   for (let i = state.npcs.length - 1; i >= 0; i--) {
     const u = state.npcs[i];
     if (!u) continue;
@@ -113,24 +122,39 @@ export function update(dt) {
       continue;
     }
 
-    updateNpcAi(u, dt);
+    if (perf.enabled) {
+      perf.start('simAi');
+      updateNpcAi(u, dt);
+      perf.end('simAi');
+    } else {
+      updateNpcAi(u, dt);
+    }
     regenUnit(u, dt);
   }
+  perf.end('simNpcs');
 
   // Player regen after all NPC attacks, so a hit this frame suppresses it immediately.
+  perf.start('simRegen');
   regenUnit(state.player, dt);
+  perf.end('simRegen');
 
   // Low-frequency cleanup for any stale friendly overlaps.
+  perf.start('simCleanup');
   separateStaleOverlaps(dt);
+  perf.end('simCleanup');
 
   // Hourly Economy & Auto-Recruitment Tick
+  perf.start('simEconomy');
   state.tickTimer += dt;
   if (state.tickTimer >= state.tickDuration) {
     state.tickTimer -= state.tickDuration;
     processHourlyTick();
   }
+  perf.end('simEconomy');
 
+  perf.start('simNet');
   if (state.net && state.net.isHost()) {
     state.net.updateHost(dt);
   }
+  perf.end('simNet');
 }

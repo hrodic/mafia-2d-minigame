@@ -468,6 +468,83 @@ test('tactics: AI orders react to danger and clear back to Attack/Expand', () =>
   });
 });
 
+test('tactics: boss escort count drives the isolation flag', () => {
+  const boss = unit({
+    id: 1,
+    rank: UnitRank.BOSS,
+    x: 100,
+    y: 100,
+    hp: 400,
+    maxHp: 400,
+  });
+  const nearA = unit({ id: 2, x: 160, y: 100 });
+  const nearB = unit({ id: 3, x: 100, y: 260 });
+  const nearC = unit({ id: 4, x: 220, y: 100 });
+  const far = unit({ id: 5, x: 100, y: 700 });
+  const enemy = unit({ id: 6, faction: Faction.RIVAL_2, x: 140, y: 100 });
+  const world = makeWorld([{ cx: 0, cy: 0, faction: Faction.RIVAL_1 }]);
+  withTacticsState(
+    {
+      npcs: [boss, nearA, nearB, far, enemy],
+      world,
+      net: null,
+      buckets: new Map([[packChunkKey(0, 0), [boss, nearA, nearB, far, enemy]]]),
+    },
+    () => {
+      updateFactionTactics(0.25);
+      const record = state.factionTactics[Faction.RIVAL_1];
+      assertEqual(record.bossEscortCount, 2, 'only nearby non-boss allies count');
+      assertEqual(record.bossIsolated, true);
+
+      state.npcs.push(nearC);
+      record.aiOrderCooldown = 0;
+      updateFactionTactics(0.25);
+      assertEqual(record.bossEscortCount, 3);
+      assertEqual(record.bossIsolated, false);
+    }
+  );
+});
+
+test('tactics: an isolated boss with a nearby enemy goes Guard and Defend', () => {
+  const boss = unit({
+    id: 1,
+    rank: UnitRank.BOSS,
+    x: 100,
+    y: 100,
+    hp: 1000,
+    maxHp: 1000,
+  });
+  const escort = [unit({ id: 2, x: 160, y: 100 }), unit({ id: 3, x: 100, y: 260 })];
+  const enemy = unit({ id: 4, faction: Faction.RIVAL_2, x: 140, y: 100, hp: 100 });
+  const world = makeWorld([
+    { cx: 0, cy: 0, faction: Faction.RIVAL_1 },
+    { cx: 1, cy: 0, faction: Faction.NEUTRAL },
+    { cx: 2, cy: 0, faction: Faction.NEUTRAL },
+  ]);
+  withTacticsState(
+    {
+      npcs: [boss, ...escort, enemy],
+      world,
+      net: null,
+      buckets: new Map([[packChunkKey(0, 0), [boss, ...escort, enemy]]]),
+    },
+    () => {
+      updateFactionTactics(0.25);
+      const record = state.factionTactics[Faction.RIVAL_1];
+      assertEqual(record.bossEscortCount, 2);
+      assertEqual(record.localOrder, LOCAL_ORDER.GUARD);
+      assertEqual(record.globalStance, GLOBAL_STANCE.DEFEND);
+
+      state.npcs.push(unit({ id: 5, x: 220, y: 100 }));
+      record.aiOrderCooldown = 0;
+      updateFactionTactics(0.25);
+      assertEqual(record.bossEscortCount, 3);
+      assertEqual(record.bossIsolated, false);
+      assertEqual(record.localOrder, LOCAL_ORDER.ATTACK, 'escorted boss can attack');
+    }
+  );
+});
+
 test('tactics: AI guards and defends under police raid pressure', () => {
   const boss = unit({
     id: 1,

@@ -89,6 +89,7 @@ export function evaluateAiFactionOrders(faction, boss, record) {
   const hpRatio = boss.maxHp > 0 ? boss.hp / boss.maxHp : 0;
   const danger = Boolean(record.bossInDanger);
   const nearbyEnemies = record.localFocusId !== null;
+  const isolated = Boolean(record.bossIsolated);
   const policeNear = policeRaidersNearBoss(boss, faction);
   const policeRaid = policeRaidersForFaction(faction) > 0;
   const threatened = record.threatenedChunks ? record.threatenedChunks.length : 0;
@@ -97,7 +98,12 @@ export function evaluateAiFactionOrders(faction, boss, record) {
   const turfShare = total > 0 ? owned / total : 0;
 
   let localOrder = record.localOrder;
-  if (danger || (hpRatio < TACTICS.aiGuardHpFraction && nearbyEnemies) || policeNear) {
+  if (
+    danger ||
+    (hpRatio < TACTICS.aiGuardHpFraction && nearbyEnemies) ||
+    policeNear ||
+    (isolated && nearbyEnemies)
+  ) {
     localOrder = LOCAL_ORDER.GUARD;
   } else if (hpRatio >= TACTICS.aiAttackHpFraction && !danger && !policeNear) {
     localOrder = LOCAL_ORDER.ATTACK;
@@ -106,7 +112,12 @@ export function evaluateAiFactionOrders(faction, boss, record) {
   let globalStance = record.globalStance;
   const holdLargeEmpire =
     turfShare >= TACTICS.aiLargeEmpireTurfFraction && threatened > 0;
-  if ((danger && owned >= 2) || (policeRaid && threatened >= 2) || holdLargeEmpire) {
+  if (
+    (danger && owned >= 2) ||
+    (policeRaid && threatened >= 2) ||
+    holdLargeEmpire ||
+    (isolated && threatened > 0)
+  ) {
     globalStance = GLOBAL_STANCE.DEFEND;
   } else if (
     (threatened === 0 && !danger && !policeRaid) ||
@@ -247,6 +258,30 @@ function refreshLocalFocus(record, candidateId) {
   }
 }
 
+function countBossEscort(boss) {
+  if (!boss) return 0;
+  let count = 0;
+  for (let i = 0; i < state.npcs.length; i++) {
+    const unit = state.npcs[i];
+    if (
+      !unit ||
+      unit === boss ||
+      unit.rank === UnitRank.BOSS ||
+      unit.faction !== boss.faction ||
+      unit.hp <= 0
+    ) {
+      continue;
+    }
+    if (
+      Math.hypot(unit.x - boss.x, unit.y - boss.y) <=
+      TACTICS.bossEscortRadius
+    ) {
+      count++;
+    }
+  }
+  return count;
+}
+
 function refreshFaction(faction) {
   const record = state.factionTactics[faction];
   if (!record) return null;
@@ -258,11 +293,15 @@ function refreshFaction(faction) {
     record.bossY = boss.y;
     const danger = computeBossDanger(boss);
     record.bossInDanger = danger.danger;
+    record.bossEscortCount = countBossEscort(boss);
+    record.bossIsolated = record.bossEscortCount < TACTICS.bossEscortMin;
     const candidateId = findLocalFocus(boss);
     refreshLocalFocus(record, candidateId);
   } else {
     record.bossId = null;
     record.bossInDanger = false;
+    record.bossEscortCount = 0;
+    record.bossIsolated = false;
     record.localFocusId = null;
     record.localFocus = null;
     record.focusCandidateId = null;

@@ -256,10 +256,11 @@ spectating. Elimination of the player-slot faction emits `faction:eliminated` (n
 - **Pathfinding** (`world/pathfinding.js`) is A* over tiles with a per-frame exploration
   budget (`MAX_ASTAR_PER_FRAME`). A fast DDA tile-line pre-check (`hasLineOfSight`) skips A*
   for clear short lines, and the open set is a binary min-heap. Blocked, too-long or
-  corner-cutting lines fall back to A*. `core/perf.js` counters are disabled in normal play
-  and enabled by the long-sim harness to report LOS hits, A* searches, explored nodes and
-  collision volume. It is used by the NPC AI and by waypoint movement (local player and
-  remote bosses).
+  corner-cutting lines fall back to A*. `core/perf.js` counters and millisecond timers are
+  disabled in normal play and enabled by the long-sim harness to report LOS hits, A*
+  searches, explored nodes, collision volume and per-system time. It is used by the NPC AI
+  and by waypoint movement (local player and remote bosses). Benchmark medians and the
+  before/after optimization log live in `PERFORMANCE.md`.
 - **Spatial index** (`core/spatial.js`) keeps two structures:
   - chunk buckets for AI perception (3×3 chunk queries),
   - a 64 px collision grid (`collisionBuckets`) rebuilt each step for movement
@@ -296,8 +297,9 @@ transitions only, never positions, timers or per-NPC updates.
 ### AI
 See **`TACTICS.md`** for the current operational stance and rules of engagement.
 `sim/tactics.js` owns the faction command layer: every 250 ms it refreshes boss
-position/danger, threatened owned chunks, the local focus target and each unit's
-`inBossAura` flag (325 px enter / 360 px exit for both local orders).
+position/danger, **escort count/isolation** (3 non-boss allies within 360 px), threatened
+owned chunks, the local focus target and each unit's `inBossAura` flag (325 px enter / 360 px
+exit for both local orders).
 `state.factionTactics[faction]` stores the
 selected global stance (Defend/Expand) and local order (Guard/Attack); defaults are
 Expand/Attack. Orders travel through `SET_GLOBAL_STANCE` / `SET_LOCAL_ORDER` commands and
@@ -628,8 +630,8 @@ distance from the camera.
   two tabs for deterministic host/guest testing without external relays.
 - `tests/long-sim.html` is a standalone, slower sanity page: it runs 120 simulated seconds
   (14,400 fixed steps) with a patrolling, auto-shopping player (Glock, ammo, Kevlar, MP9 after
-  90 s), and reports unit/faction/boss, world sanity, same-faction overlap pairs and optional
-  perf counters. The setup is
+  90 s), and reports unit/faction/boss, world sanity, same-faction overlap pairs, optional
+  perf counters and per-system millisecond timings. The setup is
   configurable: grid **5–25**, tick **10–30 s**, income **Low/Mid/High**, and **2–4**
   factions. Default is **Turbo 10×10**; **Big Turbo 25×25** is the large stress preset. It
   is not part of `tests.html`; open it directly to run a longer headless game. Run it at

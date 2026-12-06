@@ -76,7 +76,9 @@ source module with esbuild (no bundling).
   of clustering.
 - **Boss survival:** solo/low-health Bosses enter recovery at 55% HP, seek safe friendly or
   owned turf (Armory preferred) and keep retreating until 68% HP instead of stopping near
-  the threat; recovering Bosses stay ranged.
+  the threat; recovering Bosses stay ranged. A Boss with fewer than **3 nearby crew** is
+  isolated and will not expand into enemy or neutral turf — it regroups or holds until the
+  escort arrives.
 - **Ranged spacing:** gun units keep a hold band (Boss 180–420 px, Underboss 170–380 px,
   Cop 160–360 px, Special Force 200–440 px) instead of charging into melee. A blocked shot
   forces them to move, and gun ranks never fall back to the knife — only a dry or blocked
@@ -116,7 +118,8 @@ source module with esbuild (no bundling).
   seats, snapshot interpolation, guest-derived combat FX (damage numbers, blood, corpses,
   slash arcs) and AI takeover on disconnect.
 
-Full tuning surface: [`BALANCE.md`](BALANCE.md).
+Full tuning surface: [`BALANCE.md`](BALANCE.md). Performance benchmarks and optimization
+log: [`PERFORMANCE.md`](PERFORMANCE.md).
 
 ## Controls
 

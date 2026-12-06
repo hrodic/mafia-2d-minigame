@@ -6,6 +6,7 @@ Rules for AI/human contributors. One source of truth per topic:
 - `ARCHITECTURE.md` — layers, modules, data flow, invariants.
 - `TACTICS.md` — current AI operational stance, directives and rules of engagement.
 - `PLAN.md` — phase status and future ideas. **Current: `0.12.0` guard cap, boss recovery, ranged AI & police heat hardening.**
+- `PERFORMANCE.md` — benchmark protocol, medians and before/after optimization log.
 - `EVENTS.md` — event-bus contract (implemented).
 - `.opencode/skills/` — task skills (zero-build refactor, multiplayer debug).
 
