@@ -502,8 +502,11 @@ Gun units keep a preferred firing band instead of charging:
 | Cop | 160–360 px | 80 px |
 | Special Force | 200–440 px | 100 px |
 
-Too close → short backstep; inside the band → hold; too far → advance. Non-boss gun
-units do not use the Boss’s long retreat. Guard underbosses keep their 200–300 px ring.
+Too close → short backstep; inside the band → hold; too far → advance. A blocked line of
+sight forces the unit to move and re-open the engagement instead of holding a stalemate.
+Spacing is disabled for a dry Boss with no spare magazines, so it closes to melee rather
+than standing at range. Non-boss gun units do not use the Boss’s long retreat. Guard
+underbosses keep their 200–300 px ring.
 
 ### Boss survival
 

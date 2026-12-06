@@ -1073,10 +1073,18 @@ export function updateNpcAi(u, dt) {
       !bossInDanger &&
       nearestEnemyDist <= AI_TACTICS.bossMeleeCommitDistance;
     const spacing = isRangedShooter ? getRangedSpacing(u, rangedWeapon) : null;
-    const spacingActive = Boolean(spacing) && !bossWantsMelee;
-    const tooClose = spacingActive && nearestEnemyDist < spacing.min;
+    const canSpacing =
+      Boolean(spacing) &&
+      !bossWantsMelee &&
+      (canFireNow ||
+        isActiveWeaponReloading(u) ||
+        u.spareMags == null ||
+        u.spareMags > 0);
+    const lineClear =
+      canSpacing && hasClearShot(u, nearestEnemy.x, nearestEnemy.y);
+    const tooClose = lineClear && nearestEnemyDist < spacing.min;
     const inBand =
-      spacingActive &&
+      lineClear &&
       nearestEnemyDist >= spacing.min &&
       nearestEnemyDist <= spacing.max;
     if (!tooClose) u.backoffTimer = 0;
@@ -1107,6 +1115,7 @@ export function updateNpcAi(u, dt) {
         u.pathTimer = 0;
       }
     } else {
+      // Too far, out of ammo, or no line of sight: move to fix the engagement.
       u.goalX = flanking ? u.flankX : nearestEnemy.x;
       u.goalY = flanking ? u.flankY : nearestEnemy.y;
     }

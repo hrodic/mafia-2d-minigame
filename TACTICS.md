@@ -89,7 +89,8 @@ outnumbered 3+:1.
 
 **Ranged spacing:** gun units hold a preferred band instead of charging — Boss 180–420 px,
 Underboss 170–380 px, Cop 160–360 px, Special Force 200–440 px. Inside the band they hold;
-too close they take a short backstep; too far they advance. Only the Boss uses long retreats.
+too close they take a short backstep; too far they advance. A blocked line of sight forces a
+move, and a dry Boss with no reserve closes for melee. Only the Boss uses long retreats.
 
 ## Operational directives
 

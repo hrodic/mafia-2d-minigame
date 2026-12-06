@@ -268,7 +268,7 @@ test('ai: ranged units back away when the enemy is inside the hold band', () => 
   const enemy = npc({ id: 3, faction: Faction.RIVAL_2, x: 200, y: 100, hp: 100 });
   withAiState(
     {
-      world: defendWorld([{ cx: 0, cy: 0, faction: Faction.RIVAL_1 }]),
+      world: pistolTestWorld(Faction.RIVAL_1),
       player: { id: 0, faction: Faction.PLAYER, alive: true, x: 5000, y: 5000, hp: 400, maxHp: 400 },
       npcs: [shooter, enemy],
       spatialBuckets: new Map([[packChunkKey(0, 0), [shooter, enemy]]]),
@@ -300,7 +300,7 @@ test('ai: ranged units hold their preferred firing band', () => {
   const enemy = npc({ id: 3, faction: Faction.RIVAL_2, x: 350, y: 100, hp: 100 });
   withAiState(
     {
-      world: defendWorld([{ cx: 0, cy: 0, faction: Faction.RIVAL_1 }]),
+      world: pistolTestWorld(Faction.RIVAL_1),
       player: { id: 0, faction: Faction.PLAYER, alive: true, x: 5000, y: 5000, hp: 400, maxHp: 400 },
       npcs: [shooter, enemy],
       spatialBuckets: new Map([[packChunkKey(0, 0), [shooter, enemy]]]),
@@ -328,7 +328,7 @@ test('ai: ranged units advance when the enemy is beyond the band', () => {
   const enemy = npc({ id: 3, faction: Faction.RIVAL_2, x: 500, y: 100, hp: 100 });
   withAiState(
     {
-      world: defendWorld([{ cx: 0, cy: 0, faction: Faction.RIVAL_1 }]),
+      world: pistolTestWorld(Faction.RIVAL_1),
       player: { id: 0, faction: Faction.PLAYER, alive: true, x: 5000, y: 5000, hp: 400, maxHp: 400 },
       npcs: [shooter, enemy],
       spatialBuckets: new Map([[packChunkKey(0, 0), [shooter, enemy]]]),
@@ -340,6 +340,66 @@ test('ai: ranged units advance when the enemy is beyond the band', () => {
         shooter.goalX > startX,
         `shooter should advance toward the target, goalX=${shooter.goalX}, startX=${startX}`
       );
+    }
+  );
+});
+
+test('ai: an out-of-ammo boss advances instead of holding the ranged band', () => {
+  const boss = madeBoss({
+    hp: 800,
+    armor: 0,
+    x: 100,
+    y: 100,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 0,
+    spareMags: 0,
+    pistolMags: 0,
+    shopTimer: 10,
+  });
+  const enemy = npc({ id: 3, faction: Faction.RIVAL_2, x: 350, y: 100, hp: 100 });
+  withAiState(
+    {
+      world: pistolTestWorld(Faction.RIVAL_1),
+      player: { id: 0, faction: Faction.PLAYER, alive: false, x: -5000, y: -5000 },
+      npcs: [boss, enemy],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss, enemy]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      const startX = boss.x;
+      updateNpcAi(boss, 0.016);
+      assert(boss.goalX > startX, `dry boss should close in, goalX=${boss.goalX}`);
+    }
+  );
+});
+
+test('ai: a ranged unit with no line of sight advances to fix the engagement', () => {
+  const world = pistolTestWorld(Faction.RIVAL_1);
+  world.isWalkable = (x) => !(x > 150 && x < 200);
+  const shooter = npc({
+    id: 2,
+    rank: UnitRank.UNDERBOSS,
+    x: 100,
+    y: 100,
+    facing: 0,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 10,
+    aiTimer: 1,
+  });
+  const enemy = npc({ id: 3, faction: Faction.RIVAL_2, x: 300, y: 100, hp: 100 });
+  withAiState(
+    {
+      world,
+      player: { id: 0, faction: Faction.PLAYER, alive: false, x: -5000, y: -5000 },
+      npcs: [shooter, enemy],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [shooter, enemy]]]),
+    },
+    () => {
+      const startX = shooter.x;
+      updateNpcAi(shooter, 0.016);
+      assert(shooter.goalX > startX, `blocked shooter should advance, goalX=${shooter.goalX}`);
     }
   );
 });
