@@ -145,6 +145,7 @@ export function render(dt = 1 / 60) {
   ambientLamps.length = 0;
 
   // 1. Ground tiles + Faction territory overlays & borders
+  perf.start('renderWorld');
   for (let cy = minCy; cy <= maxCy; cy++) {
     for (let cx = minCx; cx <= maxCx; cx++) {
       const chunk = state.world.getChunk(cx, cy);
@@ -191,8 +192,10 @@ export function render(dt = 1 / 60) {
 
   // 1b. Warm lamp pools stay under buildings, props and units for ambient depth.
   drawStreetlightGlows(ambientLamps);
+  perf.end('renderWorld');
 
   // 2. Ground blood decals & persistent dead bodies
+  perf.start('renderBodies');
   for (let i = 0; i < bloodDecals.length; i++) {
     const d = bloodDecals[i];
     if (d.x < camLeft - 40 || d.x > camRight + 40 || d.y < camTop - 40 || d.y > camBottom + 40) continue;
@@ -210,8 +213,10 @@ export function render(dt = 1 / 60) {
     if (b.x < camLeft - 50 || b.x > camRight + 50 || b.y < camTop - 50 || b.y > camBottom + 50) continue;
     drawDeadBody(b);
   }
+  perf.end('renderBodies');
 
   // 3. Waypoint marker & weapon range ring for the local boss
+  perf.start('renderMarkers');
   const localBoss = getLocalBoss();
   if (localBoss && isLocalBossAlive()) {
     const localWeapon = getWeaponStats(localBoss);
@@ -279,8 +284,10 @@ export function render(dt = 1 / 60) {
       ctx.fillText(accInfo.label, aimWx + 12, aimWy - 10);
     }
   }
+  perf.end('renderMarkers');
 
   // 4. Collect active characters into depth-sorted render list
+  perf.start('renderCollect');
   if (state.player.alive) {
     renderables.push({ type: 'player', sortY: state.player.y });
   }
@@ -289,9 +296,13 @@ export function render(dt = 1 / 60) {
     if (u.x < camLeft - 60 || u.x > camRight + 60 || u.y < camTop - 60 || u.y > camBottom + 60) continue;
     renderables.push({ type: 'npc', sortY: u.y, unit: u });
   }
+  perf.end('renderCollect');
 
+  perf.start('renderSort');
   renderables.sort((a, b) => a.sortY - b.sortY);
+  perf.end('renderSort');
 
+  perf.start('renderObjects');
   for (let i = 0; i < renderables.length; i++) {
     const item = renderables[i];
     if (item.type === 'building') {
@@ -358,8 +369,10 @@ export function render(dt = 1 / 60) {
       });
     }
   }
+  perf.end('renderObjects');
 
   // 4b. Turf income labels (visible overlay, drawn above buildings/characters).
+  perf.start('renderLabels');
   ctx.save();
   ctx.font = 'bold 10px Inter, sans-serif';
   ctx.textAlign = 'center';
@@ -426,8 +439,10 @@ export function render(dt = 1 / 60) {
     }
   }
   ctx.restore();
+  perf.end('renderLabels');
 
   // 5. Subtle residual slash arcs, muzzle blasts, tracers, blood droplets & floating texts
+  perf.start('renderEffects');
   for (let i = 0; i < slashArcs.length; i++) {
     const s = slashArcs[i];
     const t = Math.max(0, s.life / s.maxLife);
@@ -525,11 +540,17 @@ export function render(dt = 1 / 60) {
     ctx.fillText(ft.text, ft.x, ft.y);
     ctx.restore();
   }
+  perf.end('renderEffects');
 
   ctx.restore();
+  perf.start('renderAtmosphere');
   const atmosphereHour = (state.gameHour || 0) + (state.tickTimer || 0) / (state.tickDuration || 15);
   drawAmbientLight(ctx, viewW, viewH, atmosphereHour);
   updateAndDrawRain(ctx, viewW, viewH, dt, isRaining(state.weather));
+  perf.end('renderAtmosphere');
+
+  perf.start('renderMinimap');
   renderMinimap(dt);
+  perf.end('renderMinimap');
   perf.end('render');
 }

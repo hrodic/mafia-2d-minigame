@@ -84,7 +84,7 @@ perf-off medians; AI and counters are perf-on medians.
 | Step 5 — incremental buckets + push reuse | done | 4,376 ms | 5,315 ms | 5,389.6 / 6,023.0 ms | buckets 172 / 203 ms; push 1.65M / 2.49M | same-session 25×25 control: wall −3.2%, buckets −48.4%, push −48.1% |
 | Step 6 — boss threat engagement | done | — | 6,914 ms | — / 5,656.8 ms | perf-neutral vs Step 5 control | same-session 25×25: wall −0.2%, AI −0.5%, buckets/push unchanged |
 | Step 7 — path + economy cache | done | — | 5,304 ms | — / 6,157.2 ms | A* 19,691→8,600 (−56%); path requests −56%; economy cached call 0.0001 ms | perf-on 25×25 wall −1.0%, AI −1.6%; no-perf wall within run noise |
-| Step 8 — renderer caching | pending | — | — | — | — | — |
+| Step 8 — renderer profiling + minimap cache | done | — | — | — | render 120 frames 107.7→93.8 ms (−12.9%); minimap 26.8→14.2 ms (−46.8%) | same-session 25×25 late-game camera |
 | Step 9 — snapshot reduction | pending | — | — | — | — | — |
 
 **Measurement drift:** the original baseline and early rows were captured in a faster session.
@@ -232,6 +232,29 @@ Economy snapshot microbenchmark at 625 chunks / 385 NPCs:
 That is ~550× cheaper for the HUD's 4 Hz reads. The no-perf wall runs were
 noisy (+3.5% median across six runs, units roughly equal), so the reliable Step 7 wins are
 the A* reduction and economy-cache cost; production wall is treated as neutral/within noise.
+
+## Step 8 — renderer profiling + minimap cache (done)
+
+What changed:
+- Render sections now have optional perf timers: world, bodies, markers, collect, sort,
+  objects, labels, effects, atmosphere and minimap.
+- Non-boss radar dots are drawn into a separate offscreen layer at **10 Hz** and composited
+  each frame. Boss dots and the camera reticle stay live.
+
+Render benchmark: 25×25 simulation for 120 s, 392 NPCs, camera at the unit centroid, then
+**120 rendered frames** with perf enabled. Same-session control: previous Step 7.
+
+| Dimension | Step 7 control | Step 8 | Change |
+|---|---:|---:|---:|
+| 120-frame render | 107.7 ms | 93.8 ms | **−12.9%** |
+| Per frame | 0.898 ms | 0.782 ms | **−12.9%** |
+| Radar layer (120 frames) | 26.8 ms | 14.2 ms | **−46.8%** |
+| Radar per frame | 0.223 ms | 0.118 ms | **−46.8%** |
+
+Step 8 sub-timers, 120-frame medians: world 5.4 ms, objects 30.4 ms, effects 10.3 ms,
+labels 3.3 ms, atmosphere 1.2 ms, collect 1.1 ms, sort 0.3 ms. The render benchmark is
+noisier than the sim benchmark (one Step 8 outlier), so the radar layer comparison is the
+clearest signal; total render is treated as ~13% better in this session.
 
 ## Targets (to be confirmed by measurements)
 

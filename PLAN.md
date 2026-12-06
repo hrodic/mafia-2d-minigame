@@ -49,8 +49,8 @@ architecture description here.
   crew into the guard ring), boss threat engagement (unsupported bosses stay inside 320 px,
   prefer weak targets, retreat earlier without armor and buy armor before ammo/MP9), plus a
   10 Hz AI perception cache, single-pass firing LOS reuse, incremental spatial/collision
-  bucket sync, one-pass friendly-push probing, NPC path caching and cached economy/HUD
-  snapshots.
+  bucket sync, one-pass friendly-push probing, NPC path caching, cached economy/HUD
+  snapshots, and render-section profiling plus a 10 Hz radar dot cache.
   Performance instrumentation and the optimization baseline live in `PERFORMANCE.md`.
   Gates green: 668 tests, typecheck, Pages build, 10×10 and 25×25 Big Turbo simulations.
 - **Previous balance pass — `0.8.2`:** balance pass on armor, corruption, tier-1

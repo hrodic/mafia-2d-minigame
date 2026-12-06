@@ -579,16 +579,18 @@ and HUD/lobby swatches. Armored syndicate units wear a translucent neutral vest 
 faction coat stays readable. Static ground is cached per visible chunk in an LRU of
 offscreen canvases (asphalt grain, curbs, markings); building walls/roofs/roof props are
 cached per building sprite and drawn in the same depth order, with dynamically lit facade
-windows layered on top. `core/weather.js` owns the authoritative day/night and rain
+windows layered on top. Render sections have optional perf timers (world, bodies, markers,
+collect, sort, objects, labels, effects, atmosphere, minimap) for `PERFORMANCE.md`.
+`core/weather.js` owns the authoritative day/night and rain
 schedule, and `render/weather.js` draws the capped diagonal rain pass in screen space
 whenever that state says rain. Rain is re-decided only when the day/night period flips
 (25% day, 50% night); guns lose 10% accuracy at night and 10% more in rain. The same
 continuous hour drives the lamp intensity (off 08–21, on 22–07, one-hour dusk/dawn fades)
 and a screen-space ambient tint: warm sunny light by day, cool blue by night.
-`render/minimap.js` caches the faction territory layer and overlays units (every boss —
-player, AI or remote human — is the same white-glowing circle filled with its faction
-accent; crew stay small squares), the camera rect and chunk coordinates;
-`render/minimapLayout.js` owns the shared bounds/cell/
+`render/minimap.js` caches the faction territory layer, redraws non-boss unit squares into a
+separate dot layer at **10 Hz**, and keeps every boss — player, AI or remote human — as the
+same live white-glowing circle filled with its faction accent. It also overlays the camera
+rect and chunk coordinates; `render/minimapLayout.js` owns the shared bounds/cell/
 offset and world<->map mapping (also used by radar clicks). The radar canvas is 168px by
 default and expands to 336px.
 
