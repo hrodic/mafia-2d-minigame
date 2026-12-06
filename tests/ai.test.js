@@ -2378,6 +2378,51 @@ test('ai: an under-escorted boss holds instead of expanding solo', () => {
   );
 });
 
+test('ai: an escorted boss waits for close guards before expanding', () => {
+  const boss = madeBoss({
+    x: 500,
+    y: 500,
+    hp: 800,
+    armor: 300,
+    armorCooldown: 0,
+    aiTimer: 10,
+    shopTimer: 10,
+    goalX: 1000,
+    goalY: 500,
+  });
+  const allies = [
+    npc({ id: 2, x: 840, y: 500, hp: 100 }),
+    npc({ id: 3, x: 500, y: 840, hp: 100 }),
+    npc({ id: 4, x: 160, y: 500, hp: 100 }),
+  ];
+  withAiState(
+    {
+      world: defendWorld([{ cx: 0, cy: 0, faction: Faction.RIVAL_1 }]),
+      player: { id: 0, faction: Faction.PLAYER, alive: false, x: -5000, y: -5000 },
+      npcs: [boss, ...allies],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss, ...allies]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assertEqual(boss.bossCohesionHold, true, 'boss should wait for its escort');
+      assertEqual(boss.goalX, 1000, 'the expansion goal is preserved');
+      assertEqual(boss.isMoving, false, 'the boss must not outrun its guards');
+
+      allies[0].x = 600;
+      allies[0].y = 550;
+      allies[1].x = 450;
+      allies[1].y = 550;
+      allies[2].x = 550;
+      allies[2].y = 420;
+      boss.scanTimer = 0;
+      updateNpcAi(boss, 0.016);
+      assertEqual(boss.bossCohesionHold, false, 'three close guards release the boss');
+      assertEqual(boss.isMoving, true, 'the boss resumes expansion with its escort');
+    }
+  );
+});
+
 test('ai: lone bosses without allies patrol toward owned turf', () => {
   const boss = madeBoss({
     x: 500,

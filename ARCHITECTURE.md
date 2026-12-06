@@ -297,9 +297,9 @@ transitions only, never positions, timers or per-NPC updates.
 ### AI
 See **`TACTICS.md`** for the current operational stance and rules of engagement.
 `sim/tactics.js` owns the faction command layer: every 250 ms it refreshes boss
-position/danger, **escort count/isolation** (3 non-boss allies within 360 px), threatened
-owned chunks, the local focus target and each unit's `inBossAura` flag (325 px enter / 360 px
-exit for both local orders).
+position/danger, **escort count/isolation** (3 non-boss allies within 360 px), **close
+escort/staging** (fewer than 3 within 325 px), threatened owned chunks, the local focus target
+and each unit's `inBossAura` flag (325 px enter / 360 px exit for both local orders).
 `state.factionTactics[faction]` stores the
 selected global stance (Defend/Expand) and local order (Guard/Attack); defaults are
 Expand/Attack. Orders travel through `SET_GLOBAL_STANCE` / `SET_LOCAL_ORDER` commands and
@@ -312,7 +312,8 @@ destinations. Local **Guard** is applied in `sim/ai.js` for non-boss allies insi
 Soldiers/Captains hold scattered 50–150 px slots and Underbosses hold scattered 200–300 px
 slots in all directions, guards chase the local focus or a self-defense target inside their
 normal aggro range up to a 1000 px recall radius, an adjacent threat overrides the shared
-focus, and Attack crews collapse into the same ring when the boss is in danger. Ring seats
+focus, and Attack crews collapse into the same ring when the boss is in danger or staging for
+a close escort. Ring seats
 are capped at **20 per Boss** (**2 Underbosses / 4 Captains / 14 Soldiers**): the nearest
 eligible aura units backfill short ranks, incumbents keep their seats, and excess crew follow
 their global stance. A unit that

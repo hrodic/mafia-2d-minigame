@@ -77,7 +77,7 @@ perf-off medians; AI and counters are perf-on medians.
 |---|---|---:|---:|---:|---|---|
 | Step 1+2 — instrumentation + boss escort | baseline | 5,231 ms | 5,939 ms | 5,652.9 / 6,692.2 ms | 3.33M / 4.96M collision checks | — |
 | Step 3 — AI cadence + LOS reuse | done | 3,909 ms | 4,952 ms | 4,380.7 / 5,388.1 ms | scanNearby 150k / 197k (−92%) | wall −25.3% / −16.6%; AI −22.5% / −19.5% |
-| Step 4 — boss cohesion | pending | — | — | — | — | — |
+| Step 4 — boss cohesion | done | 3,742 ms | 4,943 ms | 4,223.6 / 5,486.8 ms | scanNearby 146k / 196k (−92%) | wall −28.5% / −16.8%; AI/unit −24.0% / −18.9% vs original baseline; perf-neutral vs Step 3 |
 | Step 5 — incremental buckets + candidate reuse | pending | — | — | — | — | — |
 | Step 6 — boss threat engagement | pending | — | — | — | — | — |
 | Step 7 — path/HUD/economy caching | pending | — | — | — | — | — |
@@ -115,6 +115,28 @@ What changed:
 Context: Step 3 runs had 176 units on 10×10 (baseline 172) and 387 on 25×25 (baseline 384),
 so per-unit AI time is the cleanest comparison. Buckets, tactics and cleanup were **not**
 changed in this step; their small movement is measurement noise.
+
+## Step 4 — boss cohesion (done)
+
+What changed:
+- A boss with 3 escorts but fewer than **3 within 325 px** holds its expansion goal instead
+  of outrunning the screen.
+- Nearby Attack crew within 360 px collapse into the guard ring while the boss stages; the
+  boss resumes when 3 escorts are close.
+
+This is a gameplay step, not an optimization. It was measured to confirm no regression.
+
+| Dimension | Step 3 | Step 4 | Change |
+|---|---:|---:|---:|
+| Production wall 10×10 | 3,909 ms | 3,742 ms | −4.3% (units 154 → 169) |
+| Production wall 25×25 | 4,952 ms | 4,943 ms | −0.2% |
+| AI ms/unit 10×10 | 24.89 | 24.99 | +0.4% cost |
+| AI ms/unit 25×25 | 13.89 | 14.14 | +1.8% cost |
+| `scanNearby` calls 10×10 | 149,983 | 146,377 | −2.4% (noise) |
+| `scanNearby` calls 25×25 | 196,682 | 196,498 | −0.1% |
+
+Cumulative vs the original baseline: production wall **−28.5% / −16.8%**, AI per unit
+**−24.0% / −18.9%**, `scanNearby` **−92.4% / −92.2%**. Step 4 is effectively performance-neutral.
 
 ## Targets (to be confirmed by measurements)
 

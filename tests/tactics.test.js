@@ -505,6 +505,54 @@ test('tactics: boss escort count drives the isolation flag', () => {
   );
 });
 
+test('tactics: an outer-edge escort stages the guard ring', () => {
+  const boss = unit({
+    id: 1,
+    rank: UnitRank.BOSS,
+    x: 100,
+    y: 100,
+    hp: 1000,
+    maxHp: 1000,
+  });
+  const escort = [
+    unit({ id: 2, x: 440, y: 100 }),
+    unit({ id: 3, x: 100, y: 440 }),
+    unit({ id: 4, x: 100, y: -240 }),
+  ];
+  const world = makeWorld([{ cx: 0, cy: 0, faction: Faction.RIVAL_1 }]);
+  withTacticsState(
+    {
+      npcs: [boss, ...escort],
+      world,
+      net: null,
+      buckets: new Map([[packChunkKey(0, 0), [boss, ...escort]]]),
+    },
+    () => {
+      updateFactionTactics(0.25);
+      const record = state.factionTactics[Faction.RIVAL_1];
+      assertEqual(record.bossEscortCount, 3);
+      assertEqual(record.bossCloseEscortCount, 0);
+      assertEqual(record.bossIsolated, false);
+      assertEqual(record.bossStaging, true);
+      assert(
+        escort.every((soldier) => soldier.guardAssigned),
+        'Attack crew should collapse into the guard ring while the boss stages'
+      );
+
+      escort[0].x = 350;
+      escort[1].y = 350;
+      escort[2].y = -150;
+      updateFactionTactics(0.25);
+      assertEqual(record.bossCloseEscortCount, 3);
+      assertEqual(record.bossStaging, false);
+      assert(
+        escort.every((soldier) => !soldier.guardAssigned),
+        'the ring releases once the boss has a close escort'
+      );
+    }
+  );
+});
+
 test('tactics: an isolated boss with a nearby enemy goes Guard and Defend', () => {
   const boss = unit({
     id: 1,

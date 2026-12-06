@@ -45,9 +45,10 @@ architecture description here.
   cooldown-protected precinct reprisals, weighted random raid targets, assigned-target
   police pathing and floored HUD heat, plus a Boss escort gate (fewer than 3 nearby crew
   stops solo enemy/neutral expansion; isolated + threatened AI switches to Guard/Defend),
-  plus a 10 Hz AI perception cache and single-pass firing LOS reuse.
+  boss cohesion (holds expansion until 3 escorts are within 325 px and collapsing Attack
+  crew into the guard ring), plus a 10 Hz AI perception cache and single-pass firing LOS reuse.
   Performance instrumentation and the optimization baseline live in `PERFORMANCE.md`.
-  Gates green: 659 tests, typecheck, Pages build, 10×10 and 25×25 Big Turbo simulations.
+  Gates green: 661 tests, typecheck, Pages build, 10×10 and 25×25 Big Turbo simulations.
 - **Previous balance pass — `0.8.2`:** balance pass on armor, corruption, tier-1
   economy/capture/caps, weapon handling and weather accuracy. Kevlar is now +600 on a
   3-tick cooldown; Underboss armor 200 and Captain armor 100; Soldiers cost $400 / $40

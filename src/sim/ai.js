@@ -53,6 +53,9 @@ export function scanNearby(u, includeCounts = true) {
   let nearestEnemySq = Infinity;
   let nearbyEnemyCount = 0;
   let nearbyAllyCount = 0;
+  let nearbyCloseAllyCount = 0;
+  const closeAllySq =
+    TACTICS.bossCohesionRadius * TACTICS.bossCohesionRadius;
 
   if (state.player.alive && state.player.faction !== u.faction && u.faction !== Faction.PLAYER) {
     const pdx = state.player.x - u.x;
@@ -76,7 +79,9 @@ export function scanNearby(u, includeCounts = true) {
           if (!includeCounts) continue;
           const adx = other.x - u.x;
           const ady = other.y - u.y;
-          if (adx * adx + ady * ady < NEARBY_ALLY_RADIUS_SQ) nearbyAllyCount++;
+          const allyDistSq = adx * adx + ady * ady;
+          if (allyDistSq < NEARBY_ALLY_RADIUS_SQ) nearbyAllyCount++;
+          if (allyDistSq < closeAllySq) nearbyCloseAllyCount++;
           continue;
         }
 
@@ -99,6 +104,7 @@ export function scanNearby(u, includeCounts = true) {
     nearestEnemyDist: nearestEnemy ? Math.sqrt(nearestEnemySq) : Infinity,
     nearbyEnemyCount,
     nearbyAllyCount,
+    nearbyCloseAllyCount,
   };
 }
 
@@ -1032,6 +1038,7 @@ function getAiScan(u, dt) {
       nearestEnemy: scan.nearestEnemy,
       nearbyEnemyCount: scan.nearbyEnemyCount,
       nearbyAllyCount: scan.nearbyAllyCount,
+      nearbyCloseAllyCount: scan.nearbyCloseAllyCount,
     };
     u.scanTimer = AI_TACTICS.scanInterval;
   }
@@ -1057,6 +1064,7 @@ function getAiScan(u, dt) {
     nearestEnemyDist,
     nearbyEnemyCount: cache.nearbyEnemyCount,
     nearbyAllyCount: cache.nearbyAllyCount,
+    nearbyCloseAllyCount: cache.nearbyCloseAllyCount,
   };
 }
 
@@ -1075,7 +1083,7 @@ export function updateNpcAi(u, dt) {
   }
 
   const scan = getAiScan(u, dt);
-  const { uCx, uCy, nearbyEnemyCount, nearbyAllyCount } = scan;
+  const { uCx, uCy, nearbyEnemyCount, nearbyAllyCount, nearbyCloseAllyCount } = scan;
   let nearestEnemy = scan.nearestEnemy;
   let nearestEnemyDist = scan.nearestEnemyDist;
 
@@ -1406,6 +1414,29 @@ export function updateNpcAi(u, dt) {
     }
   }
 
+  // Boss cohesion: do not outrun the close escort while expanding. Combat,
+  // danger and recovery are exempt so survival behavior stays unchanged.
+  let bossCohesionHold = false;
+  if (
+    u.rank === UnitRank.BOSS &&
+    !retreating &&
+    !recovering &&
+    !bossInDanger &&
+    (!nearestEnemy || nearestEnemyDist > aggroRange) &&
+    nearbyAllyCount >= TACTICS.bossEscortMin
+  ) {
+    if (u.bossCohesionHold) {
+      if (nearbyCloseAllyCount >= TACTICS.bossCohesionResumeMin) {
+        u.bossCohesionHold = false;
+      }
+    } else if (nearbyCloseAllyCount < TACTICS.bossCohesionMin) {
+      u.bossCohesionHold = true;
+    }
+    bossCohesionHold = Boolean(u.bossCohesionHold);
+  } else {
+    u.bossCohesionHold = false;
+  }
+
   // Steering / A* movement
   const distToGoal = Math.hypot(u.goalX - u.x, u.goalY - u.y);
   let moveX = 0;
@@ -1413,7 +1444,7 @@ export function updateNpcAi(u, dt) {
   let desiredFacing = null;
   let faceTarget = false;
   let targetAlive = false;
-  if (distToGoal > 28) {
+  if (distToGoal > 28 && !bossCohesionHold) {
     const needsPath = !u.path || u.path.length === 0 || u.pathTimer <= 0;
     if (needsPath && perf.enabled) perf.inc('aiPathRequests');
     if (needsPath && state.astarBudgetThisFrame < MAX_ASTAR_PER_FRAME) {

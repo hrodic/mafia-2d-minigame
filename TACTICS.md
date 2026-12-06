@@ -256,6 +256,9 @@ Turf ownership does not decide danger; it only biases the retreat destination. T
   isolated. It will not choose an enemy or neutral expansion target; it regroups to the
   nearest friendly troops, owned Armory, or owned turf, and holds if none exists. Normal
   expansion resumes once the escort reaches **3**.
+- **Cohesion leash:** with 3 escorts but fewer than **3 within 325 px**, the boss holds its
+  expansion and nearby Attack crew collapse into the guard ring until the close escort
+  reaches 3. The boss never sprints ahead of its screen.
 - When isolated with a local threat, the AI faction prefers **Local Guard** and
   **Global Defend** so the crew rallies instead of letting the boss fight alone.
 
@@ -422,6 +425,8 @@ in directive 3; combat behavior is otherwise unchanged.
 - **Guard recall:** an assigned guard stays Guard outside the 325/360 bubble and returns after combat.
 - **Boss escort gate:** **3** living non-boss allies within **360 px**; below that the boss
   never picks enemy/neutral expansion and holds or regroups instead.
+- **Boss cohesion:** with 3 escorts but fewer than **3 within 325 px**, the boss holds and
+  Attack crew within 360 px collapse into the guard ring until the close escort catches up.
 - **Local aura:** **325 px** enter / **360 px** exit for both Guard and Attack.
 - **Self-defense:** guards always engage the nearest enemy in their own aggro range, even without a focus.
 - **Self-defense priority:** an adjacent melee threat or a <180 px ranged threat overrides the shared focus.

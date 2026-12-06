@@ -551,6 +551,11 @@ friendly troops, owned Armory, or owned turf, and holds if none exists. Normal e
 resumes at **3 nearby crew**. An isolated Boss with a local threat makes the AI faction prefer
 Local Guard and Global Defend.
 
+**Boss cohesion:** with 3 escorts but fewer than **3 within 325 px**, the Boss holds its
+expansion and nearby Attack crew collapse into the guard ring until the close escort arrives.
+This prevents the Boss from outrunning its screen without changing combat, danger retreat or
+recovery behavior.
+
 ### Guard ring
 
 Local Guard / danger collapse assigns at most **20 guards per Boss**:

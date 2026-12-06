@@ -259,8 +259,9 @@ function refreshLocalFocus(record, candidateId) {
 }
 
 function countBossEscort(boss) {
-  if (!boss) return 0;
-  let count = 0;
+  if (!boss) return { total: 0, close: 0 };
+  let total = 0;
+  let close = 0;
   for (let i = 0; i < state.npcs.length; i++) {
     const unit = state.npcs[i];
     if (
@@ -272,14 +273,11 @@ function countBossEscort(boss) {
     ) {
       continue;
     }
-    if (
-      Math.hypot(unit.x - boss.x, unit.y - boss.y) <=
-      TACTICS.bossEscortRadius
-    ) {
-      count++;
-    }
+    const distance = Math.hypot(unit.x - boss.x, unit.y - boss.y);
+    if (distance <= TACTICS.bossEscortRadius) total++;
+    if (distance <= TACTICS.bossCohesionRadius) close++;
   }
-  return count;
+  return { total, close };
 }
 
 function refreshFaction(faction) {
@@ -293,15 +291,21 @@ function refreshFaction(faction) {
     record.bossY = boss.y;
     const danger = computeBossDanger(boss);
     record.bossInDanger = danger.danger;
-    record.bossEscortCount = countBossEscort(boss);
-    record.bossIsolated = record.bossEscortCount < TACTICS.bossEscortMin;
+    const escort = countBossEscort(boss);
+    record.bossEscortCount = escort.total;
+    record.bossCloseEscortCount = escort.close;
+    record.bossIsolated = escort.total < TACTICS.bossEscortMin;
+    record.bossStaging =
+      !record.bossIsolated && escort.close < TACTICS.bossCohesionResumeMin;
     const candidateId = findLocalFocus(boss);
     refreshLocalFocus(record, candidateId);
   } else {
     record.bossId = null;
     record.bossInDanger = false;
     record.bossEscortCount = 0;
+    record.bossCloseEscortCount = 0;
     record.bossIsolated = false;
+    record.bossStaging = false;
     record.localFocusId = null;
     record.localFocus = null;
     record.focusCandidateId = null;
@@ -346,9 +350,10 @@ function refreshAuraFlags(bosses) {
   for (const [faction, entries] of byFaction) {
     const record = state.factionTactics[faction];
     const guardOrder = Boolean(record) && record.localOrder === LOCAL_ORDER.GUARD;
+    const staging = Boolean(record) && record.bossStaging;
     const collapsing = Boolean(record) &&
       record.localOrder === LOCAL_ORDER.ATTACK &&
-      record.bossInDanger;
+      (record.bossInDanger || record.bossStaging);
     if (!guardOrder && !collapsing) {
       for (const entry of entries) {
         entry.unit.guardAssigned = false;
@@ -384,7 +389,12 @@ function refreshAuraFlags(bosses) {
       )
       .sort(byDistance);
     const candidates = entries
-      .filter((entry) => entry.unit.inBossAura && !entry.unit.guardAssigned)
+      .filter(
+        (entry) =>
+          (entry.unit.inBossAura ||
+            (staging && entry.distance <= TACTICS.bossEscortRadius)) &&
+          !entry.unit.guardAssigned
+      )
       .sort(byDistance);
 
     // Keep incumbents inside their preferred rank quotas first (stable seats).
@@ -407,7 +417,12 @@ function refreshAuraFlags(bosses) {
 
     // Any still-empty seats go to remaining aura units, keeping incumbents first.
     const reserve = entries
-      .filter((entry) => entry.unit.inBossAura && !assigned.has(entry.unit))
+      .filter(
+        (entry) =>
+          (entry.unit.inBossAura ||
+            (staging && entry.distance <= TACTICS.bossEscortRadius)) &&
+          !assigned.has(entry.unit)
+      )
       .sort(
         (a, b) =>
           Number(b.unit.guardAssigned) - Number(a.unit.guardAssigned) ||

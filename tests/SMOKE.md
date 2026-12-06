@@ -70,6 +70,8 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   Armory and keeps going instead of stopping near the chaser; it leaves recovery at 68%.
 - [ ] Boss escort gate: with fewer than 3 living non-boss crew within 360 px, the Boss does
   not target enemy/neutral expansion; it regroups or holds. With 3 crew nearby it expands again.
+- [ ] Boss cohesion: with 3 escorts but fewer than 3 within 325 px, the Boss holds while
+  nearby Attack crew collapse into the guard ring; expansion resumes once they close.
 - [ ] Isolated Boss with a nearby threat: the AI faction switches to Local Guard / Global
   Defend instead of letting the Boss fight alone.
 - [ ] Ranged units keep their firing band: cops/underbosses back off when rushed, hold at
