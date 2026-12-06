@@ -23,6 +23,7 @@ import {
   ENVIRONMENT_ACCURACY,
   SLASH,
   killHeatGainForGrid,
+  POLICE_TUNING,
 } from '../config/balance.js';
 import { FACTION_META } from '../config/organizations.js';
 import { getPropFootprint, rectContains } from '../world/geometry.js';
@@ -57,12 +58,16 @@ function creditKill(killerFaction, victimFaction) {
   if (!killerFaction || killerFaction === victimFaction) return;
   if (state.factionKills[killerFaction] !== undefined) state.factionKills[killerFaction]++;
   // Killing rivals and police draws heat; police themselves never gain heat.
+  // The cap keeps a long defensive fight from spiralling into permanent 100%.
   if (
     killerFaction !== Faction.POLICE &&
     state.factionKillHeat &&
     state.factionKillHeat[killerFaction] !== undefined
   ) {
-    state.factionKillHeat[killerFaction] += killHeatGainForGrid(state.currentGridSize);
+    state.factionKillHeat[killerFaction] = Math.min(
+      POLICE_TUNING.killHeatMax,
+      state.factionKillHeat[killerFaction] + killHeatGainForGrid(state.currentGridSize)
+    );
   }
 }
 
@@ -130,6 +135,7 @@ export function applyDamageToNpc(
     creditKill(killerFaction, deadFaction);
     creditDeath(deadFaction);
     if (deadIdx !== -1) state.npcs.splice(deadIdx, 1);
+    state.bucketsDirty = true;
     emit('unit:died', {
       unit: target,
       faction: deadFaction,

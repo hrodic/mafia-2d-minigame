@@ -11,7 +11,6 @@ import {
   policeRaidTurfCount,
   specialForceTier,
   specialForceTotal,
-  totalHeat,
 } from '../config/balance.js';
 import { state } from '../core/state.js';
 import { emit } from '../core/events.js';
@@ -57,28 +56,82 @@ export function factionHeat(faction, totalTurf = null) {
       : totalTurf;
   const owned = ownedChunksFor(faction).length;
   const baseHeat = total > 0 ? (owned / total) * 100 : 0;
-  return Math.max(0, totalHeat(baseHeat, state.factionKillHeat?.[faction] || 0) - precinctHeatReduction(faction));
+  return heatWithPrecincts(
+    baseHeat,
+    state.factionKillHeat?.[faction] || 0,
+    faction,
+    owned,
+    total
+  );
+}
+
+/** Owned and total Police Precincts, counted in one pass. */
+function precinctCounts(faction) {
+  let owned = 0;
+  let total = 0;
+  if (!state.world || !state.world.chunks) return { owned, total };
+  for (const chunk of state.world.chunks.values()) {
+    if (chunk.landmark !== LandmarkType.PRECINCT) continue;
+    total++;
+    if (chunk.faction === faction) owned++;
+  }
+  return { owned, total };
 }
 
 /** Owned Police Precincts for a syndicate. */
 export function countOwnedPrecincts(faction) {
-  let count = 0;
-  if (!state.world || !state.world.chunks) return count;
-  for (const chunk of state.world.chunks.values()) {
-    if (chunk.faction === faction && chunk.landmark === LandmarkType.PRECINCT) count++;
-  }
-  return count;
-}
-
-/** Heat reduction from every owned Police Precinct. */
-export function precinctHeatReduction(faction) {
-  return countOwnedPrecincts(faction) * LANDMARK_TUNING[LandmarkType.PRECINCT].heatReduction;
+  return precinctCounts(faction).owned;
 }
 
 /**
- * Pick raid targets: the least-defended owned blocks, using enemy presence as
- * the tie-breaker, then random blocks among the safest candidates. Returns one
- * chunk per requested turf, never the same block twice.
+ * Grid-invariant precinct shield. Each map's precincts are weighted so that
+ * owning all of them is always exponent 2 (0.75^2 = 0.5625 heat), and owning
+ * half is always exponent 1 (0.75). Large maps cannot stack six precincts into
+ * near-immunity, and small maps still get the same maximum benefit.
+ */
+export function precinctHeatMultiplier(faction) {
+  const { owned, total } = precinctCounts(faction);
+  if (total <= 0 || owned <= 0) return 1;
+  const reduction = LANDMARK_TUNING[LandmarkType.PRECINCT].heatGrowthReduction;
+  const exponent = (owned / total) * 2;
+  return Math.pow(1 - reduction, exponent);
+}
+
+/**
+ * Heat after applying the owned-Precinct multiplier, clamped to 0..100.
+ * Owning every block always forces 100 heat, no matter how many precincts
+ * the faction holds: the whole city is never tolerated.
+ */
+export function heatWithPrecincts(
+  baseHeat,
+  killHeat,
+  faction,
+  ownedBlocks = null,
+  totalBlocks = null
+) {
+  if (
+    ownedBlocks != null &&
+    totalBlocks != null &&
+    totalBlocks > 0 &&
+    ownedBlocks >= totalBlocks
+  ) {
+    return POLICE_TUNING.heatMax;
+  }
+  const kill = Math.min(
+    POLICE_TUNING.killHeatMax,
+    Math.max(0, Number(killHeat) || 0)
+  );
+  const raw = (Number(baseHeat) || 0) + kill;
+  return Math.max(
+    0,
+    Math.min(POLICE_TUNING.heatMax, raw * precinctHeatMultiplier(faction))
+  );
+}
+
+/**
+ * Pick raid targets with weighted randomness. Empty, uncontested blocks are the
+ * most likely, but every owned block has a chance, so parking exactly R bait
+ * blocks cannot guarantee where a horde spawns.
  */
 export function choosePoliceRaidChunks(faction, count = 1) {
   const owned = ownedChunksFor(faction);
@@ -98,16 +151,28 @@ export function choosePoliceRaidChunks(faction, count = 1) {
   );
 
   const wanted = Math.max(1, Math.min(count, ranked.length));
-  const poolSize = Math.max(
-    wanted,
-    Math.min(POLICE_TUNING.targetCandidates, ranked.length)
-  );
-  const pool = ranked.slice(0, poolSize);
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
+  const pool = ranked.map((entry) => ({
+    ...entry,
+    weight:
+      1 /
+      (1 +
+        entry.defenders * POLICE_TUNING.raidDefenderWeight +
+        entry.enemies * POLICE_TUNING.raidEnemyWeight),
+  }));
+  const picked = [];
+  let totalWeight = pool.reduce((sum, entry) => sum + entry.weight, 0);
+  for (let k = 0; k < wanted && pool.length > 0; k++) {
+    let roll = Math.random() * totalWeight;
+    let idx = 0;
+    for (; idx < pool.length - 1; idx++) {
+      roll -= pool[idx].weight;
+      if (roll <= 0) break;
+    }
+    const [entry] = pool.splice(idx, 1);
+    totalWeight -= entry.weight;
+    picked.push(entry.chunk);
   }
-  return pool.slice(0, wanted).map((entry) => entry.chunk);
+  return picked;
 }
 
 /** Backwards-compatible single-target helper. */
@@ -202,8 +267,10 @@ export function spawnPoliceRaid(faction, chunks, heat) {
 }
 
 /**
- * Immediate reprisal when a syndicate loses a Police Precinct. Uses current
- * heat, but never below the normal raid threshold.
+ * Immediate reprisal when a syndicate loses a Police Precinct. Uses the real
+ * heat, so losing a precinct in a quiet, low-heat empire does not summon a free
+ * police horde. A reprisal also consumes the normal raid cooldown and starts a
+ * reprisal cooldown, which prevents double hordes and precinct chains.
  */
 export function triggerPrecinctLossRaid(faction) {
   if (!state.world || !state.world.chunks) return 0;
@@ -211,17 +278,27 @@ export function triggerPrecinctLossRaid(faction) {
   if (!state.factionAlive[faction]) return 0;
   const totalTurf = state.world.chunks.size;
   if (totalTurf <= 0) return 0;
+  if (!state.policeRaids) state.policeRaids = {};
+  let raid = state.policeRaids[faction];
+  if (!raid) {
+    raid = state.policeRaids[faction] = {
+      cooldown: 0,
+      reprisalCooldown: 0,
+      wasActive: false,
+    };
+  }
+  if ((raid.reprisalCooldown || 0) > 0) return 0;
+  if (policeSquadAliveFor(faction)) return 0;
+  const heat = factionHeat(faction, totalTurf);
+  if (heat < POLICE_TUNING.heatThreshold) return 0;
   const gridSide = raidGridSide(totalTurf);
-  const heat = Math.max(POLICE_TUNING.heatThreshold, factionHeat(faction, totalTurf));
   const chunks = choosePoliceRaidChunks(faction, policeRaidTurfCount(gridSide));
   if (chunks.length === 0) return 0;
   const spawned = spawnPoliceRaid(faction, chunks, heat);
   if (spawned > 0) {
-    if (!state.policeRaids) state.policeRaids = {};
-    let raid = state.policeRaids[faction];
-    if (!raid) {
-      raid = state.policeRaids[faction] = { cooldown: 0, wasActive: false };
-    }
+    const interval = policeRaidIntervalTicks(gridSide);
+    raid.cooldown = Math.max(raid.cooldown || 0, interval);
+    raid.reprisalCooldown = interval;
     raid.wasActive = true;
   }
   return spawned;
@@ -252,8 +329,13 @@ export function processPoliceTick() {
 
     let raid = state.policeRaids[faction];
     if (!raid) {
-      raid = state.policeRaids[faction] = { cooldown: 0, wasActive: false };
+      raid = state.policeRaids[faction] = {
+        cooldown: 0,
+        reprisalCooldown: 0,
+        wasActive: false,
+      };
     }
+    raid.reprisalCooldown = Math.max(0, (raid.reprisalCooldown || 0) - 1);
 
     const squadAlive = policeSquadAliveFor(faction);
     if (raid.wasActive && !squadAlive) {

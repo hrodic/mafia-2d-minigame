@@ -6,12 +6,14 @@ import { CHUNK_PX } from '../src/config/constants.js';
 import {
   GLOBAL_STANCE,
   LOCAL_ORDER,
+  TACTICS,
   createFactionTactics,
   isGlobalStance,
   isLocalOrder,
 } from '../src/config/tactics.js';
 import { state } from '../src/core/state.js';
 import { packChunkKey } from '../src/world/city.js';
+import { computeBossDanger } from '../src/sim/ai.js';
 import {
   evaluateAiFactionOrders,
   findLocalFocus,
@@ -213,6 +215,63 @@ test('tactics: boss danger covers critical HP and outnumbering', () => {
     () => {
       updateFactionTactics(0.25);
       assertEqual(state.factionTactics[Faction.RIVAL_1].bossInDanger, false);
+    }
+  );
+});
+
+test('tactics: an unarmored boss retreats from two threats unless supported', () => {
+  const boss = unit({
+    id: 1,
+    rank: UnitRank.BOSS,
+    x: 100,
+    y: 100,
+    hp: 800,
+    maxHp: 800,
+    armor: 0,
+  });
+  const enemies = [
+    unit({ id: 2, x: 220, y: 100, faction: Faction.RIVAL_2 }),
+    unit({ id: 3, x: 100, y: 230, faction: Faction.RIVAL_2 }),
+  ];
+  withTacticsState(
+    {
+      npcs: [boss, ...enemies],
+      buckets: new Map([[packChunkKey(0, 0), [boss, ...enemies]]]),
+    },
+    () => {
+      const danger = computeBossDanger(boss);
+      assertEqual(danger.lowArmor, true);
+      assertEqual(danger.danger, true);
+    }
+  );
+
+  boss.armor = 300;
+  withTacticsState(
+    {
+      npcs: [boss, ...enemies],
+      buckets: new Map([[packChunkKey(0, 0), [boss, ...enemies]]]),
+    },
+    () => {
+      const danger = computeBossDanger(boss);
+      assertEqual(danger.lowArmor, false);
+      assertEqual(danger.danger, false, 'armored boss is not outnumbered by two threats');
+    }
+  );
+
+  boss.armor = 0;
+  const allies = [
+    unit({ id: 4, x: 150, y: 100 }),
+    unit({ id: 5, x: 50, y: 100 }),
+  ];
+  withTacticsState(
+    {
+      npcs: [boss, ...enemies, ...allies],
+      buckets: new Map([[packChunkKey(0, 0), [boss, ...enemies, ...allies]]]),
+    },
+    () => {
+      const danger = computeBossDanger(boss);
+      assertEqual(danger.lowArmor, false, 'equal support cancels the low-armor retreat');
+      assertEqual(danger.danger, false);
     }
   );
 });
@@ -467,6 +526,131 @@ test('tactics: AI orders react to danger and clear back to Attack/Expand', () =>
   });
 });
 
+test('tactics: boss escort count drives the isolation flag', () => {
+  const boss = unit({
+    id: 1,
+    rank: UnitRank.BOSS,
+    x: 100,
+    y: 100,
+    hp: 400,
+    maxHp: 400,
+  });
+  const nearA = unit({ id: 2, x: 160, y: 100 });
+  const nearB = unit({ id: 3, x: 100, y: 260 });
+  const nearC = unit({ id: 4, x: 220, y: 100 });
+  const far = unit({ id: 5, x: 100, y: 700 });
+  const enemy = unit({ id: 6, faction: Faction.RIVAL_2, x: 140, y: 100 });
+  const world = makeWorld([{ cx: 0, cy: 0, faction: Faction.RIVAL_1 }]);
+  withTacticsState(
+    {
+      npcs: [boss, nearA, nearB, far, enemy],
+      world,
+      net: null,
+      buckets: new Map([[packChunkKey(0, 0), [boss, nearA, nearB, far, enemy]]]),
+    },
+    () => {
+      updateFactionTactics(0.25);
+      const record = state.factionTactics[Faction.RIVAL_1];
+      assertEqual(record.bossEscortCount, 2, 'only nearby non-boss allies count');
+      assertEqual(record.bossIsolated, true);
+
+      state.npcs.push(nearC);
+      record.aiOrderCooldown = 0;
+      updateFactionTactics(0.25);
+      assertEqual(record.bossEscortCount, 3);
+      assertEqual(record.bossIsolated, false);
+    }
+  );
+});
+
+test('tactics: an outer-edge escort stages the guard ring', () => {
+  const boss = unit({
+    id: 1,
+    rank: UnitRank.BOSS,
+    x: 100,
+    y: 100,
+    hp: 1000,
+    maxHp: 1000,
+  });
+  const escort = [
+    unit({ id: 2, x: 440, y: 100 }),
+    unit({ id: 3, x: 100, y: 440 }),
+    unit({ id: 4, x: 100, y: -240 }),
+  ];
+  const world = makeWorld([{ cx: 0, cy: 0, faction: Faction.RIVAL_1 }]);
+  withTacticsState(
+    {
+      npcs: [boss, ...escort],
+      world,
+      net: null,
+      buckets: new Map([[packChunkKey(0, 0), [boss, ...escort]]]),
+    },
+    () => {
+      updateFactionTactics(0.25);
+      const record = state.factionTactics[Faction.RIVAL_1];
+      assertEqual(record.bossEscortCount, 3);
+      assertEqual(record.bossCloseEscortCount, 0);
+      assertEqual(record.bossIsolated, false);
+      assertEqual(record.bossStaging, true);
+      assert(
+        escort.every((soldier) => soldier.guardAssigned),
+        'Attack crew should collapse into the guard ring while the boss stages'
+      );
+
+      escort[0].x = 350;
+      escort[1].y = 350;
+      escort[2].y = -150;
+      updateFactionTactics(0.25);
+      assertEqual(record.bossCloseEscortCount, 3);
+      assertEqual(record.bossStaging, false);
+      assert(
+        escort.every((soldier) => !soldier.guardAssigned),
+        'the ring releases once the boss has a close escort'
+      );
+    }
+  );
+});
+
+test('tactics: an isolated boss with a nearby enemy goes Guard and Defend', () => {
+  const boss = unit({
+    id: 1,
+    rank: UnitRank.BOSS,
+    x: 100,
+    y: 100,
+    hp: 1000,
+    maxHp: 1000,
+  });
+  const escort = [unit({ id: 2, x: 160, y: 100 }), unit({ id: 3, x: 100, y: 260 })];
+  const enemy = unit({ id: 4, faction: Faction.RIVAL_2, x: 140, y: 100, hp: 100 });
+  const world = makeWorld([
+    { cx: 0, cy: 0, faction: Faction.RIVAL_1 },
+    { cx: 1, cy: 0, faction: Faction.NEUTRAL },
+    { cx: 2, cy: 0, faction: Faction.NEUTRAL },
+  ]);
+  withTacticsState(
+    {
+      npcs: [boss, ...escort, enemy],
+      world,
+      net: null,
+      buckets: new Map([[packChunkKey(0, 0), [boss, ...escort, enemy]]]),
+    },
+    () => {
+      updateFactionTactics(0.25);
+      const record = state.factionTactics[Faction.RIVAL_1];
+      assertEqual(record.bossEscortCount, 2);
+      assertEqual(record.localOrder, LOCAL_ORDER.GUARD);
+      assertEqual(record.globalStance, GLOBAL_STANCE.DEFEND);
+
+      state.npcs.push(unit({ id: 5, x: 220, y: 100 }));
+      record.aiOrderCooldown = 0;
+      updateFactionTactics(0.25);
+      assertEqual(record.bossEscortCount, 3);
+      assertEqual(record.bossIsolated, false);
+      assertEqual(record.localOrder, LOCAL_ORDER.ATTACK, 'escorted boss can attack');
+    }
+  );
+});
+
 test('tactics: AI guards and defends under police raid pressure', () => {
   const boss = unit({
     id: 1,
@@ -582,5 +766,108 @@ test('tactics: evaluateAiFactionOrders ignores human factions directly', () => {
     assertEqual(changed, false);
     assertEqual(record.localOrder, LOCAL_ORDER.ATTACK);
     assertEqual(record.globalStance, GLOBAL_STANCE.EXPAND);
+  });
+});
+
+function guardBossFixture() {
+  return unit({ id: 1, rank: UnitRank.BOSS, x: 100, y: 100, hp: 400, maxHp: 400 });
+}
+
+function auraUnit(id, rank, angle, radius) {
+  return unit({
+    id,
+    rank,
+    x: 100 + Math.cos(angle) * radius,
+    y: 100 + Math.sin(angle) * radius,
+    hp: 100,
+    maxHp: 100,
+  });
+}
+
+function soldiersAround(count) {
+  const list = [];
+  for (let i = 0; i < count; i++) {
+    list.push(auraUnit(10 + i, UnitRank.SOLDIER, (i / count) * Math.PI * 2, 90));
+  }
+  return list;
+}
+
+test('tactics: the Guard ring is capped at 20 units', () => {
+  const boss = guardBossFixture();
+  const soldiers = soldiersAround(30);
+  withTacticsState({ npcs: [boss, ...soldiers] }, () => {
+    state.factionTactics[Faction.RIVAL_1].localOrder = LOCAL_ORDER.GUARD;
+    updateFactionTactics(0.25);
+    const assigned = soldiers.filter((entry) => entry.guardAssigned);
+    assertEqual(assigned.length, TACTICS.guardRingTotal);
+    assertEqual(assigned.length, 20);
+  });
+});
+
+test('tactics: the Guard ring keeps a 2/4/14 rank split', () => {
+  const boss = guardBossFixture();
+  const underbosses = Array.from({ length: 5 }, (_, i) =>
+    auraUnit(20 + i, UnitRank.UNDERBOSS, (i / 5) * Math.PI * 2, 230)
+  );
+  const captains = Array.from({ length: 10 }, (_, i) =>
+    auraUnit(40 + i, UnitRank.CAPTAIN, (i / 10) * Math.PI * 2, 140)
+  );
+  const soldiers = soldiersAround(30);
+  withTacticsState(
+    { npcs: [boss, ...underbosses, ...captains, ...soldiers] },
+    () => {
+      state.factionTactics[Faction.RIVAL_1].localOrder = LOCAL_ORDER.GUARD;
+      updateFactionTactics(0.25);
+      assertEqual(
+        underbosses.filter((entry) => entry.guardAssigned).length,
+        TACTICS.guardRingUnderbosses
+      );
+      assertEqual(
+        captains.filter((entry) => entry.guardAssigned).length,
+        TACTICS.guardRingCaptains
+      );
+      assertEqual(
+        soldiers.filter((entry) => entry.guardAssigned).length,
+        TACTICS.guardRingSoldiers
+      );
+    }
+  );
+});
+
+test('tactics: Guard seats are stable and vacancies backfill', () => {
+  const boss = guardBossFixture();
+  const soldiers = soldiersAround(30);
+  withTacticsState({ npcs: [boss, ...soldiers] }, () => {
+    state.factionTactics[Faction.RIVAL_1].localOrder = LOCAL_ORDER.GUARD;
+    updateFactionTactics(0.25);
+    const firstSeats = soldiers.filter((entry) => entry.guardAssigned).map((entry) => entry.id);
+    assertEqual(firstSeats.length, 20);
+
+    const leaving = soldiers.find((entry) => entry.id === firstSeats[0]);
+    leaving.x = 3000;
+    leaving.y = 3000;
+    updateFactionTactics(0.25);
+
+    const secondSeats = soldiers.filter((entry) => entry.guardAssigned).map((entry) => entry.id);
+    assertEqual(secondSeats.length, 20);
+    assertEqual(secondSeats.includes(leaving.id), false);
+    const retained = firstSeats.filter((id) => id !== leaving.id && secondSeats.includes(id));
+    assertEqual(retained.length, 19, 'only the vacated seat should change');
+  });
+});
+
+test('tactics: leaving Guard releases every guard seat', () => {
+  const boss = guardBossFixture();
+  const soldiers = soldiersAround(30);
+  withTacticsState({ npcs: [boss, ...soldiers] }, () => {
+    const record = state.factionTactics[Faction.RIVAL_1];
+    record.localOrder = LOCAL_ORDER.GUARD;
+    updateFactionTactics(0.25);
+    assert(soldiers.some((entry) => entry.guardAssigned));
+
+    record.localOrder = LOCAL_ORDER.ATTACK;
+    record.bossInDanger = false;
+    updateFactionTactics(0.25);
+    assertEqual(soldiers.filter((entry) => entry.guardAssigned).length, 0);
   });
 });

@@ -211,6 +211,7 @@
     const PATROL_EVERY = Math.round(5 / SIM_DT); // retarget the player every 5 simulated seconds
     const SHOP_EVERY = Math.round(1 / SIM_DT); // attempt player purchases once per simulated second
     const MP9_BUY_AT_SECONDS = 90;
+    const PERF_ENABLED = !new URLSearchParams(location.search).has('noperf');
     let playerPurchases = [];
 
     const $ = (id) => document.getElementById(id);
@@ -239,8 +240,8 @@
       incomeTier = 'HIGH',
       factionCount = 4
     ) {
-      perf.enabled = true;
-      perf.reset();
+      perf.enabled = PERF_ENABLED;
+      if (PERF_ENABLED) perf.reset();
       state.world = new CityMap();
       state.npcs = [];
       state.floatingTexts = [];
@@ -458,6 +459,11 @@
         ['LOS hits', (result.perf && result.perf.losHits) || 0],
         ['A* nodes', (result.perf && result.perf.astarNodes) || 0],
         ['Collision checks', (result.perf && result.perf.collisionChecks) || 0],
+        ['Buckets ms', (result.perf && result.perf.ms_simBuckets) || 0],
+        ['Tactics ms', (result.perf && result.perf.ms_simTactics) || 0],
+        ['NPC loop ms', (result.perf && result.perf.ms_simNpcs) || 0],
+        ['AI ms', (result.perf && result.perf.ms_simAi) || 0],
+        ['Cleanup ms', (result.perf && result.perf.ms_simCleanup) || 0],
         ['Hour', result.hour],
         ['Game over', result.gameOver ? 'yes' : 'no'],
         ['Invalid units', result.invalid.length],

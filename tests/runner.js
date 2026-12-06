@@ -45,6 +45,7 @@ import './lobbyUI.test.js';
 import './guest.test.js';
 import './host.test.js';
 import './hiddenSim.test.js';
+import './perf.test.js';
 
 runAll().catch((err) => {
   const root = document.getElementById('test-results');

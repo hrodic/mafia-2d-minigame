@@ -256,14 +256,20 @@ spectating. Elimination of the player-slot faction emits `faction:eliminated` (n
 - **Pathfinding** (`world/pathfinding.js`) is A* over tiles with a per-frame exploration
   budget (`MAX_ASTAR_PER_FRAME`). A fast DDA tile-line pre-check (`hasLineOfSight`) skips A*
   for clear short lines, and the open set is a binary min-heap. Blocked, too-long or
-  corner-cutting lines fall back to A*. `core/perf.js` counters are disabled in normal play
-  and enabled by the long-sim harness to report LOS hits, A* searches, explored nodes and
-  collision volume. It is used by the NPC AI and by waypoint movement (local player and
-  remote bosses).
+  corner-cutting lines fall back to A*. NPCs cache a valid path until the goal moves more
+  than 48 px or the path empties; budget-skipped requests retry on a short staggered timer.
+  `core/perf.js` counters and millisecond timers are disabled in normal play and enabled by
+  the long-sim harness to report LOS hits, A* searches, explored nodes, collision volume and
+  per-system time. It is used by the NPC AI and by waypoint movement (local player and remote
+  bosses). Benchmark medians and the before/after optimization log live in `PERFORMANCE.md`.
 - **Spatial index** (`core/spatial.js`) keeps two structures:
   - chunk buckets for AI perception (3×3 chunk queries),
-  - a 64 px collision grid (`collisionBuckets`) rebuilt each step for movement
-    broad-phase, so collision no longer scans whole 990 px chunks.
+  - a 64 px collision grid (`collisionBuckets`) for movement broad-phase.
+  `syncAllUnitBuckets` updates only units whose chunk/64 px cell changed, with a cheap
+  full reset on spawn/death/list changes, and recycles empty buckets. Collision no longer
+  scans whole 990 px chunks.
+- **Friendly push probe:** `moveUnit` checks the current and intended ahead position in one
+  pass (`isPushingFriendlyAhead`) instead of scanning the ally list twice.
 - **Prop geometry** (`world/geometry.js`) is the single source for car/dumpster footprints,
   used by collision (`CityMap.canMoveTo`), bullet raycast (`sim/combat.js`) and drawing
   (`render/world.js`), so the three cannot drift.
@@ -296,8 +302,9 @@ transitions only, never positions, timers or per-NPC updates.
 ### AI
 See **`TACTICS.md`** for the current operational stance and rules of engagement.
 `sim/tactics.js` owns the faction command layer: every 250 ms it refreshes boss
-position/danger, threatened owned chunks, the local focus target and each unit's
-`inBossAura` flag (325 px enter / 360 px exit for both local orders).
+position/danger, **escort count/isolation** (3 non-boss allies within 360 px), **close
+escort/staging** (fewer than 3 within 325 px), threatened owned chunks, the local focus target
+and each unit's `inBossAura` flag (325 px enter / 360 px exit for both local orders).
 `state.factionTactics[faction]` stores the
 selected global stance (Defend/Expand) and local order (Guard/Attack); defaults are
 Expand/Attack. Orders travel through `SET_GLOBAL_STANCE` / `SET_LOCAL_ORDER` commands and
@@ -310,7 +317,11 @@ destinations. Local **Guard** is applied in `sim/ai.js` for non-boss allies insi
 Soldiers/Captains hold scattered 50–150 px slots and Underbosses hold scattered 200–300 px
 slots in all directions, guards chase the local focus or a self-defense target inside their
 normal aggro range up to a 1000 px recall radius, an adjacent threat overrides the shared
-focus, and Attack crews collapse into the same ring when the boss is in danger. A unit that
+focus, and Attack crews collapse into the same ring when the boss is in danger or staging for
+a close escort. Ring seats
+are capped at **20 per Boss** (**2 Underbosses / 4 Captains / 14 Soldiers**): the nearest
+eligible aura units backfill short ranks, incumbents keep their seats, and excess crew follow
+their global stance. A unit that
 was guarding keeps `guardAssigned` outside the 325/360 aura and returns to its post after
 combat instead of falling back to the global stance. When a guard gunner's preferred target
 is blocked by an ally, it keeps that target for movement but fires at the nearest clear
@@ -320,24 +331,30 @@ caches a stable slot and holds inside a 14 px idle deadzone; posts rebuild only 
 Blocked/off-map slots fall back to the nearest walkable ring direction that keeps at least
 60% of the intended range.
 `sim/ai.js`: `scanNearby` (nearest enemy + ally/enemy counts in the 3×3 spatial buckets;
-squared distances, and counts are only computed for bosses that use them),
+squared distances, and counts are only computed for bosses that use them). The full scan is
+cached per unit at **10 Hz**; target position, distance and liveness refresh every fixed step,
+so reaction/attack timing stays responsive. Ranged combat reuses one clear-shot trace per
+target per step for spacing, knife fallback and firing.
 `scanBossThreats`/`computeBossDanger` (threat-aware survival scan: melee 420 px, pistol
 600 px, MP9 700 px, ranged threats need ammo and a clear shot line, allies counted within
-500 px, refreshed every 200 ms),
-a one-second boss equipment shop (Glock first with its loaded magazine, reserve ammo when
-dry, then MP9 once the syndicate has 5 living units and 3 blocks), boss armor purchase,
+500 px, best weak non-boss/melee target inside 320 px, refreshed every 200 ms). An unarmored
+Boss adds danger at 2+ threats outnumbering support. When unsupported, target selection stays
+inside 320 px and prefers the weak target over a distant Boss/ranged squad.
+a one-second boss equipment shop (Glock first with its loaded magazine, armor before ammo/MP9
+when threatened, then MP9 once the syndicate has 5 living units and 3 blocks), boss armor purchase,
 melee for every rank and
-weapon fire for bosses/underbosses/cops from **melee reach to weapon range** when the bullet
+weapon fire for bosses/underbosses/cops from their rank firing band (Boss **180–420 px**,
+Underboss **170–380 px**, Cop **160–360 px**, Special Force **200–440 px**) when the bullet
 path is clear (`hasClearShot`) and no ally is in the way (`hasFriendlyInShotPath`);
 ranged aggro is `(weapon range + 100 px) × stealth` where stealth is **1.0 day clear,
 0.8 night clear, 0.9 day rain, 0.7 night rain**; melee aggro stays 500 px;
-underbosses fire while backing off inside **110 px**, while bosses keep their gun against
-ranged enemies and back off instead of closing to melee; a boss only knifes when its gun is
-not ready, or against a melee enemy while supported or standing on own turf;
-the knife takes over inside melee reach; an MP9-equipped boss keeps its 0.1 s automatic
-cadence through the shared weapon cooldown; a retreating boss still knives in reach while
-its gun is loaded and fires with a clear lane, and when dry/reloading it faces the retreat
-path so the sprint is forward speed instead of the 75% backpedal.
+underbosses fire while backing off toward their band and never knife; police stop at their
+band edge and sidestep out of a cop firing lane (**130 px** look-ahead, **24 px** lane,
+**70 px** step); bosses are gun-first and only knife when the gun is unusable or a
+point-blank shot is blocked; an MP9-equipped boss keeps its 0.1 s automatic cadence through
+the shared weapon cooldown; a retreating boss keeps firing with a clear lane, and when
+dry/reloading it faces the retreat path so the sprint is forward speed instead of the 75%
+backpedal.
 `choosePatrolChunk` (nearest non-owned chunk with
 a global fallback), `chooseBossPatrolChunk` (when no allies are nearby, nearest friendly
 troops then nearest owned turf), `choosePolicePatrolChunk` (nearest living syndicate block;
@@ -346,10 +363,12 @@ dodge and capture. Police are excluded from the knife branch and keep firing the
 even at point-blank range. Wounded or
 threat-outnumbered bosses buy armor when possible but still sprint to a retreat point while
 the danger persists; the retreat destination prefers the turf with the most living friendly
-troops, then the nearby turf with the fewest enemies; healthy, non-outnumbered bosses commit to
-melee instead of kiting, and
-blocked gun shooters sidestep their firing lane, back off when both flanks are blocked,
-and always knife at close range (knives have no friendly-fire restriction). `updateNpcAi(u,
+troops, then the nearby turf with the fewest enemies; bosses also enter recovery at **55% HP**
+and leave it at **68%**, seeking friendly troops, safe owned turf or an Armory while never
+committing to melee. Healthy, non-outnumbered bosses stay gun-first instead of kiting;
+blocked gun shooters sidestep their firing lane and back off when both flanks are blocked.
+Only a Boss with an unusable gun or a blocked point-blank shot draws the knife; knives never
+hit allies. `updateNpcAi(u,
 dt)` is headless; remote-human bosses bypass it. `simulation.js` remains the fixed-step
 orchestration loop; presentation is separate.
 
@@ -428,22 +447,27 @@ guests.
 ### Economy
 `sim/economy.js`: income totals from owned chunks, upkeep per hired unit, linear crew
 corruption (0–50% of gross against the crew cap), power-curve turf administration
-(`55 × (owned / total)^1.6`, 0–55% of gross) and police heat (turf share + kill heat,
-with map-size-scaled gain and cooling), then the hourly tick pays
-`gross − upkeep − corruption − administration`, runs police raids and
+(`55 × (owned / total)^1.6`, 0–55% of gross) and police heat (turf share + capped kill
+heat, scaled by a grid-invariant precinct shield; full-map control forces 100%), then the
+hourly tick pays `gross − upkeep − corruption − administration`, runs police raids and
 auto-recruits underbosses/captains/soldiers within caps. Dead factions are skipped.
-`calculateEconomySummary()` is the single snapshot used by the tick and the HUD; it emits
+`calculateEconomySummary()` is the single snapshot used by the tick and the HUD. It computes
+income, upkeep and faction counts in one chunk pass and one unit pass, then caches until
+invalidated; `main.js` invalidates on unit death/recruit, capture, elimination, hourly tick
+and match initialization, while `processHourlyTick` forces a fresh snapshot. It emits
 `hour:tick` with `{ hour, grossIncome, upkeep, crewCorruption, turfAdmin, heat,
 totalExpenses, net, treasuries }`. The HUD subscribes.
 `sim/police.js` owns raid thresholds (30% → 2 cops per block, scaling by +2 cops per 10%
-heat to 16 at 100%), multi-block targeting (`ceil(grid side / 5)` distinct safest blocks, each
-receiving the full cop count), Special Force escalation (1 unit total at 60% heat, then
+heat to 16 at 100%), multi-block targeting (`ceil(grid side / 5)` distinct blocks, weighted
+random so weak blocks are likely but bait blocks cannot be guaranteed, each receiving the
+full cop count), Special Force escalation (1 unit total at 60% heat, then
 2/3/4/5 per block from 70/80/90/100%), and per-faction spawn intervals of
-**2 × grid side** ticks. Hordes stack while heat stays at 30%+; existing cops do not block
-the next spawn. A raid also broadcasts an ephemeral `POLICE_RAID` event so the
-targeted remote human can show the local 10-second police alert. Police never use knives,
-regenerate on neutral turf, and switch to an enemy-hunt fallback after all syndicate turf is
-Neutral.
+**2 × grid side** ticks. Precinct loss sends a single cooldown-protected reprisal only at
+30%+ heat. Hordes stack while heat stays at 30%+; existing cops do not block the next spawn.
+A raid also broadcasts an ephemeral `POLICE_RAID` event so the targeted remote human can show
+the local 10-second police alert. Police never use knives, prefer the faction whose heat
+spawned them, regenerate on neutral turf, and switch to an enemy-hunt fallback after all
+syndicate turf is Neutral.
 
 ### Territory
 `sim/territory.js`: capture starts/resets/completes at rank-based points per tick
@@ -555,16 +579,18 @@ and HUD/lobby swatches. Armored syndicate units wear a translucent neutral vest 
 faction coat stays readable. Static ground is cached per visible chunk in an LRU of
 offscreen canvases (asphalt grain, curbs, markings); building walls/roofs/roof props are
 cached per building sprite and drawn in the same depth order, with dynamically lit facade
-windows layered on top. `core/weather.js` owns the authoritative day/night and rain
+windows layered on top. Render sections have optional perf timers (world, bodies, markers,
+collect, sort, objects, labels, effects, atmosphere, minimap) for `PERFORMANCE.md`.
+`core/weather.js` owns the authoritative day/night and rain
 schedule, and `render/weather.js` draws the capped diagonal rain pass in screen space
 whenever that state says rain. Rain is re-decided only when the day/night period flips
 (25% day, 50% night); guns lose 10% accuracy at night and 10% more in rain. The same
 continuous hour drives the lamp intensity (off 08–21, on 22–07, one-hour dusk/dawn fades)
 and a screen-space ambient tint: warm sunny light by day, cool blue by night.
-`render/minimap.js` caches the faction territory layer and overlays units (every boss —
-player, AI or remote human — is the same white-glowing circle filled with its faction
-accent; crew stay small squares), the camera rect and chunk coordinates;
-`render/minimapLayout.js` owns the shared bounds/cell/
+`render/minimap.js` caches the faction territory layer, redraws non-boss unit squares into a
+separate dot layer at **10 Hz**, and keeps every boss — player, AI or remote human — as the
+same live white-glowing circle filled with its faction accent. It also overlays the camera
+rect and chunk coordinates; `render/minimapLayout.js` owns the shared bounds/cell/
 offset and world<->map mapping (also used by radar clicks). The radar canvas is 168px by
 default and expands to 336px.
 
@@ -620,8 +646,8 @@ distance from the camera.
   two tabs for deterministic host/guest testing without external relays.
 - `tests/long-sim.html` is a standalone, slower sanity page: it runs 120 simulated seconds
   (14,400 fixed steps) with a patrolling, auto-shopping player (Glock, ammo, Kevlar, MP9 after
-  90 s), and reports unit/faction/boss, world sanity, same-faction overlap pairs and optional
-  perf counters. The setup is
+  90 s), and reports unit/faction/boss, world sanity, same-faction overlap pairs, optional
+  perf counters and per-system millisecond timings. The setup is
   configurable: grid **5–25**, tick **10–30 s**, income **Low/Mid/High**, and **2–4**
   factions. Default is **Turbo 10×10**; **Big Turbo 25×25** is the large stress preset. It
   is not part of `tests.html`; open it directly to run a longer headless game. Run it at

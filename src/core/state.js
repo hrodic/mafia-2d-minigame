@@ -84,7 +84,7 @@ export function createGameState(config = {}) {
   const policeRaids = {};
   for (const faction of activeFactions) {
     factionKillHeat[faction] = 0;
-    policeRaids[faction] = { cooldown: 0, wasActive: false };
+    policeRaids[faction] = { cooldown: 0, reprisalCooldown: 0, wasActive: false };
   }
 
   const playerSpawnX = 1.5 * TILE_SIZE;
@@ -99,6 +99,12 @@ export function createGameState(config = {}) {
     eventFeed: [],
     spatialBuckets: new Map(),
     bucketPool: [],
+    bucketedUnits: new Set(),
+    bucketSeen: new Set(),
+    bucketSpatialMap: null,
+    bucketCollisionMap: null,
+    bucketNpcCount: -1,
+    bucketsDirty: true,
     collisionBuckets: new Map(),
     collisionBucketPool: [],
     nextNpcId: 1,
@@ -112,6 +118,8 @@ export function createGameState(config = {}) {
     factionTactics,
     factionKillHeat,
     policeRaids,
+    economySummaryCache: null,
+    economySummaryDirty: true,
 
     // --- local player boss --------------------------------------------------
     player: {

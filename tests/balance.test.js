@@ -368,8 +368,10 @@ test('balance: police heat and raid thresholds are locked', () => {
     copsPerStep: 2,
     killHeatGain: 0.1,
     killHeatDecay: 0.5,
+    killHeatMax: 20,
     intervalTicksPerGridSide: 2,
-    targetCandidates: 3,
+    raidDefenderWeight: 4,
+    raidEnemyWeight: 2,
   });
   assertEqual(totalHeat(10, 5), 15);
   assertEqual(totalHeat(95, 10), 100, 'heat is capped at 100');

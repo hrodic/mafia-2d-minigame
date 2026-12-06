@@ -15,13 +15,20 @@ import {
 
 const minimapCacheCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
 const minimapCacheCtx = minimapCacheCanvas ? minimapCacheCanvas.getContext('2d') : null;
+const minimapUnitsCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+const minimapUnitsCtx = minimapUnitsCanvas ? minimapUnitsCanvas.getContext('2d') : null;
 if (minimapCacheCanvas && minimapCanvas) {
   minimapCacheCanvas.width = minimapCanvas.width;
   minimapCacheCanvas.height = minimapCanvas.height;
 }
+if (minimapUnitsCanvas && minimapCanvas) {
+  minimapUnitsCanvas.width = minimapCanvas.width;
+  minimapUnitsCanvas.height = minimapCanvas.height;
+}
 const coordsEl = typeof document !== 'undefined' ? document.getElementById('minimap-coords') : null;
 let hoverCell = null;
 let minimapExpanded = false;
+let minimapUnitsTimer = 1;
 
 /** Resize the radar between its default 168px and expanded 672px backing store. */
 export function setMinimapExpanded(expanded) {
@@ -35,7 +42,12 @@ export function setMinimapExpanded(expanded) {
     minimapCacheCanvas.width = size;
     minimapCacheCanvas.height = size;
   }
+  if (minimapUnitsCanvas) {
+    minimapUnitsCanvas.width = size;
+    minimapUnitsCanvas.height = size;
+  }
   state.minimapCacheTimer = 1;
+  minimapUnitsTimer = 1;
   return minimapExpanded;
 }
 
@@ -57,18 +69,18 @@ export function setMinimapHover(cell) {
 
 // Shared boss marker: every boss (player, AI or remote human) uses the same
 // white-glowing circle filled with its faction accent.
-function drawBossDot(x, y, accent) {
-  minimapCtx.save();
-  minimapCtx.shadowColor = '#ffffff';
-  minimapCtx.shadowBlur = 10;
-  minimapCtx.fillStyle = accent;
-  minimapCtx.beginPath();
-  minimapCtx.arc(x, y, 3.2, 0, Math.PI * 2);
-  minimapCtx.fill();
-  minimapCtx.strokeStyle = '#ffffff';
-  minimapCtx.lineWidth = 1.2;
-  minimapCtx.stroke();
-  minimapCtx.restore();
+function drawBossDot(ctx, x, y, accent) {
+  ctx.save();
+  ctx.shadowColor = '#ffffff';
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = accent;
+  ctx.beginPath();
+  ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.restore();
 }
 
 export function renderMinimap(dt = 1 / 60) {
@@ -138,6 +150,45 @@ export function renderMinimap(dt = 1 / 60) {
 
   minimapCtx.drawImage(minimapCacheCanvas, 0, 0);
 
+  // Unit dots move every frame but redrawing hundreds of marks at 60 Hz is
+  // wasted work on a 168 px radar. Cache the dot layer at 10 Hz and composite it.
+  if (minimapUnitsCanvas && minimapUnitsCtx) {
+    minimapUnitsTimer += dt;
+    if (minimapUnitsTimer >= 0.1) {
+      minimapUnitsTimer = 0;
+      minimapUnitsCtx.clearRect(
+        0,
+        0,
+        minimapUnitsCanvas.width,
+        minimapUnitsCanvas.height
+      );
+      for (let i = 0; i < state.npcs.length; i++) {
+        const u = state.npcs[i];
+        if (u.rank === UnitRank.BOSS) continue;
+        const pos = worldToMinimap(layout, u.x, u.y);
+        const accent = FACTION_META[u.faction]?.accent || '#a1a1aa';
+        minimapUnitsCtx.fillStyle = accent;
+        minimapUnitsCtx.fillRect(pos.x - 1.5, pos.y - 1.5, 3, 3);
+      }
+    }
+    minimapCtx.drawImage(minimapUnitsCanvas, 0, 0);
+  }
+
+  // Boss dots stay live: there are only a handful, and they carry the glow.
+  for (let i = 0; i < state.npcs.length; i++) {
+    const u = state.npcs[i];
+    if (u.rank !== UnitRank.BOSS) continue;
+    const pos = worldToMinimap(layout, u.x, u.y);
+    const accent = FACTION_META[u.faction]?.accent || '#a1a1aa';
+    drawBossDot(minimapCtx, pos.x, pos.y, accent);
+  }
+  if (state.player.alive) {
+    const pos = worldToMinimap(layout, state.player.x, state.player.y);
+    const localMeta =
+      FACTION_META[getLocalFaction()] || FACTION_META[Faction.PLAYER];
+    drawBossDot(minimapCtx, pos.x, pos.y, localMeta.accent);
+  }
+
   if (hoverCell) {
     const pos = chunkToMinimap(layout, hoverCell.cx, hoverCell.cy);
     minimapCtx.save();
@@ -152,25 +203,6 @@ export function renderMinimap(dt = 1 / 60) {
       Math.max(1, Math.round(cellSize) - 1)
     );
     minimapCtx.restore();
-  }
-
-  // Draw unit dots; every boss is the same glowing faction-colored circle.
-  for (let i = 0; i < state.npcs.length; i++) {
-    const u = state.npcs[i];
-    const pos = worldToMinimap(layout, u.x, u.y);
-    const accent = FACTION_META[u.faction]?.accent || '#a1a1aa';
-    if (u.rank === UnitRank.BOSS) {
-      drawBossDot(pos.x, pos.y, accent);
-    } else {
-      minimapCtx.fillStyle = accent;
-      minimapCtx.fillRect(pos.x - 1.5, pos.y - 1.5, 3, 3);
-    }
-  }
-
-  if (state.player.alive) {
-    const pos = worldToMinimap(layout, state.player.x, state.player.y);
-    const localMeta = FACTION_META[getLocalFaction()] || FACTION_META[Faction.PLAYER];
-    drawBossDot(pos.x, pos.y, localMeta.accent);
   }
 
   // Camera viewport reticle: white core over a warm glow.

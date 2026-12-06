@@ -58,7 +58,10 @@ Controls:
 Defaults **Expand + Attack** preserve the pre-command behavior. **Global Defend** and
 **Local Guard** are wired. Guard keeps non-boss crews in a scattered ring around the boss:
 Soldiers/Captains at **50–150 px** and Underbosses at **200–300 px**, covering all
-directions. Attack crews collapse into the same guard ring when the boss is in danger.
+directions. The ring is capped at **20 guards per Boss**: **2 Underbosses / 4 Captains /
+14 Soldiers**, backfilled by the nearest eligible aura units when a rank is short. Incumbent
+guards keep their seats; units beyond the cap fall back to their global stance instead of
+orbiting. Attack crews collapse into the same guard ring when the boss is in danger.
 All other behavior is unchanged.
 
 ## AI stance switching (`0.11.0`)
@@ -78,6 +81,20 @@ occupies the seat online. Human-controlled factions keep their manual orders.
 
 AI patrols slightly prefer **unowned neutral landmark blocks**, and a safe boss missing a gun
 or armor prefers an owned **Armory**. This is a soft bias; danger and survival still win.
+
+**Boss survival:** below **55% HP** the Boss enters recovery and keeps seeking safe owned
+turf, an Armory, or a friendly troop chunk without enemies until **68% HP**. A recovering Boss
+does not commit to melee. This is separate from the danger retreat at **35% HP** /
+outnumbered 3+:1.
+
+**Ranged spacing:** gun units hold a preferred band instead of charging — Boss 180–420 px,
+Underboss 170–380 px, Cop 160–360 px, Special Force 200–440 px. Inside the band they hold;
+too close they take a short backstep; too far they advance. A blocked line of sight forces a
+move, and a dry Boss with no reserve closes for melee. Only the Boss uses long retreats.
+
+**Police anti-stack:** cops never charge past their firing band. When a cop is directly ahead
+in the firing lane, the rear cop sidesteps out of the line (**70 px** step, **130 px**
+look-ahead, **24 px** lane), so a squad fans out instead of queueing single-file.
 
 ## Operational directives
 
@@ -233,10 +250,24 @@ Danger is:
 
 Turf ownership does not decide danger; it only biases the retreat destination. The AI boss refreshes its danger check every **200 ms**.
 
-- Against other ranged units the boss keeps its gun and backs off below **110 px**; it does
-  not voluntarily close to melee.
-- When no allies are nearby, the boss patrols toward the nearest friendly troops; if none
-  exist, toward the nearest owned turf. Normal patrol resumes only when neither is available.
+- Against other ranged units the boss keeps its gun and backs off below **180 px** toward its
+  firing band; it does not voluntarily close to melee.
+- **Escort gate:** fewer than **3 living non-boss allies within 360 px** means the boss is
+  isolated. It will not choose an enemy or neutral expansion target; it regroups to the
+  nearest friendly troops, owned Armory, or owned turf, and holds if none exists. Normal
+  expansion resumes once the escort reaches **3**.
+- **Cohesion leash:** with 3 escorts but fewer than **3 within 325 px**, the boss holds its
+  expansion and nearby Attack crew collapse into the guard ring until the close escort
+  reaches 3. The boss never sprints ahead of its screen.
+- **Unsupported engagement:** with fewer than 3 escorts, or when threats outnumber support,
+  the boss only fights inside **320 px**. It prefers a nearby weak non-boss/melee target and
+  will not chase a distant enemy Boss or ranged squad. Danger retreat still overrides.
+- **Low armor:** an unarmored boss treats **2+ threats outnumbering support** as danger and
+  retreats earlier; an armored boss keeps the normal 3-threat / 35% HP triggers.
+- **Armor-first shopping:** a threatened armed boss buys armor before ammo/MP9. The first
+  gun still comes before armor.
+- When isolated with a local threat, the AI faction prefers **Local Guard** and
+  **Global Defend** so the crew rallies instead of letting the boss fight alone.
 
 When in danger:
 
@@ -251,11 +282,12 @@ When in danger:
 
 When healthy and not outnumbered:
 
-- inside **110 px** the boss commits to melee instead of kiting,
-- it may still fire while closing,
-- the knife takes over inside melee reach.
+- the Boss keeps its gun and firing band instead of committing to melee,
+- a loaded Boss fires at point blank rather than knifing,
+- the knife is only a fallback: unusable gun (no gun, dry with no reserve, recovering) or a
+  blocked point-blank shot.
 
-Underbosses, captains, soldiers and cops have no survival retreat. They fight until dead.
+Underbosses, captains, soldiers and cops never use the knife.
 
 ### 7. Buy — boss only
 
@@ -317,10 +349,16 @@ Police are a non-playable faction. There is no bribe; cops leave only when kille
 
 - **Heat:** `base = owned / total map × 100`. Kill heat uses a map-size tempo:
   `tempo = sqrt(clamp(15 / grid side, 0.5, 3))`, gain **+0.1 × tempo** per enemy/police
-  kill, decay **−0.5 / tempo** per hourly tick, clamped to **0–100**. At 15×15 that is the
-  familiar +0.1 / −0.5; 5×5 is +0.173 / −0.289 and 25×25 is +0.077 / −0.645.
+  kill, decay **−0.5 / tempo** per hourly tick, capped at **+20** and clamped to **0–100**.
+  At 15×15 that is the familiar +0.1 / −0.5; 5×5 is +0.173 / −0.289 and 25×25 is
+  +0.077 / −0.645. Killing cops adds heat until the +20 cap, but cannot spiral forever.
+- **Precincts:** the heat shield uses the owned share of all precincts:
+  `0.75 ^ (owned / totalPrecincts × 2)`. Owning every precinct is always **0.5625×** and
+  owning half is always **0.75×**, on every grid size. The whole map always forces **100 heat**
+  regardless of precincts.
 - **Trigger:** at **≥30%** heat an hourly tick sends **2 cops per block**. Every +10% adds
   2 more: **40% → 4**, **50% → 6**, **60% → 8**, **70% → 10**, up to **100% → 16**.
+  The HUD floors heat, so 29.9% shows 29% and matches the raid thresholds.
 - **Cadence:** after a horde spawns, the next one waits **2 × grid side** ticks:
   **5×5 → 10**, **10×10 → 20**, **15×15 → 30**, **20×20 → 40**, **25×25 → 50**.
   Existing cops do not block the next horde. If the syndicate stays at 30%+ heat, police
@@ -328,8 +366,14 @@ Police are a non-playable faction. There is no bribe; cops leave only when kille
 - **Alert:** the targeted human player sees a black-and-white **POLICE** alert for 10 seconds.
 - **Targets:** the raid hits **`ceil(grid side / 5)`** distinct owned blocks:
   **1** at 5×5 or less, **2** at 6×6–10×10, **3** at 11×11–15×15, **4** at 16×16–20×20 and
-  **5** at 21×21–25×25. Each selected block gets the full cop count, so 70% heat on 10×10
-  sends 10 × 2 = **20 cops**; 15×15 sends **30**, 20×20 **40** and 25×25 **50**.
+  **5** at 21×21–25×25. Selection is weighted random: empty uncontested blocks are most
+  likely, defenders add weight **4** and enemies weight **2**, but every owned block can be
+  chosen. Each selected block gets the full cop count, so 70% heat on 10×10 sends
+  10 × 2 = **20 cops**; 15×15 sends **30**, 20×20 **40** and 25×25 **50**.
+- **Precinct reprisal:** losing a precinct at **≥30%** heat sends one immediate reprisal;
+  it consumes the normal cooldown and starts its own reprisal cooldown. Losing one while
+  cold does not summon free police, reprisals cannot chain through other precincts, and they
+  are skipped while a police squad is already alive.
 - **Special Force:** 450 HP, **200 armor**, speed 135, radius 12, 0 regen, **MP9** with free
   reloads and **1.0 capture**. Starts at **60% heat** with **1 unit total**. From **70%** it
   scales per selected block: **70% → 2 per block**, **80% → 3**, **90% → 4**, **100% → 5**.
@@ -339,10 +383,10 @@ Police are a non-playable faction. There is no bribe; cops leave only when kille
   with free AI reloads, 100 armor, 450 HP, speed 130, **2/s neutral-turf regen** and
   **0.5 capture**. Special Force wears more black tactical gear and a helmet, has 300 armor,
   speed 125, **4/s neutral-turf regen**, **0.8 capture** and an MP9.
-- **Objective:** capture a syndicate block to **Neutral**, then path to the nearest living
-  syndicate block and repeat. After all syndicate turf is Neutral, police hunt any surviving
-  enemy unit anywhere on the map. If the last syndicate unit dies while police survive, the
-  match stops with **“Police cleaned the city!”**.
+- **Objective:** capture a syndicate block to **Neutral**, prefer the assigned target's turf,
+  then the nearest living syndicate block, and repeat. After all syndicate turf is Neutral,
+  police hunt any surviving enemy unit anywhere on the map. If the last syndicate unit dies
+  while police survive, the match stops with **“Police cleaned the city!”**.
 
 ### 9. Garrison defense — incidental only
 
@@ -363,8 +407,8 @@ Defense happens only when an enemy happens to enter a unit's local aggro range.
 
 | Rank | Primary posture | Engagement | Survival | Shopping / armor |
 |---|---|---|---|---|
-| **AI Boss** | Expand locally; regroup when alone; survive when in danger | Gun from melee reach to weapon range; keeps range against ranged enemies; melee only when the gun is not ready or the enemy is melee and the boss is supported/on own turf | Retreats while HP ≤ 35% or threat-aware outnumbered; armor does not cancel | Glock (loaded) → reserve ammo when dry → MP9; buys armor |
-| **AI Underboss** | Expand locally; ranged skirmisher | Gun from melee reach to weapon range; fires while backing off below 110 px; knife inside 50 px | None | None |
+| **AI Boss** | Expand locally once escorted; regroup when isolated; survive when in danger | Gun-first at its 180–420 px band; keeps range against ranged enemies; knife only when the gun is unusable or a point-blank shot is blocked | Retreats while HP ≤ 35% or threat-aware outnumbered; recovery at ≤ 55% until 68%; armor does not cancel | Glock (loaded) → reserve ammo when dry → MP9; buys armor |
+| **AI Underboss** | Expand locally; ranged skirmisher | Gun-first at its 170–380 px band; fires while backing off; never knifes | None | None |
 | **AI Captain** | Expand locally; melee | Knife only; 48 px, 2 targets | None | None |
 | **AI Soldier** | Expand locally; melee | Knife only; 46 px, 1 target | None | None |
 | **Cop** | Police raid; neutralize syndicate turf | Pistol at any range; never knife; hostile to all | Neutral-turf regen 2/s | None |
@@ -386,28 +430,35 @@ in directive 3; combat behavior is otherwise unchanged.
 - **Guard ring:** Soldiers/Captains **50–150 px**; Underbosses **200–300 px**; scattered all-around slots.
 - **Guard posts:** stable slot; **14 px** idle deadzone; chase up to **1000 px** from the boss, then return.
 - **Guard recall:** an assigned guard stays Guard outside the 325/360 bubble and returns after combat.
+- **Boss escort gate:** **3** living non-boss allies within **360 px**; below that the boss
+  never picks enemy/neutral expansion and holds or regroups instead.
+- **Boss cohesion:** with 3 escorts but fewer than **3 within 325 px**, the boss holds and
+  Attack crew within 360 px collapse into the guard ring until the close escort catches up.
 - **Local aura:** **325 px** enter / **360 px** exit for both Guard and Attack.
 - **Self-defense:** guards always engage the nearest enemy in their own aggro range, even without a focus.
 - **Self-defense priority:** an adjacent melee threat or a <180 px ranged threat overrides the shared focus.
 - **Blocked shot:** the gunner flanks and may fire at the nearest clear secondary target; it never shoots through allies.
 - **Focus debounce:** first focus and loss immediate; switches commit after **~0.5 s**.
 - **Attack danger collapse:** boss in danger → nearby Attack crews use the same Guard ring.
-- **Ranged fire band:** melee reach → weapon range. There is no 110 px minimum.
+- **Ranged fire band:** Boss **180–420 px**, Underboss **170–380 px**, Cop **160–360 px**,
+  Special Force **200–440 px**.
+- **Police anti-stack:** cops stop at the band edge rather than charging, and a rear cop
+  sidesteps **70 px** when another cop is directly ahead in the firing lane (**130 px**
+  look-ahead, **24 px** lane).
 - **Facing while moving:** units keep facing their target while strafing or backing off;
   off-axis movement is **75%** speed. A retreating boss faces the target only while it can
-  still fight it (knife reach or a loaded gun in range); when dry or reloading it faces the
-  escape path so the sprint runs forward.
-- **Underboss close range:** below 110 px, fire while backing off (80 px step, 0.6 s).
-- **Boss close range:** keeps its gun against ranged enemies and backs off below **110 px**.
-  Melee is a last resort: only when the gun is not ready, or against a melee enemy while
-  supported by nearby allies or standing on own turf.
+  still fight it (a loaded gun in range); when dry or reloading it faces the escape path so
+  the sprint runs forward.
+- **Underboss close range:** back off toward the 170–380 px band and keep firing; never knife.
+- **Boss close range:** keeps its gun and backs off toward the 180–420 px band. The knife is
+  a fallback only when the gun is unusable or a point-blank shot is blocked.
 - **Boss support:** when no allies are nearby, the boss patrols toward the nearest friendly
   troops; if none exist, toward the nearest owned turf; normal patrol only if neither exists.
 - **Boss survival:** threat-aware danger (melee 420 / pistol 600 / MP9 700, clear line; allies within 500) overrides melee commitment and kiting.
-- **Retreat fire:** a retreating boss does not go silent; it knives pursuers inside reach
-  while its gun is loaded and keeps shooting with a clear lane. When it is dry or reloading,
-  it turns away from the enemy and sprints forward instead of stopping to knife or backpedal.
-- **Knife:** takes over inside actual melee reach.
+- **Retreat fire:** a retreating boss does not go silent; it keeps shooting with a clear lane.
+  When it is dry or reloading, it turns away from the enemy and sprints forward instead of
+  stopping to knife or backpedal.
+- **Knife:** Boss-only fallback inside actual melee reach; other gun ranks never use it.
 - **Friendly fire:** AI holds gun fire when an ally is in the bullet path; knives never hit
   allies. Human players can still hit allies with guns.
 - **Firing line:** a blocked gun shooter sidesteps 90 px for 0.9 s; if both sides are
@@ -419,14 +470,13 @@ in directive 3; combat behavior is otherwise unchanged.
 These are not implemented today and are the natural next iteration points:
 
 - AI stance director (AI factions do not choose Defend or Guard on their own),
-- guard-ring hard caps, bodyguard angle assignment and sprint exceptions,
+- bodyguard angle assignment and sprint exceptions,
 - squad formation and cohesion,
-- advanced bodyguard roles (caps, cover, escort assignments),
+- advanced bodyguard roles (cover, escort assignments),
 - cross-squad focus fire and target priority,
 - scouting and shared vision,
 - front-line or chokepoint control,
-- regroup, healing, cover-seeking and crew retreat,
-- fixed guard posts and patrol routes,
+- crew regroup, healing and cover-seeking outside Boss recovery,
 - coordinated multi-unit flanking,
 - role assignment (scout, guard, skirmisher, etc.),
 - unit-to-unit communication,

@@ -237,6 +237,74 @@ export function isPushingFriendly(
   return false;
 }
 
+/**
+ * One pass over the ally candidate list checking both the current and the
+ * intended ahead position. Replaces two back-to-back `isPushingFriendly` calls
+ * in `moveUnit` without changing which blockers count.
+ */
+export function isPushingFriendlyAhead(
+  unitX,
+  unitY,
+  aheadX,
+  aheadY,
+  radius,
+  faction,
+  ignoreNpcId = -1,
+  ignorePlayer = false,
+  nearbyUnits = null
+) {
+  if (perf.enabled) perf.inc('pushChecks');
+
+  if (!ignorePlayer && state.player.alive && faction === Faction.PLAYER) {
+    const pRad = state.player.bodyRadius ?? getEntityCollisionRadius(UnitRank.BOSS);
+    const minDist = radius + pRad;
+    const minSq = minDist * minDist;
+    const pdx = unitX - state.player.x;
+    const pdy = unitY - state.player.y;
+    if (pdx * pdx + pdy * pdy < minSq) return true;
+    const adx = aheadX - state.player.x;
+    const ady = aheadY - state.player.y;
+    if (adx * adx + ady * ady < minSq) return true;
+  }
+
+  if (nearbyUnits) {
+    for (let i = 0; i < nearbyUnits.length; i++) {
+      const other = nearbyUnits[i];
+      if (other.id === ignoreNpcId || other.faction !== faction) continue;
+      const minDist = radius + (other.bodyRadius ?? getEntityCollisionRadius(other.rank));
+      const minSq = minDist * minDist;
+      const ox = unitX - other.x;
+      const oy = unitY - other.y;
+      if (ox * ox + oy * oy < minSq) return true;
+      const ax = aheadX - other.x;
+      const ay = aheadY - other.y;
+      if (ax * ax + ay * ay < minSq) return true;
+    }
+    return false;
+  }
+
+  return (
+    isPushingFriendly(
+      unitX,
+      unitY,
+      radius,
+      faction,
+      ignoreNpcId,
+      ignorePlayer,
+      null
+    ) ||
+    isPushingFriendly(
+      aheadX,
+      aheadY,
+      radius,
+      faction,
+      ignoreNpcId,
+      ignorePlayer,
+      null
+    )
+  );
+}
+
 function findOverlappingAlly(
   mover,
   wx,
@@ -576,8 +644,9 @@ export function moveUnit(unit, input = {}, dt = 0) {
   const finalSpeed = speed * movementMultiplier;
   const finalMoveStep = finalSpeed * dt;
   const pushingCrew = hasInput
-    ? isPushingFriendly(unit.x, unit.y, radius, faction, ignoreNpcId, ignorePlayer, allies) ||
-      isPushingFriendly(
+    ? isPushingFriendlyAhead(
+        unit.x,
+        unit.y,
         unit.x + dirX * finalMoveStep,
         unit.y + dirY * finalMoveStep,
         radius,

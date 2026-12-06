@@ -1,6 +1,6 @@
 # BALANCE.md — current tuning reference
 
-Snapshot for **0.11.0**. The executable source of truth is
+Snapshot for **0.12.0**. The executable source of truth is
 `src/config/balance.js` + `src/config/constants.js`; this file exists so the full
 stat surface can be read and compared in one place. Update it in the same commit as
 any intentional tuning change.
@@ -171,8 +171,9 @@ Targets are sorted nearest-first and only the first `maxTargets` are damaged, so
 underbosses cleave up to 3, captains up to 2, and soldiers hit 1.
 
 The knife is the **default active weapon** for every boss. **LMB**, **Space** or the action-bar
-weapon button attacks with it. AI bosses still pick it automatically inside melee reach and
-use a gun at range; the active-slot cycle does not change AI behavior.
+weapon button attacks with it. AI bosses are gun-first and only pick the knife as a fallback
+when the gun is unusable or a point-blank shot is blocked; the active-slot cycle does not
+change AI behavior.
 
 ### Glock 19 9mm
 
@@ -297,20 +298,21 @@ See **`TACTICS.md`** for the full operational stance, directives and rules of en
 | Boss retreat trigger | **HP ≤ 35%** or **≥ 3 actual threats with more threats than nearby allies** (armor does **not** cancel retreat) |
 | Boss threat scan | melee **420 px**, pistol **600 px**, MP9 **700 px**; ranged threats need ammo and a clear shot line; allies count within **500 px**; refreshed every **200 ms** |
 | Boss retreat | **2.2 s** sprint legs of **~280 px**; targets the turf with the most friendly troops, or the nearby turf with fewest enemies when no allies exist; repeats while danger persists |
-| Boss retreat fire | knife in reach while the gun is loaded; otherwise keeps firing with a clear lane; when dry or reloading, faces the escape path so the sprint is forward speed |
+| Boss retreat fire | keeps firing with a clear lane; when dry or reloading, faces the escape path so the sprint is forward speed |
 | Gun flank | **90 px** lateral sidestep, committed for **0.9 s** |
 | Flank fallback | back off 72 px when both sides are blocked |
-| Ranged fire band | **melee reach → weapon range** (no 110 px minimum) |
+| Ranged fire band | Boss **180–420 px**, Underboss **170–380 px**, Cop **160–360 px**, Special Force **200–440 px** |
 | Ranged aggro | **weapon range + 100 px** (pistol **700 px**, MP9 **800 px**), multiplied by the stealth factor; unarmed ranks use melee aggro |
 | Ranged aggro stealth | **×1.0** day clear · **×0.8** night clear · **×0.9** day rain · **×0.7** night rain; ranged shooters only |
 | Melee aggro | **500 px** |
-| Underboss close-range gun | below **110 px**: fire while backing off; **80 px** step, **0.6 s** commits |
-| Boss ranged priority | always keep distance and fire against other ranged units; backs off inside **110 px** instead of closing to melee |
-| Boss melee | only when the gun is not ready (no gun, empty magazine or reloading), or the enemy is melee and the boss has nearby allies or stands on own turf |
+| Underboss close-range gun | below **170 px** it fires while backing off toward the **170–380 px** band; it never knifes |
+| Boss ranged priority | always keep its band and fire against other ranged units; backs off inside **180 px** instead of closing to melee |
+| Police anti-stack | advances only to the **160–360 px** band edge; sidesteps **70 px** when another cop is ahead within a **24 px** lane and **130 px** |
+| Boss melee | knife fallback only when the gun is unusable (no gun, dry with no reserve, recovering) or a point-blank shot is blocked |
 | Boss support | when no allies are nearby, patrols toward the nearest friendly troops; if none exist, the nearest owned turf; normal patrol only when neither is available |
-| Boss survival priority | low HP or outnumbered: retreat even with armor; melee only when healthy and not overwhelmed |
-| Melee handoff | inside melee reach the knife takes over and cancels any backoff |
-| Close range | knife takes priority; knives never hit allies |
+| Boss survival priority | low HP or outnumbered: retreat even with armor; recovery never commits to melee |
+| Melee handoff | only a Boss with an unusable gun or blocked point-blank shot draws the knife; other gun ranks keep firing |
+| Close range | knives never hit allies; bosses fire at point blank unless the shot is blocked |
 | AI shop cadence | once per second |
 | AI Glock | **first purchase** whenever affordable ($1,000); arrives with one loaded magazine |
 | AI ammo | buys 20 reserve rounds when the active gun is dry and the reserve is empty, then reloads |
@@ -404,10 +406,13 @@ Every syndicate carries a visible **heat** percentage in the faction leaderboard
 player's top-bar stats.
 
 ```text
-heat tempo  = sqrt(clamp(15 / grid side, 0.5, 3))
-base heat   = owned turf / total map turf × 100
-kill heat   = +0.1 × tempo per enemy or police kill, −0.5 / tempo per hourly tick (floor 0)
-total heat  = clamp(base heat + kill heat, 0, 100)
+heat tempo        = sqrt(clamp(15 / grid side, 0.5, 3))
+base heat         = owned turf / total map turf × 100
+kill heat         = +0.1 × tempo per enemy or police kill, −0.5 / tempo per hour (floor 0)
+kill heat cap     = +20 heat maximum
+precinct multiplier = 0.75 ^ (ownedPrecincts / totalPrecincts × 2)
+total heat        = clamp((base heat + kill heat) × precinct multiplier, 0, 100)
+full-map control  = 100 heat, ignoring precincts
 ```
 
 | Grid | Tempo | Kill heat gain | Hourly decay |
@@ -421,21 +426,39 @@ total heat  = clamp(base heat + kill heat, 0, 100)
 Base heat is already a percentage of map ownership, so it needs no map-size factor. Kill
 heat uses the tempo so the steady-state contribution stays roughly map-neutral: smaller maps
 produce fewer kills but each kill matters more; larger maps produce more kills but each kill
-matters less and cools faster.
+matters less and cools faster. Kill heat from rivals **and police** is capped at **+20**, so a
+long defensive fight can raise heat but cannot spiral into permanent 100%.
+
+Precincts use the **owned share of all precincts**, not the raw count. Owning every precinct
+on any grid is always `0.75² = 0.5625×` heat (43.75% reduction); owning half is always
+`0.75×`. That keeps the maximum precinct shield identical on 5×5 and 25×25 and prevents six
+large-map precincts from making a faction immune.
+
+**Full map control always forces 100 heat**, no matter how many precincts or how low the kill
+heat. The whole city is never tolerated.
 
 - Police have **no bribe mechanic**; a squad can only be removed by killing all its cops.
-- **Raid trigger:** on an hourly tick, a living syndicate at **≥ 30%** heat with no active
-  police squad gets **2 cops per block**. Every additional 10% adds 2 cops: **40% → 4**,
+- **Raid trigger:** on an hourly tick, a living syndicate at **≥ 30%** heat whose cooldown is
+  ready gets **2 cops per block**. Every additional 10% adds 2 cops: **40% → 4**,
   **50% → 6**, **60% → 8**, **70% → 10**, up to **100% → 16**.
+- **HUD:** displayed heat is floored (`29.9` shows **29%**, not 30%), so the visible number
+  matches the raid-step thresholds.
 - **Cadence:** after a horde spawns, that syndicate's next horde waits **2 × grid side**
   hourly ticks: **5×5 → 10**, **10×10 → 20**, **15×15 → 30**, **20×20 → 40**,
   **25×25 → 50**. Existing cops do not block the next spawn, so unresolved 30%+ heat keeps
   stacking police until the syndicate cools down or dies.
 - **Alert:** the targeted human player sees a small black-and-white **POLICE** alert for
   **10 seconds**.
-- **Targets:** a raid hits **`ceil(grid side / 5)`** distinct owned blocks, chosen from the
-  safest candidates (fewest living defenders, then lowest living enemy presence, random
-  among the safest pool). Every selected block receives the full cop count.
+- **Targets:** a raid hits **`ceil(grid side / 5)`** distinct owned blocks. Target selection
+  is weighted random: empty uncontested blocks are most likely, defenders add weight **4** and
+  enemies weight **2**, but every owned block has a chance. A player cannot park exactly R
+  empty bait blocks and guarantee every horde spawns there. Every selected block receives the
+  full cop count.
+- **Precinct reprisal:** losing a precinct while at **≥ 30%** heat triggers one immediate
+  reprisal raid; it consumes the normal raid cooldown and starts its own reprisal cooldown, so
+  it cannot double-spawn or chain through other precincts. It is also skipped while an
+  existing police squad is still alive. Losing a precinct while cold does **not** summon a
+  free horde.
 
   | Grid | Blocks hit per raid |
   |---|---:|
@@ -470,7 +493,7 @@ same-type landmarks keep Chebyshev distance **≥ 2**. Placement is deterministi
 | Landmark | Ratio | Income | Effect |
 |---|---:|---:|---|
 | Armory | 1% | 1× | Boss gear is free on a friendly owned Armory |
-| Police Precinct | 1% | 1× | −20 heat per owned precinct; losing one triggers an immediate reprisal raid |
+| Police Precinct | 1% | 1× | Grid-invariant heat shield: owning all precincts is always 0.5625×; losing one while at ≥30% heat triggers one reprisal raid (cooldown-protected) |
 | Casino | 2% | 4× | 4× neighborhood income |
 | Bank | 4% | 2× | 2× neighborhood income |
 
@@ -490,6 +513,61 @@ cooldown**. Human seats are never overwritten.
 
 Landmark AI bias: patrols slightly prefer unowned neutral landmark blocks; a safe boss
 missing a gun or armor prefers an owned Armory.
+
+### Ranged AI spacing
+
+Gun units keep a preferred firing band instead of charging:
+
+| Rank | Hold band | Backoff step |
+|---|---:|---:|
+| Boss | 180–420 px | 100 px |
+| Underboss | 170–380 px | 90 px |
+| Cop | 160–360 px | 80 px |
+| Special Force | 200–440 px | 100 px |
+
+Too close → short backstep; inside the band → hold; too far → advance. A blocked line of
+sight forces the unit to move and re-open the engagement instead of holding a stalemate.
+Spacing is disabled for a dry Boss with no spare magazines, so it closes to melee rather
+than standing at range. Non-boss gun units do not use the Boss’s long retreat. Guard
+underbosses keep their 200–300 px ring.
+
+**Police anti-stack:** cops advance only to the edge of their **160–360 px** band instead of
+running into the target. When another cop sits directly ahead inside a **24 px** lane within
+**130 px**, the rear cop sidesteps **70 px** out of the firing line instead of queueing up
+single-file. The sidestep is stable per unit, so squads fan out left/right rather than
+oscillating.
+
+### Boss survival
+
+A Boss enters **recovery** at **55% HP** and leaves it at **68%**. While recovering it seeks
+friendly troops on unthreatened chunks, then safe owned turf / an owned Armory, and keeps
+moving across retreat legs instead of stopping near the threat. Recovery Bosses do not commit
+to melee. Danger retreat itself still starts at **35% HP** or when 3+ threats outnumber
+support.
+
+**Boss escort gate:** fewer than **3 living non-boss allies within 360 px** makes the Boss
+isolated. An isolated Boss does not choose enemy/neutral expansion: it regroups to the nearest
+friendly troops, owned Armory, or owned turf, and holds if none exists. Normal expansion
+resumes at **3 nearby crew**. An isolated Boss with a local threat makes the AI faction prefer
+Local Guard and Global Defend.
+
+**Boss cohesion:** with 3 escorts but fewer than **3 within 325 px**, the Boss holds its
+expansion and nearby Attack crew collapse into the guard ring until the close escort arrives.
+This prevents the Boss from outrunning its screen without changing combat, danger retreat or
+recovery behavior.
+
+**Unsupported engagement:** fewer than 3 escorts, or threats outnumbering support, limits the
+Boss to a **320 px** defensive radius. It prefers the nearest weak non-boss/melee target and
+does not chase a distant enemy Boss or ranged squad. An unarmored Boss retreats from **2+
+threats outnumbering support**; armored Bosses keep the 3-threat / 35% HP triggers. A
+threatened armed Boss buys armor before ammo/MP9, while the first gun still comes first.
+
+### Guard ring
+
+Local Guard / danger collapse assigns at most **20 guards per Boss**:
+**2 Underbosses, 4 Captains, 14 Soldiers**. Short ranks are backfilled with the nearest
+eligible aura units. Incumbents keep their seats; excess units follow their global stance
+instead of orbiting the Boss.
 
 ### Setup presets
 

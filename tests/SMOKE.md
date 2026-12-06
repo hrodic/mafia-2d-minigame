@@ -57,11 +57,35 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Capture one block (progress bar → tint change).
 - [ ] One economy tick fires (hour advances, gross income, upkeep, crew corruption and turf admin applied).
 - [ ] Heat is visible in the top-bar stats and faction leaderboard; raising it past 30% spawns
-  cops on your least-defended turf at the next hourly tick.
+  cops on a weighted-random owned turf at the next hourly tick.
+- [ ] HUD heat is floored: 29.9% shows 29% and does not raid; 40.0% shows 40% and sends 4 cops
+  per block. Own all turf with any precinct setup and heat shows 100%.
 - [ ] Police tracker: while any living cop remains, the collapsible police card stays visible
   and shows cops/Special Force/kills/targets; it hides when no police remain.
 - [ ] Live feed: boss kills, eliminations, raids, cleared raids and captures append; the header
   toggles collapse, and the list scrolls through up to 100 entries.
+- [ ] Local Guard keeps at most **20** guards (2 Underbosses / 4 Captains / 14 Soldiers);
+  extra crew do not orbit the Boss, and seats stay stable without rapid reassignment.
+- [ ] Injured solo Boss: below 55% HP it retreats toward safe owned/friendly turf or an
+  Armory and keeps going instead of stopping near the chaser; it leaves recovery at 68%.
+- [ ] Boss escort gate: with fewer than 3 living non-boss crew within 360 px, the Boss does
+  not target enemy/neutral expansion; it regroups or holds. With 3 crew nearby it expands again.
+- [ ] Boss cohesion: with 3 escorts but fewer than 3 within 325 px, the Boss holds while
+  nearby Attack crew collapse into the guard ring; expansion resumes once they close.
+- [ ] Unsupported Boss: with fewer than 3 escorts or threats outnumbering support, it fights
+  only inside 320 px, prefers a weak melee target over a distant Boss/ranged squad, and does
+  not chase.
+- [ ] Unarmored Boss with 2+ threats outnumbering support retreats earlier; armored Bosses
+  keep the normal 3-threat / 35% HP triggers. A threatened armed Boss buys armor before ammo/MP9.
+- [ ] Isolated Boss with a nearby threat: the AI faction switches to Local Guard / Global
+  Defend instead of letting the Boss fight alone.
+- [ ] Ranged units keep their firing band: cops/underbosses back off when rushed, hold at
+  range and advance only when the target is outside the band; a wall blocking the shot makes
+  them move instead of standing still.
+- [ ] Weapon discipline: a loaded Boss shoots at point blank instead of knifing; a dry Boss
+  with no reserve draws the knife; Underbosses and cops never knife.
+- [ ] Police anti-stack: cops stop at their firing-band edge and a rear cop steps sideways
+  when another cop is directly ahead in the line of fire, instead of standing single-file.
 - [ ] Match end: a winner is named, the personal “You won / You lost / Spectating” line shows,
   the full scoreboard renders, and **Rematch (Same Seed)** restarts with the same seed.
 - [ ] Police victory and every-Boss-dead endings both offer Rematch/New Turf War; the
@@ -116,8 +140,9 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Armor: Q or B → 1 buys 600 armor ($2,000), absorbs damage, 3-tick cooldown, HUD shows.
 - [ ] Ammo quick key: T buys 20 rounds for the active gun (or the best owned gun with the knife out), same as B → 2.
 - [ ] Rival AI bosses buy Glock first then ammo/MP9, buy armor, use gun/slash, capture blocks,
-  recruit crew. Underbosses fire inside the old 110px band while backing off, then knife inside
-  melee reach; shooters hold fire when a building or ally blocks the bullet path.
+  recruit crew. Underbosses fire while backing off toward their 170–380 px band and never knife;
+  bosses fire at point blank and only knife when dry or the shot is blocked; shooters hold fire
+  when a building or ally blocks the bullet path.
 - [ ] Night/rain stealth: a ranged unit engages visibly closer at night (0.8×), in daytime rain
   (0.9×) and at night in rain (0.7×); melee soldiers still engage at 500 px.
 - [ ] Wounded/outnumbered bosses buy armor but keep retreating while danger persists.
@@ -129,8 +154,8 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Boss retreat destination: the turf with the most living friendly troops; if none,
   the nearby turf with the fewest enemies, away from the threat. Legs stay ~280 px and
   re-evaluate while danger persists.
-- [ ] A retreating boss keeps firing while loaded and knifes pursuers in reach; when dry or
-  reloading it turns away from the enemy, runs forward and sprints.
+- [ ] A retreating boss keeps firing while loaded; when dry or reloading it turns away from
+  the enemy, runs forward and sprints.
 - [ ] Pistol rounds can damage allied units; knives never hit allies.
 - [ ] HP regens on friendly turf only, pauses while taking damage, and clamps at max.
 - [ ] Units visibly step/bob while walking on host and guest, and stand still when idle.
@@ -149,20 +174,27 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Frontier queues: Expand leads with neutral frontier, then enemy frontier, then safe support, then Boss turf; Defend leads with safe threatened frontier, then safe support, then other enemy frontier.
 - [ ] Police heat: base heat tracks owned/total turf. Kill heat gain and decay scale with the
   grid side: at 15×15 +0.1 per kill / −0.5 per tick, at 5×5 +0.173 / −0.289, at 25×25
-  +0.077 / −0.645. totalHeat is clamped 0–100 in the leaderboard.
+  +0.077 / −0.645, capped at +20 total. totalHeat is clamped 0–100 and floored in the HUD.
+- [ ] Precinct shield: owning every precinct is always 0.5625× heat (2 precincts on 15×15,
+  6 on 25×25); owning half is 0.75×. Owning the whole map forces 100% heat even with all
+  precincts.
 - [ ] Police raid: at 30%+ heat 2 cops spawn per selected block; every +10% heat adds 2 more
   (40% → 4, 50% → 6, 60% → 8, 70% → 10). Each raid hits `ceil(grid side / 5)` distinct turfs
   (1 at 5×5, 2 at 10×10, 3 at 15×15, 4 at 20×20, 5 at 25×25), each with the full cop count.
-  Hordes arrive every 2 × grid side ticks (10/20/30/40/50) and stack while heat stays 30%+;
-  existing cops do not block the next horde. The targeted human sees the POLICE alert for
-  10 seconds.
+  Targets are weighted random: empty blocks are likely, but bait blocks do not guarantee
+  every spawn. Hordes arrive every 2 × grid side ticks (10/20/30/40/50) and stack while heat
+  stays 30%+; existing cops do not block the next horde. The targeted human sees the POLICE
+  alert for 10 seconds.
+- [ ] Precinct reprisal: losing one at 30%+ heat sends exactly one reprisal; it sets the
+  normal cooldown and its own reprisal cooldown, so no second horde, precinct chain or stack
+  on a live squad. Losing one below 30% sends nothing.
 - [ ] Special Force: 1 total at 60% heat, then 2/3/4/5 per block at 70/80/90/100%. They have
   300 armor, an MP9, speed 125 and black tactical gear with a helmet. At 70% on 10×10 expect 4.
 - [ ] Police never use a knife; they keep firing their pistol/MP9 even at point-blank range.
   Cops regen 2/s and Special Force 4/s on neutral turf.
 - [ ] Police are hostile to every syndicate, carry guns with free reloads, neutralize
-  captured turf to Neutral, then path to the nearest living syndicate block. After all turf
-  is Neutral they hunt surviving enemies anywhere.
+  captured turf to Neutral, then prefer the faction whose heat spawned them before the
+  nearest living syndicate block. After all turf is Neutral they hunt surviving enemies.
 - [ ] Kill every syndicate unit while police survive → simulation stops and
   “Police cleaned the city!” is shown.
 - [ ] Pushing: a friendly unit ahead does not slow the unit behind; friendly units can push the boss; separation and chain pushes still work.

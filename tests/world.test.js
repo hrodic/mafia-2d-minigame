@@ -7,7 +7,14 @@ import { CHUNK_SIZE, TILE_SIZE } from '../src/config/constants.js';
 import { DistrictChunk } from '../src/world/chunk.js';
 import { CityMap, packChunkKey } from '../src/world/city.js';
 import { assignCityLandmarks } from '../src/world/landmarks.js';
-import { rebuildSpatialBuckets, rebuildCollisionBuckets, COLLISION_CELL_PX, packCollisionCell } from '../src/core/spatial.js';
+import { state } from '../src/core/state.js';
+import {
+  rebuildSpatialBuckets,
+  rebuildCollisionBuckets,
+  syncAllUnitBuckets,
+  COLLISION_CELL_PX,
+  packCollisionCell,
+} from '../src/core/spatial.js';
 
 const ALL_FACTIONS = [Faction.PLAYER, Faction.RIVAL_1, Faction.RIVAL_2, Faction.RIVAL_3];
 const GENERATION = {
@@ -230,6 +237,70 @@ test('world: spatial buckets group units by chunk and recycle arrays', () => {
   assertEqual(buckets.size, 1);
   assertEqual(buckets.get(packChunkKey(0, 0))[0], a);
   assert(pool.length >= 2, 'recycled buckets should return to the pool');
+});
+
+test('world: incremental bucket sync moves only changed cells and drops removals', () => {
+  const keys = [
+    'npcs',
+    'spatialBuckets',
+    'bucketPool',
+    'collisionBuckets',
+    'collisionBucketPool',
+    'bucketedUnits',
+    'bucketSeen',
+    'bucketSpatialMap',
+    'bucketCollisionMap',
+    'bucketNpcCount',
+    'bucketsDirty',
+  ];
+  const saved = {};
+  for (const key of keys) saved[key] = state[key];
+  try {
+    state.npcs = [];
+    state.spatialBuckets = new Map();
+    state.bucketPool = [];
+    state.collisionBuckets = new Map();
+    state.collisionBucketPool = [];
+    state.bucketedUnits = new Set();
+    state.bucketSeen = new Set();
+    state.bucketSpatialMap = null;
+    state.bucketCollisionMap = null;
+    state.bucketNpcCount = -1;
+    state.bucketsDirty = true;
+
+    const span = CHUNK_SIZE * TILE_SIZE;
+    const a = { id: 1, x: 10, y: 10 };
+    const b = { id: 2, x: span + 10, y: 10 };
+    state.npcs = [a, b];
+    syncAllUnitBuckets();
+    assertEqual(state.spatialBuckets.get(packChunkKey(0, 0))[0], a);
+    assertEqual(state.collisionBuckets.get(packCollisionCell(0, 0))[0], a);
+
+    a.x = COLLISION_CELL_PX + 10;
+    syncAllUnitBuckets();
+    assert(
+      state.spatialBuckets.get(packChunkKey(0, 0)).includes(a),
+      'same chunk keeps the unit'
+    );
+    assert(
+      !state.collisionBuckets.has(packCollisionCell(0, 0)),
+      'empty old 64 px cell is dropped'
+    );
+    assert(
+      state.collisionBuckets.get(packCollisionCell(1, 0)).includes(a),
+      'new 64 px cell is added'
+    );
+
+    state.npcs = [a];
+    syncAllUnitBuckets();
+    assertEqual(
+      state.spatialBuckets.get(packChunkKey(1, 0)),
+      undefined,
+      'empty chunk buckets are dropped'
+    );
+  } finally {
+    for (const key of keys) state[key] = saved[key];
+  }
 });
 
 function buildLandmarkCity(seed = 98765, gridSize = 15) {

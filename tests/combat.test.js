@@ -603,7 +603,7 @@ test('combat: kills credit the attacking faction', () => {
   });
 });
 
-test('combat: kills add police heat but police kills do not', () => {
+test('combat: kills add police heat but police kills do not, and kill heat is capped', () => {
   withCombatState({}, () => {
     const enemy = makeNpc({ hp: 10, faction: Faction.RIVAL_1 });
     state.npcs = [enemy];
@@ -615,6 +615,16 @@ test('combat: kills add police heat but police kills do not', () => {
     applyDamageToNpc(cop, 50, '#fbbf24', '', null, Faction.RIVAL_1);
     assertEqual(state.factionKillHeat[Faction.RIVAL_1], POLICE_TUNING.killHeatGain);
     assertEqual(state.factionKillHeat[Faction.POLICE], undefined, 'police do not build heat');
+
+    state.factionKillHeat[Faction.PLAYER] = POLICE_TUNING.killHeatMax;
+    const enemy2 = makeNpc({ id: 1000, hp: 10, faction: Faction.RIVAL_2 });
+    state.npcs = [enemy2];
+    applyDamageToNpc(enemy2, 50, '#fbbf24', '', null, Faction.PLAYER);
+    assertEqual(
+      state.factionKillHeat[Faction.PLAYER],
+      POLICE_TUNING.killHeatMax,
+      'kill heat never exceeds the cap'
+    );
   });
 });
 

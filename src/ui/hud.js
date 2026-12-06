@@ -14,7 +14,7 @@ import {
 } from '../config/balance.js';
 import { SPRINT_MAX_DURATION, SPRINT_COOLDOWN_DURATION } from '../config/constants.js';
 import { FACTION_META } from '../config/organizations.js';
-import { state, forEachUnit, getLocalFaction, getHudFaction, getHudBoss, isHudBossAlive } from '../core/state.js';
+import { state, getLocalFaction, getHudFaction, getHudBoss, isHudBossAlive } from '../core/state.js';
 import { isDayHour, isRaining } from '../core/weather.js';
 import { clampPlayerSpawnCaps, getUnitCaps, getUnitCapMin } from '../sim/units.js';
 import { calculateEconomySummary } from '../sim/economy.js';
@@ -528,27 +528,15 @@ export function updateHUD() {
     [Faction.RIVAL_2]: 0,
     [Faction.RIVAL_3]: 0,
   };
-  const crewCounts = {
-    [Faction.PLAYER]: 0,
-    [Faction.RIVAL_1]: 0,
-    [Faction.RIVAL_2]: 0,
-    [Faction.RIVAL_3]: 0,
-  };
   const killCounts = state.factionKills || {};
   const deathCounts = state.factionDeaths || {};
   const heatCounts = {};
   for (const faction of state.activeFactions) {
     heatCounts[faction] = economy.factions[faction]?.totalHeat || 0;
+    blockCounts[faction] = economy.factions[faction]?.turfCount || 0;
   }
 
-  for (const chunk of state.world.chunks.values()) {
-    if (blockCounts[chunk.faction] !== undefined) blockCounts[chunk.faction]++;
-  }
-  forEachUnit((unit) => {
-    if (crewCounts[unit.faction] !== undefined) crewCounts[unit.faction]++;
-  });
-
-  const totalBlocks = Math.max(1, state.world.chunks.size);
+  const totalBlocks = Math.max(1, economy.totalTurf || state.world.chunks.size);
   const myNetIncome = myEconomy.net;
   const netText = myNetIncome < 0
     ? `-$${Math.abs(myNetIncome).toLocaleString()}/hr`
@@ -558,7 +546,7 @@ export function updateHUD() {
     hudEls.totalNet.classList.toggle('is-positive', myNetIncome >= 0);
     hudEls.totalNet.classList.toggle('is-negative', myNetIncome < 0);
   }
-  hudEls.statsBadge.textContent = `Turf: ${blockCounts[hudFac] || 0}/${totalBlocks} | Crew: ${myEconomy.crewCount}/${economy.crewCap} | Heat: ${Math.round(myEconomy.totalHeat || 0)}% | Net: ${netText}`;
+  hudEls.statsBadge.textContent = `Turf: ${blockCounts[hudFac] || 0}/${totalBlocks} | Crew: ${myEconomy.crewCount}/${economy.crewCap} | Heat: ${Math.floor(myEconomy.totalHeat || 0)}% | Net: ${netText}`;
 
   if (hudEls.factionCountLabel) {
     hudEls.factionCountLabel.textContent = `${state.activeFactions.length} syndicates`;
@@ -608,7 +596,7 @@ export function updateHUD() {
         <span class="text-right font-mono text-[11px] text-zinc-300">${blockCounts[f] || 0}</span>
         <span class="text-right font-mono text-[11px] ${killCounts[f] ? 'text-emerald-300' : 'text-zinc-500'}">${killCounts[f] || 0}</span>
         <span class="text-right font-mono text-[11px] ${deathCounts[f] ? 'text-rose-300' : 'text-zinc-500'}">${deathCounts[f] || 0}</span>
-        <span class="text-right font-mono text-[11px] ${heatTone}" title="Police attention">${Math.round(heat)}%</span>
+        <span class="text-right font-mono text-[11px] ${heatTone}" title="Police attention">${Math.floor(heat)}%</span>
       </div>
     `;
   });

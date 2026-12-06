@@ -7,6 +7,7 @@ import { GAME_VERSION } from '../config/version.js';
 import { RANK_STATS } from '../config/balance.js';
 import { FACTION_META, sanitizeBossName } from '../config/organizations.js';
 import { state } from '../core/state.js';
+import { perf } from '../core/perf.js';
 import { randomWorldSeed } from '../core/rng.js';
 import { dispatchCommand } from '../sim/commands.js';
 import { renderHostLobby } from '../ui/lobbyUI.js';
@@ -289,7 +290,12 @@ export function createHostController(deps) {
       snapshotSeq++;
       const sendSnap = getSendSnap();
       if (sendSnap) {
-        sendSnap(envelope(MSG.SNAPSHOT, snapshotSeq, encodeSnapshot(state)));
+        const payload = encodeSnapshot(state);
+        if (perf.enabled) {
+          perf.add('snapshotBytes', JSON.stringify(payload).length);
+          perf.inc('snapshotsSent');
+        }
+        sendSnap(envelope(MSG.SNAPSHOT, snapshotSeq, payload));
       }
     }
   }

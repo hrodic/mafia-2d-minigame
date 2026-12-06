@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="music-base" content="./docs/assets/music/" />
   <title>Hrodic's Mafia 2D</title>
+  <link rel="icon" href="./favicon.ico" type="image/x-icon" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -454,8 +455,8 @@
       </div>
       <canvas id="minimapCanvas" width="168" height="168" class="rounded-lg border border-zinc-800 cursor-crosshair"></canvas>
       <div id="radar-legend" class="radar-legend" aria-label="Landmark key">
-        <span class="radar-legend-item" data-landmark="ARMORY" title="Armory">⚒</span>
-        <span class="radar-legend-item" data-landmark="PRECINCT" title="Police Precinct">🛡︎</span>
+        <span class="radar-legend-item" data-landmark="ARMORY" title="Armory">🛡︎</span>
+        <span class="radar-legend-item" data-landmark="PRECINCT" title="Police Precinct">⛊</span>
         <span class="radar-legend-item" data-landmark="CASINO" title="Casino">♠</span>
         <span class="radar-legend-item" data-landmark="BANK" title="Bank">$</span>
       </div>
@@ -911,8 +912,8 @@
                 <article class="manual-quick-card">
                   <div class="manual-quick-title">Landmarks</div>
                   <ul class="manual-quick-list">
-                    <li><b>⚒ Armory</b> — boss gear is free while you stand on your own Armory.</li>
-                    <li><b>🛡︎ Precinct</b> — each owned precinct cuts 20 heat.</li>
+                    <li><b>🛡︎ Armory</b> — boss gear is free while you stand on your own Armory.</li>
+                    <li><b>⛊ Precinct</b> — owning all precincts caps heat at 0.5625× on any grid; the whole city still forces 100%.</li>
                     <li><b>♠ Casino</b> — 4× neighborhood income.</li>
                     <li><b>$ Bank</b> — 2× neighborhood income.</li>
                   </ul>
@@ -921,7 +922,7 @@
                   <div class="manual-quick-title">Money & heat</div>
                   <ul class="manual-quick-list">
                     <li>Owned turf pays every hour; crew upkeep and corruption eat into it.</li>
-                    <li>30%+ heat triggers police raids on your least-defended blocks.</li>
+                    <li>30%+ heat triggers police raids on weighted-random owned blocks; owning the whole city forces 100%.</li>
                     <li>Losing a precinct immediately triggers a reprisal raid.</li>
                   </ul>
                 </article>
@@ -1036,7 +1037,7 @@
                     <tr>
                       <th scope="row"><span class="manual-action action-rose">Local orders</span></th>
                       <td><span class="manual-key">L</span> <span class="manual-arrow">→</span> <span class="manual-key">1</span>/<span class="manual-key">2</span></td>
-                      <td>Order for non-boss crew inside your aura: <b>1 Guard</b> (scattered ring — 50–150 px melee, 200–300 px gunners) or <b>2 Attack</b> (press the threat). Default Attack.</td>
+                      <td>Order for non-boss crew inside your aura: <b>1 Guard</b> (up to 20 guards — 2 Underbosses, 4 Captains, 14 Soldiers — in a scattered 50–150 px melee / 200–300 px gunner ring) or <b>2 Attack</b> (press the threat). Default Attack.</td>
                     </tr>
                     <tr>
                       <th scope="row"><span class="manual-action action-emerald">Sprint</span></th>
@@ -1298,7 +1299,7 @@
               </p>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
-                <b class="text-zinc-300">Police heat:</b> each syndicate's heat is base turf share (owned / total × 100) plus map-scaled kill heat. Kill heat gain/decay use a tempo of sqrt(clamp(15 / grid side, 0.5, 3)): at 15×15 that is +0.1 per kill and −0.5 per hourly tick; 5×5 is +0.173 / −0.289 and 25×25 is +0.077 / −0.645. Heat is clamped to 0–100 and shown in the top-bar stats and the faction leaderboard. At 30%+ heat the next hourly tick sends 2 cops per selected block; every +10% heat adds 2 more (40% → 4, 50% → 6, 60% → 8, 70% → 10, up to 16 at 100%). A raid hits ceil(grid side / 5) distinct owned turfs (1 at 5×5, 2 at 10×10, 3 at 15×15, 4 at 20×20, 5 at 25×25), each receiving the full cop count. From 60% heat the raid also sends Special Force units (450 HP, 300 armor, MP9, speed 125, 0.8 capture, 4/s neutral regen): 1 total at 60%, then 2/3/4/5 per block at 70/80/90/100% — at 70% on 10×10 that is 4. Hordes then spawn every 2 × grid side ticks (5x5 → 10, 10x10 → 20, 15x15 → 30, 20x20 → 40, 25x25 → 50) and stack while heat stays at 30%+; existing cops do not block the next horde. The targeted human player sees a black-and-white POLICE alert for 10 seconds. There is no bribe. Cops have 450 HP, 100 armor, speed 130, a pistol with unlimited AI reloads, 0.5 capture and 2/s neutral regen; Special Force wears heavier black gear and a helmet. Neither uses a knife — they keep firing at any range. Both are hostile to every syndicate. Police capture flips turf to Neutral, then the squad moves to the nearest living syndicate block. After all turf is Neutral, police hunt any surviving enemy unit; if the last syndicate unit dies while police survive, the match stops with “Police cleaned the city!”.
+                <b class="text-zinc-300">Police heat:</b> each syndicate's heat is base turf share (owned / total × 100) plus map-scaled kill heat. Kill heat gain/decay use a tempo of sqrt(clamp(15 / grid side, 0.5, 3)): at 15×15 that is +0.1 per kill and −0.5 per hourly tick; 5×5 is +0.173 / −0.289 and 25×25 is +0.077 / −0.645. Kill heat is capped at +20 so killing police raises heat without an endless spiral. Precincts use the owned share of all precincts: owning every precinct is always 0.5625× heat, owning half is 0.75×, on every grid. Owning the whole map always forces 100% heat, precincts or not. Heat is clamped to 0–100, shown floored in the top-bar stats and faction leaderboard (29.9% displays 29%), and uses the displayed value for raid thresholds. At 30%+ heat the next hourly tick sends 2 cops per selected block; every +10% heat adds 2 more (40% → 4, 50% → 6, 60% → 8, 70% → 10, up to 16 at 100%). A raid hits ceil(grid side / 5) distinct owned turfs (1 at 5×5, 2 at 10×10, 3 at 15×15, 4 at 20×20, 5 at 25×25), each receiving the full cop count. Target blocks are weighted random: empty uncontested blocks are most likely, but defenders and enemies add weight, so no bait-block setup can guarantee every raid lands there. From 60% heat the raid also sends Special Force units (450 HP, 300 armor, MP9, speed 125, 0.8 capture, 4/s neutral regen): 1 total at 60%, then 2/3/4/5 per block at 70/80/90/100% — at 70% on 10×10 that is 4. Hordes then spawn every 2 × grid side ticks (5x5 → 10, 10x10 → 20, 15x15 → 30, 20x20 → 40, 25x25 → 50) and stack while heat stays at 30%+; existing cops do not block the next horde. The targeted human player sees a black-and-white POLICE alert for 10 seconds. There is no bribe. Cops have 450 HP, 100 armor, speed 130, a pistol with unlimited AI reloads, 0.5 capture and 2/s neutral regen; Special Force wears heavier black gear and a helmet. Neither uses a knife — they keep firing at any range. Both are hostile to every syndicate. Police capture flips turf to Neutral, then the squad prefers the faction whose heat spawned it and otherwise moves to the nearest living syndicate block. Losing a precinct at 30%+ heat sends one immediate reprisal raid; it consumes the normal cooldown and starts its own reprisal cooldown, so it cannot double-spawn, chain, or stack on a live squad. Losing one while below 30% sends no free horde. After all turf is Neutral, police hunt any surviving enemy unit; if the last syndicate unit dies while police survive, the match stops with “Police cleaned the city!”.
               </p>
 
               <div class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2 border-t border-zinc-800/80">
@@ -1334,6 +1335,11 @@
               </div>
               <ol class="manual-changelog-list">
                 <li>
+                  <span class="manual-changelog-date">2026-12-06</span>
+                  <span class="manual-changelog-version">0.12</span>
+                  <span>Boss survival pass: 20-guard cap, low-health recovery, escort cohesion and ranged hold bands. Police heat gets a grid-invariant precinct shield, +20 kill cap and weighted reprisal raids, plus AI, pathfinding and render optimizations.</span>
+                </li>
+                <li>
                   <span class="manual-changelog-date">2026-12-05</span>
                   <span class="manual-changelog-version">0.11</span>
                   <span>Landmarks, spectator follow and speed, police tracker, live feed, winner-first summaries and adaptive AI orders.</span>
@@ -1352,11 +1358,6 @@
                   <span class="manual-changelog-date">2026-11-28</span>
                   <span class="manual-changelog-version">0.8.1</span>
                   <span>Balance and quality pass on armor, corruption, caps, weapons and weather accuracy.</span>
-                </li>
-                <li>
-                  <span class="manual-changelog-date">2026-11-28</span>
-                  <span class="manual-changelog-version">0.8.0</span>
-                  <span>Boss survival priority, Glock/MP9 shop and the tactical global/local order layer.</span>
                 </li>
               </ol>
             </div>
