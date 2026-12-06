@@ -141,6 +141,7 @@ test('economy: police heat combines turf share and kill heat, clamped to 100', (
   assertEqual(calculateFactionHeat(10, 100, 5), 15);
   assertEqual(calculateFactionHeat(50, 100, 0), 50);
   assertEqual(calculateFactionHeat(100, 100, 20), 100, 'heat caps at 100');
+  assertEqual(calculateFactionHeat(10, 100, 100), 30, 'kill heat caps at +20');
   assertEqual(calculateFactionHeat(10, 0, 5), 5, 'no map leaves only kill heat');
   assertEqual(calculateFactionHeat(10, 100, -20), 0, 'heat never goes negative');
 });
@@ -160,6 +161,24 @@ test('economy: summary exposes base, kill and total police heat per faction', ()
       assertEqual(row.baseHeat, 30);
       assertEqual(row.killHeat, 7);
       assertEqual(row.totalHeat, 37);
+    }
+  );
+});
+
+test('economy: full map control forces 100 heat despite precincts', () => {
+  withEconomyState(
+    {
+      prepareMap: (map) => {
+        for (let i = 0; i < 4; i++) {
+          withChunk(map, i, 0, Faction.PLAYER, 0);
+        }
+        map.getChunk(0, 0).landmark = LandmarkType.PRECINCT;
+      },
+    },
+    () => {
+      const row = calculateEconomySummary().factions[Faction.PLAYER];
+      assertEqual(row.baseHeat, 100);
+      assertEqual(row.totalHeat, 100, 'the whole city is never tolerated');
     }
   );
 });

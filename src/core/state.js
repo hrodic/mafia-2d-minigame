@@ -84,7 +84,7 @@ export function createGameState(config = {}) {
   const policeRaids = {};
   for (const faction of activeFactions) {
     factionKillHeat[faction] = 0;
-    policeRaids[faction] = { cooldown: 0, wasActive: false };
+    policeRaids[faction] = { cooldown: 0, reprisalCooldown: 0, wasActive: false };
   }
 
   const playerSpawnX = 1.5 * TILE_SIZE;

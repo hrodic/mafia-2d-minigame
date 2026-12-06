@@ -10,6 +10,7 @@ import {
   TURF_ADMIN_EXPONENT,
   totalHeat,
   killHeatDecayForGrid,
+  POLICE_TUNING,
   recruitBudget,
 } from '../config/balance.js';
 import { state } from '../core/state.js';
@@ -85,7 +86,10 @@ export function calculateFactionHeat(ownedTurf, totalTurf, killHeat = 0) {
   const total = Math.max(0, Number(totalTurf) || 0);
   const owned = Math.max(0, Number(ownedTurf) || 0);
   const baseHeat = total > 0 ? (owned / total) * 100 : 0;
-  return totalHeat(baseHeat, killHeat);
+  return totalHeat(
+    baseHeat,
+    Math.min(POLICE_TUNING.killHeatMax, Number(killHeat) || 0)
+  );
 }
 
 /**
@@ -123,7 +127,7 @@ export function calculateEconomySummary() {
     const turfAdmin = turfAdminPercent(turfCount, totalTurf);
     const killHeat = Number(state.factionKillHeat?.[faction]) || 0;
     const baseHeat = totalTurf > 0 ? (turfCount / totalTurf) * 100 : 0;
-    const heat = heatWithPrecincts(baseHeat, killHeat, faction);
+    const heat = heatWithPrecincts(baseHeat, killHeat, faction, turfCount, totalTurf);
     const crewCorruptionCost = Math.round((grossIncome * crewCorruption) / 100);
     const turfAdminCost = Math.round((grossIncome * turfAdmin) / 100);
     const totalExpenses = upkeep + crewCorruptionCost + turfAdminCost;

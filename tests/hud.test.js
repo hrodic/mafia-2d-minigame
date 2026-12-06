@@ -157,6 +157,15 @@ test('hud: updateHUD writes HP, armor, cash, clock and territory stats', () => {
   );
 });
 
+test('hud: heat display floors so it matches raid thresholds', () => {
+  withHudState({ factionKillHeat: { [Faction.PLAYER]: 0.9 } }, () => {
+    updateHUD();
+    const stats = document.getElementById('stats-badge').textContent;
+    assert(stats.includes('Heat: 50%'), stats);
+    assert(!stats.includes('Heat: 51%'), stats);
+  });
+});
+
 test('hud: hour telemetry shows sun/moon and rain icons', () => {
   withHudState({ gameHour: 12, weather: { raining: false } }, () => {
     updateHUD();

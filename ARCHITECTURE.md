@@ -310,7 +310,10 @@ destinations. Local **Guard** is applied in `sim/ai.js` for non-boss allies insi
 Soldiers/Captains hold scattered 50–150 px slots and Underbosses hold scattered 200–300 px
 slots in all directions, guards chase the local focus or a self-defense target inside their
 normal aggro range up to a 1000 px recall radius, an adjacent threat overrides the shared
-focus, and Attack crews collapse into the same ring when the boss is in danger. A unit that
+focus, and Attack crews collapse into the same ring when the boss is in danger. Ring seats
+are capped at **20 per Boss** (**2 Underbosses / 4 Captains / 14 Soldiers**): the nearest
+eligible aura units backfill short ranks, incumbents keep their seats, and excess crew follow
+their global stance. A unit that
 was guarding keeps `guardAssigned` outside the 325/360 aura and returns to its post after
 combat instead of falling back to the global stance. When a guard gunner's preferred target
 is blocked by an ally, it keeps that target for movement but fires at the nearest clear
@@ -327,17 +330,18 @@ squared distances, and counts are only computed for bosses that use them),
 a one-second boss equipment shop (Glock first with its loaded magazine, reserve ammo when
 dry, then MP9 once the syndicate has 5 living units and 3 blocks), boss armor purchase,
 melee for every rank and
-weapon fire for bosses/underbosses/cops from **melee reach to weapon range** when the bullet
+weapon fire for bosses/underbosses/cops from their rank firing band (Boss **180–420 px**,
+Underboss **170–380 px**, Cop **160–360 px**, Special Force **200–440 px**) when the bullet
 path is clear (`hasClearShot`) and no ally is in the way (`hasFriendlyInShotPath`);
 ranged aggro is `(weapon range + 100 px) × stealth` where stealth is **1.0 day clear,
 0.8 night clear, 0.9 day rain, 0.7 night rain**; melee aggro stays 500 px;
-underbosses fire while backing off inside **110 px**, while bosses keep their gun against
-ranged enemies and back off instead of closing to melee; a boss only knifes when its gun is
-not ready, or against a melee enemy while supported or standing on own turf;
-the knife takes over inside melee reach; an MP9-equipped boss keeps its 0.1 s automatic
-cadence through the shared weapon cooldown; a retreating boss still knives in reach while
-its gun is loaded and fires with a clear lane, and when dry/reloading it faces the retreat
-path so the sprint is forward speed instead of the 75% backpedal.
+underbosses fire while backing off toward their band and never knife; police stop at their
+band edge and sidestep out of a cop firing lane (**130 px** look-ahead, **24 px** lane,
+**70 px** step); bosses are gun-first and only knife when the gun is unusable or a
+point-blank shot is blocked; an MP9-equipped boss keeps its 0.1 s automatic cadence through
+the shared weapon cooldown; a retreating boss keeps firing with a clear lane, and when
+dry/reloading it faces the retreat path so the sprint is forward speed instead of the 75%
+backpedal.
 `choosePatrolChunk` (nearest non-owned chunk with
 a global fallback), `chooseBossPatrolChunk` (when no allies are nearby, nearest friendly
 troops then nearest owned turf), `choosePolicePatrolChunk` (nearest living syndicate block;
@@ -346,10 +350,12 @@ dodge and capture. Police are excluded from the knife branch and keep firing the
 even at point-blank range. Wounded or
 threat-outnumbered bosses buy armor when possible but still sprint to a retreat point while
 the danger persists; the retreat destination prefers the turf with the most living friendly
-troops, then the nearby turf with the fewest enemies; healthy, non-outnumbered bosses commit to
-melee instead of kiting, and
-blocked gun shooters sidestep their firing lane, back off when both flanks are blocked,
-and always knife at close range (knives have no friendly-fire restriction). `updateNpcAi(u,
+troops, then the nearby turf with the fewest enemies; bosses also enter recovery at **55% HP**
+and leave it at **68%**, seeking friendly troops, safe owned turf or an Armory while never
+committing to melee. Healthy, non-outnumbered bosses stay gun-first instead of kiting;
+blocked gun shooters sidestep their firing lane and back off when both flanks are blocked.
+Only a Boss with an unusable gun or a blocked point-blank shot draws the knife; knives never
+hit allies. `updateNpcAi(u,
 dt)` is headless; remote-human bosses bypass it. `simulation.js` remains the fixed-step
 orchestration loop; presentation is separate.
 
@@ -428,22 +434,24 @@ guests.
 ### Economy
 `sim/economy.js`: income totals from owned chunks, upkeep per hired unit, linear crew
 corruption (0–50% of gross against the crew cap), power-curve turf administration
-(`55 × (owned / total)^1.6`, 0–55% of gross) and police heat (turf share + kill heat,
-with map-size-scaled gain and cooling), then the hourly tick pays
-`gross − upkeep − corruption − administration`, runs police raids and
+(`55 × (owned / total)^1.6`, 0–55% of gross) and police heat (turf share + capped kill
+heat, scaled by a grid-invariant precinct shield; full-map control forces 100%), then the
+hourly tick pays `gross − upkeep − corruption − administration`, runs police raids and
 auto-recruits underbosses/captains/soldiers within caps. Dead factions are skipped.
 `calculateEconomySummary()` is the single snapshot used by the tick and the HUD; it emits
 `hour:tick` with `{ hour, grossIncome, upkeep, crewCorruption, turfAdmin, heat,
 totalExpenses, net, treasuries }`. The HUD subscribes.
 `sim/police.js` owns raid thresholds (30% → 2 cops per block, scaling by +2 cops per 10%
-heat to 16 at 100%), multi-block targeting (`ceil(grid side / 5)` distinct safest blocks, each
-receiving the full cop count), Special Force escalation (1 unit total at 60% heat, then
+heat to 16 at 100%), multi-block targeting (`ceil(grid side / 5)` distinct blocks, weighted
+random so weak blocks are likely but bait blocks cannot be guaranteed, each receiving the
+full cop count), Special Force escalation (1 unit total at 60% heat, then
 2/3/4/5 per block from 70/80/90/100%), and per-faction spawn intervals of
-**2 × grid side** ticks. Hordes stack while heat stays at 30%+; existing cops do not block
-the next spawn. A raid also broadcasts an ephemeral `POLICE_RAID` event so the
-targeted remote human can show the local 10-second police alert. Police never use knives,
-regenerate on neutral turf, and switch to an enemy-hunt fallback after all syndicate turf is
-Neutral.
+**2 × grid side** ticks. Precinct loss sends a single cooldown-protected reprisal only at
+30%+ heat. Hordes stack while heat stays at 30%+; existing cops do not block the next spawn.
+A raid also broadcasts an ephemeral `POLICE_RAID` event so the targeted remote human can show
+the local 10-second police alert. Police never use knives, prefer the faction whose heat
+spawned them, regenerate on neutral turf, and switch to an enemy-hunt fallback after all
+syndicate turf is Neutral.
 
 ### Territory
 `sim/territory.js`: capture starts/resets/completes at rank-based points per tick

@@ -287,12 +287,17 @@ export function chooseBossPatrolChunk(u, uCx, uCy) {
 }
 
 /**
- * Police objective: the nearest syndicate-owned block. Neutral and police turf
- * are ignored, so a squad keeps moving after neutralizing one neighborhood.
+ * Police objective: the nearest block owned by the assigned raid target, then
+ * the nearest any syndicate block. Neutral and police turf are ignored, so a
+ * squad keeps moving after neutralizing one neighborhood.
  */
 export function choosePolicePatrolChunk(u) {
+  const targetFaction =
+    u.policeTarget && state.factionAlive[u.policeTarget] ? u.policeTarget : null;
   let targetChunk = null;
-  let bestChunkDist = Infinity;
+  let bestTargetDist = Infinity;
+  let fallbackChunk = null;
+  let bestFallbackDist = Infinity;
   for (const c of state.world.chunks.values()) {
     if (
       !c ||
@@ -303,12 +308,18 @@ export function choosePolicePatrolChunk(u) {
       continue;
     }
     const d = Math.hypot((c.cx + 0.5) * CHUNK_PX - u.x, (c.cy + 0.5) * CHUNK_PX - u.y);
-    if (d < bestChunkDist) {
-      bestChunkDist = d;
-      targetChunk = c;
+    if (targetFaction && c.faction === targetFaction) {
+      if (d < bestTargetDist) {
+        bestTargetDist = d;
+        targetChunk = c;
+      }
+    } else if (d < bestFallbackDist) {
+      bestFallbackDist = d;
+      fallbackChunk = c;
     }
   }
   if (targetChunk) return targetChunk;
+  if (fallbackChunk) return fallbackChunk;
 
   // All syndicate turf is neutral: hunt any surviving enemy unit.
   const considerEnemy = (other) => {
@@ -321,14 +332,14 @@ export function choosePolicePatrolChunk(u) {
     );
     if (!chunk) return;
     const d = Math.hypot((chunk.cx + 0.5) * CHUNK_PX - u.x, (chunk.cy + 0.5) * CHUNK_PX - u.y);
-    if (d < bestChunkDist) {
-      bestChunkDist = d;
-      targetChunk = chunk;
+    if (d < bestFallbackDist) {
+      bestFallbackDist = d;
+      fallbackChunk = chunk;
     }
   };
   considerEnemy(state.player);
   for (let i = 0; i < state.npcs.length; i++) considerEnemy(state.npcs[i]);
-  return targetChunk;
+  return fallbackChunk;
 }
 
 const CHUNK_NEIGHBOR_OFFSETS = [

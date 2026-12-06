@@ -335,10 +335,16 @@ Police are a non-playable faction. There is no bribe; cops leave only when kille
 
 - **Heat:** `base = owned / total map × 100`. Kill heat uses a map-size tempo:
   `tempo = sqrt(clamp(15 / grid side, 0.5, 3))`, gain **+0.1 × tempo** per enemy/police
-  kill, decay **−0.5 / tempo** per hourly tick, clamped to **0–100**. At 15×15 that is the
-  familiar +0.1 / −0.5; 5×5 is +0.173 / −0.289 and 25×25 is +0.077 / −0.645.
+  kill, decay **−0.5 / tempo** per hourly tick, capped at **+20** and clamped to **0–100**.
+  At 15×15 that is the familiar +0.1 / −0.5; 5×5 is +0.173 / −0.289 and 25×25 is
+  +0.077 / −0.645. Killing cops adds heat until the +20 cap, but cannot spiral forever.
+- **Precincts:** the heat shield uses the owned share of all precincts:
+  `0.75 ^ (owned / totalPrecincts × 2)`. Owning every precinct is always **0.5625×** and
+  owning half is always **0.75×**, on every grid size. The whole map always forces **100 heat**
+  regardless of precincts.
 - **Trigger:** at **≥30%** heat an hourly tick sends **2 cops per block**. Every +10% adds
   2 more: **40% → 4**, **50% → 6**, **60% → 8**, **70% → 10**, up to **100% → 16**.
+  The HUD floors heat, so 29.9% shows 29% and matches the raid thresholds.
 - **Cadence:** after a horde spawns, the next one waits **2 × grid side** ticks:
   **5×5 → 10**, **10×10 → 20**, **15×15 → 30**, **20×20 → 40**, **25×25 → 50**.
   Existing cops do not block the next horde. If the syndicate stays at 30%+ heat, police
@@ -346,8 +352,14 @@ Police are a non-playable faction. There is no bribe; cops leave only when kille
 - **Alert:** the targeted human player sees a black-and-white **POLICE** alert for 10 seconds.
 - **Targets:** the raid hits **`ceil(grid side / 5)`** distinct owned blocks:
   **1** at 5×5 or less, **2** at 6×6–10×10, **3** at 11×11–15×15, **4** at 16×16–20×20 and
-  **5** at 21×21–25×25. Each selected block gets the full cop count, so 70% heat on 10×10
-  sends 10 × 2 = **20 cops**; 15×15 sends **30**, 20×20 **40** and 25×25 **50**.
+  **5** at 21×21–25×25. Selection is weighted random: empty uncontested blocks are most
+  likely, defenders add weight **4** and enemies weight **2**, but every owned block can be
+  chosen. Each selected block gets the full cop count, so 70% heat on 10×10 sends
+  10 × 2 = **20 cops**; 15×15 sends **30**, 20×20 **40** and 25×25 **50**.
+- **Precinct reprisal:** losing a precinct at **≥30%** heat sends one immediate reprisal;
+  it consumes the normal cooldown and starts its own reprisal cooldown. Losing one while
+  cold does not summon free police, reprisals cannot chain through other precincts, and they
+  are skipped while a police squad is already alive.
 - **Special Force:** 450 HP, **200 armor**, speed 135, radius 12, 0 regen, **MP9** with free
   reloads and **1.0 capture**. Starts at **60% heat** with **1 unit total**. From **70%** it
   scales per selected block: **70% → 2 per block**, **80% → 3**, **90% → 4**, **100% → 5**.
@@ -357,10 +369,10 @@ Police are a non-playable faction. There is no bribe; cops leave only when kille
   with free AI reloads, 100 armor, 450 HP, speed 130, **2/s neutral-turf regen** and
   **0.5 capture**. Special Force wears more black tactical gear and a helmet, has 300 armor,
   speed 125, **4/s neutral-turf regen**, **0.8 capture** and an MP9.
-- **Objective:** capture a syndicate block to **Neutral**, then path to the nearest living
-  syndicate block and repeat. After all syndicate turf is Neutral, police hunt any surviving
-  enemy unit anywhere on the map. If the last syndicate unit dies while police survive, the
-  match stops with **“Police cleaned the city!”**.
+- **Objective:** capture a syndicate block to **Neutral**, prefer the assigned target's turf,
+  then the nearest living syndicate block, and repeat. After all syndicate turf is Neutral,
+  police hunt any surviving enemy unit anywhere on the map. If the last syndicate unit dies
+  while police survive, the match stops with **“Police cleaned the city!”**.
 
 ### 9. Garrison defense — incidental only
 
@@ -411,7 +423,7 @@ in directive 3; combat behavior is otherwise unchanged.
 - **Focus debounce:** first focus and loss immediate; switches commit after **~0.5 s**.
 - **Attack danger collapse:** boss in danger → nearby Attack crews use the same Guard ring.
 - **Ranged fire band:** Boss **180–420 px**, Underboss **170–380 px**, Cop **160–360 px**,
-  Special Force **200–440 px**. There is no 110 px minimum.
+  Special Force **200–440 px**.
 - **Police anti-stack:** cops stop at the band edge rather than charging, and a rear cop
   sidesteps **70 px** when another cop is directly ahead in the firing lane (**130 px**
   look-ahead, **24 px** lane).

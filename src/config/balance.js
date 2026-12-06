@@ -187,8 +187,11 @@ export const POLICE_TUNING = {
   copsPerStep: 2,
   killHeatGain: 0.1,
   killHeatDecay: 0.5,
+  /** Hard cap on kill heat so police kills can never spiral into permanent 100%. */
+  killHeatMax: 20,
   intervalTicksPerGridSide: 2,
-  targetCandidates: 3,
+  raidDefenderWeight: 4,
+  raidEnemyWeight: 2,
 };
 
 /** Clamp base turf heat plus accumulated kill heat into 0..100. */

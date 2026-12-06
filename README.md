@@ -56,8 +56,9 @@ source module with esbuild (no bundling).
 - **Spectator controls:** click a faction leaderboard row to follow that Boss; `WASD`/arrows
   or right-click releases the lock. Single-player spectating supports **1× / 2× / 4×** speed.
 - **City landmarks:** deterministic Armory, Police Precinct, Casino and Bank blocks.
-  Owned Armories make Boss gear free, each Precinct reduces heat growth by 25% multiplicatively
-  (and losing one triggers an immediate reprisal raid), Casinos pay 4× income and Banks 2×.
+  Owned Armories make Boss gear free; Precincts use the owned share of all precincts for a
+  grid-invariant heat shield (all precincts = 0.5625× heat), and losing one at 30%+ heat
+  triggers one cooldown-protected reprisal raid. Casinos pay 4× income and Banks 2×.
   Same-type landmarks stay at least 2 blocks apart; HQ corners are excluded.
 - **Police tracker & live feed:** a persistent collapsible police card shows living cops,
   Special Force, police kills and targeted syndicates. The collapsible/scrolling live feed
@@ -84,20 +85,27 @@ source module with esbuild (no bundling).
   lane instead of queueing up behind each other.
 - Police heat: every syndicate's turf share plus kill heat is shown in the HUD. Kill heat is
   map-size scaled: at 15×15 it is **+0.1 per kill** and **−0.5 per hour**; smaller maps gain
-  more and cool slower, larger maps gain less and cool faster. Raids scale with heat:
-  **2 cops per block at 30%**, **4 at 40%**, **6 at 50%**, **8 at 60%**, **10 at 70%**, up to
-  **16 at 100%**. Each raid also hits one owned block per 5 grid-side steps: **1 block at
-  5×5**, **2 at 10×10**, **3 at 15×15**, **4 at 20×20** and **5 at 25×25**, with every
-  selected block receiving the full cop count. From **60% heat** the raid also sends
-  **Special Force** units (300 armor, MP9): one at 60%, then one more per 10% per selected
-  turf from 70% onward. Police units never use a knife — they keep firing their pistol/MP9.
-  Cops regenerate **2/s** and Special Force **4/s** while standing on neutral turf. Police
-  are hostile to every syndicate, neutralize captured turf back to Neutral and then move to
-  the next syndicate block. If every syndicate unit dies while police survive, the match ends
-  with **“Police cleaned the city!”**. Hordes keep arriving every **2 × grid side** ticks
-  (5×5 → 10, 10×10 → 20, 15×15 → 30, 20×20 → 40, 25×25 → 50) while heat stays at 30%+;
-  existing cops do not block the next horde. The targeted human player gets a short
-  black-and-white **POLICE** alert. There is no bribe mechanic.
+  more and cool slower, larger maps gain less and cool faster. Kill heat is capped at **+20**
+  so killing police raises heat without creating an endless spiral. Precincts use the owned
+  share of all precincts: owning every precinct is always **0.5625×** heat on any grid, owning
+  half is **0.75×**. Owning the whole map always forces **100% heat**, precincts or not.
+  Raids scale with heat: **2 cops per block at 30%**, **4 at 40%**, **6 at 50%**, **8 at 60%**,
+  **10 at 70%**, up to **16 at 100%**. Each raid also hits one owned block per 5 grid-side
+  steps: **1 block at 5×5**, **2 at 10×10**, **3 at 15×15**, **4 at 20×20** and **5 at 25×25**,
+  with every selected block receiving the full cop count. Target blocks are weighted random —
+  empty blocks are likely, but no player can guarantee a raid spawns on a bait block. From
+  **60% heat** the raid also sends **Special Force** units (300 armor, MP9): one at 60%, then
+  one more per 10% per selected turf from 70% onward. Police units never use a knife — they
+  keep firing their pistol/MP9. Cops regenerate **2/s** and Special Force **4/s** while
+  standing on neutral turf. Police are hostile to every syndicate, neutralize captured turf
+  back to Neutral and then move to the next syndicate block, preferring the faction whose
+  heat spawned them. Losing a precinct at 30%+ heat sends one reprisal raid, with its own
+  cooldown so it cannot double-spawn, chain, or stack on a live squad. If every syndicate
+  unit dies while police survive, the match ends with **“Police cleaned the city!”**. Hordes
+  keep arriving every
+  **2 × grid side** ticks (5×5 → 10, 10×10 → 20, 15×15 → 30, 20×20 → 40, 25×25 → 50) while
+  heat stays at 30%+; existing cops do not block the next horde. The targeted human player
+  gets a short black-and-white **POLICE** alert. There is no bribe mechanic.
 - Boss/economy HUD, crew management, bottom combat bar with cooldowns and a faction
   leaderboard (turf, kills, deaths, police heat).
 - City radar minimap with a 168px default view and a 672px expanded view (capped by the

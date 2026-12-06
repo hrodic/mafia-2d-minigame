@@ -558,7 +558,7 @@ export function updateHUD() {
     hudEls.totalNet.classList.toggle('is-positive', myNetIncome >= 0);
     hudEls.totalNet.classList.toggle('is-negative', myNetIncome < 0);
   }
-  hudEls.statsBadge.textContent = `Turf: ${blockCounts[hudFac] || 0}/${totalBlocks} | Crew: ${myEconomy.crewCount}/${economy.crewCap} | Heat: ${Math.round(myEconomy.totalHeat || 0)}% | Net: ${netText}`;
+  hudEls.statsBadge.textContent = `Turf: ${blockCounts[hudFac] || 0}/${totalBlocks} | Crew: ${myEconomy.crewCount}/${economy.crewCap} | Heat: ${Math.floor(myEconomy.totalHeat || 0)}% | Net: ${netText}`;
 
   if (hudEls.factionCountLabel) {
     hudEls.factionCountLabel.textContent = `${state.activeFactions.length} syndicates`;
@@ -608,7 +608,7 @@ export function updateHUD() {
         <span class="text-right font-mono text-[11px] text-zinc-300">${blockCounts[f] || 0}</span>
         <span class="text-right font-mono text-[11px] ${killCounts[f] ? 'text-emerald-300' : 'text-zinc-500'}">${killCounts[f] || 0}</span>
         <span class="text-right font-mono text-[11px] ${deathCounts[f] ? 'text-rose-300' : 'text-zinc-500'}">${deathCounts[f] || 0}</span>
-        <span class="text-right font-mono text-[11px] ${heatTone}" title="Police attention">${Math.round(heat)}%</span>
+        <span class="text-right font-mono text-[11px] ${heatTone}" title="Police attention">${Math.floor(heat)}%</span>
       </div>
     `;
   });

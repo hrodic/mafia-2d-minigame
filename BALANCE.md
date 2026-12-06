@@ -406,10 +406,13 @@ Every syndicate carries a visible **heat** percentage in the faction leaderboard
 player's top-bar stats.
 
 ```text
-heat tempo  = sqrt(clamp(15 / grid side, 0.5, 3))
-base heat   = owned turf / total map turf × 100
-kill heat   = +0.1 × tempo per enemy or police kill, −0.5 / tempo per hourly tick (floor 0)
-total heat  = clamp(base heat + kill heat, 0, 100)
+heat tempo        = sqrt(clamp(15 / grid side, 0.5, 3))
+base heat         = owned turf / total map turf × 100
+kill heat         = +0.1 × tempo per enemy or police kill, −0.5 / tempo per hour (floor 0)
+kill heat cap     = +20 heat maximum
+precinct multiplier = 0.75 ^ (ownedPrecincts / totalPrecincts × 2)
+total heat        = clamp((base heat + kill heat) × precinct multiplier, 0, 100)
+full-map control  = 100 heat, ignoring precincts
 ```
 
 | Grid | Tempo | Kill heat gain | Hourly decay |
@@ -423,21 +426,39 @@ total heat  = clamp(base heat + kill heat, 0, 100)
 Base heat is already a percentage of map ownership, so it needs no map-size factor. Kill
 heat uses the tempo so the steady-state contribution stays roughly map-neutral: smaller maps
 produce fewer kills but each kill matters more; larger maps produce more kills but each kill
-matters less and cools faster.
+matters less and cools faster. Kill heat from rivals **and police** is capped at **+20**, so a
+long defensive fight can raise heat but cannot spiral into permanent 100%.
+
+Precincts use the **owned share of all precincts**, not the raw count. Owning every precinct
+on any grid is always `0.75² = 0.5625×` heat (43.75% reduction); owning half is always
+`0.75×`. That keeps the maximum precinct shield identical on 5×5 and 25×25 and prevents six
+large-map precincts from making a faction immune.
+
+**Full map control always forces 100 heat**, no matter how many precincts or how low the kill
+heat. The whole city is never tolerated.
 
 - Police have **no bribe mechanic**; a squad can only be removed by killing all its cops.
-- **Raid trigger:** on an hourly tick, a living syndicate at **≥ 30%** heat with no active
-  police squad gets **2 cops per block**. Every additional 10% adds 2 cops: **40% → 4**,
+- **Raid trigger:** on an hourly tick, a living syndicate at **≥ 30%** heat whose cooldown is
+  ready gets **2 cops per block**. Every additional 10% adds 2 cops: **40% → 4**,
   **50% → 6**, **60% → 8**, **70% → 10**, up to **100% → 16**.
+- **HUD:** displayed heat is floored (`29.9` shows **29%**, not 30%), so the visible number
+  matches the raid-step thresholds.
 - **Cadence:** after a horde spawns, that syndicate's next horde waits **2 × grid side**
   hourly ticks: **5×5 → 10**, **10×10 → 20**, **15×15 → 30**, **20×20 → 40**,
   **25×25 → 50**. Existing cops do not block the next spawn, so unresolved 30%+ heat keeps
   stacking police until the syndicate cools down or dies.
 - **Alert:** the targeted human player sees a small black-and-white **POLICE** alert for
   **10 seconds**.
-- **Targets:** a raid hits **`ceil(grid side / 5)`** distinct owned blocks, chosen from the
-  safest candidates (fewest living defenders, then lowest living enemy presence, random
-  among the safest pool). Every selected block receives the full cop count.
+- **Targets:** a raid hits **`ceil(grid side / 5)`** distinct owned blocks. Target selection
+  is weighted random: empty uncontested blocks are most likely, defenders add weight **4** and
+  enemies weight **2**, but every owned block has a chance. A player cannot park exactly R
+  empty bait blocks and guarantee every horde spawns there. Every selected block receives the
+  full cop count.
+- **Precinct reprisal:** losing a precinct while at **≥ 30%** heat triggers one immediate
+  reprisal raid; it consumes the normal raid cooldown and starts its own reprisal cooldown, so
+  it cannot double-spawn or chain through other precincts. It is also skipped while an
+  existing police squad is still alive. Losing a precinct while cold does **not** summon a
+  free horde.
 
   | Grid | Blocks hit per raid |
   |---|---:|
@@ -472,7 +493,7 @@ same-type landmarks keep Chebyshev distance **≥ 2**. Placement is deterministi
 | Landmark | Ratio | Income | Effect |
 |---|---:|---:|---|
 | Armory | 1% | 1× | Boss gear is free on a friendly owned Armory |
-| Police Precinct | 1% | 1× | −25% heat growth per owned precinct, multiplicative; losing one triggers an immediate reprisal raid |
+| Police Precinct | 1% | 1× | Grid-invariant heat shield: owning all precincts is always 0.5625×; losing one while at ≥30% heat triggers one reprisal raid (cooldown-protected) |
 | Casino | 2% | 4× | 4× neighborhood income |
 | Bank | 4% | 2× | 2× neighborhood income |
 

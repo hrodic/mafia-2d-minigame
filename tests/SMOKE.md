@@ -57,7 +57,9 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Capture one block (progress bar → tint change).
 - [ ] One economy tick fires (hour advances, gross income, upkeep, crew corruption and turf admin applied).
 - [ ] Heat is visible in the top-bar stats and faction leaderboard; raising it past 30% spawns
-  cops on your least-defended turf at the next hourly tick.
+  cops on a weighted-random owned turf at the next hourly tick.
+- [ ] HUD heat is floored: 29.9% shows 29% and does not raid; 40.0% shows 40% and sends 4 cops
+  per block. Own all turf with any precinct setup and heat shows 100%.
 - [ ] Police tracker: while any living cop remains, the collapsible police card stays visible
   and shows cops/Special Force/kills/targets; it hides when no police remain.
 - [ ] Live feed: boss kills, eliminations, raids, cleared raids and captures append; the header
@@ -161,20 +163,27 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Frontier queues: Expand leads with neutral frontier, then enemy frontier, then safe support, then Boss turf; Defend leads with safe threatened frontier, then safe support, then other enemy frontier.
 - [ ] Police heat: base heat tracks owned/total turf. Kill heat gain and decay scale with the
   grid side: at 15×15 +0.1 per kill / −0.5 per tick, at 5×5 +0.173 / −0.289, at 25×25
-  +0.077 / −0.645. totalHeat is clamped 0–100 in the leaderboard.
+  +0.077 / −0.645, capped at +20 total. totalHeat is clamped 0–100 and floored in the HUD.
+- [ ] Precinct shield: owning every precinct is always 0.5625× heat (2 precincts on 15×15,
+  6 on 25×25); owning half is 0.75×. Owning the whole map forces 100% heat even with all
+  precincts.
 - [ ] Police raid: at 30%+ heat 2 cops spawn per selected block; every +10% heat adds 2 more
   (40% → 4, 50% → 6, 60% → 8, 70% → 10). Each raid hits `ceil(grid side / 5)` distinct turfs
   (1 at 5×5, 2 at 10×10, 3 at 15×15, 4 at 20×20, 5 at 25×25), each with the full cop count.
-  Hordes arrive every 2 × grid side ticks (10/20/30/40/50) and stack while heat stays 30%+;
-  existing cops do not block the next horde. The targeted human sees the POLICE alert for
-  10 seconds.
+  Targets are weighted random: empty blocks are likely, but bait blocks do not guarantee
+  every spawn. Hordes arrive every 2 × grid side ticks (10/20/30/40/50) and stack while heat
+  stays 30%+; existing cops do not block the next horde. The targeted human sees the POLICE
+  alert for 10 seconds.
+- [ ] Precinct reprisal: losing one at 30%+ heat sends exactly one reprisal; it sets the
+  normal cooldown and its own reprisal cooldown, so no second horde, precinct chain or stack
+  on a live squad. Losing one below 30% sends nothing.
 - [ ] Special Force: 1 total at 60% heat, then 2/3/4/5 per block at 70/80/90/100%. They have
   300 armor, an MP9, speed 125 and black tactical gear with a helmet. At 70% on 10×10 expect 4.
 - [ ] Police never use a knife; they keep firing their pistol/MP9 even at point-blank range.
   Cops regen 2/s and Special Force 4/s on neutral turf.
 - [ ] Police are hostile to every syndicate, carry guns with free reloads, neutralize
-  captured turf to Neutral, then path to the nearest living syndicate block. After all turf
-  is Neutral they hunt surviving enemies anywhere.
+  captured turf to Neutral, then prefer the faction whose heat spawned them before the
+  nearest living syndicate block. After all turf is Neutral they hunt surviving enemies.
 - [ ] Kill every syndicate unit while police survive → simulation stops and
   “Police cleaned the city!” is shown.
 - [ ] Pushing: a friendly unit ahead does not slow the unit behind; friendly units can push the boss; separation and chain pushes still work.

@@ -1987,6 +1987,39 @@ test('ai: police patrol targets the nearest living syndicate turf', () => {
   );
 });
 
+test('ai: police prefer the faction whose heat spawned them', () => {
+  const chunks = [
+    { cx: 0, cy: 0, faction: Faction.POLICE },
+    { cx: 1, cy: 0, faction: Faction.RIVAL_1 },
+    { cx: 3, cy: 0, faction: Faction.RIVAL_2 },
+  ];
+  const map = new Map(chunks.map((c) => [`${c.cx},${c.cy}`, c]));
+  const cop = npc({
+    x: 100,
+    y: 100,
+    faction: Faction.POLICE,
+    rank: UnitRank.COP,
+    policeTarget: Faction.RIVAL_2,
+  });
+  withAiState(
+    {
+      world: {
+        chunks: map,
+        getChunk: (cx, cy) => map.get(`${cx},${cy}`) || null,
+      },
+    },
+    () => {
+      const target = choosePolicePatrolChunk(cop);
+      assertEqual(target.cx, 3, 'assigned target wins over the closer rival');
+      assertEqual(target.cy, 0);
+
+      map.get('3,0').faction = Faction.NEUTRAL;
+      const fallback = choosePolicePatrolChunk(cop);
+      assertEqual(fallback.cx, 1, 'falls back to the nearest rival turf');
+    }
+  );
+});
+
 test('ai: police hunt surviving enemies after all turf turns neutral', () => {
   const chunks = [
     { cx: 0, cy: 0, faction: Faction.NEUTRAL },

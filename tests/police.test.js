@@ -8,6 +8,7 @@ import { state } from '../src/core/state.js';
 import { CityMap, packChunkKey } from '../src/world/city.js';
 import {
   choosePoliceRaidChunk,
+  choosePoliceRaidChunks,
   factionHeat,
   policeSquadAliveFor,
   precinctHeatMultiplier,
@@ -146,21 +147,29 @@ test('police: heat combines owned map share and kill heat', () => {
     state.factionKillHeat[Faction.PLAYER] = 2.5;
     assertEqual(factionHeat(Faction.PLAYER), 42.5);
     state.factionKillHeat[Faction.PLAYER] = 100;
-    assertEqual(factionHeat(Faction.PLAYER), 100, 'heat caps at 100');
+    assertEqual(
+      factionHeat(Faction.PLAYER),
+      60,
+      'kill heat contributes at most the +20 cap'
+    );
   });
 });
 
-test('police: each owned precinct cuts heat growth by 25% multiplicatively', () => {
+test('police: precinct heat shield scales with the owned share of all precincts', () => {
   withPoliceState({ map: new CityMap({ seed: 11, gridSize: 15, incomeTier: 'HIGH' }) }, ({ map }) => {
     for (let i = 0; i < 10; i++) {
       ownChunk(map, i < 5 ? Faction.PLAYER : Faction.NEUTRAL, i, 0);
     }
     assertEqual(factionHeat(Faction.PLAYER), 50);
     map.getChunk(0, 0).landmark = LandmarkType.PRECINCT;
-    assertEqual(precinctHeatMultiplier(Faction.PLAYER), 0.75);
-    assertEqual(factionHeat(Faction.PLAYER), 37.5);
     map.getChunk(1, 0).landmark = LandmarkType.PRECINCT;
-    assertEqual(precinctHeatMultiplier(Faction.PLAYER), 0.5625);
+    map.getChunk(1, 0).faction = Faction.NEUTRAL;
+    map.getChunk(5, 0).faction = Faction.PLAYER;
+    assertEqual(precinctHeatMultiplier(Faction.PLAYER), 0.75, 'half the precincts');
+    assertEqual(factionHeat(Faction.PLAYER), 37.5);
+    map.getChunk(1, 0).faction = Faction.PLAYER;
+    map.getChunk(4, 0).faction = Faction.NEUTRAL;
+    assertEqual(precinctHeatMultiplier(Faction.PLAYER), 0.5625, 'all precincts');
     assertEqual(factionHeat(Faction.PLAYER), 28.125);
     map.getChunk(0, 0).landmark = null;
     map.getChunk(1, 0).landmark = null;
@@ -168,7 +177,7 @@ test('police: each owned precinct cuts heat growth by 25% multiplicatively', () 
   });
 });
 
-test('police: losing a precinct triggers an immediate reprisal raid', () => {
+test('police: losing a precinct triggers an immediate reprisal raid only when hot', () => {
   withPoliceState(
     {
       map: new CityMap({ seed: 12, gridSize: 15, incomeTier: 'HIGH' }),
@@ -177,12 +186,13 @@ test('police: losing a precinct triggers an immediate reprisal raid', () => {
     },
     ({ map }) => {
       for (let i = 0; i < 10; i++) {
-        ownChunk(map, i < 5 ? Faction.PLAYER : Faction.NEUTRAL, i, 0);
+        ownChunk(map, i < 6 ? Faction.PLAYER : Faction.NEUTRAL, i, 0);
       }
       map.getChunk(0, 0).landmark = LandmarkType.PRECINCT;
       state.npcs = [];
+      assert(factionHeat(Faction.PLAYER) >= 30, 'test setup must be hot');
       const spawned = triggerPrecinctLossRaid(Faction.PLAYER);
-      assert(spawned > 0, 'precinct loss should send police');
+      assert(spawned > 0, 'precinct loss should send police while hot');
       assert(
         state.npcs.some(
           (unit) =>
@@ -191,11 +201,133 @@ test('police: losing a precinct triggers an immediate reprisal raid', () => {
         'raid must target the losing faction'
       );
       assertEqual(state.policeRaids[Faction.PLAYER].wasActive, true);
+      assertEqual(
+        state.policeRaids[Faction.PLAYER].cooldown,
+        policeRaidIntervalTicks(5),
+        'reprisal consumes the normal raid cooldown'
+      );
+      assertEqual(
+        state.policeRaids[Faction.PLAYER].reprisalCooldown,
+        policeRaidIntervalTicks(5),
+        'reprisal starts its own cooldown'
+      );
+      const afterReprisal = state.npcs.length;
+      processPoliceTick();
+      assertEqual(
+        state.npcs.length,
+        afterReprisal,
+        'a reprisal cannot double-spawn a normal horde in the same tick'
+      );
+      assertEqual(triggerPrecinctLossRaid(Faction.PLAYER), 0, 'no chain reprisal');
     }
   );
 });
 
-test('police: raid target is the least-defended, lowest-enemy owned block', () => {
+test('police: losing a precinct while cold does not summon a free horde', () => {
+  withPoliceState(
+    {
+      map: new CityMap({ seed: 13, gridSize: 15, incomeTier: 'HIGH' }),
+      currentGridSize: 5,
+      activeFactions: [Faction.PLAYER],
+    },
+    ({ map }) => {
+      for (let i = 0; i < 10; i++) {
+        ownChunk(map, i < 2 ? Faction.PLAYER : Faction.NEUTRAL, i, 0);
+      }
+      map.getChunk(0, 0).landmark = LandmarkType.PRECINCT;
+      state.npcs = [];
+      assert(factionHeat(Faction.PLAYER) < 30, 'test setup must be cold');
+      assertEqual(triggerPrecinctLossRaid(Faction.PLAYER), 0);
+      assertEqual(state.npcs.length, 0);
+    }
+  );
+});
+
+test('police: an active squad blocks a second precinct reprisal', () => {
+  withPoliceState(
+    {
+      map: new CityMap({ seed: 17, gridSize: 15, incomeTier: 'HIGH' }),
+      currentGridSize: 5,
+      activeFactions: [Faction.PLAYER],
+    },
+    ({ map }) => {
+      for (let i = 0; i < 10; i++) {
+        ownChunk(map, i < 6 ? Faction.PLAYER : Faction.NEUTRAL, i, 0);
+      }
+      map.getChunk(0, 0).landmark = LandmarkType.PRECINCT;
+      const cop = unitAt(Faction.POLICE, UnitRank.COP, 10, 10, 1);
+      cop.policeTarget = Faction.PLAYER;
+      state.npcs = [cop];
+      assert(factionHeat(Faction.PLAYER) >= 30, 'test setup must be hot');
+      assertEqual(triggerPrecinctLossRaid(Faction.PLAYER), 0);
+      assertEqual(state.npcs.length, 1, 'no extra horde stacks on a live squad');
+    }
+  );
+});
+
+test('police: precinct heat shield is grid-size invariant', () => {
+  for (const totalPrecincts of [1, 2, 6]) {
+    withPoliceState(
+      { map: new CityMap({ seed: 14, gridSize: 15, incomeTier: 'HIGH' }) },
+      ({ map }) => {
+        for (let i = 0; i < totalPrecincts; i++) {
+          const chunk = ownChunk(map, Faction.PLAYER, i, 0);
+          chunk.landmark = LandmarkType.PRECINCT;
+        }
+        assertEqual(
+          precinctHeatMultiplier(Faction.PLAYER),
+          0.5625,
+          `${totalPrecincts} owned precincts should still cap at 0.5625`
+        );
+      }
+    );
+  }
+
+  withPoliceState(
+    { map: new CityMap({ seed: 15, gridSize: 15, incomeTier: 'HIGH' }) },
+    ({ map }) => {
+      for (let i = 0; i < 6; i++) {
+        const chunk = ownChunk(map, i < 3 ? Faction.PLAYER : Faction.RIVAL_1, i, 0);
+        chunk.landmark = LandmarkType.PRECINCT;
+      }
+      assertEqual(precinctHeatMultiplier(Faction.PLAYER), 0.75, 'half the precincts');
+    }
+  );
+});
+
+test('police: owning the whole map forces 100% heat even with precincts', () => {
+  withPoliceState(
+    { map: new CityMap({ seed: 16, gridSize: 15, incomeTier: 'HIGH' }) },
+    ({ map }) => {
+      for (let i = 0; i < 4; i++) {
+        const chunk = ownChunk(map, Faction.PLAYER, i, 0);
+        if (i === 0) chunk.landmark = LandmarkType.PRECINCT;
+      }
+      assertEqual(factionHeat(Faction.PLAYER, 4), 100);
+    }
+  );
+});
+
+test('police: raid targets are not limited to the first R empty blocks', () => {
+  withPoliceState({ map: new CityMap({ seed: 21, gridSize: 15, incomeTier: 'HIGH' }) }, ({ map }) => {
+    for (let i = 0; i < 6; i++) {
+      ownChunk(map, Faction.PLAYER, i, 0);
+    }
+    state.npcs = [];
+    for (let i = 3; i < 6; i++) {
+      state.npcs.push(unitAt(Faction.PLAYER, UnitRank.SOLDIER, i * CHUNK_PX + 10, 10, i + 1));
+    }
+    rebuildBuckets();
+
+    const selected = withFixedRandom(0.99, () => choosePoliceRaidChunks(Faction.PLAYER, 3));
+    assertEqual(selected.length, 3);
+    assert(
+      selected.some((chunk) => chunk.cx >= 3),
+      'a wider candidate pool must sometimes pick a defended block'
+    );
+  });
+});
+test('police: raid targets favor safe blocks but are not deterministic', () => {
   withPoliceState({ map: new CityMap({ seed: 2, gridSize: 15, incomeTier: 'HIGH' }) }, ({ map }) => {
     const guarded = ownChunk(map, Faction.PLAYER, 0, 0);
     const light = ownChunk(map, Faction.PLAYER, 1, 0);
@@ -209,9 +341,14 @@ test('police: raid target is the least-defended, lowest-enemy owned block', () =
     ];
     rebuildBuckets();
 
-    // Both `contested` and `safe` have zero defenders; `safe` has no enemies.
-    withFixedRandom(0.99, () => {
+    withFixedRandom(0, () => {
       assertEqual(choosePoliceRaidChunk(Faction.PLAYER), safe);
+    });
+    withFixedRandom(0.99, () => {
+      assert(
+        choosePoliceRaidChunk(Faction.PLAYER) !== safe,
+        'a high roll can still hit a defended block'
+      );
     });
     assert(guarded !== light && light !== contested);
   });

@@ -37,11 +37,14 @@ architecture description here.
   camera + 1×/2×/4× speed, persistent police tracker + 100-entry live feed, winner-first
   post-match summary with same-seed rematch, police-aware and city-free endings, and adaptive
   AI global/local orders with landmark patrol bias.
-- **`0.12.0` — IN PROGRESS:** capped Local Guard ring (20 seats: 2 Underbosses /
+- **`0.12.0` — DONE:** capped Local Guard ring (20 seats: 2 Underbosses /
   4 Captains / 14 Soldiers), stable guard posts/facing, low-health Boss recovery/safe
   retreat, shared ranged spacing, weapon discipline (Underbosses never knife; Boss
-  ranged-first, knife only as fallback), and police anti-stack spacing done. Final
-  validation and release gates remaining.
+  ranged-first, knife only as fallback), police anti-stack spacing, and police heat
+  hardening: grid-invariant precinct shield, full-map 100% heat floor, +20 kill-heat cap,
+  cooldown-protected precinct reprisals, weighted random raid targets, assigned-target
+  police pathing and floored HUD heat. Gates green: 654 tests, typecheck, Pages build,
+  10×10 and 25×25 Big Turbo simulations.
 - **Previous balance pass — `0.8.2`:** balance pass on armor, corruption, tier-1
   economy/capture/caps, weapon handling and weather accuracy. Kevlar is now +600 on a
   3-tick cooldown; Underboss armor 200 and Captain armor 100; Soldiers cost $400 / $40
