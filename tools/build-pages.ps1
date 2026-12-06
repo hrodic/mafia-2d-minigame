@@ -1,7 +1,7 @@
 # Build the GitHub Pages artifact in docs/ from the zero-build source.
 # - Minifies each src/**/*.js in place; does not bundle modules.
-# - Copies index.html, styles.css and .nojekyll.
-# - Replaces only generated docs/src, index.html, styles.css and .nojekyll.
+# - Copies index.html, styles.css, favicon.ico and .nojekyll.
+# - Replaces only generated docs/src, index.html, styles.css, favicon.ico and .nojekyll.
 # - Preserves docs/assets/ (static soundtrack/art assets) in place.
 # - Never copies tests or test pages.
 # Usage: powershell -ExecutionPolicy Bypass -File tools/build-pages.ps1
@@ -44,6 +44,7 @@ $indexSource = $indexSource -replace '(<meta\s+name="music-base"\s+content=")[^"
   (New-Object System.Text.UTF8Encoding($false))
 )
 Copy-Item (Join-Path $root 'styles.css') (Join-Path $docsTmp 'styles.css')
+Copy-Item (Join-Path $root 'favicon.ico') (Join-Path $docsTmp 'favicon.ico')
 Copy-Item (Join-Path $root '.nojekyll') (Join-Path $docsTmp '.nojekyll')
 
 $syncMusic = Join-Path $PSScriptRoot 'sync-music.ps1'
@@ -61,6 +62,7 @@ if ($LASTEXITCODE -ne 0) { throw "esbuild failed with exit code $LASTEXITCODE" }
 $required = @(
   'index.html',
   'styles.css',
+  'favicon.ico',
   '.nojekyll',
   'src/main.js',
   'src/net/mpNet.js'
@@ -83,6 +85,7 @@ if (Test-Path $docsSrc -PathType Container) {
 Move-Item (Join-Path $docsTmp 'src') $docsSrc
 Copy-Item (Join-Path $docsTmp 'index.html') (Join-Path $docs 'index.html') -Force
 Copy-Item (Join-Path $docsTmp 'styles.css') (Join-Path $docs 'styles.css') -Force
+Copy-Item (Join-Path $docsTmp 'favicon.ico') (Join-Path $docs 'favicon.ico') -Force
 Copy-Item (Join-Path $docsTmp '.nojekyll') (Join-Path $docs '.nojekyll') -Force
 Remove-Item -Recurse -Force $docsTmp
 

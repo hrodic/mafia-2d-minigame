@@ -491,6 +491,21 @@ cooldown**. Human seats are never overwritten.
 Landmark AI bias: patrols slightly prefer unowned neutral landmark blocks; a safe boss
 missing a gun or armor prefers an owned Armory.
 
+### Boss survival
+
+A Boss enters **recovery** at **55% HP** and leaves it at **68%**. While recovering it seeks
+friendly troops on unthreatened chunks, then safe owned turf / an owned Armory, and keeps
+moving across retreat legs instead of stopping near the threat. Recovery Bosses do not commit
+to melee. Danger retreat itself still starts at **35% HP** or when 3+ threats outnumber
+support.
+
+### Guard ring
+
+Local Guard / danger collapse assigns at most **20 guards per Boss**:
+**2 Underbosses, 4 Captains, 14 Soldiers**. Short ranks are backfilled with the nearest
+eligible aura units. Incumbents keep their seats; excess units follow their global stance
+instead of orbiting the Boss.
+
 ### Setup presets
 
 | Preset | Grid | Tick | Income |

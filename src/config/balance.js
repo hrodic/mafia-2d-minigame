@@ -266,6 +266,8 @@ export const AI_TACTICS = {
   bossRetreatDuration: 2.2,
   bossRetreatDistance: 280,
   bossRetreatSearchChunks: 3,
+  bossRecoverHpFraction: 0.55,
+  bossRecoverExitHpFraction: 0.68,
   flankDistance: 90,
   flankDuration: 0.9,
   rangedBackoffDistance: 110,

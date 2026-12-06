@@ -105,7 +105,7 @@ foreach ($file in (Get-ChildItem $simDir -Filter *.js)) {
 # Generated Pages artifact, when present: source + shell only, never tests.
 $docsDir = Join-Path $root 'docs'
 if (Test-Path $docsDir -PathType Container) {
-  foreach ($rel in @('index.html', 'styles.css', '.nojekyll', 'src/main.js')) {
+  foreach ($rel in @('index.html', 'styles.css', 'favicon.ico', '.nojekyll', 'src/main.js')) {
     if (-not (Test-Path (Join-Path $docsDir $rel) -PathType Leaf)) {
       $errors.Add("missing generated Pages file: docs/$rel")
     }

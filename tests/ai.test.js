@@ -214,6 +214,45 @@ test('ai: a safe boss missing a gun or armor prefers an owned Armory', () => {
   );
 });
 
+test('ai: idle units keep their heading when nothing moves', () => {
+  const unit = npc({ id: 2, x: 100, y: 100, facing: 1.1, aiTimer: 1 });
+  unit.goalX = unit.x;
+  unit.goalY = unit.y;
+  withAiState(
+    {
+      world: defendWorld([{ cx: 0, cy: 0, faction: Faction.RIVAL_1 }]),
+      player: { id: 0, faction: Faction.PLAYER, alive: true, x: 5000, y: 5000, hp: 400, maxHp: 400 },
+      npcs: [unit],
+    },
+    () => {
+      updateNpcAi(unit, 0.016);
+      assertEqual(unit.isMoving, false);
+      assertEqual(unit.facing, 1.1, 'no enemy and no movement must not rotate the unit');
+    }
+  );
+});
+
+test('ai: turning toward a live target is rate-limited', () => {
+  const unit = npc({ id: 2, x: 100, y: 100, facing: 0, aiTimer: 1 });
+  const enemy = npc({ id: 3, faction: Faction.RIVAL_2, x: 100, y: 300, hp: 100 });
+  withAiState(
+    {
+      world: defendWorld([{ cx: 0, cy: 0, faction: Faction.RIVAL_1 }]),
+      player: { id: 0, faction: Faction.PLAYER, alive: true, x: 5000, y: 5000, hp: 400, maxHp: 400 },
+      npcs: [unit, enemy],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [unit, enemy]]]),
+    },
+    () => {
+      updateNpcAi(unit, 0.016);
+      assert(unit.facing > 0, 'unit should start turning toward the target');
+      assert(
+        unit.facing < Math.PI / 2,
+        `heading must not snap instantly, facing=${unit.facing}`
+      );
+    }
+  );
+});
+
 test('ai: melee soldier attacks an adjacent player with accent color and full cooldown', () => {
   const unit = npc({
     id: 42,
@@ -1020,6 +1059,16 @@ function guardState(opts = {}) {
   record.bossInDanger = Boolean(opts.danger);
   record.localFocusId = opts.focus ? opts.focus.id : null;
   record.localFocus = opts.focus || null;
+  const guardActive =
+    record.localOrder === LOCAL_ORDER.GUARD ||
+    (record.localOrder === LOCAL_ORDER.ATTACK && record.bossInDanger);
+  if (opts.assignGuard !== false) {
+    for (const unit of state.npcs) {
+      if (unit.rank !== UnitRank.BOSS && unit.faction === Faction.RIVAL_1) {
+        unit.guardAssigned = guardActive;
+      }
+    }
+  }
   return record;
 }
 
@@ -1267,7 +1316,7 @@ test('ai: a non-assigned unit outside the aura follows the global order', () => 
       spatialBuckets: new Map([[packChunkKey(0, 0), [boss, soldier]]]),
     },
     () => {
-      guardState();
+      guardState({ assignGuard: false });
       updateNpcAi(soldier, 0.016);
       assert(
         soldier.goalX > 900,
@@ -1514,6 +1563,63 @@ test('ai: guard posts rebuild only when the tactics revision changes', () => {
         Math.abs(soldier.guardPostX - (firstX + 100)) < 0.001,
         `post should follow the boss when the revision changes, got ${soldier.guardPostX}`
       );
+    }
+  );
+});
+
+test('ai: guard posts ignore tiny boss nudges', () => {
+  const boss = guardBoss();
+  const soldier = npc({ id: 2, x: 500, y: 650, aiTimer: 0, inBossAura: true });
+  withAiState(
+    {
+      world: defendWorld([{ cx: 0, cy: 0, faction: Faction.RIVAL_1 }]),
+      player: { id: 0, faction: Faction.PLAYER, alive: true, x: 5000, y: 5000, hp: 400, maxHp: 400 },
+      npcs: [boss, soldier],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss, soldier]]]),
+    },
+    () => {
+      const record = guardState();
+      updateNpcAi(soldier, 0.016);
+      const firstX = soldier.guardPostX;
+      const firstY = soldier.guardPostY;
+      record.bossX += TACTICS.guardPostMoveThreshold - 1;
+      record.revision = (record.revision || 0) + 1;
+      soldier.aiTimer = 0;
+      updateNpcAi(soldier, 0.016);
+      assertEqual(soldier.guardPostX, firstX, 'tiny nudge must keep the cached post');
+      assertEqual(soldier.guardPostY, firstY);
+    }
+  );
+});
+
+test('ai: settled guards hold inside the arrival deadband', () => {
+  const boss = guardBoss();
+  const soldier = npc({ id: 2, x: 500, y: 650, aiTimer: 0, inBossAura: true });
+  withAiState(
+    {
+      world: defendWorld([{ cx: 0, cy: 0, faction: Faction.RIVAL_1 }]),
+      player: { id: 0, faction: Faction.PLAYER, alive: true, x: 5000, y: 5000, hp: 400, maxHp: 400 },
+      npcs: [boss, soldier],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss, soldier]]]),
+    },
+    () => {
+      guardState();
+      updateNpcAi(soldier, 0.016);
+      const postX = soldier.guardPostX;
+      const postY = soldier.guardPostY;
+
+      soldier.x = postX;
+      soldier.y = postY;
+      updateNpcAi(soldier, 0.016);
+      assertEqual(soldier.guardSettled, true);
+
+      soldier.x = postX + TACTICS.guardIdleRadius + 2;
+      updateNpcAi(soldier, 0.016);
+      assertEqual(soldier.goalX, soldier.x, 'deadband holds after a small displacement');
+
+      soldier.x = postX + TACTICS.guardResumeRadius + 10;
+      updateNpcAi(soldier, 0.016);
+      assertEqual(soldier.goalX, postX, 'beyond the deadband the guard returns to its post');
     }
   );
 });
@@ -1890,6 +1996,66 @@ test('ai: lone bosses without allies patrol toward owned turf', () => {
         1,
         'boss should prefer its own turf when alone'
       );
+    }
+  );
+});
+
+test('ai: a solo boss at 40% health retreats instead of fighting', () => {
+  const boss = madeBoss({ hp: 320, armor: 0, armorCooldown: 0, x: 500, y: 500, shopTimer: 10 });
+  const player = pistolTestPlayer({ x: 600, y: 500 });
+  withAiState(
+    {
+      world: pistolTestWorld(Faction.RIVAL_1),
+      player,
+      npcs: [boss],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assertEqual(boss.bossRecovering, true);
+      assert(boss.retreatTimer > 0, 'low-health boss should retreat even with one enemy');
+      assert(boss.goalX < boss.x, `retreat should head away, goalX=${boss.goalX}`);
+    }
+  );
+});
+
+test('ai: a low-health boss keeps heading to safe turf after threats clear', () => {
+  const boss = madeBoss({ hp: 320, armor: 0, armorCooldown: 0, x: 500, y: 500, shopTimer: 10 });
+  withAiState(
+    {
+      world: defendWorld([
+        { cx: 0, cy: 0, faction: Faction.NEUTRAL },
+        { cx: 0, cy: 1, faction: Faction.RIVAL_1 },
+      ]),
+      player: { id: 0, faction: Faction.PLAYER, alive: false, x: -5000, y: -5000 },
+      npcs: [boss],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assertEqual(boss.bossRecovering, true);
+      assert(boss.retreatTimer > 0, 'low-health boss should seek recovery turf without an enemy');
+      assert(boss.goalY > boss.y, 'first recovery leg should head toward the owned turf');
+    }
+  );
+});
+
+test('ai: a recovered boss leaves recovery mode', () => {
+  const boss = madeBoss({ hp: 600, armor: 0, armorCooldown: 0, x: 500, y: 500, shopTimer: 10 });
+  boss.bossRecovering = true;
+  withAiState(
+    {
+      world: pistolTestWorld(Faction.RIVAL_1),
+      player: { id: 0, faction: Faction.PLAYER, alive: false, x: -5000, y: -5000 },
+      npcs: [boss],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assertEqual(boss.bossRecovering, false);
     }
   );
 });

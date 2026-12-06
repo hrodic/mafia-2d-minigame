@@ -13,7 +13,7 @@ import { isDayHour, isRaining } from '../core/weather.js';
 import { packChunkKey } from '../world/city.js';
 import { computeTilePath, MAX_ASTAR_PER_FRAME } from '../world/pathfinding.js';
 import { moveUnit } from './movement.js';
-import { progressCapture, getCapturePerTick } from './territory.js';
+import { progressCapture, getCapturePerTick, hasLivingEnemyOnChunk } from './territory.js';
 import {
   hasClearShot,
   hasFriendlyInShotPath,
@@ -28,6 +28,15 @@ import {
 
 const NEARBY_ALLY_RADIUS_SQ = 360 * 360;
 const NEARBY_ENEMY_RADIUS_SQ = 420 * 420;
+
+/** Shortest-path angular step toward a target heading. */
+function turnTowards(current, target, maxStep) {
+  if (!Number.isFinite(current)) return target;
+  let delta = target - current;
+  delta = Math.atan2(Math.sin(delta), Math.cos(delta));
+  if (Math.abs(delta) <= maxStep) return target;
+  return current + Math.sign(delta) * maxStep;
+}
 
 /**
  * Scan the 3x3 chunk neighbourhood for the nearest enemy and nearby counts.
@@ -391,10 +400,7 @@ function getGuardState(u) {
   if (record.localOrder !== LOCAL_ORDER.GUARD && !collapse) return null;
 
   const distanceToBoss = Math.hypot(u.x - record.bossX, u.y - record.bossY);
-  const attached =
-    u.inBossAura ||
-    (Boolean(u.guardAssigned) && distanceToBoss <= TACTICS.guardRecallRadius);
-  if (!attached) return null;
+  if (!u.guardAssigned || distanceToBoss > TACTICS.guardRecallRadius) return null;
 
   let focus = record.localFocus;
   if (focus && focus.id !== record.localFocusId) focus = null;
@@ -488,10 +494,17 @@ function setGuardGoal(u, guard) {
   const { record } = guard;
   assignGuardSlot(u);
 
-  // Rebuild the post only when the 250 ms command layer refreshes. Between
-  // refreshes the guard holds a cached point instead of recomputing per frame.
+  // Rebuild the post only when the boss has actually moved far enough. Tiny
+  // friendly pushes must not make the whole ring chase a jittering anchor.
   const revision = record.revision || 0;
-  if (u.guardPostRevision !== revision) {
+  const bossMoved =
+    !Number.isFinite(u.guardPostBossX) ||
+    Math.hypot(record.bossX - u.guardPostBossX, record.bossY - u.guardPostBossY) >
+      TACTICS.guardPostMoveThreshold;
+  if (
+    !Number.isFinite(u.guardPostX) ||
+    (u.guardPostRevision !== revision && bossMoved)
+  ) {
     const snapped = findGuardPost(
       u,
       record.bossX,
@@ -504,15 +517,26 @@ function setGuardGoal(u, guard) {
     u.guardPostX = snapped ? snapped.x : gx;
     u.guardPostY = snapped ? snapped.y : gy;
     u.guardPostRevision = revision;
+    u.guardPostBossX = record.bossX;
+    u.guardPostBossY = record.bossY;
   }
 
   const postX = u.guardPostX;
   const postY = u.guardPostY;
   const previousX = u.goalX;
   const previousY = u.goalY;
-  const atPost = Math.hypot(u.x - postX, u.y - postY) <= TACTICS.guardIdleRadius;
-  if (atPost) {
+  const distToPost = Math.hypot(u.x - postX, u.y - postY);
+  if (u.guardSettled && distToPost <= TACTICS.guardResumeRadius) {
+    // Stay put inside the arrival deadband; only resume if genuinely displaced.
+    u.goalX = u.x;
+    u.goalY = u.y;
+    u.path = null;
+    u.pathTimer = 0;
+    return;
+  }
+  if (distToPost <= TACTICS.guardIdleRadius) {
     // Already on station: stand still instead of micro-correcting.
+    u.guardSettled = true;
     u.goalX = u.x;
     u.goalY = u.y;
     u.path = null;
@@ -520,6 +544,7 @@ function setGuardGoal(u, guard) {
     return;
   }
 
+  u.guardSettled = false;
   u.goalX = postX;
   u.goalY = postY;
   if (Math.hypot(postX - previousX, postY - previousY) > 24) {
@@ -571,6 +596,79 @@ function chooseEscapePoint(u, enemy) {
     }
   }
   return best;
+}
+
+/** Pick a safe recovery destination: friendly troops, then owned turf/Armory. */
+function chooseRecoveryPoint(u, enemy) {
+  if (!state.world || !state.world.chunks || !state.world.worldToTile) return null;
+
+  // Regroup only with friendly troops on chunks that currently hold no enemies.
+  const { friends, enemies } = countBossRetreatUnits(u);
+  const friendlyTargets = [];
+  for (const entry of friends.values()) {
+    const key = packChunkKey(entry.cx, entry.cy);
+    if ((enemies.get(key)?.count || 0) > 0) continue;
+    friendlyTargets.push({
+      entry,
+      dist: Math.hypot(
+        (entry.cx + 0.5) * CHUNK_PX - u.x,
+        (entry.cy + 0.5) * CHUNK_PX - u.y
+      ),
+    });
+  }
+  friendlyTargets.sort(
+    (a, b) =>
+      b.entry.count - a.entry.count ||
+      a.dist - b.dist ||
+      a.entry.cy - b.entry.cy ||
+      a.entry.cx - b.entry.cx
+  );
+  for (const target of friendlyTargets) {
+    const point = snapRetreatPoint(
+      u,
+      target.entry.sx / target.entry.count,
+      target.entry.sy / target.entry.count,
+      target.entry.cx,
+      target.entry.cy
+    );
+    if (point) return limitRetreatLeg(u, point);
+  }
+
+  const tile = state.world.worldToTile(u.x, u.y);
+  const current = state.world.getChunk(tile.cx, tile.cy);
+  const currentSafe =
+    current &&
+    current.faction === u.faction &&
+    !hasLivingEnemyOnChunk(current, u.faction);
+  if (currentSafe && !enemy) return null;
+  if (currentSafe && enemy) {
+    const escape = chooseEscapePoint(u, enemy);
+    if (escape) return escape;
+  }
+
+  let best = null;
+  let bestScore = -Infinity;
+  for (const chunk of state.world.chunks.values()) {
+    if (chunk.faction !== u.faction) continue;
+    if (hasLivingEnemyOnChunk(chunk, u.faction)) continue;
+    const dist = chunkCenterDistance(u, chunk);
+    const armoryBonus =
+      chunk.landmark === LandmarkType.ARMORY ? AI_TACTICS.bossRetreatDistance : 0;
+    const score = -dist + armoryBonus;
+    if (score > bestScore) {
+      bestScore = score;
+      best = chunk;
+    }
+  }
+  if (best) {
+    const point = state.world.findNearestWalkablePoint(
+      (best.cx + 0.5) * CHUNK_PX,
+      (best.cy + 0.5) * CHUNK_PX,
+      u.bodyRadius
+    );
+    if (point) return limitRetreatLeg(u, point);
+  }
+  return enemy ? chooseEscapePoint(u, enemy) : null;
 }
 
 /** Per-chunk living counts around the boss: friends help, enemies are danger. */
@@ -843,6 +941,12 @@ export function updateNpcAi(u, dt) {
 
   let bossInDanger = false;
   if (u.rank === UnitRank.BOSS) {
+    const hpRatio = u.maxHp > 0 ? u.hp / u.maxHp : 0;
+    if (!u.bossRecovering && hpRatio <= AI_TACTICS.bossRecoverHpFraction) {
+      u.bossRecovering = true;
+    } else if (u.bossRecovering && hpRatio >= AI_TACTICS.bossRecoverExitHpFraction) {
+      u.bossRecovering = false;
+    }
     u.bossDangerTimer = Math.max(0, (u.bossDangerTimer || 0) - dt);
     if (u.bossDangerTimer <= 0) {
       u.bossDangerTimer = AI_TACTICS.bossDangerInterval;
@@ -855,8 +959,12 @@ export function updateNpcAi(u, dt) {
   }
 
   let retreating = u.rank === UnitRank.BOSS && u.retreatTimer > 0;
-  if (!retreating && bossInDanger) {
-    const point = chooseRetreatPoint(u, nearestEnemy);
+  const recovering = u.rank === UnitRank.BOSS && Boolean(u.bossRecovering);
+  if (!retreating && (bossInDanger || recovering)) {
+    const threat = nearestEnemy ? nearestEnemy.entity : null;
+    const point = recovering
+      ? chooseRecoveryPoint(u, threat)
+      : chooseRetreatPoint(u, threat);
     if (point) {
       u.retreatX = point.x;
       u.retreatY = point.y;
@@ -944,8 +1052,8 @@ export function updateNpcAi(u, dt) {
     const enemyRanged = enemyUsesRangedWeapon(nearestEnemy.entity);
     const bossMeleeAllowed =
       u.rank !== UnitRank.BOSS ||
-      !canFireNow ||
-      (!bossInDanger && !enemyRanged && bossSupported);
+      (!u.bossRecovering &&
+        (!canFireNow || (!bossInDanger && !enemyRanged && bossSupported)));
     const bossWantsMelee =
       u.rank === UnitRank.BOSS &&
       bossMeleeAllowed &&
@@ -1043,6 +1151,12 @@ export function updateNpcAi(u, dt) {
     if (guard) clampGuardGoal(u, guard);
   } else if (guard) {
     setGuardGoal(u, guard);
+  } else if (u.rank === UnitRank.BOSS && u.bossRecovering) {
+    // Low health, but already out of the fight: hold and regenerate.
+    u.goalX = u.x;
+    u.goalY = u.y;
+    u.path = null;
+    u.pathTimer = 0;
   } else if (u.aiTimer <= 0) {
     u.aiTimer = 1.6 + Math.random() * 1.8;
     const defending = usesDefendStance(u);
@@ -1077,6 +1191,9 @@ export function updateNpcAi(u, dt) {
   const distToGoal = Math.hypot(u.goalX - u.x, u.goalY - u.y);
   let moveX = 0;
   let moveY = 0;
+  let desiredFacing = null;
+  let faceTarget = false;
+  let targetAlive = false;
   if (distToGoal > 28) {
     const needsPath = !u.path || u.path.length === 0 || u.pathTimer <= 0;
     if (needsPath && perf.enabled) perf.inc('aiPathRequests');
@@ -1104,7 +1221,7 @@ export function updateNpcAi(u, dt) {
 
     const angle = Math.atan2(steerY - u.y, steerX - u.x);
     const target = nearestEnemy && nearestEnemy.entity;
-    const targetAlive = target && target.hp > 0 && target.alive !== false;
+    targetAlive = Boolean(target && target.hp > 0 && target.alive !== false);
     // While escaping, only face the enemy if we can still fight it (knife reach
     // or a loaded gun in range). Otherwise face the escape path so the run is
     // forward speed instead of the 75% backward/off-axis speed.
@@ -1119,8 +1236,10 @@ export function updateNpcAi(u, dt) {
       nearestEnemyDist > melee.reach &&
       nearestEnemyDist <= rangedWeapon.range &&
       (!retreating || retreatCanShoot);
-    const faceTarget = targetAlive && (!retreating || targetInMelee || targetInGunRange);
-    u.facing = faceTarget ? Math.atan2(target.y - u.y, target.x - u.x) : angle;
+    faceTarget = Boolean(targetAlive && (!retreating || targetInMelee || targetInGunRange));
+    desiredFacing = faceTarget
+      ? Math.atan2(target.y - u.y, target.x - u.x)
+      : angle;
     moveX = Math.cos(angle);
     moveY = Math.sin(angle);
   }
@@ -1138,6 +1257,17 @@ export function updateNpcAi(u, dt) {
     },
     dt
   );
+
+  // Heading only follows real movement or a live target. A blocked/still unit
+  // must not spin because its intended path recomputed. Movement direction snaps
+  // (so hit-and-run stays responsive); target turns are rate-limited.
+  if (desiredFacing !== null) {
+    if (u.isMoving && !(targetAlive && faceTarget)) {
+      u.facing = desiredFacing;
+    } else if (u.isMoving || (targetAlive && faceTarget)) {
+      u.facing = turnTowards(u.facing, desiredFacing, TACTICS.aiTurnRate * dt);
+    }
+  }
 
   // Territory capture by NPCs
   if (!retreating) {

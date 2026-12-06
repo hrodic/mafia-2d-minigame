@@ -6,6 +6,7 @@ import { CHUNK_PX } from '../src/config/constants.js';
 import {
   GLOBAL_STANCE,
   LOCAL_ORDER,
+  TACTICS,
   createFactionTactics,
   isGlobalStance,
   isLocalOrder,
@@ -582,5 +583,108 @@ test('tactics: evaluateAiFactionOrders ignores human factions directly', () => {
     assertEqual(changed, false);
     assertEqual(record.localOrder, LOCAL_ORDER.ATTACK);
     assertEqual(record.globalStance, GLOBAL_STANCE.EXPAND);
+  });
+});
+
+function guardBossFixture() {
+  return unit({ id: 1, rank: UnitRank.BOSS, x: 100, y: 100, hp: 400, maxHp: 400 });
+}
+
+function auraUnit(id, rank, angle, radius) {
+  return unit({
+    id,
+    rank,
+    x: 100 + Math.cos(angle) * radius,
+    y: 100 + Math.sin(angle) * radius,
+    hp: 100,
+    maxHp: 100,
+  });
+}
+
+function soldiersAround(count) {
+  const list = [];
+  for (let i = 0; i < count; i++) {
+    list.push(auraUnit(10 + i, UnitRank.SOLDIER, (i / count) * Math.PI * 2, 90));
+  }
+  return list;
+}
+
+test('tactics: the Guard ring is capped at 20 units', () => {
+  const boss = guardBossFixture();
+  const soldiers = soldiersAround(30);
+  withTacticsState({ npcs: [boss, ...soldiers] }, () => {
+    state.factionTactics[Faction.RIVAL_1].localOrder = LOCAL_ORDER.GUARD;
+    updateFactionTactics(0.25);
+    const assigned = soldiers.filter((entry) => entry.guardAssigned);
+    assertEqual(assigned.length, TACTICS.guardRingTotal);
+    assertEqual(assigned.length, 20);
+  });
+});
+
+test('tactics: the Guard ring keeps a 2/4/14 rank split', () => {
+  const boss = guardBossFixture();
+  const underbosses = Array.from({ length: 5 }, (_, i) =>
+    auraUnit(20 + i, UnitRank.UNDERBOSS, (i / 5) * Math.PI * 2, 230)
+  );
+  const captains = Array.from({ length: 10 }, (_, i) =>
+    auraUnit(40 + i, UnitRank.CAPTAIN, (i / 10) * Math.PI * 2, 140)
+  );
+  const soldiers = soldiersAround(30);
+  withTacticsState(
+    { npcs: [boss, ...underbosses, ...captains, ...soldiers] },
+    () => {
+      state.factionTactics[Faction.RIVAL_1].localOrder = LOCAL_ORDER.GUARD;
+      updateFactionTactics(0.25);
+      assertEqual(
+        underbosses.filter((entry) => entry.guardAssigned).length,
+        TACTICS.guardRingUnderbosses
+      );
+      assertEqual(
+        captains.filter((entry) => entry.guardAssigned).length,
+        TACTICS.guardRingCaptains
+      );
+      assertEqual(
+        soldiers.filter((entry) => entry.guardAssigned).length,
+        TACTICS.guardRingSoldiers
+      );
+    }
+  );
+});
+
+test('tactics: Guard seats are stable and vacancies backfill', () => {
+  const boss = guardBossFixture();
+  const soldiers = soldiersAround(30);
+  withTacticsState({ npcs: [boss, ...soldiers] }, () => {
+    state.factionTactics[Faction.RIVAL_1].localOrder = LOCAL_ORDER.GUARD;
+    updateFactionTactics(0.25);
+    const firstSeats = soldiers.filter((entry) => entry.guardAssigned).map((entry) => entry.id);
+    assertEqual(firstSeats.length, 20);
+
+    const leaving = soldiers.find((entry) => entry.id === firstSeats[0]);
+    leaving.x = 3000;
+    leaving.y = 3000;
+    updateFactionTactics(0.25);
+
+    const secondSeats = soldiers.filter((entry) => entry.guardAssigned).map((entry) => entry.id);
+    assertEqual(secondSeats.length, 20);
+    assertEqual(secondSeats.includes(leaving.id), false);
+    const retained = firstSeats.filter((id) => id !== leaving.id && secondSeats.includes(id));
+    assertEqual(retained.length, 19, 'only the vacated seat should change');
+  });
+});
+
+test('tactics: leaving Guard releases every guard seat', () => {
+  const boss = guardBossFixture();
+  const soldiers = soldiersAround(30);
+  withTacticsState({ npcs: [boss, ...soldiers] }, () => {
+    const record = state.factionTactics[Faction.RIVAL_1];
+    record.localOrder = LOCAL_ORDER.GUARD;
+    updateFactionTactics(0.25);
+    assert(soldiers.some((entry) => entry.guardAssigned));
+
+    record.localOrder = LOCAL_ORDER.ATTACK;
+    record.bossInDanger = false;
+    updateFactionTactics(0.25);
+    assertEqual(soldiers.filter((entry) => entry.guardAssigned).length, 0);
   });
 });

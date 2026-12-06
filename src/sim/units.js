@@ -297,6 +297,7 @@ export function spawnUnitInChunk(faction, chunk, rank = UnitRank.SOLDIER, forced
             bossDanger: false,
             bossThreatCount: 0,
             bossSupportCount: 0,
+            bossRecovering: false,
           }
         : {}),
       dodgeDir: Math.random() > 0.5 ? 1 : -1,

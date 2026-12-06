@@ -277,12 +277,14 @@ function refreshFaction(faction) {
 }
 
 function refreshAuraFlags(bosses) {
+  const byFaction = new Map();
   for (let i = 0; i < state.npcs.length; i++) {
     const unit = state.npcs[i];
     if (!unit || unit.rank === UnitRank.BOSS) {
       if (unit) {
         unit.inBossAura = false;
         unit.guardAssigned = false;
+        unit.guardSettled = false;
       }
       continue;
     }
@@ -290,6 +292,7 @@ function refreshAuraFlags(bosses) {
     if (!boss) {
       unit.inBossAura = false;
       unit.guardAssigned = false;
+      unit.guardSettled = false;
       continue;
     }
     const distance = Math.hypot(unit.x - boss.x, unit.y - boss.y);
@@ -297,20 +300,88 @@ function refreshAuraFlags(bosses) {
     unit.inBossAura = wasInside
       ? distance <= TACTICS.auraExitRadius
       : distance <= TACTICS.auraEnterRadius;
+    if (!byFaction.has(unit.faction)) byFaction.set(unit.faction, []);
+    byFaction.get(unit.faction).push({ unit, distance });
+  }
 
-    const record = state.factionTactics[unit.faction];
+  for (const [faction, entries] of byFaction) {
+    const record = state.factionTactics[faction];
     const guardOrder = Boolean(record) && record.localOrder === LOCAL_ORDER.GUARD;
     const collapsing = Boolean(record) &&
       record.localOrder === LOCAL_ORDER.ATTACK &&
       record.bossInDanger;
-
-    if (unit.inBossAura) {
-      unit.guardAssigned = guardOrder || collapsing;
-    } else if (unit.guardAssigned) {
-      const stillGuarding = guardOrder || collapsing;
-      if (!stillGuarding || distance > TACTICS.guardRecallRadius) {
-        unit.guardAssigned = false;
+    if (!guardOrder && !collapsing) {
+      for (const entry of entries) {
+        entry.unit.guardAssigned = false;
+        entry.unit.guardSettled = false;
       }
+      continue;
+    }
+
+    const assigned = new Set();
+    const assignedByRank = {
+      [UnitRank.UNDERBOSS]: 0,
+      [UnitRank.CAPTAIN]: 0,
+      [UnitRank.SOLDIER]: 0,
+    };
+    const quotas = [
+      [UnitRank.UNDERBOSS, TACTICS.guardRingUnderbosses],
+      [UnitRank.CAPTAIN, TACTICS.guardRingCaptains],
+      [UnitRank.SOLDIER, TACTICS.guardRingSoldiers],
+    ];
+    const take = (entry) => {
+      if (assigned.size >= TACTICS.guardRingTotal) return false;
+      assigned.add(entry.unit);
+      if (assignedByRank[entry.unit.rank] !== undefined) assignedByRank[entry.unit.rank]++;
+      return true;
+    };
+
+    const byDistance = (a, b) => a.distance - b.distance;
+    const incumbents = entries
+      .filter(
+        (entry) =>
+          entry.unit.guardAssigned &&
+          entry.distance <= TACTICS.guardRecallRadius
+      )
+      .sort(byDistance);
+    const candidates = entries
+      .filter((entry) => entry.unit.inBossAura && !entry.unit.guardAssigned)
+      .sort(byDistance);
+
+    // Keep incumbents inside their preferred rank quotas first (stable seats).
+    for (const [rank, quota] of quotas) {
+      for (const entry of incumbents) {
+        if (entry.unit.rank !== rank || assignedByRank[rank] >= quota) continue;
+        if (!take(entry)) break;
+      }
+    }
+
+    // Fill rank quotas from newly entered aura units.
+    for (const [rank, quota] of quotas) {
+      if (assignedByRank[rank] >= quota) continue;
+      for (const entry of candidates) {
+        if (assignedByRank[rank] >= quota) break;
+        if (entry.unit.rank !== rank || assigned.has(entry.unit)) continue;
+        if (!take(entry)) break;
+      }
+    }
+
+    // Any still-empty seats go to remaining aura units, keeping incumbents first.
+    const reserve = entries
+      .filter((entry) => entry.unit.inBossAura && !assigned.has(entry.unit))
+      .sort(
+        (a, b) =>
+          Number(b.unit.guardAssigned) - Number(a.unit.guardAssigned) ||
+          a.distance - b.distance
+      );
+    for (const entry of reserve) {
+      if (assigned.size >= TACTICS.guardRingTotal) break;
+      if (!take(entry)) break;
+    }
+
+    for (const entry of entries) {
+      entry.unit.guardAssigned = assigned.has(entry.unit);
+      if (!entry.unit.guardAssigned) entry.unit.guardSettled = false;
     }
   }
 }

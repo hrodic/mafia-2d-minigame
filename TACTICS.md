@@ -58,7 +58,10 @@ Controls:
 Defaults **Expand + Attack** preserve the pre-command behavior. **Global Defend** and
 **Local Guard** are wired. Guard keeps non-boss crews in a scattered ring around the boss:
 Soldiers/Captains at **50–150 px** and Underbosses at **200–300 px**, covering all
-directions. Attack crews collapse into the same guard ring when the boss is in danger.
+directions. The ring is capped at **20 guards per Boss**: **2 Underbosses / 4 Captains /
+14 Soldiers**, backfilled by the nearest eligible aura units when a rank is short. Incumbent
+guards keep their seats; units beyond the cap fall back to their global stance instead of
+orbiting. Attack crews collapse into the same guard ring when the boss is in danger.
 All other behavior is unchanged.
 
 ## AI stance switching (`0.11.0`)
@@ -78,6 +81,11 @@ occupies the seat online. Human-controlled factions keep their manual orders.
 
 AI patrols slightly prefer **unowned neutral landmark blocks**, and a safe boss missing a gun
 or armor prefers an owned **Armory**. This is a soft bias; danger and survival still win.
+
+**Boss survival:** below **55% HP** the Boss enters recovery and keeps seeking safe owned
+turf, an Armory, or a friendly troop chunk without enemies until **68% HP**. A recovering Boss
+does not commit to melee. This is separate from the danger retreat at **35% HP** /
+outnumbered 3+:1.
 
 ## Operational directives
 
