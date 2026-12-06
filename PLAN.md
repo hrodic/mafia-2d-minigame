@@ -39,8 +39,9 @@ architecture description here.
   AI global/local orders with landmark patrol bias.
 - **`0.12.0` — IN PROGRESS:** capped Local Guard ring (20 seats: 2 Underbosses /
   4 Captains / 14 Soldiers), stable guard posts/facing, low-health Boss recovery/safe
-  retreat, and shared ranged spacing done. Planned: Underboss/Boss weapon discipline and
-  police anti-stack spacing.
+  retreat, shared ranged spacing, weapon discipline (Underbosses never knife; Boss
+  ranged-first, knife only as fallback), and police anti-stack spacing done. Final
+  validation and release gates remaining.
 - **Previous balance pass — `0.8.2`:** balance pass on armor, corruption, tier-1
   economy/capture/caps, weapon handling and weather accuracy. Kevlar is now +600 on a
   3-tick cooldown; Underboss armor 200 and Captain armor 100; Soldiers cost $400 / $40

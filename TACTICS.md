@@ -92,6 +92,10 @@ Underboss 170–380 px, Cop 160–360 px, Special Force 200–440 px. Inside the
 too close they take a short backstep; too far they advance. A blocked line of sight forces a
 move, and a dry Boss with no reserve closes for melee. Only the Boss uses long retreats.
 
+**Police anti-stack:** cops never charge past their firing band. When a cop is directly ahead
+in the firing lane, the rear cop sidesteps out of the line (**70 px** step, **130 px**
+look-ahead, **24 px** lane), so a squad fans out instead of queueing single-file.
+
 ## Operational directives
 
 ### 1. Expand — nearest non-owned block
@@ -246,8 +250,8 @@ Danger is:
 
 Turf ownership does not decide danger; it only biases the retreat destination. The AI boss refreshes its danger check every **200 ms**.
 
-- Against other ranged units the boss keeps its gun and backs off below **110 px**; it does
-  not voluntarily close to melee.
+- Against other ranged units the boss keeps its gun and backs off below **180 px** toward its
+  firing band; it does not voluntarily close to melee.
 - When no allies are nearby, the boss patrols toward the nearest friendly troops; if none
   exist, toward the nearest owned turf. Normal patrol resumes only when neither is available.
 
@@ -264,11 +268,12 @@ When in danger:
 
 When healthy and not outnumbered:
 
-- inside **110 px** the boss commits to melee instead of kiting,
-- it may still fire while closing,
-- the knife takes over inside melee reach.
+- the Boss keeps its gun and firing band instead of committing to melee,
+- a loaded Boss fires at point blank rather than knifing,
+- the knife is only a fallback: unusable gun (no gun, dry with no reserve, recovering) or a
+  blocked point-blank shot.
 
-Underbosses, captains, soldiers and cops have no survival retreat. They fight until dead.
+Underbosses, captains, soldiers and cops never use the knife.
 
 ### 7. Buy — boss only
 
@@ -376,8 +381,8 @@ Defense happens only when an enemy happens to enter a unit's local aggro range.
 
 | Rank | Primary posture | Engagement | Survival | Shopping / armor |
 |---|---|---|---|---|
-| **AI Boss** | Expand locally; regroup when alone; survive when in danger | Gun from melee reach to weapon range; keeps range against ranged enemies; melee only when the gun is not ready or the enemy is melee and the boss is supported/on own turf | Retreats while HP ≤ 35% or threat-aware outnumbered; armor does not cancel | Glock (loaded) → reserve ammo when dry → MP9; buys armor |
-| **AI Underboss** | Expand locally; ranged skirmisher | Gun from melee reach to weapon range; fires while backing off below 110 px; knife inside 50 px | None | None |
+| **AI Boss** | Expand locally; regroup when alone; survive when in danger | Gun-first at its 180–420 px band; keeps range against ranged enemies; knife only when the gun is unusable or a point-blank shot is blocked | Retreats while HP ≤ 35% or threat-aware outnumbered; recovery at ≤ 55% until 68%; armor does not cancel | Glock (loaded) → reserve ammo when dry → MP9; buys armor |
+| **AI Underboss** | Expand locally; ranged skirmisher | Gun-first at its 170–380 px band; fires while backing off; never knifes | None | None |
 | **AI Captain** | Expand locally; melee | Knife only; 48 px, 2 targets | None | None |
 | **AI Soldier** | Expand locally; melee | Knife only; 46 px, 1 target | None | None |
 | **Cop** | Police raid; neutralize syndicate turf | Pistol at any range; never knife; hostile to all | Neutral-turf regen 2/s | None |
@@ -405,22 +410,25 @@ in directive 3; combat behavior is otherwise unchanged.
 - **Blocked shot:** the gunner flanks and may fire at the nearest clear secondary target; it never shoots through allies.
 - **Focus debounce:** first focus and loss immediate; switches commit after **~0.5 s**.
 - **Attack danger collapse:** boss in danger → nearby Attack crews use the same Guard ring.
-- **Ranged fire band:** melee reach → weapon range. There is no 110 px minimum.
+- **Ranged fire band:** Boss **180–420 px**, Underboss **170–380 px**, Cop **160–360 px**,
+  Special Force **200–440 px**. There is no 110 px minimum.
+- **Police anti-stack:** cops stop at the band edge rather than charging, and a rear cop
+  sidesteps **70 px** when another cop is directly ahead in the firing lane (**130 px**
+  look-ahead, **24 px** lane).
 - **Facing while moving:** units keep facing their target while strafing or backing off;
   off-axis movement is **75%** speed. A retreating boss faces the target only while it can
-  still fight it (knife reach or a loaded gun in range); when dry or reloading it faces the
-  escape path so the sprint runs forward.
-- **Underboss close range:** below 110 px, fire while backing off (80 px step, 0.6 s).
-- **Boss close range:** keeps its gun against ranged enemies and backs off below **110 px**.
-  Melee is a last resort: only when the gun is not ready, or against a melee enemy while
-  supported by nearby allies or standing on own turf.
+  still fight it (a loaded gun in range); when dry or reloading it faces the escape path so
+  the sprint runs forward.
+- **Underboss close range:** back off toward the 170–380 px band and keep firing; never knife.
+- **Boss close range:** keeps its gun and backs off toward the 180–420 px band. The knife is
+  a fallback only when the gun is unusable or a point-blank shot is blocked.
 - **Boss support:** when no allies are nearby, the boss patrols toward the nearest friendly
   troops; if none exist, toward the nearest owned turf; normal patrol only if neither exists.
 - **Boss survival:** threat-aware danger (melee 420 / pistol 600 / MP9 700, clear line; allies within 500) overrides melee commitment and kiting.
-- **Retreat fire:** a retreating boss does not go silent; it knives pursuers inside reach
-  while its gun is loaded and keeps shooting with a clear lane. When it is dry or reloading,
-  it turns away from the enemy and sprints forward instead of stopping to knife or backpedal.
-- **Knife:** takes over inside actual melee reach.
+- **Retreat fire:** a retreating boss does not go silent; it keeps shooting with a clear lane.
+  When it is dry or reloading, it turns away from the enemy and sprints forward instead of
+  stopping to knife or backpedal.
+- **Knife:** Boss-only fallback inside actual melee reach; other gun ranks never use it.
 - **Friendly fire:** AI holds gun fire when an ally is in the bullet path; knives never hit
   allies. Human players can still hit allies with guns.
 - **Firing line:** a blocked gun shooter sidesteps 90 px for 0.9 s; if both sides are
@@ -432,14 +440,13 @@ in directive 3; combat behavior is otherwise unchanged.
 These are not implemented today and are the natural next iteration points:
 
 - AI stance director (AI factions do not choose Defend or Guard on their own),
-- guard-ring hard caps, bodyguard angle assignment and sprint exceptions,
+- bodyguard angle assignment and sprint exceptions,
 - squad formation and cohesion,
-- advanced bodyguard roles (caps, cover, escort assignments),
+- advanced bodyguard roles (cover, escort assignments),
 - cross-squad focus fire and target priority,
 - scouting and shared vision,
 - front-line or chokepoint control,
-- regroup, healing, cover-seeking and crew retreat,
-- fixed guard posts and patrol routes,
+- crew regroup, healing and cover-seeking outside Boss recovery,
 - coordinated multi-unit flanking,
 - role assignment (scout, guard, skirmisher, etc.),
 - unit-to-unit communication,

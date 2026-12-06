@@ -171,8 +171,9 @@ Targets are sorted nearest-first and only the first `maxTargets` are damaged, so
 underbosses cleave up to 3, captains up to 2, and soldiers hit 1.
 
 The knife is the **default active weapon** for every boss. **LMB**, **Space** or the action-bar
-weapon button attacks with it. AI bosses still pick it automatically inside melee reach and
-use a gun at range; the active-slot cycle does not change AI behavior.
+weapon button attacks with it. AI bosses are gun-first and only pick the knife as a fallback
+when the gun is unusable or a point-blank shot is blocked; the active-slot cycle does not
+change AI behavior.
 
 ### Glock 19 9mm
 
@@ -297,20 +298,21 @@ See **`TACTICS.md`** for the full operational stance, directives and rules of en
 | Boss retreat trigger | **HP ≤ 35%** or **≥ 3 actual threats with more threats than nearby allies** (armor does **not** cancel retreat) |
 | Boss threat scan | melee **420 px**, pistol **600 px**, MP9 **700 px**; ranged threats need ammo and a clear shot line; allies count within **500 px**; refreshed every **200 ms** |
 | Boss retreat | **2.2 s** sprint legs of **~280 px**; targets the turf with the most friendly troops, or the nearby turf with fewest enemies when no allies exist; repeats while danger persists |
-| Boss retreat fire | knife in reach while the gun is loaded; otherwise keeps firing with a clear lane; when dry or reloading, faces the escape path so the sprint is forward speed |
+| Boss retreat fire | keeps firing with a clear lane; when dry or reloading, faces the escape path so the sprint is forward speed |
 | Gun flank | **90 px** lateral sidestep, committed for **0.9 s** |
 | Flank fallback | back off 72 px when both sides are blocked |
-| Ranged fire band | **melee reach → weapon range** (no 110 px minimum) |
+| Ranged fire band | Boss **180–420 px**, Underboss **170–380 px**, Cop **160–360 px**, Special Force **200–440 px** |
 | Ranged aggro | **weapon range + 100 px** (pistol **700 px**, MP9 **800 px**), multiplied by the stealth factor; unarmed ranks use melee aggro |
 | Ranged aggro stealth | **×1.0** day clear · **×0.8** night clear · **×0.9** day rain · **×0.7** night rain; ranged shooters only |
 | Melee aggro | **500 px** |
-| Underboss close-range gun | below **110 px**: fire while backing off; **80 px** step, **0.6 s** commits |
-| Boss ranged priority | always keep distance and fire against other ranged units; backs off inside **110 px** instead of closing to melee |
-| Boss melee | only when the gun is not ready (no gun, empty magazine or reloading), or the enemy is melee and the boss has nearby allies or stands on own turf |
+| Underboss close-range gun | below **170 px** it fires while backing off toward the **170–380 px** band; it never knifes |
+| Boss ranged priority | always keep its band and fire against other ranged units; backs off inside **180 px** instead of closing to melee |
+| Police anti-stack | advances only to the **160–360 px** band edge; sidesteps **70 px** when another cop is ahead within a **24 px** lane and **130 px** |
+| Boss melee | knife fallback only when the gun is unusable (no gun, dry with no reserve, recovering) or a point-blank shot is blocked |
 | Boss support | when no allies are nearby, patrols toward the nearest friendly troops; if none exist, the nearest owned turf; normal patrol only when neither is available |
-| Boss survival priority | low HP or outnumbered: retreat even with armor; melee only when healthy and not overwhelmed |
-| Melee handoff | inside melee reach the knife takes over and cancels any backoff |
-| Close range | knife takes priority; knives never hit allies |
+| Boss survival priority | low HP or outnumbered: retreat even with armor; recovery never commits to melee |
+| Melee handoff | only a Boss with an unusable gun or blocked point-blank shot draws the knife; other gun ranks keep firing |
+| Close range | knives never hit allies; bosses fire at point blank unless the shot is blocked |
 | AI shop cadence | once per second |
 | AI Glock | **first purchase** whenever affordable ($1,000); arrives with one loaded magazine |
 | AI ammo | buys 20 reserve rounds when the active gun is dry and the reserve is empty, then reloads |
@@ -507,6 +509,12 @@ sight forces the unit to move and re-open the engagement instead of holding a st
 Spacing is disabled for a dry Boss with no spare magazines, so it closes to melee rather
 than standing at range. Non-boss gun units do not use the Boss’s long retreat. Guard
 underbosses keep their 200–300 px ring.
+
+**Police anti-stack:** cops advance only to the edge of their **160–360 px** band instead of
+running into the target. When another cop sits directly ahead inside a **24 px** lane within
+**130 px**, the rear cop sidesteps **70 px** out of the firing line instead of queueing up
+single-file. The sidestep is stable per unit, so squads fan out left/right rather than
+oscillating.
 
 ### Boss survival
 

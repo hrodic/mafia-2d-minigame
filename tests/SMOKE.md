@@ -67,7 +67,12 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Injured solo Boss: below 55% HP it retreats toward safe owned/friendly turf or an
   Armory and keeps going instead of stopping near the chaser; it leaves recovery at 68%.
 - [ ] Ranged units keep their firing band: cops/underbosses back off when rushed, hold at
-  range and advance only when the target is outside the band.
+  range and advance only when the target is outside the band; a wall blocking the shot makes
+  them move instead of standing still.
+- [ ] Weapon discipline: a loaded Boss shoots at point blank instead of knifing; a dry Boss
+  with no reserve draws the knife; Underbosses and cops never knife.
+- [ ] Police anti-stack: cops stop at their firing-band edge and a rear cop steps sideways
+  when another cop is directly ahead in the line of fire, instead of standing single-file.
 - [ ] Match end: a winner is named, the personal “You won / You lost / Spectating” line shows,
   the full scoreboard renders, and **Rematch (Same Seed)** restarts with the same seed.
 - [ ] Police victory and every-Boss-dead endings both offer Rematch/New Turf War; the
@@ -122,8 +127,9 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Armor: Q or B → 1 buys 600 armor ($2,000), absorbs damage, 3-tick cooldown, HUD shows.
 - [ ] Ammo quick key: T buys 20 rounds for the active gun (or the best owned gun with the knife out), same as B → 2.
 - [ ] Rival AI bosses buy Glock first then ammo/MP9, buy armor, use gun/slash, capture blocks,
-  recruit crew. Underbosses fire inside the old 110px band while backing off, then knife inside
-  melee reach; shooters hold fire when a building or ally blocks the bullet path.
+  recruit crew. Underbosses fire while backing off toward their 170–380 px band and never knife;
+  bosses fire at point blank and only knife when dry or the shot is blocked; shooters hold fire
+  when a building or ally blocks the bullet path.
 - [ ] Night/rain stealth: a ranged unit engages visibly closer at night (0.8×), in daytime rain
   (0.9×) and at night in rain (0.7×); melee soldiers still engage at 500 px.
 - [ ] Wounded/outnumbered bosses buy armor but keep retreating while danger persists.
@@ -135,8 +141,8 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Boss retreat destination: the turf with the most living friendly troops; if none,
   the nearby turf with the fewest enemies, away from the threat. Legs stay ~280 px and
   re-evaluate while danger persists.
-- [ ] A retreating boss keeps firing while loaded and knifes pursuers in reach; when dry or
-  reloading it turns away from the enemy, runs forward and sprints.
+- [ ] A retreating boss keeps firing while loaded; when dry or reloading it turns away from
+  the enemy, runs forward and sprints.
 - [ ] Pistol rounds can damage allied units; knives never hit allies.
 - [ ] HP regens on friendly turf only, pauses while taking damage, and clamps at max.
 - [ ] Units visibly step/bob while walking on host and guest, and stand still when idle.

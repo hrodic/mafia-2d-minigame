@@ -676,7 +676,7 @@ test('ai: ranged underbosses fire and back off inside the old 110px minimum', ()
   );
 });
 
-test('ai: healthy bosses commit to melee instead of backing off', () => {
+test('ai: healthy armed bosses keep their distance and fire', () => {
   const boss = madeBoss({
     x: 0,
     y: 0,
@@ -698,14 +698,14 @@ test('ai: healthy bosses commit to melee instead of backing off', () => {
     () => {
       updateNpcAi(boss, 0.016);
       assertEqual(boss.retreatTimer, 0, 'healthy boss should not retreat');
-      assertEqual(boss.backoffTimer, 0, 'healthy boss should not kite');
-      assertEqual(boss.ammo, 9, 'healthy boss should still fire while closing');
-      assert(boss.goalX > boss.x, `boss should advance for melee, goalX=${boss.goalX}`);
+      assert(boss.backoffTimer > 0, 'armed boss should keep its firing distance');
+      assertEqual(boss.ammo, 9, 'healthy boss should fire while spacing');
+      assert(boss.goalX < boss.x, `boss should move away, goalX=${boss.goalX}`);
     }
   );
 });
 
-test('ai: ranged units knife inside melee reach and stop backing off', () => {
+test('ai: underbosses never knife at close range; they fire and back off', () => {
   const shooter = remoteUnit(UnitRank.UNDERBOSS, 710);
   shooter.weapon = 'pistol';
   shooter.pistolOwned = true;
@@ -720,10 +720,47 @@ test('ai: ranged units knife inside melee reach and stop backing off', () => {
       spatialBuckets: new Map([[packChunkKey(0, 0), [shooter]]]),
     },
     () => {
-      updateNpcAi(shooter, 0.016);
-      assertEqual(shooter.ammo, 10, 'no shot inside melee reach');
-      assertEqual(shooter.backoffTimer, 0, 'melee cancels the backoff');
-      assert(state.player.hp < 400, `knife should damage the player, hp=${state.player.hp}`);
+      const slashes = [];
+      const unsub = on('slash:performed', (payload) => slashes.push(payload));
+      try {
+        updateNpcAi(shooter, 0.016);
+        assertEqual(shooter.ammo, 9, 'underboss should fire, not slash');
+        assert(shooter.backoffTimer > 0, 'underboss should back off to its band');
+        assertEqual(slashes.length, 0, 'underboss must not use the knife');
+      } finally {
+        unsub();
+      }
+    }
+  );
+});
+
+test('ai: a dry boss with no reserve falls back to the knife in reach', () => {
+  const boss = madeBoss({
+    hp: 800,
+    armor: 0,
+    x: 0,
+    y: 0,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 0,
+    spareMags: 0,
+    pistolMags: 0,
+    minDmg: 30,
+    maxDmg: 40,
+    shopTimer: 10,
+  });
+  withAiState(
+    {
+      world: pistolTestWorld(),
+      player: pistolTestPlayer({ x: 40, y: 0 }),
+      npcs: [boss],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assert(state.player.hp < 400, `dry boss should knife, hp=${state.player.hp}`);
+      assertEqual(boss.ammo, 0, 'the knife does not create ammo');
     }
   );
 });
@@ -811,7 +848,7 @@ test('ai: dry retreating bosses face the escape path and run forward', () => {
   );
 });
 
-test('ai: retreating bosses knife pursuers inside melee reach', () => {
+test('ai: retreating bosses shoot pursuers instead of knifing while loaded', () => {
   const boss = madeBoss({
     hp: 100,
     armor: 0,
@@ -835,9 +872,54 @@ test('ai: retreating bosses knife pursuers inside melee reach', () => {
       treasuries: { [Faction.RIVAL_1]: 0 },
     },
     () => {
-      updateNpcAi(boss, 0.016);
-      assert(state.player.hp < 400, `retreating boss should knife in reach, hp=${state.player.hp}`);
-      assertEqual(boss.ammo, 10, 'the knife does not spend ammo');
+      const slashes = [];
+      const unsub = on('slash:performed', (payload) => slashes.push(payload));
+      try {
+        updateNpcAi(boss, 0.016);
+        assertEqual(boss.ammo, 9, 'a loaded retreating boss fires instead of knifing');
+        assertEqual(slashes.length, 0, 'a loaded retreating boss must not use the knife');
+      } finally {
+        unsub();
+      }
+    }
+  );
+});
+
+test('ai: a boss knifes when a point-blank shot is blocked', () => {
+  const boss = madeBoss({
+    hp: 800,
+    armor: 300,
+    armorCooldown: 0,
+    x: 500,
+    y: 500,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 10,
+    minDmg: 30,
+    maxDmg: 40,
+    shopTimer: 10,
+  });
+  const world = pistolTestWorld();
+  world.isWalkable = (x, y) => !(x > 500 && x < 540 && Math.abs(y - 500) < 20);
+  withAiState(
+    {
+      world,
+      player: pistolTestPlayer({ x: 540, y: 500 }),
+      npcs: [boss],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      const slashes = [];
+      const unsub = on('slash:performed', (payload) => slashes.push(payload));
+      try {
+        updateNpcAi(boss, 0.016);
+        assert(state.player.hp < 400, `blocked point-blank boss should knife, hp=${state.player.hp}`);
+        assertEqual(boss.ammo, 10, 'the knife does not spend ammo');
+        assertEqual(slashes.length, 1, 'the knife fallback fires once');
+      } finally {
+        unsub();
+      }
     }
   );
 });
@@ -1055,7 +1137,7 @@ test('ai: pistol shooters sidestep when an ally blocks the line of fire', () => 
 });
 
 test('ai: close-range knife attacks ignore intervening allies', () => {
-  const shooter = remoteUnit(UnitRank.UNDERBOSS, 92);
+  const shooter = remoteUnit(UnitRank.SOLDIER, 92);
   shooter.speed = 135;
   shooter.minDmg = 25;
   shooter.maxDmg = 35;
@@ -1973,6 +2055,90 @@ test('ai: police keep shooting at point blank instead of using the knife', () =>
       unsubscribe();
     }
   }
+});
+
+test('ai: police advance only to the edge of their firing band', () => {
+  const cop = remoteUnit(UnitRank.COP, 1201);
+  cop.faction = Faction.POLICE;
+  cop.weapon = 'pistol';
+  cop.pistolOwned = true;
+  cop.ammo = 10;
+  withAiState(
+    {
+      world: pistolTestWorld(),
+      player: pistolTestPlayer({ x: 500, y: 0 }),
+      npcs: [cop],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [cop]]]),
+    },
+    () => {
+      updateNpcAi(cop, 0.016);
+      assert(cop.goalX < 200, `cop should stop at the band edge, goalX=${cop.goalX}`);
+      assert(
+        500 - cop.goalX >= 340,
+        `cop should not charge inside the band, gap=${500 - cop.goalX}`
+      );
+    }
+  );
+});
+
+test('ai: police sidestep out of a cop firing lane', () => {
+  const front = remoteUnit(UnitRank.COP, 1301);
+  front.faction = Faction.POLICE;
+  front.weapon = 'pistol';
+  front.pistolOwned = true;
+  front.ammo = 10;
+  front.x = 80;
+  front.y = 0;
+  const back = remoteUnit(UnitRank.COP, 1302);
+  back.faction = Faction.POLICE;
+  back.weapon = 'pistol';
+  back.pistolOwned = true;
+  back.ammo = 10;
+  back.x = 0;
+  back.y = 0;
+  withAiState(
+    {
+      world: pistolTestWorld(),
+      player: pistolTestPlayer({ x: 680, y: 0 }),
+      npcs: [front, back],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [front, back]]]),
+    },
+    () => {
+      updateNpcAi(back, 0.016);
+      assert(
+        Math.abs(back.goalY) > 30,
+        `back cop should leave the shared firing line, goalY=${back.goalY}`
+      );
+    }
+  );
+});
+
+test('ai: police do not sidestep for an ally behind them', () => {
+  const front = remoteUnit(UnitRank.COP, 1401);
+  front.faction = Faction.POLICE;
+  front.weapon = 'pistol';
+  front.pistolOwned = true;
+  front.ammo = 10;
+  const behind = remoteUnit(UnitRank.COP, 1402);
+  behind.faction = Faction.POLICE;
+  behind.weapon = 'pistol';
+  behind.pistolOwned = true;
+  behind.ammo = 10;
+  behind.x = -80;
+  behind.y = 0;
+  withAiState(
+    {
+      world: pistolTestWorld(),
+      player: pistolTestPlayer({ x: 300, y: 0 }),
+      npcs: [front, behind],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [front, behind]]]),
+    },
+    () => {
+      updateNpcAi(front, 0.016);
+      assertEqual(front.goalX, front.x, 'front cop should hold its band');
+      assertEqual(front.goalY, front.y, 'ally behind must not push the front cop sideways');
+    }
+  );
 });
 
 test('ai: bosses keep firing at point blank instead of knifing a ranged boss', () => {

@@ -22,6 +22,7 @@ import {
   performBossKnifeSlash,
   performBossPistolShot,
   performSlash,
+  startReload,
   tryBuyNpcBossArmor,
   tryBuyNpcBossEquipment,
 } from './combat.js';
@@ -107,14 +108,6 @@ function threatWeapon(unit) {
   return getWeaponStats(unit);
 }
 
-/** True when this unit can threaten from range (currently armed or owns a gun). */
-function enemyUsesRangedWeapon(unit) {
-  if (!unit) return false;
-  if (unit.weapon === 'pistol' || unit.weapon === 'mp9') return true;
-  if (unit === state.player) return Boolean(unit.pistolOwned || unit.mp9Owned);
-  return false;
-}
-
 function threatRange(weapon) {
   return weapon ? weapon.range : AI_TACTICS.bossMeleeThreatRange;
 }
@@ -130,6 +123,15 @@ function getRangedSpacing(u, weapon) {
     max,
     step: profile.step,
   };
+}
+
+/** True when the unit can still fire now, reload, or draw another magazine. */
+function hasUsableRangedWeapon(u, weapon) {
+  if (!weapon) return false;
+  if ((u.ammo ?? 0) > 0) return true;
+  if (isActiveWeaponReloading(u)) return true;
+  if (u.spareMags == null) return true; // AI crew reloads freely
+  return u.spareMags > 0;
 }
 
 /**
@@ -916,6 +918,85 @@ function chooseBackoffPoint(u, enemy, distance) {
   return null;
 }
 
+/** Nearest police unit directly ahead inside this unit's firing lane. */
+function findPoliceInFiringLane(u, targetX, targetY) {
+  if (!state.spatialBuckets) return null;
+  const dx = targetX - u.x;
+  const dy = targetY - u.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 1) return null;
+  const fx = dx / dist;
+  const fy = dy / dist;
+  const uCx = Math.floor(u.x / CHUNK_PX);
+  const uCy = Math.floor(u.y / CHUNK_PX);
+  let best = null;
+  let bestAlong = Infinity;
+  for (let cy = uCy - 1; cy <= uCy + 1; cy++) {
+    for (let cx = uCx - 1; cx <= uCx + 1; cx++) {
+      const bucket = state.spatialBuckets.get(packChunkKey(cx, cy));
+      if (!bucket) continue;
+      for (let i = 0; i < bucket.length; i++) {
+        const other = bucket[i];
+        if (
+          !other ||
+          other === u ||
+          other.faction !== Faction.POLICE ||
+          other.alive === false ||
+          other.hp <= 0
+        ) {
+          continue;
+        }
+        const rx = other.x - u.x;
+        const ry = other.y - u.y;
+        const along = rx * fx + ry * fy;
+        if (
+          along <= 8 ||
+          along >= dist - 8 ||
+          along > AI_TACTICS.policeStackRadius
+        ) {
+          continue;
+        }
+        const lateral = Math.abs(ry * fx - rx * fy);
+        if (lateral > AI_TACTICS.policeStackLane) continue;
+        if (along < bestAlong) {
+          bestAlong = along;
+          best = other;
+        }
+      }
+    }
+  }
+  return best;
+}
+
+/** Stable lateral goal that clears a police ally out of the firing line. */
+function choosePoliceLanePoint(u, target) {
+  if (!state.world.findNearestWalkablePoint) return null;
+  const ahead = findPoliceInFiringLane(u, target.x, target.y);
+  if (!ahead) return null;
+  const dx = target.x - u.x;
+  const dy = target.y - u.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 1) return null;
+  const fx = dx / dist;
+  const fy = dy / dist;
+  const px = -fy;
+  const py = fx;
+  const aheadLateral = (ahead.x - u.x) * px + (ahead.y - u.y) * py;
+  const side =
+    Math.abs(aheadLateral) < 2
+      ? u.id % 2 === 0
+        ? 1
+        : -1
+      : aheadLateral > 0
+        ? -1
+        : 1;
+  const step = AI_TACTICS.policeStackStep;
+  const gx = u.x + fx * step * 0.45 + px * side * step;
+  const gy = u.y + fy * step * 0.45 + py * side * step;
+  const snapped = state.world.findNearestWalkablePoint(gx, gy, u.bodyRadius);
+  return snapped ? { x: snapped.x, y: snapped.y } : null;
+}
+
 /** One AI step for a non-remote, non-player unit. */
 export function updateNpcAi(u, dt) {
   u.aiTimer -= dt;
@@ -946,6 +1027,9 @@ export function updateNpcAi(u, dt) {
     u.rank === UnitRank.COP ||
     u.rank === UnitRank.SPECIAL_FORCE;
   const rangedWeapon = isRangedShooter ? getWeaponStats(u) : null;
+  if (rangedWeapon && !isActiveWeaponReloading(u) && (u.ammo ?? 0) <= 0) {
+    startReload(u);
+  }
   const aggroRange = isRangedShooter && rangedWeapon
     ? (rangedWeapon.range + AI_TACTICS.rangedAggroBuffer) *
       rangedAggroMultiplier(isDayHour(state.gameHour), isRaining(state.weather))
@@ -1038,35 +1122,26 @@ export function updateNpcAi(u, dt) {
     u.goalX = u.retreatX;
     u.goalY = u.retreatY;
     u.backoffTimer = 0;
-    // Falling back still fights: knife in reach unless the gun is dry, otherwise
-    // keep shooting while loaded. A dry retreat turns away for full run speed.
-    if (nearestEnemy) {
-      if (nearestEnemyDist <= melee.reach && !weaponDry) {
-        u.facing = Math.atan2(nearestEnemy.y - u.y, nearestEnemy.x - u.x);
-        if (u.rank === UnitRank.BOSS) performBossKnifeSlash(u);
-      } else if (
-        nearestEnemyDist > melee.reach &&
-        canFireNow &&
-        rangedWeapon &&
-        nearestEnemyDist <= rangedWeapon.range
-      ) {
-        const clear = hasClearShot(u, nearestEnemy.x, nearestEnemy.y);
-        const friendBlocked = clear && hasFriendlyInShotPath(u, nearestEnemy.x, nearestEnemy.y);
-        retreatCanShoot = clear && !friendBlocked;
-        if (retreatCanShoot && u.attackCooldown <= 0) {
-          performBossPistolShot(u, false, nearestEnemy.x, nearestEnemy.y);
-        }
+    // Falling back still fights: keep shooting while loaded. A dry retreat
+    // turns away for full run speed instead of stopping to knife.
+    if (
+      nearestEnemy &&
+      canFireNow &&
+      rangedWeapon &&
+      nearestEnemyDist <= rangedWeapon.range
+    ) {
+      const clear = hasClearShot(u, nearestEnemy.x, nearestEnemy.y);
+      const friendBlocked = clear && hasFriendlyInShotPath(u, nearestEnemy.x, nearestEnemy.y);
+      retreatCanShoot = clear && !friendBlocked;
+      if (retreatCanShoot && u.attackCooldown <= 0) {
+        performBossPistolShot(u, false, nearestEnemy.x, nearestEnemy.y);
       }
     }
   } else if (nearestEnemy && nearestEnemyDist <= aggroRange) {
-    const bossChunk = state.world.getChunk(uCx, uCy);
-    const bossSupported =
-      nearbyAllyCount > 0 || Boolean(bossChunk && bossChunk.faction === u.faction);
-    const enemyRanged = enemyUsesRangedWeapon(nearestEnemy.entity);
+    const bossHasRanged = hasUsableRangedWeapon(u, rangedWeapon);
     const bossMeleeAllowed =
       u.rank !== UnitRank.BOSS ||
-      (!u.bossRecovering &&
-        (!canFireNow || (!bossInDanger && !enemyRanged && bossSupported)));
+      (!u.bossRecovering && !bossHasRanged);
     const bossWantsMelee =
       u.rank === UnitRank.BOSS &&
       bossMeleeAllowed &&
@@ -1076,10 +1151,7 @@ export function updateNpcAi(u, dt) {
     const canSpacing =
       Boolean(spacing) &&
       !bossWantsMelee &&
-      (canFireNow ||
-        isActiveWeaponReloading(u) ||
-        u.spareMags == null ||
-        u.spareMags > 0);
+      hasUsableRangedWeapon(u, rangedWeapon);
     const lineClear =
       canSpacing && hasClearShot(u, nearestEnemy.x, nearestEnemy.y);
     const tooClose = lineClear && nearestEnemyDist < spacing.min;
@@ -1114,6 +1186,18 @@ export function updateNpcAi(u, dt) {
         u.path = null;
         u.pathTimer = 0;
       }
+    } else if (
+      u.faction === Faction.POLICE &&
+      spacing &&
+      lineClear &&
+      !flanking &&
+      nearestEnemyDist > spacing.max
+    ) {
+      // Advance only to the edge of the band; police do not charge the target.
+      const dirX = (nearestEnemy.x - u.x) / nearestEnemyDist;
+      const dirY = (nearestEnemy.y - u.y) / nearestEnemyDist;
+      u.goalX = nearestEnemy.x - dirX * spacing.max;
+      u.goalY = nearestEnemy.y - dirY * spacing.max;
     } else {
       // Too far, out of ammo, or no line of sight: move to fix the engagement.
       u.goalX = flanking ? u.flankX : nearestEnemy.x;
@@ -1125,10 +1209,33 @@ export function updateNpcAi(u, dt) {
       u.goalY = nearestEnemy.y;
     }
 
+    // Police squad lane: step out from behind a cop already in the firing line
+    // instead of queueing up single-file.
+    if (u.faction === Faction.POLICE && !backingOff && !flanking) {
+      const lanePoint = choosePoliceLanePoint(u, nearestEnemy);
+      if (lanePoint) {
+        u.goalX = lanePoint.x;
+        u.goalY = lanePoint.y;
+        u.path = null;
+        u.pathTimer = 0;
+      }
+    }
+
+    // Ranged units keep the gun. The Boss only draws the blade when its gun is
+    // unusable (dry, no reserve, recovering) or a point-blank shot is blocked.
+    const bossPointBlankKnife =
+      u.rank === UnitRank.BOSS &&
+      isRangedShooter &&
+      canFireNow &&
+      nearestEnemyDist <= melee.reach &&
+      !hasClearShot(u, nearestEnemy.x, nearestEnemy.y);
+    const canMelee =
+      !isRangedShooter ||
+      (u.rank === UnitRank.BOSS && (bossMeleeAllowed || bossPointBlankKnife));
     if (
       nearestEnemyDist <= melee.reach &&
       u.faction !== Faction.POLICE &&
-      (u.rank !== UnitRank.BOSS || bossMeleeAllowed)
+      canMelee
     ) {
       // Knives have no friendly-fire restriction: always take the free hit.
       u.flankTimer = 0;

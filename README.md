@@ -77,7 +77,11 @@ source module with esbuild (no bundling).
   owned turf (Armory preferred) and keep retreating until 68% HP instead of stopping near
   the threat; recovering Bosses stay ranged.
 - **Ranged spacing:** gun units keep a hold band (Boss 180–420 px, Underboss 170–380 px,
-  Cop 160–360 px, Special Force 200–440 px) instead of charging into melee.
+  Cop 160–360 px, Special Force 200–440 px) instead of charging into melee. A blocked shot
+  forces them to move, and gun ranks never fall back to the knife — only a dry or blocked
+  Boss draws it.
+- **Police anti-stack:** cops stop at their band edge and sidestep out of a cop’s firing
+  lane instead of queueing up behind each other.
 - Police heat: every syndicate's turf share plus kill heat is shown in the HUD. Kill heat is
   map-size scaled: at 15×15 it is **+0.1 per kill** and **−0.5 per hour**; smaller maps gain
   more and cool slower, larger maps gain less and cool faster. Raids scale with heat:
