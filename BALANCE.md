@@ -1,6 +1,6 @@
 # BALANCE.md — current tuning reference
 
-Snapshot for **0.11.0**. The executable source of truth is
+Snapshot for **0.12.0**. The executable source of truth is
 `src/config/balance.js` + `src/config/constants.js`; this file exists so the full
 stat surface can be read and compared in one place. Update it in the same commit as
 any intentional tuning change.
