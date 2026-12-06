@@ -1620,15 +1620,21 @@ test('ai: ranged aggro is weapon range + 100 px', () => {
     });
   const player = { id: 0, faction: Faction.PLAYER, alive: true, x: 5000, y: 5000, hp: 400, maxHp: 400 };
   const enemyAt = (x) => npc({ id: 2, x, y: 0, faction: Faction.RIVAL_2, hp: 200 });
+  const escort = () => [
+    npc({ id: 10, x: -80, y: 80, faction: Faction.RIVAL_1, hp: 100 }),
+    npc({ id: 11, x: -80, y: -80, faction: Faction.RIVAL_1, hp: 100 }),
+    npc({ id: 12, x: 0, y: 80, faction: Faction.RIVAL_1, hp: 100 }),
+  ];
 
   const mp9Boss = makeBoss('mp9', 20);
   const enemy690 = enemyAt(690);
+  const mp9Escort = escort();
   withAiState(
     {
       world: pistolTestWorld(Faction.RIVAL_1),
       player,
-      npcs: [mp9Boss, enemy690],
-      spatialBuckets: new Map([[packChunkKey(0, 0), [mp9Boss, enemy690]]]),
+      npcs: [mp9Boss, enemy690, ...mp9Escort],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [mp9Boss, enemy690, ...mp9Escort]]]),
     },
     () => {
       updateNpcAi(mp9Boss, 0.016);
@@ -1638,12 +1644,13 @@ test('ai: ranged aggro is weapon range + 100 px', () => {
 
   const mp9Far = makeBoss('mp9', 20);
   const enemy790 = enemyAt(790);
+  const mp9FarEscort = escort();
   withAiState(
     {
       world: pistolTestWorld(Faction.RIVAL_1),
       player,
-      npcs: [mp9Far, enemy790],
-      spatialBuckets: new Map([[packChunkKey(0, 0), [mp9Far, enemy790]]]),
+      npcs: [mp9Far, enemy790, ...mp9FarEscort],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [mp9Far, enemy790, ...mp9FarEscort]]]),
     },
     () => {
       updateNpcAi(mp9Far, 0.016);
@@ -1654,12 +1661,15 @@ test('ai: ranged aggro is weapon range + 100 px', () => {
 
   const pistolBoss = makeBoss('pistol', 10);
   const enemy690Pistol = enemyAt(690);
+  const pistolEscort = escort();
   withAiState(
     {
       world: pistolTestWorld(Faction.RIVAL_1),
       player,
-      npcs: [pistolBoss, enemy690Pistol],
-      spatialBuckets: new Map([[packChunkKey(0, 0), [pistolBoss, enemy690Pistol]]]),
+      npcs: [pistolBoss, enemy690Pistol, ...pistolEscort],
+      spatialBuckets: new Map([
+        [packChunkKey(0, 0), [pistolBoss, enemy690Pistol, ...pistolEscort]],
+      ]),
     },
     () => {
       updateNpcAi(pistolBoss, 0.016);
@@ -2306,6 +2316,98 @@ test('ai: unsupported bosses stay ranged against melee units', () => {
       assert(boss.backoffTimer > 0, 'unsupported boss should kite a melee unit');
       assert(boss.goalX < boss.x, `boss should back away, goalX=${boss.goalX}`);
       assertEqual(boss.ammo, 9);
+    }
+  );
+});
+
+test('ai: an unsupported boss does not chase a distant enemy boss', () => {
+  const boss = madeBoss({
+    x: 0,
+    y: 0,
+    hp: 800,
+    armor: 300,
+    armorCooldown: 0,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 10,
+    shopTimer: 10,
+    aiTimer: 10,
+  });
+  const enemyBoss = npc({
+    id: 2,
+    x: 600,
+    y: 0,
+    faction: Faction.RIVAL_2,
+    rank: UnitRank.BOSS,
+    hp: 800,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 10,
+  });
+  withAiState(
+    {
+      world: pistolTestWorld(Faction.RIVAL_1),
+      player: { id: 0, faction: Faction.PLAYER, alive: false, x: -5000, y: -5000 },
+      npcs: [boss, enemyBoss],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss, enemyBoss]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assertEqual(boss.ammo, 10, 'unsupported boss must not fire at a distant boss');
+      assertEqual(boss.goalX, boss.x, 'unsupported boss must not chase');
+      assertEqual(boss.goalY, boss.y);
+    }
+  );
+});
+
+test('ai: an unsupported boss prefers a nearby weak target over an enemy boss', () => {
+  const boss = madeBoss({
+    x: 0,
+    y: 0,
+    hp: 800,
+    armor: 300,
+    armorCooldown: 0,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 10,
+    shopTimer: 10,
+    aiTimer: 10,
+  });
+  const enemyBoss = npc({
+    id: 2,
+    x: 250,
+    y: 0,
+    faction: Faction.RIVAL_2,
+    rank: UnitRank.BOSS,
+    hp: 800,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 10,
+  });
+  const weak = npc({
+    id: 3,
+    x: 0,
+    y: 300,
+    faction: Faction.RIVAL_2,
+    rank: UnitRank.SOLDIER,
+    hp: 100,
+  });
+  withAiState(
+    {
+      world: pistolTestWorld(Faction.RIVAL_1),
+      player: { id: 0, faction: Faction.PLAYER, alive: false, x: -5000, y: -5000 },
+      npcs: [boss, enemyBoss, weak],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss, enemyBoss, weak]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assertEqual(boss.ammo, 9, 'boss should fire at the weak target');
+      assert(
+        Math.abs(boss.facing - Math.PI / 2) < 0.05,
+        `boss should face the weak target, facing=${boss.facing}`
+      );
     }
   );
 });

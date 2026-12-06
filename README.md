@@ -79,7 +79,9 @@ source module with esbuild (no bundling).
   the threat; recovering Bosses stay ranged. A Boss with fewer than **3 nearby crew** is
   isolated and will not expand into enemy or neutral turf — it regroups or holds until the
   escort arrives. With 3 escorts but fewer than 3 within 325 px, it holds while Attack crew
-  collapse into the guard ring.
+  collapse into the guard ring. Unsupported Bosses fight only inside **320 px**, prefer weak
+  targets over distant Bosses/ranged squads, retreat earlier when unarmored and outnumbered,
+  and buy armor before ammo/MP9 when threatened.
 - **Ranged spacing:** gun units keep a hold band (Boss 180–420 px, Underboss 170–380 px,
   Cop 160–360 px, Special Force 200–440 px) instead of charging into melee. A blocked shot
   forces them to move, and gun ranks never fall back to the knife — only a dry or blocked

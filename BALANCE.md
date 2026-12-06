@@ -556,6 +556,12 @@ expansion and nearby Attack crew collapse into the guard ring until the close es
 This prevents the Boss from outrunning its screen without changing combat, danger retreat or
 recovery behavior.
 
+**Unsupported engagement:** fewer than 3 escorts, or threats outnumbering support, limits the
+Boss to a **320 px** defensive radius. It prefers the nearest weak non-boss/melee target and
+does not chase a distant enemy Boss or ranged squad. An unarmored Boss retreats from **2+
+threats outnumbering support**; armored Bosses keep the 3-threat / 35% HP triggers. A
+threatened armed Boss buys armor before ammo/MP9, while the first gun still comes first.
+
 ### Guard ring
 
 Local Guard / danger collapse assigns at most **20 guards per Boss**:

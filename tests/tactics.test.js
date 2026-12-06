@@ -13,6 +13,7 @@ import {
 } from '../src/config/tactics.js';
 import { state } from '../src/core/state.js';
 import { packChunkKey } from '../src/world/city.js';
+import { computeBossDanger } from '../src/sim/ai.js';
 import {
   evaluateAiFactionOrders,
   findLocalFocus,
@@ -214,6 +215,63 @@ test('tactics: boss danger covers critical HP and outnumbering', () => {
     () => {
       updateFactionTactics(0.25);
       assertEqual(state.factionTactics[Faction.RIVAL_1].bossInDanger, false);
+    }
+  );
+});
+
+test('tactics: an unarmored boss retreats from two threats unless supported', () => {
+  const boss = unit({
+    id: 1,
+    rank: UnitRank.BOSS,
+    x: 100,
+    y: 100,
+    hp: 800,
+    maxHp: 800,
+    armor: 0,
+  });
+  const enemies = [
+    unit({ id: 2, x: 220, y: 100, faction: Faction.RIVAL_2 }),
+    unit({ id: 3, x: 100, y: 230, faction: Faction.RIVAL_2 }),
+  ];
+  withTacticsState(
+    {
+      npcs: [boss, ...enemies],
+      buckets: new Map([[packChunkKey(0, 0), [boss, ...enemies]]]),
+    },
+    () => {
+      const danger = computeBossDanger(boss);
+      assertEqual(danger.lowArmor, true);
+      assertEqual(danger.danger, true);
+    }
+  );
+
+  boss.armor = 300;
+  withTacticsState(
+    {
+      npcs: [boss, ...enemies],
+      buckets: new Map([[packChunkKey(0, 0), [boss, ...enemies]]]),
+    },
+    () => {
+      const danger = computeBossDanger(boss);
+      assertEqual(danger.lowArmor, false);
+      assertEqual(danger.danger, false, 'armored boss is not outnumbered by two threats');
+    }
+  );
+
+  boss.armor = 0;
+  const allies = [
+    unit({ id: 4, x: 150, y: 100 }),
+    unit({ id: 5, x: 50, y: 100 }),
+  ];
+  withTacticsState(
+    {
+      npcs: [boss, ...enemies, ...allies],
+      buckets: new Map([[packChunkKey(0, 0), [boss, ...enemies, ...allies]]]),
+    },
+    () => {
+      const danger = computeBossDanger(boss);
+      assertEqual(danger.lowArmor, false, 'equal support cancels the low-armor retreat');
+      assertEqual(danger.danger, false);
     }
   );
 });

@@ -150,6 +150,10 @@ export function scanBossThreats(boss) {
   const bossCy = Math.floor(boss.y / CHUNK_PX);
   let threatCount = 0;
   let supportCount = 0;
+  let bestWeakTarget = null;
+  let bestWeakDistSq = Infinity;
+  const soloRadiusSq =
+    AI_TACTICS.bossSoloEngageRadius * AI_TACTICS.bossSoloEngageRadius;
 
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
@@ -171,9 +175,21 @@ export function scanBossThreats(boss) {
 
         const weapon = threatWeapon(other);
         const range = threatRange(weapon);
-        if (distSq > range * range) continue;
-        if (weapon && !hasClearShot(other, boss.x, boss.y)) continue;
-        threatCount++;
+        if (
+          distSq <= range * range &&
+          (!weapon || hasClearShot(other, boss.x, boss.y))
+        ) {
+          threatCount++;
+        }
+        if (
+          other.rank !== UnitRank.BOSS &&
+          !weapon &&
+          distSq <= soloRadiusSq &&
+          distSq < bestWeakDistSq
+        ) {
+          bestWeakDistSq = distSq;
+          bestWeakTarget = other;
+        }
       }
     }
   }
@@ -188,19 +204,38 @@ export function scanBossThreats(boss) {
     if (distSq <= range * range && (!weapon || hasClearShot(player, boss.x, boss.y))) {
       threatCount++;
     }
+    if (
+      player.rank !== UnitRank.BOSS &&
+      !weapon &&
+      distSq <= soloRadiusSq &&
+      distSq < bestWeakDistSq
+    ) {
+      bestWeakDistSq = distSq;
+      bestWeakTarget = player;
+    }
   }
 
-  return { threatCount, supportCount };
+  return { threatCount, supportCount, bestWeakTarget };
 }
 
-/** HP danger or threat-aware outnumbering. */
+/** HP danger, threat-aware outnumbering, or an unarmored boss facing 2+ threats. */
 export function computeBossDanger(boss) {
   const hpCritical =
     boss.maxHp > 0 && boss.hp / boss.maxHp <= AI_TACTICS.bossRetreatHpFraction;
-  const { threatCount, supportCount } = scanBossThreats(boss);
+  const { threatCount, supportCount, bestWeakTarget } = scanBossThreats(boss);
   const outnumbered =
     threatCount >= AI_TACTICS.bossRetreatMinEnemies && threatCount > supportCount;
-  return { danger: hpCritical || outnumbered, threatCount, supportCount };
+  const lowArmor =
+    (boss.armor || 0) <= 0 &&
+    threatCount >= AI_TACTICS.bossLowArmorThreatCount &&
+    threatCount > supportCount;
+  return {
+    danger: hpCritical || outnumbered || lowArmor,
+    threatCount,
+    supportCount,
+    lowArmor,
+    bestWeakTarget,
+  };
 }
 
 /** Pick the nearest non-owned chunk in a 7x7 neighborhood, with a global fallback. */
@@ -1079,7 +1114,20 @@ export function updateNpcAi(u, dt) {
 
   if (u.rank === UnitRank.BOSS && !u.humanPeerId && u.shopTimer <= 0) {
     u.shopTimer = 1;
-    tryBuyNpcBossEquipment(u);
+    if (!u.pistolOwned) {
+      // First gun always comes before armor.
+      tryBuyNpcBossEquipment(u);
+    } else {
+      const threatened = Boolean(u.bossDanger) || (u.bossThreatCount || 0) > 0;
+      const armorBought = threatened
+        ? tryBuyNpcBossArmor(
+            u,
+            u.bossThreatCount || 0,
+            u.bossSupportCount || 0
+          )
+        : false;
+      if (!armorBought) tryBuyNpcBossEquipment(u);
+    }
   }
 
   const scan = getAiScan(u, dt);
@@ -1122,6 +1170,8 @@ export function updateNpcAi(u, dt) {
       u.bossDanger = danger.danger;
       u.bossThreatCount = danger.threatCount;
       u.bossSupportCount = danger.supportCount;
+      u.bossLowArmorDanger = danger.lowArmor;
+      u.bossBestWeakTarget = danger.bestWeakTarget;
     }
     bossInDanger = Boolean(u.bossDanger && nearestEnemy);
   }
@@ -1174,6 +1224,43 @@ export function updateNpcAi(u, dt) {
 
     nearestEnemy = chosen;
     nearestEnemyDist = chosenDist;
+  }
+
+  // Unsupported bosses do not chase beyond defensive range and prefer a weak
+  // non-boss target over an enemy boss/ranged squad. Danger/retreat is handled
+  // earlier and is exempt.
+  if (u.rank === UnitRank.BOSS && !bossInDanger && nearestEnemy) {
+    const unsupported =
+      nearbyAllyCount < TACTICS.bossEscortMin ||
+      (u.bossThreatCount || 0) > (u.bossSupportCount || 0);
+    if (unsupported) {
+      const targetEntity = nearestEnemy.entity;
+      const dangerous = Boolean(
+        targetEntity &&
+          (targetEntity.rank === UnitRank.BOSS || threatWeapon(targetEntity))
+      );
+      const weak = u.bossBestWeakTarget;
+      let weakDist = Infinity;
+      if (weak && weak.hp > 0 && weak.alive !== false) {
+        weakDist = Math.hypot(weak.x - u.x, weak.y - u.y);
+      }
+      const weakValid = weakDist <= AI_TACTICS.bossSoloEngageRadius;
+      if (
+        weakValid &&
+        (dangerous || nearestEnemyDist > AI_TACTICS.bossSoloEngageRadius)
+      ) {
+        nearestEnemy = {
+          isPlayer: weak === state.player,
+          entity: weak,
+          x: weak.x,
+          y: weak.y,
+        };
+        nearestEnemyDist = weakDist;
+      } else if (nearestEnemyDist > AI_TACTICS.bossSoloEngageRadius) {
+        nearestEnemy = null;
+        nearestEnemyDist = Infinity;
+      }
+    }
   }
 
   const canFireNow =

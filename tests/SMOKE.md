@@ -72,6 +72,11 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   not target enemy/neutral expansion; it regroups or holds. With 3 crew nearby it expands again.
 - [ ] Boss cohesion: with 3 escorts but fewer than 3 within 325 px, the Boss holds while
   nearby Attack crew collapse into the guard ring; expansion resumes once they close.
+- [ ] Unsupported Boss: with fewer than 3 escorts or threats outnumbering support, it fights
+  only inside 320 px, prefers a weak melee target over a distant Boss/ranged squad, and does
+  not chase.
+- [ ] Unarmored Boss with 2+ threats outnumbering support retreats earlier; armored Bosses
+  keep the normal 3-threat / 35% HP triggers. A threatened armed Boss buys armor before ammo/MP9.
 - [ ] Isolated Boss with a nearby threat: the AI faction switches to Local Guard / Global
   Defend instead of letting the Boss fight alone.
 - [ ] Ranged units keep their firing band: cops/underbosses back off when rushed, hold at

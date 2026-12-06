@@ -259,6 +259,13 @@ Turf ownership does not decide danger; it only biases the retreat destination. T
 - **Cohesion leash:** with 3 escorts but fewer than **3 within 325 px**, the boss holds its
   expansion and nearby Attack crew collapse into the guard ring until the close escort
   reaches 3. The boss never sprints ahead of its screen.
+- **Unsupported engagement:** with fewer than 3 escorts, or when threats outnumber support,
+  the boss only fights inside **320 px**. It prefers a nearby weak non-boss/melee target and
+  will not chase a distant enemy Boss or ranged squad. Danger retreat still overrides.
+- **Low armor:** an unarmored boss treats **2+ threats outnumbering support** as danger and
+  retreats earlier; an armored boss keeps the normal 3-threat / 35% HP triggers.
+- **Armor-first shopping:** a threatened armed boss buys armor before ammo/MP9. The first
+  gun still comes before armor.
 - When isolated with a local threat, the AI faction prefers **Local Guard** and
   **Global Defend** so the crew rallies instead of letting the boss fight alone.
 

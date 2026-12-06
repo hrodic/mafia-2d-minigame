@@ -82,7 +82,7 @@ perf-off medians; AI and counters are perf-on medians.
 | Step 3 — AI cadence + LOS reuse | done | 3,909 ms | 4,952 ms | 4,380.7 / 5,388.1 ms | scanNearby 150k / 197k (−92%) | wall −25.3% / −16.6%; AI −22.5% / −19.5% |
 | Step 4 — boss cohesion | done | 3,742 ms | 4,943 ms | 4,223.6 / 5,486.8 ms | scanNearby 146k / 196k (−92%) | wall −28.5% / −16.8%; AI/unit −24.0% / −18.9% vs original baseline; perf-neutral vs Step 3 |
 | Step 5 — incremental buckets + push reuse | done | 4,376 ms | 5,315 ms | 5,389.6 / 6,023.0 ms | buckets 172 / 203 ms; push 1.65M / 2.49M | same-session 25×25 control: wall −3.2%, buckets −48.4%, push −48.1% |
-| Step 6 — boss threat engagement | pending | — | — | — | — | — |
+| Step 6 — boss threat engagement | done | — | 6,914 ms | — / 5,656.8 ms | perf-neutral vs Step 5 control | same-session 25×25: wall −0.2%, AI −0.5%, buckets/push unchanged |
 | Step 7 — path/HUD/economy caching | pending | — | — | — | — | — |
 | Step 8 — renderer caching | pending | — | — | — | — | — |
 | Step 9 — snapshot reduction | pending | — | — | — | — | — |
@@ -177,6 +177,29 @@ Same-session control: previous Step 4 commit, 3× 25×25.
 
 The bucket/push improvements are clear and independent of machine drift; 25×25 production
 wall improved ~3.2% in the same session.
+
+## Step 6 — boss threat engagement (done)
+
+What changed:
+- Unsupported bosses (fewer than 3 escorts or threats outnumbering support) only engage
+  inside **320 px** and prefer a weak non-boss/melee target over a distant Boss/ranged squad.
+- Unarmored bosses treat **2+ threats outnumbering support** as danger.
+- A threatened armed boss buys armor before ammo/MP9; first gun still comes first.
+
+This is a gameplay step. Same-session control: previous Step 5, 3× 25×25 perf runs.
+
+| Dimension | Step 5 control | Step 6 | Change |
+|---|---:|---:|---:|
+| Production wall 25×25 | 6,930 ms | 6,914 ms | −0.2% |
+| Production steps/sec | 2,078 | 2,083 | +0.2% |
+| AI ms 25×25 | 5,684.8 | 5,656.8 | −0.5% |
+| Buckets ms 25×25 | 185.4 | 183.0 | −1.3% (noise) |
+| Push checks 25×25 | 2,499,088 | 2,497,570 | −0.1% |
+| `scanNearby` 25×25 | 196,312 | 195,851 | −0.2% |
+| Units | 387 | 386 | −0.3% |
+
+Step 6 is performance-neutral. The behavior tests cover the new target choice, 320 px
+disengage and low-armor retreat.
 
 ## Targets (to be confirmed by measurements)
 

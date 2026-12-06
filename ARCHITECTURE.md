@@ -336,9 +336,11 @@ so reaction/attack timing stays responsive. Ranged combat reuses one clear-shot 
 target per step for spacing, knife fallback and firing.
 `scanBossThreats`/`computeBossDanger` (threat-aware survival scan: melee 420 px, pistol
 600 px, MP9 700 px, ranged threats need ammo and a clear shot line, allies counted within
-500 px, refreshed every 200 ms),
-a one-second boss equipment shop (Glock first with its loaded magazine, reserve ammo when
-dry, then MP9 once the syndicate has 5 living units and 3 blocks), boss armor purchase,
+500 px, best weak non-boss/melee target inside 320 px, refreshed every 200 ms). An unarmored
+Boss adds danger at 2+ threats outnumbering support. When unsupported, target selection stays
+inside 320 px and prefers the weak target over a distant Boss/ranged squad.
+a one-second boss equipment shop (Glock first with its loaded magazine, armor before ammo/MP9
+when threatened, then MP9 once the syndicate has 5 living units and 3 blocks), boss armor purchase,
 melee for every rank and
 weapon fire for bosses/underbosses/cops from their rank firing band (Boss **180–420 px**,
 Underboss **170–380 px**, Cop **160–360 px**, Special Force **200–440 px**) when the bullet

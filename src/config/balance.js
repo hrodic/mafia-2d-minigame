@@ -279,6 +279,8 @@ export const AI_TACTICS = {
   policeStackLane: 24,
   policeStackStep: 70,
   bossMeleeCommitDistance: 110,
+  bossSoloEngageRadius: 320,
+  bossLowArmorThreatCount: 2,
   rangedAggroBuffer: 100,
   meleeAggroRange: 500,
   bossDangerInterval: 0.2,
