@@ -119,6 +119,19 @@ function threatRange(weapon) {
   return weapon ? weapon.range : AI_TACTICS.bossMeleeThreatRange;
 }
 
+/** Preferred ranged band for a gun unit. */
+function getRangedSpacing(u, weapon) {
+  if (!weapon) return null;
+  const profile = AI_TACTICS.rangedSpacing[u.rank];
+  if (!profile) return null;
+  const max = Math.min(profile.max, Math.max(profile.min + 40, weapon.range - 40));
+  return {
+    min: Math.min(profile.min, max - 40),
+    max,
+    step: profile.step,
+  };
+}
+
 /**
  * Threat-aware danger scan for a boss. Ranged enemies only count when the
  * boss is inside their weapon range and the shot line is clear. Allies count
@@ -1059,15 +1072,17 @@ export function updateNpcAi(u, dt) {
       bossMeleeAllowed &&
       !bossInDanger &&
       nearestEnemyDist <= AI_TACTICS.bossMeleeCommitDistance;
-    const tooClose =
-      canFireNow &&
-      !bossWantsMelee &&
-      nearestEnemyDist > melee.reach &&
-      nearestEnemyDist < AI_TACTICS.rangedBackoffDistance;
+    const spacing = isRangedShooter ? getRangedSpacing(u, rangedWeapon) : null;
+    const spacingActive = Boolean(spacing) && !bossWantsMelee;
+    const tooClose = spacingActive && nearestEnemyDist < spacing.min;
+    const inBand =
+      spacingActive &&
+      nearestEnemyDist >= spacing.min &&
+      nearestEnemyDist <= spacing.max;
     if (!tooClose) u.backoffTimer = 0;
     if (bossWantsMelee) u.flankTimer = 0;
     if (tooClose && u.backoffTimer <= 0) {
-      const point = chooseBackoffPoint(u, nearestEnemy, AI_TACTICS.rangedBackoffStep);
+      const point = chooseBackoffPoint(u, nearestEnemy, spacing.step);
       if (point) {
         u.backoffX = point.x;
         u.backoffY = point.y;
@@ -1080,6 +1095,17 @@ export function updateNpcAi(u, dt) {
     if (backingOff) {
       u.goalX = u.backoffX;
       u.goalY = u.backoffY;
+    } else if (inBand) {
+      // Hold the preferred firing band; sidestep only when a flank is queued.
+      if (flanking) {
+        u.goalX = u.flankX;
+        u.goalY = u.flankY;
+      } else {
+        u.goalX = u.x;
+        u.goalY = u.y;
+        u.path = null;
+        u.pathTimer = 0;
+      }
     } else {
       u.goalX = flanking ? u.flankX : nearestEnemy.x;
       u.goalY = flanking ? u.flankY : nearestEnemy.y;

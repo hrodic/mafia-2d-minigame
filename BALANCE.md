@@ -470,7 +470,7 @@ same-type landmarks keep Chebyshev distance **≥ 2**. Placement is deterministi
 | Landmark | Ratio | Income | Effect |
 |---|---:|---:|---|
 | Armory | 1% | 1× | Boss gear is free on a friendly owned Armory |
-| Police Precinct | 1% | 1× | −20 heat per owned precinct; losing one triggers an immediate reprisal raid |
+| Police Precinct | 1% | 1× | −25% heat growth per owned precinct, multiplicative; losing one triggers an immediate reprisal raid |
 | Casino | 2% | 4× | 4× neighborhood income |
 | Bank | 4% | 2× | 2× neighborhood income |
 
@@ -490,6 +490,20 @@ cooldown**. Human seats are never overwritten.
 
 Landmark AI bias: patrols slightly prefer unowned neutral landmark blocks; a safe boss
 missing a gun or armor prefers an owned Armory.
+
+### Ranged AI spacing
+
+Gun units keep a preferred firing band instead of charging:
+
+| Rank | Hold band | Backoff step |
+|---|---:|---:|
+| Boss | 180–420 px | 100 px |
+| Underboss | 170–380 px | 90 px |
+| Cop | 160–360 px | 80 px |
+| Special Force | 200–440 px | 100 px |
+
+Too close → short backstep; inside the band → hold; too far → advance. Non-boss gun
+units do not use the Boss’s long retreat. Guard underbosses keep their 200–300 px ring.
 
 ### Boss survival
 

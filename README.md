@@ -56,9 +56,9 @@ source module with esbuild (no bundling).
 - **Spectator controls:** click a faction leaderboard row to follow that Boss; `WASD`/arrows
   or right-click releases the lock. Single-player spectating supports **1× / 2× / 4×** speed.
 - **City landmarks:** deterministic Armory, Police Precinct, Casino and Bank blocks.
-  Owned Armories make Boss gear free, Precincts cut 20 heat each (and losing one triggers an
-  immediate reprisal raid), Casinos pay 4× income and Banks 2×. Same-type landmarks stay at
-  least 2 blocks apart; HQ corners are excluded.
+  Owned Armories make Boss gear free, each Precinct reduces heat growth by 25% multiplicatively
+  (and losing one triggers an immediate reprisal raid), Casinos pay 4× income and Banks 2×.
+  Same-type landmarks stay at least 2 blocks apart; HQ corners are excluded.
 - **Police tracker & live feed:** a persistent collapsible police card shows living cops,
   Special Force, police kills and targeted syndicates. The collapsible/scrolling live feed
   keeps the last 100 boss kills, eliminations, raids, cleared raids and turf/landmark flips.
@@ -76,6 +76,8 @@ source module with esbuild (no bundling).
 - **Boss survival:** solo/low-health Bosses enter recovery at 55% HP, seek safe friendly or
   owned turf (Armory preferred) and keep retreating until 68% HP instead of stopping near
   the threat; recovering Bosses stay ranged.
+- **Ranged spacing:** gun units keep a hold band (Boss 180–420 px, Underboss 170–380 px,
+  Cop 160–360 px, Special Force 200–440 px) instead of charging into melee.
 - Police heat: every syndicate's turf share plus kill heat is shown in the HUD. Kill heat is
   map-size scaled: at 15×15 it is **+0.1 per kill** and **−0.5 per hour**; smaller maps gain
   more and cool slower, larger maps gain less and cool faster. Raids scale with heat:

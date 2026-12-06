@@ -253,6 +253,97 @@ test('ai: turning toward a live target is rate-limited', () => {
   );
 });
 
+test('ai: ranged units back away when the enemy is inside the hold band', () => {
+  const shooter = npc({
+    id: 2,
+    rank: UnitRank.UNDERBOSS,
+    x: 100,
+    y: 100,
+    facing: 0,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 10,
+    aiTimer: 1,
+  });
+  const enemy = npc({ id: 3, faction: Faction.RIVAL_2, x: 200, y: 100, hp: 100 });
+  withAiState(
+    {
+      world: defendWorld([{ cx: 0, cy: 0, faction: Faction.RIVAL_1 }]),
+      player: { id: 0, faction: Faction.PLAYER, alive: true, x: 5000, y: 5000, hp: 400, maxHp: 400 },
+      npcs: [shooter, enemy],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [shooter, enemy]]]),
+    },
+    () => {
+      const startX = shooter.x;
+      updateNpcAi(shooter, 0.016);
+      assert(shooter.backoffTimer > 0, 'shooter should queue a backoff');
+      assert(
+        shooter.goalX < startX,
+        `backoff should move away, goalX=${shooter.goalX}, startX=${startX}`
+      );
+    }
+  );
+});
+
+test('ai: ranged units hold their preferred firing band', () => {
+  const shooter = npc({
+    id: 2,
+    rank: UnitRank.UNDERBOSS,
+    x: 100,
+    y: 100,
+    facing: 0,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 10,
+    aiTimer: 1,
+  });
+  const enemy = npc({ id: 3, faction: Faction.RIVAL_2, x: 350, y: 100, hp: 100 });
+  withAiState(
+    {
+      world: defendWorld([{ cx: 0, cy: 0, faction: Faction.RIVAL_1 }]),
+      player: { id: 0, faction: Faction.PLAYER, alive: true, x: 5000, y: 5000, hp: 400, maxHp: 400 },
+      npcs: [shooter, enemy],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [shooter, enemy]]]),
+    },
+    () => {
+      updateNpcAi(shooter, 0.016);
+      assertEqual(shooter.goalX, shooter.x, 'in-band shooter should hold position');
+      assertEqual(shooter.goalY, shooter.y);
+    }
+  );
+});
+
+test('ai: ranged units advance when the enemy is beyond the band', () => {
+  const shooter = npc({
+    id: 2,
+    rank: UnitRank.UNDERBOSS,
+    x: 100,
+    y: 100,
+    facing: 0,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 10,
+    aiTimer: 1,
+  });
+  const enemy = npc({ id: 3, faction: Faction.RIVAL_2, x: 500, y: 100, hp: 100 });
+  withAiState(
+    {
+      world: defendWorld([{ cx: 0, cy: 0, faction: Faction.RIVAL_1 }]),
+      player: { id: 0, faction: Faction.PLAYER, alive: true, x: 5000, y: 5000, hp: 400, maxHp: 400 },
+      npcs: [shooter, enemy],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [shooter, enemy]]]),
+    },
+    () => {
+      const startX = shooter.x;
+      updateNpcAi(shooter, 0.016);
+      assert(
+        shooter.goalX > startX,
+        `shooter should advance toward the target, goalX=${shooter.goalX}, startX=${startX}`
+      );
+    }
+  );
+});
+
 test('ai: melee soldier attacks an adjacent player with accent color and full cooldown', () => {
   const unit = npc({
     id: 42,

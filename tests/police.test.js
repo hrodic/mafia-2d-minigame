@@ -10,7 +10,7 @@ import {
   choosePoliceRaidChunk,
   factionHeat,
   policeSquadAliveFor,
-  precinctHeatReduction,
+  precinctHeatMultiplier,
   processPoliceTick,
   triggerPrecinctLossRaid,
 } from '../src/sim/police.js';
@@ -150,16 +150,20 @@ test('police: heat combines owned map share and kill heat', () => {
   });
 });
 
-test('police: each owned precinct cuts heat by 20 points', () => {
+test('police: each owned precinct cuts heat growth by 25% multiplicatively', () => {
   withPoliceState({ map: new CityMap({ seed: 11, gridSize: 15, incomeTier: 'HIGH' }) }, ({ map }) => {
     for (let i = 0; i < 10; i++) {
       ownChunk(map, i < 5 ? Faction.PLAYER : Faction.NEUTRAL, i, 0);
     }
     assertEqual(factionHeat(Faction.PLAYER), 50);
     map.getChunk(0, 0).landmark = LandmarkType.PRECINCT;
-    assertEqual(precinctHeatReduction(Faction.PLAYER), 20);
-    assertEqual(factionHeat(Faction.PLAYER), 30);
+    assertEqual(precinctHeatMultiplier(Faction.PLAYER), 0.75);
+    assertEqual(factionHeat(Faction.PLAYER), 37.5);
+    map.getChunk(1, 0).landmark = LandmarkType.PRECINCT;
+    assertEqual(precinctHeatMultiplier(Faction.PLAYER), 0.5625);
+    assertEqual(factionHeat(Faction.PLAYER), 28.125);
     map.getChunk(0, 0).landmark = null;
+    map.getChunk(1, 0).landmark = null;
     assertEqual(factionHeat(Faction.PLAYER), 50);
   });
 });

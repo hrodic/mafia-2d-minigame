@@ -18,22 +18,22 @@ export const LANDMARK_TUNING = Object.freeze({
     label: 'Armory',
     mapLabel: 'Armory',
     icon: '🔫',
-    glyph: '⚒',
+    glyph: '🛡︎',
     glyphScale: 1,
     ratio: 0.01,
     incomeMultiplier: 1,
-    heatReduction: 0,
+    heatGrowthReduction: 0,
     color: '#f59e0b',
   }),
   [LandmarkType.PRECINCT]: Object.freeze({
     label: 'Police Precinct',
     mapLabel: 'Precinct',
     icon: '🚔',
-    glyph: '🛡︎',
+    glyph: '⛊',
     glyphScale: 1,
     ratio: 0.01,
     incomeMultiplier: 1,
-    heatReduction: 20,
+    heatGrowthReduction: 0.25,
     color: '#60a5fa',
   }),
   [LandmarkType.CASINO]: Object.freeze({
@@ -44,7 +44,7 @@ export const LANDMARK_TUNING = Object.freeze({
     glyphScale: 1.22,
     ratio: 0.02,
     incomeMultiplier: 4,
-    heatReduction: 0,
+    heatGrowthReduction: 0,
     color: '#a855f7',
   }),
   [LandmarkType.BANK]: Object.freeze({
@@ -55,7 +55,7 @@ export const LANDMARK_TUNING = Object.freeze({
     glyphScale: 1,
     ratio: 0.04,
     incomeMultiplier: 2,
-    heatReduction: 0,
+    heatGrowthReduction: 0,
     color: '#22c55e',
   }),
 });
@@ -270,8 +270,6 @@ export const AI_TACTICS = {
   bossRecoverExitHpFraction: 0.68,
   flankDistance: 90,
   flankDuration: 0.9,
-  rangedBackoffDistance: 110,
-  rangedBackoffStep: 80,
   rangedBackoffDuration: 0.6,
   bossMeleeCommitDistance: 110,
   rangedAggroBuffer: 100,
@@ -279,6 +277,12 @@ export const AI_TACTICS = {
   bossDangerInterval: 0.2,
   bossMeleeThreatRange: 420,
   bossSupportRadius: 500,
+  rangedSpacing: {
+    [UnitRank.BOSS]: { min: 180, max: 420, step: 100 },
+    [UnitRank.UNDERBOSS]: { min: 170, max: 380, step: 90 },
+    [UnitRank.COP]: { min: 160, max: 360, step: 80 },
+    [UnitRank.SPECIAL_FORCE]: { min: 200, max: 440, step: 100 },
+  },
 };
 
 /** Bosses are 25% heavier when pushing/resisting pushes; every other rank is 1. */

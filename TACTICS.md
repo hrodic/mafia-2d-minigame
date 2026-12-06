@@ -87,6 +87,10 @@ turf, an Armory, or a friendly troop chunk without enemies until **68% HP**. A r
 does not commit to melee. This is separate from the danger retreat at **35% HP** /
 outnumbered 3+:1.
 
+**Ranged spacing:** gun units hold a preferred band instead of charging — Boss 180–420 px,
+Underboss 170–380 px, Cop 160–360 px, Special Force 200–440 px. Inside the band they hold;
+too close they take a short backstep; too far they advance. Only the Boss uses long retreats.
+
 ## Operational directives
 
 ### 1. Expand — nearest non-owned block

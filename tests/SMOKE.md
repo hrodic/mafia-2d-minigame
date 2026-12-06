@@ -66,6 +66,8 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   extra crew do not orbit the Boss, and seats stay stable without rapid reassignment.
 - [ ] Injured solo Boss: below 55% HP it retreats toward safe owned/friendly turf or an
   Armory and keeps going instead of stopping near the chaser; it leaves recovery at 68%.
+- [ ] Ranged units keep their firing band: cops/underbosses back off when rushed, hold at
+  range and advance only when the target is outside the band.
 - [ ] Match end: a winner is named, the personal “You won / You lost / Spectating” line shows,
   the full scoreboard renders, and **Rematch (Same Seed)** restarts with the same seed.
 - [ ] Police victory and every-Boss-dead endings both offer Rematch/New Turf War; the

@@ -11,7 +11,6 @@ import {
   policeRaidTurfCount,
   specialForceTier,
   specialForceTotal,
-  totalHeat,
 } from '../config/balance.js';
 import { state } from '../core/state.js';
 import { emit } from '../core/events.js';
@@ -57,7 +56,7 @@ export function factionHeat(faction, totalTurf = null) {
       : totalTurf;
   const owned = ownedChunksFor(faction).length;
   const baseHeat = total > 0 ? (owned / total) * 100 : 0;
-  return Math.max(0, totalHeat(baseHeat, state.factionKillHeat?.[faction] || 0) - precinctHeatReduction(faction));
+  return heatWithPrecincts(baseHeat, state.factionKillHeat?.[faction] || 0, faction);
 }
 
 /** Owned Police Precincts for a syndicate. */
@@ -70,9 +69,19 @@ export function countOwnedPrecincts(faction) {
   return count;
 }
 
-/** Heat reduction from every owned Police Precinct. */
-export function precinctHeatReduction(faction) {
-  return countOwnedPrecincts(faction) * LANDMARK_TUNING[LandmarkType.PRECINCT].heatReduction;
+/** Diminishing heat-growth multiplier: 25% less per owned Precinct. */
+export function precinctHeatMultiplier(faction) {
+  const reduction = LANDMARK_TUNING[LandmarkType.PRECINCT].heatGrowthReduction;
+  return Math.pow(1 - reduction, countOwnedPrecincts(faction));
+}
+
+/** Heat after applying the owned-Precinct multiplier, clamped to 0..100. */
+export function heatWithPrecincts(baseHeat, killHeat, faction) {
+  const raw = (Number(baseHeat) || 0) + (Number(killHeat) || 0);
+  return Math.max(
+    0,
+    Math.min(POLICE_TUNING.heatMax, raw * precinctHeatMultiplier(faction))
+  );
 }
 
 /**

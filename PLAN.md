@@ -38,8 +38,8 @@ architecture description here.
   post-match summary with same-seed rematch, police-aware and city-free endings, and adaptive
   AI global/local orders with landmark patrol bias.
 - **`0.12.0` — IN PROGRESS:** capped Local Guard ring (20 seats: 2 Underbosses /
-  4 Captains / 14 Soldiers), stable guard posts/facing, and low-health Boss recovery/safe
-  retreat done. Planned: shared ranged spacing, Underboss/Boss weapon discipline, and
+  4 Captains / 14 Soldiers), stable guard posts/facing, low-health Boss recovery/safe
+  retreat, and shared ranged spacing done. Planned: Underboss/Boss weapon discipline and
   police anti-stack spacing.
 - **Previous balance pass — `0.8.2`:** balance pass on armor, corruption, tier-1
   economy/capture/caps, weapon handling and weather accuracy. Kevlar is now +600 on a
