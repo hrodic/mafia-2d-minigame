@@ -58,6 +58,58 @@ export function recalculateHourlyIncome() {
   return totals;
 }
 
+/** Mark the cached economy snapshot stale after a sim change. */
+export function invalidateEconomySummary() {
+  state.economySummaryDirty = true;
+}
+
+/** Income, upkeep and faction counts in one chunk pass and one unit pass. */
+function calculateEconomyTotals() {
+  const incomeTotals = {
+    [Faction.PLAYER]: 0,
+    [Faction.RIVAL_1]: 0,
+    [Faction.RIVAL_2]: 0,
+    [Faction.RIVAL_3]: 0,
+  };
+  const upkeepTotals = {
+    [Faction.PLAYER]: 0,
+    [Faction.RIVAL_1]: 0,
+    [Faction.RIVAL_2]: 0,
+    [Faction.RIVAL_3]: 0,
+  };
+  const turfCounts = {
+    [Faction.PLAYER]: 0,
+    [Faction.RIVAL_1]: 0,
+    [Faction.RIVAL_2]: 0,
+    [Faction.RIVAL_3]: 0,
+  };
+  const crewCounts = {
+    [Faction.PLAYER]: 0,
+    [Faction.RIVAL_1]: 0,
+    [Faction.RIVAL_2]: 0,
+    [Faction.RIVAL_3]: 0,
+  };
+
+  for (const chunk of state.world.chunks.values()) {
+    if (incomeTotals[chunk.faction] !== undefined) {
+      incomeTotals[chunk.faction] += chunk.income;
+    }
+    if (turfCounts[chunk.faction] !== undefined) turfCounts[chunk.faction]++;
+  }
+
+  for (let i = 0; i < state.npcs.length; i++) {
+    const unit = state.npcs[i];
+    if (!unit || unit.rank === UnitRank.BOSS) continue;
+    if (upkeepTotals[unit.faction] === undefined) continue;
+    crewCounts[unit.faction]++;
+    if (unit.rank === UnitRank.SOLDIER) upkeepTotals[unit.faction] += UPKEEP_SOLDIER;
+    else if (unit.rank === UnitRank.CAPTAIN) upkeepTotals[unit.faction] += UPKEEP_CAPTAIN;
+    else if (unit.rank === UnitRank.UNDERBOSS) upkeepTotals[unit.faction] += UPKEEP_UNDERBOSS;
+  }
+
+  return { incomeTotals, upkeepTotals, turfCounts, crewCounts };
+}
+
 /** Total hired crew slots available to a faction this match (boss excluded). */
 export function getCrewCapTotal() {
   const { maxSoldiers, maxCaptains, maxUnderbosses } = getUnitCaps();
@@ -96,26 +148,23 @@ export function calculateFactionHeat(ownedTurf, totalTurf, killHeat = 0) {
  * One economy snapshot per faction. `net` is gross income minus upkeep, crew
  * corruption and turf administration. Costs are rounded to whole dollars.
  */
-export function calculateEconomySummary() {
-  const incomeTotals = recalculateHourlyIncome();
-  const upkeepTotals = calculateFactionUpkeep();
-  const turfCounts = {};
-  const crewCounts = {};
-  for (const faction of Object.keys(incomeTotals)) {
-    turfCounts[faction] = 0;
-    crewCounts[faction] = 0;
-  }
-
+export function calculateEconomySummary(force = false) {
   const totalTurf = state.world && state.world.chunks ? state.world.chunks.size : 0;
-  for (const chunk of state.world.chunks.values()) {
-    if (turfCounts[chunk.faction] !== undefined) turfCounts[chunk.faction]++;
-  }
-  for (let i = 0; i < state.npcs.length; i++) {
-    const unit = state.npcs[i];
-    if (!unit || unit.rank === UnitRank.BOSS) continue;
-    if (crewCounts[unit.faction] !== undefined) crewCounts[unit.faction]++;
+  const cache = state.economySummaryCache;
+  if (
+    !force &&
+    !state.economySummaryDirty &&
+    cache &&
+    cache.world === state.world &&
+    cache.npcs === state.npcs &&
+    cache.npcCount === state.npcs.length &&
+    cache.chunkCount === totalTurf
+  ) {
+    return cache.summary;
   }
 
+  const { incomeTotals, upkeepTotals, turfCounts, crewCounts } =
+    calculateEconomyTotals();
   const crewCap = getCrewCapTotal();
   const factions = {};
   for (const faction of Object.keys(incomeTotals)) {
@@ -148,7 +197,16 @@ export function calculateEconomySummary() {
     };
   }
 
-  return { factions, totalTurf, crewCap };
+  const summary = { factions, totalTurf, crewCap };
+  state.economySummaryCache = {
+    world: state.world,
+    npcs: state.npcs,
+    npcCount: state.npcs.length,
+    chunkCount: totalTurf,
+    summary,
+  };
+  state.economySummaryDirty = false;
+  return summary;
 }
 
 export function processHourlyTick() {
@@ -165,7 +223,7 @@ export function processHourlyTick() {
     state.factionKillHeat[faction] = Math.max(0, current - heatDecay);
   }
 
-  const summary = calculateEconomySummary();
+  const summary = calculateEconomySummary(true);
 
   for (const f of state.activeFactions) {
     if (!state.factionAlive[f]) continue;
@@ -293,6 +351,7 @@ export function processHourlyTick() {
     totalExpenses[faction] = row.totalExpenses;
     net[faction] = row.net;
   }
+  invalidateEconomySummary();
   emit('hour:tick', {
     hour: state.gameHour,
     grossIncome,

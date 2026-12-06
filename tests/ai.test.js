@@ -405,6 +405,50 @@ test('ai: a ranged unit with no line of sight advances to fix the engagement', (
   );
 });
 
+test('ai: a valid path is reused until the goal moves', () => {
+  const unit = npc({
+    id: 2,
+    x: 100,
+    y: 100,
+    goalX: 500,
+    goalY: 100,
+    path: [{ x: 200, y: 100 }],
+    pathTimer: 0,
+    pathGoalX: 500,
+    pathGoalY: 100,
+    speed: 150,
+    aiTimer: 10,
+  });
+  withAiState(
+    {
+      world: defendWorld([{ cx: 0, cy: 0, faction: Faction.RIVAL_1 }]),
+      player: { id: 0, faction: Faction.PLAYER, alive: false, x: -5000, y: -5000 },
+      npcs: [unit],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [unit]]]),
+    },
+    () => {
+      const wasEnabled = perf.enabled;
+      perf.enabled = true;
+      perf.reset();
+      try {
+        updateNpcAi(unit, 0.016);
+        assertEqual(perf.snapshot().aiPathRequests || 0, 0, 'unchanged goal reuses path');
+
+        unit.goalX = 700;
+        unit.pathTimer = 0;
+        updateNpcAi(unit, 0.016);
+        assert(
+          (perf.snapshot().aiPathRequests || 0) > 0,
+          `a significant goal move requests a new path: ${JSON.stringify(perf.snapshot())}`
+        );
+      } finally {
+        perf.enabled = wasEnabled;
+        perf.reset();
+      }
+    }
+  );
+});
+
 test('ai: perception scan is cached between decision ticks', () => {
   const unit = npc({ id: 2, x: 100, y: 100, aiTimer: 10 });
   withAiState(

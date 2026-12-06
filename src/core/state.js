@@ -118,6 +118,8 @@ export function createGameState(config = {}) {
     factionTactics,
     factionKillHeat,
     policeRaids,
+    economySummaryCache: null,
+    economySummaryDirty: true,
 
     // --- local player boss --------------------------------------------------
     player: {

@@ -47,6 +47,7 @@ import { readInviteFromLocation, formatInviteCode } from './net/invite.js';
 import { sfx } from './audio/sfx.js';
 import * as combatSfx from './audio/combatSfx.js';
 import { update } from './sim/simulation.js';
+import { invalidateEconomySummary } from './sim/economy.js';
 import { updateGuest, updatePresentation, updateLocalAim } from './render/presentation.js';
 
 // One shared CityMap instance; match setup (sim/match.js) fills it per game.
@@ -123,6 +124,14 @@ function feedChunkCaptured(event) {
     y,
   });
 }
+
+// Economy cache invalidation must run before any HUD refresh triggered by these facts.
+on('unit:died', invalidateEconomySummary);
+on('unit:recruited', invalidateEconomySummary);
+on('hour:tick', invalidateEconomySummary);
+on('chunk:captured', invalidateEconomySummary);
+on('faction:eliminated', invalidateEconomySummary);
+on('match:initialized', invalidateEconomySummary);
 
 // Combat facts -> presentation subscribers. sim/combat.js only emits events.
 on('unit:damaged', combatFx.onUnitDamaged);

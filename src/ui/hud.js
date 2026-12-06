@@ -14,7 +14,7 @@ import {
 } from '../config/balance.js';
 import { SPRINT_MAX_DURATION, SPRINT_COOLDOWN_DURATION } from '../config/constants.js';
 import { FACTION_META } from '../config/organizations.js';
-import { state, forEachUnit, getLocalFaction, getHudFaction, getHudBoss, isHudBossAlive } from '../core/state.js';
+import { state, getLocalFaction, getHudFaction, getHudBoss, isHudBossAlive } from '../core/state.js';
 import { isDayHour, isRaining } from '../core/weather.js';
 import { clampPlayerSpawnCaps, getUnitCaps, getUnitCapMin } from '../sim/units.js';
 import { calculateEconomySummary } from '../sim/economy.js';
@@ -528,27 +528,15 @@ export function updateHUD() {
     [Faction.RIVAL_2]: 0,
     [Faction.RIVAL_3]: 0,
   };
-  const crewCounts = {
-    [Faction.PLAYER]: 0,
-    [Faction.RIVAL_1]: 0,
-    [Faction.RIVAL_2]: 0,
-    [Faction.RIVAL_3]: 0,
-  };
   const killCounts = state.factionKills || {};
   const deathCounts = state.factionDeaths || {};
   const heatCounts = {};
   for (const faction of state.activeFactions) {
     heatCounts[faction] = economy.factions[faction]?.totalHeat || 0;
+    blockCounts[faction] = economy.factions[faction]?.turfCount || 0;
   }
 
-  for (const chunk of state.world.chunks.values()) {
-    if (blockCounts[chunk.faction] !== undefined) blockCounts[chunk.faction]++;
-  }
-  forEachUnit((unit) => {
-    if (crewCounts[unit.faction] !== undefined) crewCounts[unit.faction]++;
-  });
-
-  const totalBlocks = Math.max(1, state.world.chunks.size);
+  const totalBlocks = Math.max(1, economy.totalTurf || state.world.chunks.size);
   const myNetIncome = myEconomy.net;
   const netText = myNetIncome < 0
     ? `-$${Math.abs(myNetIncome).toLocaleString()}/hr`

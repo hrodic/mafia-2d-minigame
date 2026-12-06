@@ -14,6 +14,7 @@ import {
   calculateFactionHeat,
   crewCorruptionPercent,
   turfAdminPercent,
+  invalidateEconomySummary,
   processHourlyTick,
 } from '../src/sim/economy.js';
 import { recruitUnit } from '../src/sim/units.js';
@@ -161,6 +162,35 @@ test('economy: summary exposes base, kill and total police heat per faction', ()
       assertEqual(row.baseHeat, 30);
       assertEqual(row.killHeat, 7);
       assertEqual(row.totalHeat, 37);
+    }
+  );
+});
+
+test('economy: summary cache reuses until invalidated', () => {
+  withEconomyState(
+    {
+      prepareMap: (map) => {
+        withChunk(map, 0, 0, Faction.PLAYER, 1000);
+      },
+      autoSoldier: false,
+      autoCaptain: false,
+      autoUnderboss: false,
+    },
+    () => {
+      const first = calculateEconomySummary();
+      const second = calculateEconomySummary();
+      assertEqual(second, first, 'unchanged state returns the cached snapshot');
+
+      state.world.getChunk(0, 0).income = 2000;
+      assertEqual(
+        calculateEconomySummary(),
+        first,
+        'the cache is not recomputed without invalidation'
+      );
+      invalidateEconomySummary();
+      const fresh = calculateEconomySummary();
+      assert(fresh !== first, 'invalidation forces a new snapshot');
+      assertEqual(fresh.factions[Faction.PLAYER].grossIncome, 2000);
     }
   );
 });

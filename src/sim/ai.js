@@ -1532,14 +1532,23 @@ export function updateNpcAi(u, dt) {
   let faceTarget = false;
   let targetAlive = false;
   if (distToGoal > 28 && !bossCohesionHold) {
-    const needsPath = !u.path || u.path.length === 0 || u.pathTimer <= 0;
+    const pathMissing = !u.path || u.path.length === 0;
+    const goalMoved =
+      !Number.isFinite(u.pathGoalX) ||
+      !Number.isFinite(u.pathGoalY) ||
+      Math.hypot(u.goalX - u.pathGoalX, u.goalY - u.pathGoalY) > 48;
+    const needsPath = u.pathTimer <= 0 && (pathMissing || goalMoved);
     if (needsPath && perf.enabled) perf.inc('aiPathRequests');
     if (needsPath && state.astarBudgetThisFrame < MAX_ASTAR_PER_FRAME) {
       state.astarBudgetThisFrame++;
       u.pathTimer = 0.85 + Math.random() * 0.45;
+      u.pathGoalX = u.goalX;
+      u.pathGoalY = u.goalY;
       u.path = computeTilePath(state.world, u.x, u.y, u.goalX, u.goalY, 160);
-    } else if (needsPath && perf.enabled) {
-      perf.inc('aiPathBudgetSkipped');
+    } else if (needsPath) {
+      // Stagger retries when the per-frame A* budget is full.
+      u.pathTimer = 0.06 + Math.random() * 0.06;
+      if (perf.enabled) perf.inc('aiPathBudgetSkipped');
     }
 
     let steerX = u.goalX;

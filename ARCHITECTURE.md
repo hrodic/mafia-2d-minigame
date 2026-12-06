@@ -256,11 +256,12 @@ spectating. Elimination of the player-slot faction emits `faction:eliminated` (n
 - **Pathfinding** (`world/pathfinding.js`) is A* over tiles with a per-frame exploration
   budget (`MAX_ASTAR_PER_FRAME`). A fast DDA tile-line pre-check (`hasLineOfSight`) skips A*
   for clear short lines, and the open set is a binary min-heap. Blocked, too-long or
-  corner-cutting lines fall back to A*. `core/perf.js` counters and millisecond timers are
-  disabled in normal play and enabled by the long-sim harness to report LOS hits, A*
-  searches, explored nodes, collision volume and per-system time. It is used by the NPC AI
-  and by waypoint movement (local player and remote bosses). Benchmark medians and the
-  before/after optimization log live in `PERFORMANCE.md`.
+  corner-cutting lines fall back to A*. NPCs cache a valid path until the goal moves more
+  than 48 px or the path empties; budget-skipped requests retry on a short staggered timer.
+  `core/perf.js` counters and millisecond timers are disabled in normal play and enabled by
+  the long-sim harness to report LOS hits, A* searches, explored nodes, collision volume and
+  per-system time. It is used by the NPC AI and by waypoint movement (local player and remote
+  bosses). Benchmark medians and the before/after optimization log live in `PERFORMANCE.md`.
 - **Spatial index** (`core/spatial.js`) keeps two structures:
   - chunk buckets for AI perception (3×3 chunk queries),
   - a 64 px collision grid (`collisionBuckets`) for movement broad-phase.
@@ -450,7 +451,10 @@ corruption (0–50% of gross against the crew cap), power-curve turf administrat
 heat, scaled by a grid-invariant precinct shield; full-map control forces 100%), then the
 hourly tick pays `gross − upkeep − corruption − administration`, runs police raids and
 auto-recruits underbosses/captains/soldiers within caps. Dead factions are skipped.
-`calculateEconomySummary()` is the single snapshot used by the tick and the HUD; it emits
+`calculateEconomySummary()` is the single snapshot used by the tick and the HUD. It computes
+income, upkeep and faction counts in one chunk pass and one unit pass, then caches until
+invalidated; `main.js` invalidates on unit death/recruit, capture, elimination, hourly tick
+and match initialization, while `processHourlyTick` forces a fresh snapshot. It emits
 `hour:tick` with `{ hour, grossIncome, upkeep, crewCorruption, turfAdmin, heat,
 totalExpenses, net, treasuries }`. The HUD subscribes.
 `sim/police.js` owns raid thresholds (30% → 2 cops per block, scaling by +2 cops per 10%

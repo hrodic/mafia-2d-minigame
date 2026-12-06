@@ -83,7 +83,7 @@ perf-off medians; AI and counters are perf-on medians.
 | Step 4 — boss cohesion | done | 3,742 ms | 4,943 ms | 4,223.6 / 5,486.8 ms | scanNearby 146k / 196k (−92%) | wall −28.5% / −16.8%; AI/unit −24.0% / −18.9% vs original baseline; perf-neutral vs Step 3 |
 | Step 5 — incremental buckets + push reuse | done | 4,376 ms | 5,315 ms | 5,389.6 / 6,023.0 ms | buckets 172 / 203 ms; push 1.65M / 2.49M | same-session 25×25 control: wall −3.2%, buckets −48.4%, push −48.1% |
 | Step 6 — boss threat engagement | done | — | 6,914 ms | — / 5,656.8 ms | perf-neutral vs Step 5 control | same-session 25×25: wall −0.2%, AI −0.5%, buckets/push unchanged |
-| Step 7 — path/HUD/economy caching | pending | — | — | — | — | — |
+| Step 7 — path + economy cache | done | — | 5,304 ms | — / 6,157.2 ms | A* 19,691→8,600 (−56%); path requests −56%; economy cached call 0.0001 ms | perf-on 25×25 wall −1.0%, AI −1.6%; no-perf wall within run noise |
 | Step 8 — renderer caching | pending | — | — | — | — | — |
 | Step 9 — snapshot reduction | pending | — | — | — | — | — |
 
@@ -200,6 +200,38 @@ This is a gameplay step. Same-session control: previous Step 5, 3× 25×25 perf 
 
 Step 6 is performance-neutral. The behavior tests cover the new target choice, 320 px
 disengage and low-armor retreat.
+
+## Step 7 — path + economy cache (done)
+
+What changed:
+- NPCs keep a valid path until the goal moves more than 48 px or the path empties.
+  Budget-skipped path requests retry on a short staggered timer.
+- `calculateEconomySummary` computes income, upkeep and counts in one chunk + one unit pass,
+  then caches the snapshot until an invalidation event. The HUD reads the cache and no longer
+  re-counts chunks/crew itself.
+- `main.js` invalidates on unit death/recruit, capture, elimination, hourly tick and match init.
+
+Same-session control: previous Step 6, 3× 25×25 perf runs.
+
+| Dimension | Step 6 control | Step 7 | Change |
+|---|---:|---:|---:|
+| Production wall (perf on) | 7,631 ms | 7,555 ms | −1.0% |
+| AI ms | 6,254.4 | 6,157.2 | −1.6% |
+| A* calls | 19,691 | 8,600 | **−56.3%** |
+| Path requests | 20,178 | 8,807 | **−56.3%** |
+| Budget-skipped requests | 508 | 231 | −54.5% |
+| Units | 386 | 388 | +0.5% |
+
+Economy snapshot microbenchmark at 625 chunks / 385 NPCs:
+
+| Call | Time per call |
+|---|---:|
+| Cached | **0.0001 ms** |
+| Forced recompute | **0.0595 ms** |
+
+That is ~550× cheaper for the HUD's 4 Hz reads. The no-perf wall runs were
+noisy (+3.5% median across six runs, units roughly equal), so the reliable Step 7 wins are
+the A* reduction and economy-cache cost; production wall is treated as neutral/within noise.
 
 ## Targets (to be confirmed by measurements)
 
