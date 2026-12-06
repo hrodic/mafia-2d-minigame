@@ -135,6 +135,7 @@ export function applyDamageToNpc(
     creditKill(killerFaction, deadFaction);
     creditDeath(deadFaction);
     if (deadIdx !== -1) state.npcs.splice(deadIdx, 1);
+    state.bucketsDirty = true;
     emit('unit:died', {
       unit: target,
       faction: deadFaction,

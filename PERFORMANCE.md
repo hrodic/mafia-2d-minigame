@@ -18,9 +18,12 @@ Use the same machine, browser and build for every comparison.
 5. Run **5× 10×10** and **3× 25×25** with perf enabled, keep the median for each metric.
    Close other tabs and keep the tab visible; background throttling invalidates wall time.
 6. Run **3× 10×10** and **3× 25×25** with `?noperf=1` for production wall time and steps/sec.
-7. Snapshot payload: after a run, read `JSON.stringify(encodeSnapshot(state)).length` once at
+7. For every optimization step, run the previous commit as a **same-session control**
+   (stash/worktree), 3× on 25×25, and report step-over-step percentages. Machine speed drift
+   across sessions is larger than several of these optimizations.
+8. Snapshot payload: after a run, read `JSON.stringify(encodeSnapshot(state)).length` once at
    the end state. Multiply by the host snapshot rate (`1 / 0.085 s`) for per-guest bandwidth.
-8. Compare **per-system milliseconds and counters** first, production wall time second.
+9. Compare **per-system milliseconds and counters** first, production wall time second.
    Perf-on wall includes instrumentation; no-perf wall is the player-facing number.
 
 Percentage improvement: `(baseline - current) / baseline × 100`.
@@ -78,11 +81,16 @@ perf-off medians; AI and counters are perf-on medians.
 | Step 1+2 — instrumentation + boss escort | baseline | 5,231 ms | 5,939 ms | 5,652.9 / 6,692.2 ms | 3.33M / 4.96M collision checks | — |
 | Step 3 — AI cadence + LOS reuse | done | 3,909 ms | 4,952 ms | 4,380.7 / 5,388.1 ms | scanNearby 150k / 197k (−92%) | wall −25.3% / −16.6%; AI −22.5% / −19.5% |
 | Step 4 — boss cohesion | done | 3,742 ms | 4,943 ms | 4,223.6 / 5,486.8 ms | scanNearby 146k / 196k (−92%) | wall −28.5% / −16.8%; AI/unit −24.0% / −18.9% vs original baseline; perf-neutral vs Step 3 |
-| Step 5 — incremental buckets + candidate reuse | pending | — | — | — | — | — |
+| Step 5 — incremental buckets + push reuse | done | 4,376 ms | 5,315 ms | 5,389.6 / 6,023.0 ms | buckets 172 / 203 ms; push 1.65M / 2.49M | same-session 25×25 control: wall −3.2%, buckets −48.4%, push −48.1% |
 | Step 6 — boss threat engagement | pending | — | — | — | — | — |
 | Step 7 — path/HUD/economy caching | pending | — | — | — | — | — |
 | Step 8 — renderer caching | pending | — | — | — | — | — |
 | Step 9 — snapshot reduction | pending | — | — | — | — | — |
+
+**Measurement drift:** the original baseline and early rows were captured in a faster session.
+Later sessions ran slower overall. Use the same-session control rows for decisions; the
+original baseline remains the historical reference, but cumulative percentages can mix
+machine states.
 
 ## Step 3 — AI perception cache (done)
 
@@ -137,6 +145,38 @@ This is a gameplay step, not an optimization. It was measured to confirm no regr
 
 Cumulative vs the original baseline: production wall **−28.5% / −16.8%**, AI per unit
 **−24.0% / −18.9%**, `scanNearby` **−92.4% / −92.2%**. Step 4 is effectively performance-neutral.
+
+## Step 5 — incremental buckets + push reuse (done)
+
+What changed:
+- `syncAllUnitBuckets` replaces per-step full rebuilds. It does a cheap full reset on
+  spawn/death/list changes and otherwise only moves units whose chunk or 64 px collision cell
+  changed. Empty buckets return to the reuse pool.
+- `moveUnit` uses one `isPushingFriendlyAhead` pass for the current and intended ahead
+  position instead of scanning the ally list twice.
+
+Same-session control: previous Step 4 commit, 3× 25×25.
+
+| Dimension | Step 4 control | Step 5 | Change |
+|---|---:|---:|---:|
+| Production wall 25×25 | 5,491 ms | 5,315 ms | **−3.2%** |
+| Production steps/sec | 2,622 | 2,709 | **+3.3%** |
+| AI ms 25×25 | 6,064.1 | 6,023.0 | −0.7% |
+| Buckets ms 25×25 | 394.0 | 203.4 | **−48.4%** |
+| Push checks 25×25 | 4,801,167 | 2,494,167 | **−48.1%** |
+| `scanNearby` 25×25 | 195,573 | 195,943 | +0.2% (unchanged) |
+| Units | 385 | 386 | +0.3% |
+
+10×10 is more sensitive to random unit counts, so use per-unit numbers there:
+
+| Dimension | Step 4 control/unit | Step 5/unit | Change |
+|---|---:|---:|---:|
+| Production wall | 24.82 ms/unit | 24.58 ms/unit | −1.0% |
+| Buckets | 1.658 ms/unit | 0.921 ms/unit | **−44.5%** |
+| Push checks | 16,315/unit | 8,704/unit | **−46.7%** |
+
+The bucket/push improvements are clear and independent of machine drift; 25×25 production
+wall improved ~3.2% in the same session.
 
 ## Targets (to be confirmed by measurements)
 

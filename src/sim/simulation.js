@@ -4,7 +4,7 @@ import { Faction, UnitRank } from '../config/enums.js';
 import { MP9 } from '../config/balance.js';
 import { state } from '../core/state.js';
 import { perf } from '../core/perf.js';
-import { rebuildSpatialBuckets, rebuildCollisionBuckets } from '../core/spatial.js';
+import { syncAllUnitBuckets } from '../core/spatial.js';
 import {
   moveUnit,
   updateHumanControlledRivalBoss,
@@ -24,8 +24,7 @@ export function update(dt) {
 
   state.astarBudgetThisFrame = 0;
   perf.start('simBuckets');
-  rebuildSpatialBuckets();
-  rebuildCollisionBuckets();
+  syncAllUnitBuckets();
   perf.end('simBuckets');
 
   perf.start('simTactics');

@@ -10,6 +10,7 @@ import {
   getEntityCollisionRadius,
   canOccupyPosition,
   isPushingFriendly,
+  isPushingFriendlyAhead,
   updateUnitSprint,
   moveUnit,
   updateHumanControlledRivalBoss,
@@ -104,6 +105,26 @@ test('movement: same-faction units block each other, enemies stay hostile', () =
     // Enemy factions still hard-block.
     assertEqual(canOccupyPosition(100, 100, 11, unit.id, true, Faction.RIVAL_2), false);
   });
+});
+
+test('movement: combined ahead push check sees current and ahead positions', () => {
+  const aheadAlly = { id: 3, x: 40, y: 0, rank: UnitRank.SOLDIER, faction: Faction.RIVAL_1 };
+  assertEqual(
+    isPushingFriendlyAhead(0, 0, 50, 0, 11, Faction.RIVAL_1, -1, false, [aheadAlly]),
+    true,
+    'ahead position should count'
+  );
+  const currentAlly = { id: 4, x: 10, y: 0, rank: UnitRank.SOLDIER, faction: Faction.RIVAL_1 };
+  assertEqual(
+    isPushingFriendlyAhead(0, 0, 80, 0, 11, Faction.RIVAL_1, -1, false, [currentAlly]),
+    true,
+    'current position should count'
+  );
+  assertEqual(
+    isPushingFriendlyAhead(0, 0, 50, 0, 11, Faction.RIVAL_1, 3, false, [aheadAlly]),
+    false,
+    'ignored unit id must not count'
+  );
 });
 
 test('movement: only nearby units are scanned for collision', () => {

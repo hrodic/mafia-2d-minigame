@@ -263,8 +263,12 @@ spectating. Elimination of the player-slot faction emits `faction:eliminated` (n
   before/after optimization log live in `PERFORMANCE.md`.
 - **Spatial index** (`core/spatial.js`) keeps two structures:
   - chunk buckets for AI perception (3×3 chunk queries),
-  - a 64 px collision grid (`collisionBuckets`) rebuilt each step for movement
-    broad-phase, so collision no longer scans whole 990 px chunks.
+  - a 64 px collision grid (`collisionBuckets`) for movement broad-phase.
+  `syncAllUnitBuckets` updates only units whose chunk/64 px cell changed, with a cheap
+  full reset on spawn/death/list changes, and recycles empty buckets. Collision no longer
+  scans whole 990 px chunks.
+- **Friendly push probe:** `moveUnit` checks the current and intended ahead position in one
+  pass (`isPushingFriendlyAhead`) instead of scanning the ally list twice.
 - **Prop geometry** (`world/geometry.js`) is the single source for car/dumpster footprints,
   used by collision (`CityMap.canMoveTo`), bullet raycast (`sim/combat.js`) and drawing
   (`render/world.js`), so the three cannot drift.
