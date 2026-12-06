@@ -3,6 +3,7 @@ import { test, assert, assertEqual } from './harness.js';
 import { Faction, LandmarkType, UnitRank } from '../src/config/enums.js';
 import { FACTION_META } from '../src/config/organizations.js';
 import { state } from '../src/core/state.js';
+import { perf } from '../src/core/perf.js';
 import { on } from '../src/core/events.js';
 import { packChunkKey } from '../src/world/city.js';
 import { CHUNK_PX } from '../src/config/constants.js';
@@ -400,6 +401,36 @@ test('ai: a ranged unit with no line of sight advances to fix the engagement', (
       const startX = shooter.x;
       updateNpcAi(shooter, 0.016);
       assert(shooter.goalX > startX, `blocked shooter should advance, goalX=${shooter.goalX}`);
+    }
+  );
+});
+
+test('ai: perception scan is cached between decision ticks', () => {
+  const unit = npc({ id: 2, x: 100, y: 100, aiTimer: 10 });
+  withAiState(
+    {
+      world: defendWorld([{ cx: 0, cy: 0, faction: Faction.RIVAL_1 }]),
+      player: { id: 0, faction: Faction.PLAYER, alive: false, x: -5000, y: -5000 },
+      npcs: [unit],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [unit]]]),
+    },
+    () => {
+      const wasEnabled = perf.enabled;
+      perf.enabled = true;
+      perf.reset();
+      try {
+        updateNpcAi(unit, 0.016);
+        const first = perf.snapshot().scanNearbyCalls || 0;
+        updateNpcAi(unit, 0.016);
+        const second = perf.snapshot().scanNearbyCalls || 0;
+        assertEqual(second, first, 'the second tick should reuse the scan cache');
+        updateNpcAi(unit, 0.12);
+        const third = perf.snapshot().scanNearbyCalls || 0;
+        assert(third > first, 'the cache should refresh after the decision interval');
+      } finally {
+        perf.enabled = wasEnabled;
+        perf.reset();
+      }
     }
   );
 });

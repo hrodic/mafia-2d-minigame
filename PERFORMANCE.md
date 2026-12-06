@@ -76,13 +76,45 @@ perf-off medians; AI and counters are perf-on medians.
 | Step | Status | 10×10 wall | 25×25 wall | AI 10×10 / 25×25 | Key counters | Change vs baseline |
 |---|---|---:|---:|---:|---|---|
 | Step 1+2 — instrumentation + boss escort | baseline | 5,231 ms | 5,939 ms | 5,652.9 / 6,692.2 ms | 3.33M / 4.96M collision checks | — |
-| Step 3 — AI cadence + LOS cache | pending | — | — | — | — | — |
+| Step 3 — AI cadence + LOS reuse | done | 3,909 ms | 4,952 ms | 4,380.7 / 5,388.1 ms | scanNearby 150k / 197k (−92%) | wall −25.3% / −16.6%; AI −22.5% / −19.5% |
 | Step 4 — boss cohesion | pending | — | — | — | — | — |
 | Step 5 — incremental buckets + candidate reuse | pending | — | — | — | — | — |
 | Step 6 — boss threat engagement | pending | — | — | — | — | — |
 | Step 7 — path/HUD/economy caching | pending | — | — | — | — | — |
 | Step 8 — renderer caching | pending | — | — | — | — | — |
 | Step 9 — snapshot reduction | pending | — | — | — | — | — |
+
+## Step 3 — AI perception cache (done)
+
+What changed:
+- `scanNearby` now runs at **10 Hz** per unit instead of every fixed step. Cached target
+  position, distance and liveness are refreshed every step, so movement/attack reactions stay
+  responsive.
+- One `hasClearShot` trace per ranged unit/target per step is reused by spacing, knife fallback
+  and firing instead of tracing the same line 2–3 times.
+
+| Dimension | Baseline | Step 3 | Change |
+|---|---:|---:|---:|
+| Production wall 10×10 | 5,231 ms | 3,909 ms | **−25.3%** |
+| Production wall 25×25 | 5,939 ms | 4,952 ms | **−16.6%** |
+| Production steps/sec 10×10 | 2,753 | 3,684 | **+33.8%** |
+| Production steps/sec 25×25 | 2,425 | 2,908 | **+19.9%** |
+| AI ms 10×10 | 5,652.9 | 4,380.7 | **−22.5%** |
+| AI ms 25×25 | 6,692.2 | 5,388.1 | **−19.5%** |
+| AI ms/unit 10×10 | 32.87 | 24.89 | **−24.3%** |
+| AI ms/unit 25×25 | 17.43 | 13.92 | **−20.1%** |
+| NPC loop 10×10 | 6,330.4 | 5,070.0 | −19.9% |
+| NPC loop 25×25 | 7,557.5 | 6,221.8 | −17.7% |
+| `scanNearby` calls 10×10 | 1,937,521 | 149,983 | **−92.3%** |
+| `scanNearby` calls 25×25 | 2,534,400 | 196,682 | **−92.2%** |
+| Collision checks 10×10 | 3,325,286 | 3,168,814 | −4.7% (noise/unit mix) |
+| Collision checks 25×25 | 4,963,993 | 5,007,449 | +0.9% (units +0.8%) |
+| A* calls 10×10 | 42,915 | 40,158 | −6.4% (noise) |
+| A* calls 25×25 | 19,580 | 19,754 | +0.9% (units +0.8%) |
+
+Context: Step 3 runs had 176 units on 10×10 (baseline 172) and 387 on 25×25 (baseline 384),
+so per-unit AI time is the cleanest comparison. Buckets, tactics and cleanup were **not**
+changed in this step; their small movement is measurement noise.
 
 ## Targets (to be confirmed by measurements)
 

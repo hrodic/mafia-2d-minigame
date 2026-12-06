@@ -325,7 +325,10 @@ caches a stable slot and holds inside a 14 px idle deadzone; posts rebuild only 
 Blocked/off-map slots fall back to the nearest walkable ring direction that keeps at least
 60% of the intended range.
 `sim/ai.js`: `scanNearby` (nearest enemy + ally/enemy counts in the 3×3 spatial buckets;
-squared distances, and counts are only computed for bosses that use them),
+squared distances, and counts are only computed for bosses that use them). The full scan is
+cached per unit at **10 Hz**; target position, distance and liveness refresh every fixed step,
+so reaction/attack timing stays responsive. Ranged combat reuses one clear-shot trace per
+target per step for spacing, knife fallback and firing.
 `scanBossThreats`/`computeBossDanger` (threat-aware survival scan: melee 420 px, pistol
 600 px, MP9 700 px, ranged threats need ammo and a clear shot line, allies counted within
 500 px, refreshed every 200 ms),

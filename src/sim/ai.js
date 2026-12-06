@@ -1009,6 +1009,57 @@ function choosePoliceLanePoint(u, target) {
   return snapped ? { x: snapped.x, y: snapped.y } : null;
 }
 
+/**
+ * Cached perception pass. The expensive 3x3 bucket scan runs at ~10 Hz, while
+ * the target position, distance and liveness are refreshed every step so
+ * movement and attacks stay responsive.
+ */
+function getAiScan(u, dt) {
+  const uCx = Math.floor(u.x / CHUNK_PX);
+  const uCy = Math.floor(u.y / CHUNK_PX);
+  u.scanTimer = Math.max(0, (u.scanTimer || 0) - dt);
+
+  let cache = u.scanCache;
+  let needsRefresh = !cache || u.scanTimer <= 0;
+  if (cache && cache.nearestEnemy) {
+    const entity = cache.nearestEnemy.entity;
+    if (!entity || entity.hp <= 0 || entity.alive === false) needsRefresh = true;
+  }
+
+  if (needsRefresh) {
+    const scan = scanNearby(u, u.rank === UnitRank.BOSS);
+    cache = u.scanCache = {
+      nearestEnemy: scan.nearestEnemy,
+      nearbyEnemyCount: scan.nearbyEnemyCount,
+      nearbyAllyCount: scan.nearbyAllyCount,
+    };
+    u.scanTimer = AI_TACTICS.scanInterval;
+  }
+
+  let nearestEnemy = null;
+  let nearestEnemyDist = Infinity;
+  if (cache.nearestEnemy) {
+    const entity = cache.nearestEnemy.entity;
+    if (entity && entity.hp > 0 && entity.alive !== false) {
+      nearestEnemy = {
+        ...cache.nearestEnemy,
+        x: entity.x,
+        y: entity.y,
+      };
+      nearestEnemyDist = Math.hypot(entity.x - u.x, entity.y - u.y);
+    }
+  }
+
+  return {
+    uCx,
+    uCy,
+    nearestEnemy,
+    nearestEnemyDist,
+    nearbyEnemyCount: cache.nearbyEnemyCount,
+    nearbyAllyCount: cache.nearbyAllyCount,
+  };
+}
+
 /** One AI step for a non-remote, non-player unit. */
 export function updateNpcAi(u, dt) {
   u.aiTimer -= dt;
@@ -1023,7 +1074,7 @@ export function updateNpcAi(u, dt) {
     tryBuyNpcBossEquipment(u);
   }
 
-  const scan = scanNearby(u, u.rank === UnitRank.BOSS);
+  const scan = getAiScan(u, dt);
   const { uCx, uCy, nearbyEnemyCount, nearbyAllyCount } = scan;
   let nearestEnemy = scan.nearestEnemy;
   let nearestEnemyDist = scan.nearestEnemyDist;
@@ -1164,8 +1215,13 @@ export function updateNpcAi(u, dt) {
       Boolean(spacing) &&
       !bossWantsMelee &&
       hasUsableRangedWeapon(u, rangedWeapon);
-    const lineClear =
-      canSpacing && hasClearShot(u, nearestEnemy.x, nearestEnemy.y);
+    // One LOS trace per ranged unit/target per step, reused by spacing,
+    // knife fallback and firing.
+    const clearShot =
+      isRangedShooter && rangedWeapon
+        ? hasClearShot(u, nearestEnemy.x, nearestEnemy.y)
+        : false;
+    const lineClear = canSpacing && clearShot;
     const tooClose = lineClear && nearestEnemyDist < spacing.min;
     const inBand =
       lineClear &&
@@ -1240,7 +1296,7 @@ export function updateNpcAi(u, dt) {
       isRangedShooter &&
       canFireNow &&
       nearestEnemyDist <= melee.reach &&
-      !hasClearShot(u, nearestEnemy.x, nearestEnemy.y);
+      !clearShot;
     const canMelee =
       !isRangedShooter ||
       (u.rank === UnitRank.BOSS && (bossMeleeAllowed || bossPointBlankKnife));
@@ -1272,7 +1328,7 @@ export function updateNpcAi(u, dt) {
       (u.ammo ?? 1) > 0 &&
       !isActiveWeaponReloading(u)
     ) {
-      const clear = hasClearShot(u, nearestEnemy.x, nearestEnemy.y);
+      const clear = clearShot;
       const friendBlocked = clear && hasFriendlyInShotPath(u, nearestEnemy.x, nearestEnemy.y);
       if (clear && !friendBlocked) {
         performBossPistolShot(u, false, nearestEnemy.x, nearestEnemy.y);

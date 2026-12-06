@@ -274,6 +274,7 @@ export const AI_TACTICS = {
   flankDistance: 90,
   flankDuration: 0.9,
   rangedBackoffDuration: 0.6,
+  scanInterval: 0.1,
   policeStackRadius: 130,
   policeStackLane: 24,
   policeStackStep: 70,
