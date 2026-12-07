@@ -11,6 +11,28 @@ export const INCOME_TIERS = {
   HIGH: { label: 'High', min: 1000, max: 1500 },
 };
 
+// Safehouses are buildable turf properties, not landmarks. They enable spawning.
+export const SAFEHOUSE_TUNING = Object.freeze({
+  label: 'Safehouse',
+  mapLabel: 'Safehouse',
+  glyph: '⌂',
+  color: '#f8fafc',
+  buildCost: 3000,
+  buildTicks: 2,
+  upkeepPerTick: 100,
+  maxCount: 12,
+  blocksPerExtra: 15,
+});
+
+/** Safehouse cap: one HQ plus one per 15 owned blocks, capped at 12. */
+export function safehouseLimit(ownedBlocks) {
+  const owned = Math.max(0, Number(ownedBlocks) || 0);
+  return Math.min(
+    SAFEHOUSE_TUNING.maxCount,
+    1 + Math.floor(owned / SAFEHOUSE_TUNING.blocksPerExtra)
+  );
+}
+
 // City landmarks: rare special blocks placed after normal chunk generation.
 export const LANDMARK_TUNING = Object.freeze({
   minSameTypeDistance: 2,
@@ -318,15 +340,16 @@ export const STARTING_SQUAD = Object.freeze({
 
 /** Per-tick recruitment floors and ceilings. */
 export const RECRUIT_MIN_PER_TICK = 4;
-export const RECRUIT_MAX_PER_TICK = 16;
-export const RECRUIT_SQRT_FACTOR = 1.4;
+export const RECRUIT_MAX_PER_TICK = 36;
+// 1.4 × 1.5: a 50% larger sub-linear production curve than the previous pass.
+export const RECRUIT_SQRT_FACTOR = 1.65;
 
-/** Per-tick recruitment budget: sub-linear in owned blocks, clamped to 4..16. */
+/** Per-tick recruitment budget: sub-linear in owned blocks, clamped to 4..36. */
 export function recruitBudget(ownedBlocks) {
   const owned = Math.max(0, Number(ownedBlocks) || 0);
   return Math.min(
     RECRUIT_MAX_PER_TICK,
-    Math.max(RECRUIT_MIN_PER_TICK, Math.floor(Math.sqrt(owned) * RECRUIT_SQRT_FACTOR))
+    Math.max(RECRUIT_MIN_PER_TICK, Math.round(Math.sqrt(owned) * RECRUIT_SQRT_FACTOR))
   );
 }
 

@@ -75,7 +75,16 @@ function encodeTactics(state) {
 export function encodeSnapshot(state) {
   const chunkStates = [];
   for (const c of state.world.chunks.values()) {
-    chunkStates.push([c.cx, c.cy, c.faction, Math.round(c.captureProgress * 100) / 100, c.capturingFaction || '']);
+    const safehouse = c.safehouse;
+    chunkStates.push([
+      c.cx,
+      c.cy,
+      c.faction,
+      Math.round(c.captureProgress * 100) / 100,
+      c.capturingFaction || '',
+      safehouse ? (safehouse.status === 'building' ? 2 : 1) : 0,
+      safehouse && safehouse.status === 'building' ? Number(safehouse.readyTick) || 0 : 0,
+    ]);
   }
 
   const npcStates = state.npcs.map((u) => [

@@ -303,7 +303,7 @@ export function createGuestController(deps) {
     if (Array.isArray(snap.chunks)) {
       let dirtyMinimap = false;
       for (let i = 0; i < snap.chunks.length; i++) {
-        const [cx, cy, fac, prog, capFac] = snap.chunks[i];
+        const [cx, cy, fac, prog, capFac, shStatus, shReady] = snap.chunks[i];
         let chunk = state.world.getChunk(cx, cy);
         if (!chunk) {
           chunk = state.world.generateChunk(cx, cy, fac);
@@ -315,6 +315,22 @@ export function createGuestController(deps) {
         }
         chunk.captureProgress = prog;
         chunk.capturingFaction = capFac || null;
+        const nextSafehouse =
+          shStatus === 2
+            ? { status: 'building', readyTick: Number(shReady) || 0 }
+            : shStatus === 1
+              ? { status: 'active', readyTick: 0 }
+              : null;
+        const currentSafehouse = chunk.safehouse;
+        if (
+          (currentSafehouse?.status || null) !== (nextSafehouse?.status || null) ||
+          (Number(currentSafehouse?.readyTick) || 0) !==
+            (Number(nextSafehouse?.readyTick) || 0)
+        ) {
+          chunk.safehouse = nextSafehouse;
+          state.economySummaryDirty = true;
+          dirtyMinimap = true;
+        }
       }
       if (dirtyMinimap) state.minimapCacheTimer = 1.0;
     }

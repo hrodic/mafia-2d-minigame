@@ -11,6 +11,7 @@ import {
   UPKEEP_CAPTAIN,
   UPKEEP_UNDERBOSS,
   POLICE_TUNING,
+  SAFEHOUSE_TUNING,
 } from '../config/balance.js';
 import { SPRINT_MAX_DURATION, SPRINT_COOLDOWN_DURATION } from '../config/constants.js';
 import { FACTION_META } from '../config/organizations.js';
@@ -23,6 +24,7 @@ import {
   getUnitCapMin,
 } from '../sim/units.js';
 import { calculateEconomySummary } from '../sim/economy.js';
+import { safehouseBuildState } from '../sim/safehouse.js';
 
 
 function escapeHtml(value) {
@@ -251,6 +253,10 @@ const hudEls = {
   crewCorruption: document.getElementById('mgmt-crew-corruption'),
   turfAdmin: document.getElementById('mgmt-turf-admin'),
   effectiveOverhead: document.getElementById('mgmt-effective-overhead'),
+  safehouseUpkeep: document.getElementById('mgmt-safehouse-upkeep'),
+  safehouseCount: document.getElementById('mgmt-safehouse-count'),
+  safehouseStatus: document.getElementById('mgmt-safehouse-status'),
+  buildSafehouse: document.getElementById('btn-build-safehouse'),
   totalExpenses: document.getElementById('mgmt-total-expenses'),
 };
 
@@ -274,6 +280,37 @@ function syncRankAliveCounts() {
     const alive = counts[rank];
     el.textContent = `(${alive} alive)`;
     el.classList.toggle('is-zero', alive === 0);
+  }
+}
+
+export function syncSafehousePanel() {
+  const faction = getLocalFaction();
+  const info = safehouseBuildState(faction);
+  const buildingTicksLeft = info.building
+    ? Math.max(
+        0,
+        (Number(info.building.safehouse?.readyTick) || 0) -
+          (Number(state.matchStats?.ticksElapsed) || 0)
+      )
+    : 0;
+  if (hudEls.safehouseCount) {
+    hudEls.safehouseCount.textContent = `${info.count}/${info.limit}`;
+    hudEls.safehouseCount.title =
+      `${info.count} of ${info.limit} Safehouses used · ` +
+      `active ${info.activeCount} · cost $${info.cost.toLocaleString()} · upkeep $${info.upkeep}/hr`;
+  }
+  if (hudEls.safehouseStatus) {
+    hudEls.safehouseStatus.textContent = info.building
+      ? `Under construction · ${buildingTicksLeft} tick${buildingTicksLeft === 1 ? '' : 's'} left`
+      : info.message;
+    hudEls.safehouseStatus.classList.toggle('is-ready', info.canBuild);
+  }
+  if (hudEls.buildSafehouse) {
+    hudEls.buildSafehouse.disabled = !info.canBuild;
+    hudEls.buildSafehouse.setAttribute('aria-disabled', info.canBuild ? 'false' : 'true');
+    hudEls.buildSafehouse.title = info.canBuild
+      ? `Build a Safehouse here for $${info.cost.toLocaleString()} (C)`
+      : info.message;
   }
 }
 
@@ -454,6 +491,7 @@ export function updateHUD() {
     : `$${myCash.toLocaleString()}`;
   hudEls.cashText.classList.toggle('is-negative', myCash < 0);
   syncRecruitButtonLabels();
+  syncSafehousePanel();
 
   if (myBoss.sprintCooldown > 0) {
     setBarFill(
@@ -490,6 +528,9 @@ export function updateHUD() {
   const myEconomy = economy.factions[hudFac] || {
     grossIncome: 0,
     upkeep: 0,
+    safehouseUpkeep: 0,
+    safehouseCount: 0,
+    activeSafehouseCount: 0,
     turfCount: 0,
     crewCount: 0,
     supportedCrew: 0,
@@ -527,6 +568,11 @@ export function updateHUD() {
   if (hudEls.totalUpkeep) {
     hudEls.totalUpkeep.textContent = myEconomy.upkeep > 0
       ? `-$${myEconomy.upkeep.toLocaleString()}/hr`
+      : '$0/hr';
+  }
+  if (hudEls.safehouseUpkeep) {
+    hudEls.safehouseUpkeep.textContent = myEconomy.safehouseUpkeep > 0
+      ? `-$${myEconomy.safehouseUpkeep.toLocaleString()}/hr (${myEconomy.activeSafehouseCount})`
       : '$0/hr';
   }
   if (hudEls.crewCorruption) {

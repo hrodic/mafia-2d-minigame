@@ -369,6 +369,7 @@ test('ui: crew totals, collapsible leaderboard and expandable radar', async () =
     'mgmt-total-cash',
     'mgmt-income-turf',
     'mgmt-crew-support',
+    'mgmt-safehouse-upkeep',
     'mgmt-total-gross',
     'mgmt-total-net',
     'mgmt-expenses-crew',
@@ -379,6 +380,9 @@ test('ui: crew totals, collapsible leaderboard and expandable radar', async () =
     'mgmt-total-expenses',
   ]) {
     assert(totals.querySelector(`#${id}`), `${id} missing`);
+  }
+  for (const id of ['mgmt-safehouse-count', 'mgmt-safehouse-status', 'btn-build-safehouse']) {
+    assert(doc.getElementById(id), `${id} missing`);
   }
   assert(totals.textContent.includes('Gross'), 'gross income label missing');
   assert(totals.textContent.includes('Net'), 'net income label missing');

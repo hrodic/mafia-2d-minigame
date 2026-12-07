@@ -47,7 +47,14 @@ function makeState() {
     },
     world: {
       chunks: new Map([
-        [1, { cx: 1, cy: 2, faction: 'PLAYER', captureProgress: 0.456, capturingFaction: 'RIVAL_1' }],
+        [1, {
+          cx: 1,
+          cy: 2,
+          faction: 'PLAYER',
+          captureProgress: 0.456,
+          capturingFaction: 'RIVAL_1',
+          safehouse: { status: 'active', readyTick: 0 },
+        }],
         [2, { cx: 2, cy: 3, faction: 'NEUTRAL', captureProgress: 0, capturingFaction: null }],
       ]),
     },
@@ -163,8 +170,8 @@ test('protocol: encodeSnapshot rounds and preserves the wire arrays', () => {
   });
 
   assertDeepEqual(snap.chunks, [
-    [1, 2, 'PLAYER', 0.46, 'RIVAL_1'],
-    [2, 3, 'NEUTRAL', 0, ''],
+    [1, 2, 'PLAYER', 0.46, 'RIVAL_1', 1, 0],
+    [2, 3, 'NEUTRAL', 0, '', 0, 0],
   ]);
   assertDeepEqual(snap.npcs, [
     ['u1', 'RIVAL_1', 'BOSS', 1.3, 2.3, -0.5, 49, 50, 0, 100, 0, 1, 'peer1', 3, 4.1, 2, 1, 1, 1, 3, 1],

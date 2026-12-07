@@ -43,7 +43,11 @@ architecture description here.
   current turf support; crew corruption keeps its configured full-map denominator. Crew
   corruption and turf administration are layered instead of additive; the effective
   overhead is `1 − (1 − corruption) × (1 − administration)` and caps at 77.5%, so
-  full-map/full-crew is positive. HUD adds an effective-overhead line.
+  full-map/full-crew is positive. HUD adds an effective-overhead line. The recruitment
+  budget is now `clamp(round(sqrt(owned) × 1.65), 4, 36)`, a 50% larger sub-linear
+  production curve. Safehouses are buildable turf properties and the only spawn points:
+  $3,000, 2 ticks, $100/tick upkeep, cap `min(12, 1 + owned / 15)`, round-robin spawning,
+  capture destroys them, and the HUD/minimap/labels expose their state.
 - **`0.12.0` — DONE:** capped Local Guard ring (20 seats: 2 Underbosses /
   4 Captains / 14 Soldiers), stable guard posts/facing, low-health Boss recovery/safe
   retreat, shared ranged spacing, weapon discipline (Underbosses never knife; Boss

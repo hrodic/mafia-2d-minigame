@@ -9,6 +9,7 @@ import {
   TURF_ADMIN_MAX_PERCENT,
   TURF_ADMIN_EXPONENT,
   combinedOverheadPercent,
+  SAFEHOUSE_TUNING,
   totalHeat,
   killHeatDecayForGrid,
   POLICE_TUNING,
@@ -18,7 +19,7 @@ import { state } from '../core/state.js';
 import { emit } from '../core/events.js';
 import { updateWeatherForHour } from '../core/weather.js';
 import {
-  buildSpawnQueue,
+  buildSafehouseSpawnQueue,
   chooseBalancedRecruitRank,
   getFactionRankLimit,
   getFactionSupportedCaps,
@@ -26,6 +27,7 @@ import {
   recruitUnit,
 } from './units.js';
 import { processPoliceTick, heatWithPrecincts } from './police.js';
+import { processSafehouseConstruction } from './safehouse.js';
 
 
 export function calculateFactionUpkeep() {
@@ -91,12 +93,37 @@ function calculateEconomyTotals() {
     [Faction.RIVAL_2]: 0,
     [Faction.RIVAL_3]: 0,
   };
+  const safehouseCounts = {
+    [Faction.PLAYER]: 0,
+    [Faction.RIVAL_1]: 0,
+    [Faction.RIVAL_2]: 0,
+    [Faction.RIVAL_3]: 0,
+  };
+  const safehouseUpkeepTotals = {
+    [Faction.PLAYER]: 0,
+    [Faction.RIVAL_1]: 0,
+    [Faction.RIVAL_2]: 0,
+    [Faction.RIVAL_3]: 0,
+  };
+  const activeSafehouseCounts = {
+    [Faction.PLAYER]: 0,
+    [Faction.RIVAL_1]: 0,
+    [Faction.RIVAL_2]: 0,
+    [Faction.RIVAL_3]: 0,
+  };
 
   for (const chunk of state.world.chunks.values()) {
     if (incomeTotals[chunk.faction] !== undefined) {
       incomeTotals[chunk.faction] += chunk.income;
     }
     if (turfCounts[chunk.faction] !== undefined) turfCounts[chunk.faction]++;
+    if (chunk.safehouse && safehouseCounts[chunk.faction] !== undefined) {
+      safehouseCounts[chunk.faction]++;
+      if (chunk.safehouse.status === 'active') {
+        activeSafehouseCounts[chunk.faction]++;
+        safehouseUpkeepTotals[chunk.faction] += SAFEHOUSE_TUNING.upkeepPerTick;
+      }
+    }
   }
 
   for (let i = 0; i < state.npcs.length; i++) {
@@ -109,7 +136,15 @@ function calculateEconomyTotals() {
     else if (unit.rank === UnitRank.UNDERBOSS) upkeepTotals[unit.faction] += UPKEEP_UNDERBOSS;
   }
 
-  return { incomeTotals, upkeepTotals, turfCounts, crewCounts };
+  return {
+    incomeTotals,
+    upkeepTotals,
+    turfCounts,
+    crewCounts,
+    safehouseCounts,
+    safehouseUpkeepTotals,
+    activeSafehouseCounts,
+  };
 }
 
 /** Total hired crew slots available to a faction this match (boss excluded). */
@@ -165,13 +200,21 @@ export function calculateEconomySummary(force = false) {
     return cache.summary;
   }
 
-  const { incomeTotals, upkeepTotals, turfCounts, crewCounts } =
-    calculateEconomyTotals();
+  const {
+    incomeTotals,
+    upkeepTotals,
+    turfCounts,
+    crewCounts,
+    safehouseCounts,
+    safehouseUpkeepTotals,
+    activeSafehouseCounts,
+  } = calculateEconomyTotals();
   const crewCap = getCrewCapTotal();
   const factions = {};
   for (const faction of Object.keys(incomeTotals)) {
     const grossIncome = incomeTotals[faction] || 0;
     const upkeep = upkeepTotals[faction] || 0;
+    const safehouseUpkeep = safehouseUpkeepTotals[faction] || 0;
     const crewCount = crewCounts[faction] || 0;
     const turfCount = turfCounts[faction] || 0;
     const crewCorruption = crewCorruptionPercent(crewCount, crewCap);
@@ -187,10 +230,13 @@ export function calculateEconomySummary(force = false) {
     const turfAdminCost = Math.round((afterCrewCorruption * turfAdmin) / 100);
     const overheadCost = crewCorruptionCost + turfAdminCost;
     const effectiveOverheadPercent = combinedOverheadPercent(crewCorruption, turfAdmin);
-    const totalExpenses = upkeep + overheadCost;
+    const totalExpenses = upkeep + safehouseUpkeep + overheadCost;
     factions[faction] = {
       grossIncome,
       upkeep,
+      safehouseUpkeep,
+      safehouseCount: safehouseCounts[faction] || 0,
+      activeSafehouseCount: activeSafehouseCounts[faction] || 0,
       turfCount,
       crewCount,
       supportedCrew,
@@ -225,6 +271,7 @@ export function processHourlyTick() {
   state.gameHour = (state.gameHour + 1) % 24;
   updateWeatherForHour(state.weather, state.gameHour);
   if (state.matchStats) state.matchStats.ticksElapsed += 1;
+  processSafehouseConstruction();
 
   // Kill heat cools off by a map-size-scaled amount per hourly tick.
   const heatDecay = killHeatDecayForGrid(state.currentGridSize);
@@ -308,7 +355,7 @@ export function processHourlyTick() {
       [UnitRank.SOLDIER]: getFactionRankLimit(f, UnitRank.SOLDIER, ownedBlocks),
     };
     const budget = recruitBudget(ownedBlocks);
-    const spawnQueue = buildSpawnQueue(f, cachedOwned[f]);
+    const spawnQueue = buildSafehouseSpawnQueue(f, cachedOwned[f]);
     const blockedRanks = new Set();
     let recruited = 0;
     let spawnCursor = 0;
@@ -349,6 +396,9 @@ export function processHourlyTick() {
   state.minimapCacheTimer = 1.0;
   const grossIncome = {};
   const upkeep = {};
+  const safehouseUpkeep = {};
+  const safehouseCount = {};
+  const activeSafehouseCount = {};
   const crewCorruption = {};
   const turfAdmin = {};
   const effectiveOverhead = {};
@@ -359,6 +409,9 @@ export function processHourlyTick() {
     const row = summary.factions[faction];
     grossIncome[faction] = row.grossIncome;
     upkeep[faction] = row.upkeep;
+    safehouseUpkeep[faction] = row.safehouseUpkeep;
+    safehouseCount[faction] = row.safehouseCount;
+    activeSafehouseCount[faction] = row.activeSafehouseCount;
     crewCorruption[faction] = { percent: row.crewCorruptionPercent, cost: row.crewCorruptionCost };
     turfAdmin[faction] = { percent: row.turfAdminPercent, cost: row.turfAdminCost };
     effectiveOverhead[faction] = {
@@ -374,6 +427,9 @@ export function processHourlyTick() {
     hour: state.gameHour,
     grossIncome,
     upkeep,
+    safehouseUpkeep,
+    safehouseCount,
+    activeSafehouseCount,
     crewCorruption,
     turfAdmin,
     effectiveOverhead,

@@ -205,6 +205,8 @@ test('match: each faction starts with the free 1/1/4 opening squad', () => {
       assertEqual(crew.filter((unit) => unit.rank === UnitRank.SOLDIER).length, 4);
     }
     assertEqual(state.treasuries[Faction.PLAYER], 5000, 'opening squad is free');
+    assertEqual(state.world.getChunk(0, 0).safehouse?.status, 'active');
+    assertEqual(state.world.getChunk(14, 14).safehouse?.status, 'active');
   });
 });
 

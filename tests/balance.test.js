@@ -296,15 +296,18 @@ test('balance: income tiers and economy penalty ceilings are locked', () => {
     [UnitRank.SOLDIER]: 4,
   });
   assertEqual(RECRUIT_MIN_PER_TICK, 4);
-  assertEqual(RECRUIT_MAX_PER_TICK, 16);
-  assertEqual(RECRUIT_SQRT_FACTOR, 1.4);
+  assertEqual(RECRUIT_MAX_PER_TICK, 36);
+  assertEqual(RECRUIT_SQRT_FACTOR, 1.65);
   assertEqual(recruitBudget(1), 4);
   assertEqual(recruitBudget(6), 4);
-  assertEqual(recruitBudget(16), 5);
-  assertEqual(recruitBudget(40), 8);
-  assertEqual(recruitBudget(100), 14);
-  assertEqual(recruitBudget(131), 16);
-  assertEqual(recruitBudget(400), 16);
+  assertEqual(recruitBudget(16), 7);
+  assertEqual(recruitBudget(40), 10);
+  assertEqual(recruitBudget(100), 17);
+  assertEqual(recruitBudget(131), 19);
+  assertEqual(recruitBudget(225), 25);
+  assertEqual(recruitBudget(400), 33);
+  assertEqual(recruitBudget(529), 36);
+  assertEqual(recruitBudget(625), 36);
 });
 
 test('balance: layered overhead combines corruption and administration below 100%', () => {

@@ -199,6 +199,24 @@
           </div>
         </div>
 
+        <div class="mgmt-safehouse rounded-lg border border-amber-500/30 bg-amber-500/5 px-2 py-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="text-amber-200" aria-hidden="true">⌂</span>
+              <span class="text-[11px] font-bold uppercase tracking-wide text-amber-200">Safehouses</span>
+            </div>
+            <span id="mgmt-safehouse-count" class="font-mono text-[10px] font-bold text-zinc-300" title="Safehouses used / allowed">1/1</span>
+          </div>
+          <button id="btn-build-safehouse" type="button"
+                  class="mt-1.5 w-full bg-amber-500/15 hover:bg-amber-500/25 disabled:opacity-40 disabled:cursor-not-allowed border border-amber-500/40 text-amber-100 font-bold text-[10px] px-2 py-1 rounded transition"
+                  title="Build a Safehouse on your current turf (C)">
+            Build Safehouse · $3,000
+          </button>
+          <div id="mgmt-safehouse-status" class="mt-1 text-[9px] leading-tight text-zinc-500">
+            Stand on your own turf
+          </div>
+        </div>
+
         <div class="mgmt-totals" aria-label="Economy summary">
           <div class="mgmt-total mgmt-total-treasury">
             <span class="mgmt-total-label">Treasury</span>
@@ -228,8 +246,12 @@
               <span id="mgmt-expenses-crew" class="mgmt-total-sub hud-num">0/0 crew</span>
             </div>
             <div class="mgmt-kv">
-              <span>Upkeep</span>
+              <span>Crew upkeep</span>
               <span id="mgmt-total-upkeep" class="hud-num">$0/hr</span>
+            </div>
+            <div class="mgmt-kv">
+              <span>Safehouse upkeep</span>
+              <span id="mgmt-safehouse-upkeep" class="hud-num">$0/hr</span>
             </div>
             <div class="mgmt-kv">
               <span>Crew corruption</span>
@@ -911,6 +933,7 @@
                     <span><kbd class="manual-key">LMB</kbd> attack</span>
                     <span><kbd class="manual-key">RMB</kbd> move here</span>
                     <span><kbd class="manual-key">B</kbd> shop</span>
+                    <span><kbd class="manual-key">C</kbd> safehouse</span>
                     <span><kbd class="manual-key">Q</kbd> armor</span>
                     <span><kbd class="manual-key">R</kbd> reload</span>
                     <span><kbd class="manual-key">E</kbd> weapon</span>
@@ -1017,6 +1040,11 @@
                       <th scope="row"><span class="manual-action action-violet">Shop</span></th>
                       <td><span class="manual-key">B</span></td>
                       <td>Boss-only shop, friendly turf only. Purchases keep it open; B or any other key closes it.</td>
+                    </tr>
+                    <tr>
+                      <th scope="row"><span class="manual-action action-amber">Build Safehouse</span></th>
+                      <td><span class="manual-key">C</span></td>
+                      <td>Stand on a secure owned turf, then press C or use Crew Management. $3,000, 2 ticks, $100/tick upkeep. Active Safehouses are the only spawn points; capturing the turf destroys the Safehouse.</td>
                     </tr>
                     <tr>
                       <th scope="row"><span class="manual-action action-sky">Buy armor</span></th>
@@ -1300,11 +1328,11 @@
               </div>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
-                Hire is one-time; upkeep is paid every hour. Rank is the shared structure; each syndicate uses its own title in-game (Boss, Pakhan, Sottocapo …). Crew support scales with controlled turf, not grid side: each neighborhood supports 0.6 crew plus a six-man family base. A full 5×5 town supports 21 crew, a full 15×15 city 141, and a full 25×25 metropolis 381 (the Cap column shows each rank's ratio of the supported total). The family opens at 1 Underboss / 1 Captain / 4 Soldiers; minimum targets are 1 / 1 / 4. Lower each rank's ceiling in Crew Limits, then set your own recruitment target in Crew Management. The three economy widgets show Treasury, Income and Expenses; the Income card also shows the crew support granted by your current turf. Crew corruption scales linearly from 0% at no crew to 50% of the full-map configured crew cap (half cap = 25%). Turf administration follows a power curve: 55 × (owned / total)^1.6, so 10% of the map costs 1.4%, half the map 18%, and a full map 55%. Administration is charged on the income remaining after crew corruption, so the combined effective overhead caps at 77.5% instead of exceeding 100%. Expenses are upkeep + crew corruption + turf administration, and Net is gross income minus all expenses; the Expenses card shows the effective combined overhead.
+                Hire is one-time; upkeep is paid every hour. Rank is the shared structure; each syndicate uses its own title in-game (Boss, Pakhan, Sottocapo …). Crew support scales with controlled turf, not grid side: each neighborhood supports 0.6 crew plus a six-man family base. A full 5×5 town supports 21 crew, a full 15×15 city 141, and a full 25×25 metropolis 381 (the Cap column shows each rank's ratio of the supported total). The family opens at 1 Underboss / 1 Captain / 4 Soldiers; minimum targets are 1 / 1 / 4. Lower each rank's ceiling in Crew Limits, then set your own recruitment target in Crew Management. The three economy widgets show Treasury, Income and Expenses; the Income card also shows the crew support granted by your current turf. Crew corruption scales linearly from 0% at no crew to 50% of the full-map configured crew cap (half cap = 25%). Turf administration follows a power curve: 55 × (owned / total)^1.6, so 10% of the map costs 1.4%, half the map 18%, and a full map 55%. Administration is charged on the income remaining after crew corruption, so the combined effective overhead caps at 77.5% instead of exceeding 100%. Expenses are crew upkeep + Safehouse upkeep + crew corruption + turf administration, and Net is gross income minus all expenses; the Expenses card shows the effective combined overhead and the Safehouses card shows the current cap, cost and construction state.
               </p>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
-                <b class="text-zinc-300">Reinforcements:</b> every faction starts with a free 1 Underboss / 1 Captain / 4 Soldiers family, clamped by the one-block turf support. Each hourly tick then spends up to clamp(floor(sqrt(owned) × 1.4), 4, 16) recruits, picking the most under-filled rank. All stances build a frontier-first queue and allocate round-robin, so blocks get reinforcements in turn. A spawn block must be owned, contain no living enemies and have no active capture progress; contested blocks are skipped and safe support one block back is preferred. Expand prioritizes neutral frontier, then enemy frontier, then safe support, then Boss turf; Defend prioritizes safe threatened frontier, then safe support, then other enemy frontier, then neutral frontier, then Boss turf. If a block is full or contested, the next one is tried; if no clean block can spawn, the owned block closest to the boss is used (even if contested), ignoring unit spacing as a last resort. Recruitment only fails when the faction owns no turf.
+                <b class="text-zinc-300">Reinforcements:</b> every faction starts with a free 1 Underboss / 1 Captain / 4 Soldiers family, clamped by the one-block turf support. Each hourly tick then spends up to clamp(round(sqrt(owned) × 1.65), 4, 36) recruits, picking the most under-filled rank. Recruits spawn only at active Safehouses, round-robin across the safehouse queue. Build a Safehouse by standing on a secure owned turf and pressing C or the Crew Management button: $3,000, 2 ticks, $100/tick upkeep, limit min(12, 1 + owned / 15); the starting HQ counts, one project is allowed at a time, and capturing the turf destroys the Safehouse. A Safehouse with a living enemy or active capture is skipped; a safe but crowded Safehouse may use a loose same-block spawn. If every Safehouse is contested or none exists, recruitment waits/refunds. One project is allowed at a time, under-construction Safehouses reserve a slot, and they cannot spawn until complete.
               </p>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">

@@ -94,6 +94,8 @@ function withUnitsState(opts, fn) {
 function ownedChunk(map, faction = Faction.PLAYER, cx = 0, cy = 0) {
   const chunk = map.generateChunk(cx, cy);
   chunk.faction = faction;
+  // Test-owned turf is treated as an active Safehouse so recruitUnit can spawn.
+  chunk.safehouse = { status: 'active', readyTick: 0 };
   return chunk;
 }
 
@@ -744,7 +746,7 @@ test('units: active capture progress blocks spawn on that block', () => {
   });
 });
 
-test('units: all-contested turf falls back to the boss-nearest owned block', () => {
+test('units: contested Safehouses block recruitment instead of using arbitrary turf', () => {
   withUnitsState({ treasuries: { [Faction.PLAYER]: 10000 } }, ({ map }) => {
     const a = ownedChunk(map, Faction.PLAYER, 0, 0);
     const b = ownedChunk(map, Faction.PLAYER, 1, 0);
@@ -759,10 +761,9 @@ test('units: all-contested turf falls back to the boss-nearest owned block', () 
       y: b.cy * CHUNK_PX + CHUNK_PX / 2,
     };
 
-    assertEqual(recruitUnit(Faction.PLAYER, UnitRank.SOLDIER), true);
-    const spawn = spawnedChunk(map, state.npcs[state.npcs.length - 1]);
-    assertEqual(spawn.cx, b.cx, 'fallback should use the boss-nearest owned block');
-    assertEqual(spawn.cy, b.cy);
+    assertEqual(recruitUnit(Faction.PLAYER, UnitRank.SOLDIER), false);
+    assertEqual(state.npcs.length, 0);
+    assertEqual(state.treasuries[Faction.PLAYER], 10000);
   });
 });
 

@@ -130,6 +130,16 @@ export function progressCapture(chunk, faction, dt, pointsPerTick) {
     const previousFaction = chunk.faction;
     const wasPrecinct = chunk.landmark === LandmarkType.PRECINCT;
     const nextFaction = isPolice ? Faction.NEUTRAL : faction;
+    if (chunk.safehouse) {
+      chunk.safehouse = null;
+      state.minimapCacheTimer = 1.0;
+      state.economySummaryDirty = true;
+      emit('safehouse:destroyed', {
+        chunk,
+        faction: previousFaction,
+        reason: isPolice ? 'police' : 'captured',
+      });
+    }
     chunk.faction = nextFaction;
     chunk.captureProgress = 0;
     chunk.capturingFaction = null;
@@ -268,6 +278,12 @@ export function eliminateFaction(faction) {
 
   for (const chunk of state.world.chunks.values()) {
     if (chunk.faction === faction) {
+      if (chunk.safehouse) {
+        chunk.safehouse = null;
+        state.minimapCacheTimer = 1.0;
+        state.economySummaryDirty = true;
+        emit('safehouse:destroyed', { chunk, faction, reason: 'eliminated' });
+      }
       chunk.faction = Faction.NEUTRAL;
       chunk.captureProgress = 0;
       chunk.capturingFaction = null;

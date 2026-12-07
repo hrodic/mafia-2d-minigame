@@ -29,6 +29,7 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Select 25×25: the preview and match summary show 625 neighborhoods, 304/51/26 caps
   and a 381 crew cap; the HUD shows current turf support (`Crew: 6/6 (cap 381)` at one block)
   and the crew panel shows `Turf support: 6 crew`.
+- [ ] Safehouses: the HQ shows an ivory radar border, a house glyph and a `$X/hr · Safehouse` label; Crew Management shows `1/1` and `$100/hr` upkeep. Capture a secure turf, stand the Boss there, press **C**: the button/status switch to `Safehouse (building)`, the dashed radar border appears, and after 2 ticks it becomes active. Only active Safehouses spawn recruits.
 - [ ] Move: WASD + right-click-to-move + minimap right-click.
 - [ ] Single-player setup has a Boss Name defaulting to `Player`; the label reads `Boss <Player> (American Mafia)`.
 - [ ] Single-player setup -> **Spectate an AI-only match**: no human boss spawns, the spectator
@@ -163,15 +164,13 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Territory: capture bar fills (per tick), block tint updates, minimap updates.
 - [ ] Contested turf: no capture progress while an enemy unit stands on enemy turf; neutral
   turf captures freely.
-- [ ] Economy: hourly tick adds gross income minus upkeep, crew corruption and turf admin;
-  turf admin follows 55 × (owned / total)^1.6 (10% map ≈ 1.4%, 50% ≈ 18%, full map 55%);
-  treasury can go negative.
-- [ ] Opening: every faction starts with 1 Underboss / 2 Captains / 12 Soldiers, clamped by caps.
-- [ ] Auto-recruit: toggles + caps work; each tick spends `clamp(floor(sqrt(owned) × 1.4), 4, 16)`, keeps ranks balanced, and spreads recruits frontier-first.
-- [ ] Crowded/hostile blocks: only owned blocks with no living enemy and no active capture
-  can spawn; contested fronts are skipped, safe support one block back is used, and when
-  none can spawn the boss-nearest owned block is used (unit spacing is ignored as a last
-  resort). Recruitment only fails with no owned turf.
+- [ ] Economy: hourly tick adds gross income minus crew upkeep, Safehouse upkeep, layered
+  crew corruption and turf admin; turf admin follows 55 × (owned / total)^1.6 (10% map ≈
+  1.4%, 50% ≈ 18%, full map 55%); treasury can go negative.
+- [ ] Opening: every faction starts with 1 Underboss / 1 Captain / 4 Soldiers, clamped by turf support.
+- [ ] Auto-recruit: toggles + caps work; each tick spends `clamp(round(sqrt(owned) × 1.65), 4, 36)`, keeps ranks balanced, and spreads recruits round-robin across active Safehouses.
+- [ ] Crowded/hostile Safehouses: only active Safehouses spawn; contested ones are skipped;
+  a safe crowded Safehouse uses a loose same-block spawn; no safehouse means wait/refund.
 - [ ] Frontier queues: Expand leads with neutral frontier, then enemy frontier, then safe support, then Boss turf; Defend leads with safe threatened frontier, then safe support, then other enemy frontier.
 - [ ] Police heat: base heat tracks owned/total turf. Kill heat gain and decay scale with the
   grid side: at 15×15 +0.1 per kill / −0.5 per tick, at 5×5 +0.173 / −0.289, at 25×25

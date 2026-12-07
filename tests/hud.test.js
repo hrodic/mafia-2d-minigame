@@ -440,6 +440,34 @@ test('hud: expenses split upkeep, crew corruption and turf administration', () =
   );
 });
 
+test('hud: safehouse panel shows cap, upkeep and build availability', () => {
+  withHudState({ treasuries: { [Faction.PLAYER]: 5000 } }, () => {
+    state.world.getChunk = (cx, cy) => state.world.chunks.get(`${cx},${cy}`) || null;
+    state.world.worldToTile = () => ({ cx: 0, cy: 0 });
+    const chunk = state.world.getChunk(0, 0);
+    chunk.safehouse = { status: 'active', readyTick: 0 };
+    updateHUD();
+    assertEqual(document.getElementById('mgmt-safehouse-count').textContent, '1/1');
+    assertEqual(document.getElementById('mgmt-safehouse-upkeep').textContent, '-$100/hr (1)');
+    assertEqual(document.getElementById('btn-build-safehouse').disabled, true);
+    assert(
+      document.getElementById('mgmt-safehouse-status').textContent.includes('already has a Safehouse'),
+      document.getElementById('mgmt-safehouse-status').textContent
+    );
+
+    chunk.safehouse = null;
+    state.economySummaryDirty = true;
+    updateHUD();
+    assertEqual(document.getElementById('mgmt-safehouse-count').textContent, '0/1');
+    assertEqual(document.getElementById('mgmt-safehouse-upkeep').textContent, '$0/hr');
+    assertEqual(document.getElementById('btn-build-safehouse').disabled, false);
+    assertEqual(
+      document.getElementById('mgmt-safehouse-status').textContent,
+      'Boss is ready to build here.'
+    );
+  });
+});
+
 test('hud: negative cash is formatted and marked', () => {
   withHudState({ treasuries: { [Faction.PLAYER]: -450 } }, () => {
     updateHUD();

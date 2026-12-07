@@ -403,21 +403,6 @@ function factionBossPosition(faction) {
   return null;
 }
 
-/** Owned blocks ordered by distance to the faction boss (fallback spawn order). */
-function ownedChunksByBossDistance(faction, ownedChunks) {
-  const boss = factionBossPosition(faction);
-  const record = state.factionTactics && state.factionTactics[faction];
-  const anchorX = boss ? boss.x : record ? record.bossX : 0;
-  const anchorY = boss ? boss.y : record ? record.bossY : 0;
-  return ownedChunks.slice().sort(
-    (a, b) =>
-      distanceToChunkPoint(a, anchorX, anchorY) -
-        distanceToChunkPoint(b, anchorX, anchorY) ||
-      a.cy - b.cy ||
-      a.cx - b.cx
-  );
-}
-
 /**
  * Last-resort point on an owned block when normal spawn tiles are full or
  * contested: ignore unit spacing, but still prefer a walkable tile.
@@ -520,6 +505,18 @@ function buildChunkSpawnInfo(chunk, faction, bossChunk, threatenedSet, anchorX, 
     threatened: threatenedSet.has(chunk),
     bossChunk: bossChunk === chunk,
   };
+}
+
+/** Active Safehouse chunks for a faction, in deterministic map order. */
+export function buildSafehouseSpawnQueue(faction, ownedChunks = null) {
+  const chunks = ownedChunks || getFactionOwnedChunks(faction);
+  const queue = [];
+  for (const chunk of chunks) {
+    if (chunk.faction !== faction) continue;
+    if (chunk.safehouse?.status !== 'active') continue;
+    queue.push(chunk);
+  }
+  return queue;
 }
 
 /**
@@ -695,43 +692,29 @@ export function recruitUnit(
 
   const queue = spawnQueue && spawnQueue.length > 0
     ? spawnQueue
-    : buildSpawnQueue(faction, ownedChunks);
-  // Prefer clean blocks, but never starve a faction that has only contested turf:
-  // the fallback below tries the boss-nearest owned block even if contested.
-  let ordered = queue.filter((chunk) => !isSpawnBlocked(chunk, faction));
+    : buildSafehouseSpawnQueue(faction, ownedChunks);
+  // Only active Safehouses can produce. A crowded safe block may use its own loose
+  // spawn point; a contested Safehouse is skipped. No arbitrary-turf fallback.
+  let ordered = queue.filter(
+    (chunk) =>
+      chunk.faction === faction &&
+      chunk.safehouse?.status === 'active' &&
+      !isSpawnBlocked(chunk, faction)
+  );
   if (preferredChunk && ordered.includes(preferredChunk) && ordered[0] !== preferredChunk) {
     ordered = [preferredChunk, ...ordered.filter((chunk) => chunk !== preferredChunk)];
   }
+  if (ordered.length === 0) return false;
 
   state.treasuries[faction] -= cost;
   let unit = null;
-  const tried = new Set();
   for (const chunk of ordered) {
-    tried.add(chunk);
     unit = spawnUnitInChunk(faction, chunk, rank);
     if (unit) break;
   }
-  let fallback = null;
-  if (!unit) {
-    fallback = ownedChunksByBossDistance(faction, ownedChunks);
-    for (const chunk of fallback) {
-      if (tried.has(chunk)) continue;
-      tried.add(chunk);
-      unit = spawnUnitInChunk(faction, chunk, rank);
-      if (unit) break;
-    }
-  }
-  // Last resort: ignore unit spacing on the clean blocks, then on any owned block.
-  // A faction with owned turf must always be able to reinforce.
+  // The Safehouse is safe but its tiles are full: ignore spacing on the same block.
   if (!unit) {
     for (const chunk of ordered) {
-      const point = findLooseSpawnPoint(chunk, stats.radius);
-      unit = spawnUnitInChunk(faction, chunk, rank, point);
-      if (unit) break;
-    }
-  }
-  if (!unit && fallback) {
-    for (const chunk of fallback) {
       const point = findLooseSpawnPoint(chunk, stats.radius);
       unit = spawnUnitInChunk(faction, chunk, rank, point);
       if (unit) break;

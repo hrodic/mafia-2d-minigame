@@ -131,6 +131,9 @@ on('unit:recruited', invalidateEconomySummary);
 on('hour:tick', invalidateEconomySummary);
 on('chunk:captured', invalidateEconomySummary);
 on('faction:eliminated', invalidateEconomySummary);
+on('safehouse:started', invalidateEconomySummary);
+on('safehouse:completed', invalidateEconomySummary);
+on('safehouse:destroyed', invalidateEconomySummary);
 on('match:initialized', invalidateEconomySummary);
 
 // Combat facts -> presentation subscribers. sim/combat.js only emits events.
@@ -220,6 +223,9 @@ on('match:city-free', () => {
 });
 on('unit:recruited', recruitFx.onUnitRecruited);
 on('hour:tick', updateHUD);
+on('safehouse:started', updateHUD);
+on('safehouse:completed', updateHUD);
+on('safehouse:destroyed', updateHUD);
 on('chunk:captured', territoryFx.onChunkCaptured);
 on('chunk:captured', updateHUD);
 on('chunk:captured', feedChunkCaptured);

@@ -46,7 +46,10 @@ Naming: `domain:pastTense` (`unit:damaged`, `chunk:captured`, `match:victory`).
 | `armor:equipped` | `{ unit, amount, faction, isPlayer, textOffset }` | combat |
 | `armor:broken` | `{ unit, isPlayer }` | combat |
 | `unit:recruited` | `{ unit, faction, rank, cost }` (silent recruits do not emit) | units/economy |
-| `hour:tick` | `{ hour, grossIncome, upkeep, crewCorruption, turfAdmin, effectiveOverhead, heat, totalExpenses, net, treasuries }` | economy |
+| `hour:tick` | `{ hour, grossIncome, upkeep, safehouseUpkeep, safehouseCount, activeSafehouseCount, crewCorruption, turfAdmin, effectiveOverhead, heat, totalExpenses, net, treasuries }` | economy |
+| `safehouse:started` | `{ chunk, faction, cost, readyTick }` | safehouse |
+| `safehouse:completed` | `{ chunk, faction }` | safehouse |
+| `safehouse:destroyed` | `{ chunk, faction, reason }` | safehouse / territory |
 | `police:raid` | `{ faction, cops, perTurf, specialForces, specialPerTurf, turfs, heat, x, y }` | police |
 | `police:squad:cleared` | `{ faction }` | police |
 | `police:raid:alert` | `{ faction, cops, turfs, specialForces }` | guest controller (targeted local alert) |
@@ -68,7 +71,7 @@ the simulation RNG sequence.
 | `audio/combatSfx.js` | `unit:died`, `armor:equipped`, `slash:performed`, `shot:started`, `shot:fired` | synthesized combat SFX |
 | `render/recruitFx.js` | `unit:recruited` | `+RANK ($cost)` floating text |
 | `render/territoryFx.js` | `chunk:captured` | `SHORT TURF` floating text + minimap refresh |
-| `main.js` → `updateHUD` | `chunk:captured`, `faction:eliminated`, `armor:equipped` (player), `hour:tick`, `match:defeat` | refresh HUD |
+| `main.js` → `updateHUD` | `chunk:captured`, `faction:eliminated`, `armor:equipped` (player), `hour:tick`, `safehouse:started`, `safehouse:completed`, `safehouse:destroyed`, `match:defeat` | refresh HUD |
 | `main.js` → `showToast` | `ui:toast` | toast text |
 | `main.js` → `showPoliceRaidAlert` | `police:raid`, `police:raid:alert` | black-and-white 10 s raid warning for the targeted human |
 | `main.js` → `showPoliceVictoryNotice` | `match:police-victory` | persistent “Police cleaned the city!” notice |

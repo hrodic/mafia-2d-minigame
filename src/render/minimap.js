@@ -2,7 +2,7 @@
 
 import { Faction, UnitRank } from '../config/enums.js';
 import { CHUNK_PX } from '../config/constants.js';
-import { LANDMARK_TUNING } from '../config/balance.js';
+import { LANDMARK_TUNING, SAFEHOUSE_TUNING } from '../config/balance.js';
 import { FACTION_META } from '../config/organizations.js';
 import { state, getLocalBoss, getLocalFaction } from '../core/state.js';
 import { canvas, minimapCanvas, minimapCtx } from './canvas.js';
@@ -128,6 +128,28 @@ export function renderMinimap(dt = 1 / 60) {
           minimapCacheCtx.fillText(tuning.glyph, bx, by + 0.5);
           minimapCacheCtx.restore();
         }
+      }
+      if (chunk.safehouse) {
+        const building = chunk.safehouse.status === 'building';
+        minimapCacheCtx.save();
+        minimapCacheCtx.strokeStyle = SAFEHOUSE_TUNING.color;
+        minimapCacheCtx.lineWidth = building ? 1 : 1.5;
+        if (building) minimapCacheCtx.setLineDash([2, 2]);
+        minimapCacheCtx.strokeRect(
+          rx + 0.5,
+          ry + 0.5,
+          Math.max(1, cellSize - 1),
+          Math.max(1, cellSize - 1)
+        );
+        minimapCacheCtx.setLineDash([]);
+        const gx = chunk.landmark ? rx + cellSize - 2 : rx + cellSize / 2;
+        const gy = chunk.landmark ? ry + cellSize - 2 : ry + cellSize / 2;
+        minimapCacheCtx.font = `bold ${Math.max(5, Math.round(cellSize * 0.55))}px Inter, sans-serif`;
+        minimapCacheCtx.textAlign = 'center';
+        minimapCacheCtx.textBaseline = 'middle';
+        minimapCacheCtx.fillStyle = building ? 'rgba(248, 250, 252, 0.6)' : SAFEHOUSE_TUNING.color;
+        minimapCacheCtx.fillText(SAFEHOUSE_TUNING.glyph, gx, gy + 0.5);
+        minimapCacheCtx.restore();
       }
     }
 

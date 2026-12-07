@@ -470,6 +470,36 @@ test('render: landmark income pills draw their type name', () => {
   );
 });
 
+test('render: safehouse labels append the property after income', () => {
+  withRenderState(
+    {
+      prepareMap: (map) => {
+        const chunk = map.generateChunk(0, 0);
+        chunk.safehouse = { status: 'active', readyTick: 0 };
+      },
+    },
+    () => {
+      const chunk = state.world.getChunk(0, 0);
+      const ctx2 = canvas.getContext('2d');
+      const originalFillText = ctx2.fillText.bind(ctx2);
+      const texts = [];
+      ctx2.fillText = (text, x, y) => {
+        texts.push(text);
+        return originalFillText(text, x, y);
+      };
+      try {
+        render();
+      } finally {
+        ctx2.fillText = originalFillText;
+      }
+      assert(
+        texts.includes(`${chunk.incomeLabel} · Safehouse`),
+        `expected safehouse suffix; got ${texts.join(' | ')}`
+      );
+    }
+  );
+});
+
 test('render: every boss radar marker is the same glowing faction-colored circle', () => {
   const bossNpc = { x: 330, y: 330, rank: UnitRank.BOSS, faction: Faction.RIVAL_1 };
   withRenderState(
