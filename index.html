@@ -136,7 +136,7 @@
             <div class="mgmt-caps" title="Target Soldier spawn cap">
               <button id="btn-cap-soldier-min" type="button" class="mgmt-cap-btn mgmt-cap-preset" aria-label="Set Soldier cap to minimum">MIN</button>
               <button id="btn-cap-soldier-dec" type="button" class="mgmt-cap-btn" aria-label="Decrease Soldier cap">−</button>
-              <span id="cap-soldier-label" class="mgmt-cap-value hud-num">180/180</span>
+              <span id="cap-soldier-label" class="mgmt-cap-value hud-num">112/112</span>
               <button id="btn-cap-soldier-inc" type="button" class="mgmt-cap-btn" aria-label="Increase Soldier cap">+</button>
               <button id="btn-cap-soldier-max" type="button" class="mgmt-cap-btn mgmt-cap-preset" aria-label="Set Soldier cap to maximum">MAX</button>
             </div>
@@ -164,7 +164,7 @@
             <div class="mgmt-caps" title="Target Captain spawn cap">
               <button id="btn-cap-captain-min" type="button" class="mgmt-cap-btn mgmt-cap-preset" aria-label="Set Captain cap to minimum">MIN</button>
               <button id="btn-cap-captain-dec" type="button" class="mgmt-cap-btn" aria-label="Decrease Captain cap">−</button>
-              <span id="cap-captain-label" class="mgmt-cap-value hud-num">30/30</span>
+              <span id="cap-captain-label" class="mgmt-cap-value hud-num">19/19</span>
               <button id="btn-cap-captain-inc" type="button" class="mgmt-cap-btn" aria-label="Increase Captain cap">+</button>
               <button id="btn-cap-captain-max" type="button" class="mgmt-cap-btn mgmt-cap-preset" aria-label="Set Captain cap to maximum">MAX</button>
             </div>
@@ -192,7 +192,7 @@
             <div class="mgmt-caps" title="Target Underboss spawn cap">
               <button id="btn-cap-underboss-min" type="button" class="mgmt-cap-btn mgmt-cap-preset" aria-label="Set Underboss cap to minimum">MIN</button>
               <button id="btn-cap-underboss-dec" type="button" class="mgmt-cap-btn" aria-label="Decrease Underboss cap">−</button>
-              <span id="cap-underboss-label" class="mgmt-cap-value hud-num">15/15</span>
+              <span id="cap-underboss-label" class="mgmt-cap-value hud-num">10/10</span>
               <button id="btn-cap-underboss-inc" type="button" class="mgmt-cap-btn" aria-label="Increase Underboss cap">+</button>
               <button id="btn-cap-underboss-max" type="button" class="mgmt-cap-btn mgmt-cap-preset" aria-label="Set Underboss cap to maximum">MAX</button>
             </div>
@@ -217,6 +217,10 @@
               <span>Net</span>
               <span id="mgmt-total-net" class="hud-num">+$0/hr</span>
             </div>
+            <div class="mgmt-kv">
+              <span>Turf support</span>
+              <span id="mgmt-crew-support" class="hud-num">0 crew</span>
+            </div>
           </div>
           <div class="mgmt-total mgmt-total-expenses">
             <div class="mgmt-total-head">
@@ -234,6 +238,10 @@
             <div class="mgmt-kv">
               <span>Turf admin</span>
               <span id="mgmt-turf-admin" class="hud-num">-$0 (0%)</span>
+            </div>
+            <div class="mgmt-kv">
+              <span>Effective overhead</span>
+              <span id="mgmt-effective-overhead" class="hud-num">-$0 (0%)</span>
             </div>
             <div class="mgmt-kv mgmt-kv-total">
               <span>Total</span>
@@ -682,7 +690,7 @@
             <div id="match-settings-wrapper" class="grid grid-cols-1 xl:grid-cols-2 gap-3">
               <div id="match-impact-summary" class="match-impact hud-num xl:col-span-2">
                 <span class="match-impact-label">YOUR SETUP</span>
-                <span id="match-impact-text">225 neighborhoods · 180 Soldiers · 30 Captains · 15 Underbosses · 225 crew · 15s ticks · $500–$1,000/tick</span>
+                <span id="match-impact-text">225 neighborhoods · 112 Soldiers · 19 Captains · 10 Underbosses · 141 crew at full map · 15s ticks · $500–$1,000/tick</span>
                 <div class="match-presets" role="group" aria-label="Match presets">
                   <button type="button" class="match-preset" data-preset="turbo" aria-pressed="false" title="10×10 · 10s tick · High income">Turbo</button>
                   <button type="button" class="match-preset" data-preset="normal" aria-pressed="true" title="15×15 · 15s tick · Mid income">Normal</button>
@@ -735,51 +743,52 @@
 
                 <div id="map-cap-preview" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] text-zinc-400 border-t border-zinc-800/90 pt-2">
                   <span>225 neighborhoods</span>
-                  <span class="font-mono text-emerald-400">Max: 180 Soldiers · 30 Captains · 15 Underbosses · 225 crew</span>
+                  <span class="font-mono text-emerald-400">Max: 112 Soldiers · 19 Captains · 10 Underbosses · 141 crew</span>
                 </div>
               </div>
 
-              <!-- Crew Limits (player-configurable maxima under the grid ceiling) -->
+              <!-- Crew Limits (player-configurable maxima under the full-map turf ceiling) -->
               <div id="crew-limits-card" class="bg-zinc-950/90 border border-zinc-800 rounded-xl p-3.5 xl:col-span-2">
                 <div class="flex items-center justify-between mb-1">
                   <span class="text-xs font-bold uppercase tracking-wider text-emerald-300">Crew Limits</span>
                   <span class="text-[9px] font-mono text-zinc-500">MAX PER RANK</span>
                 </div>
                 <p class="text-[10px] text-zinc-500 leading-relaxed mb-2.5">
-                  Grid size sets the ceiling. Lower any rank to keep this match's crews smaller.
+                  Controlled turf sets the ceiling: each neighborhood supports 0.6 crew, plus a
+                  six-man family. Lower any rank to keep this match's crews smaller.
                 </p>
 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div>
                     <div class="flex items-center justify-between">
                       <span class="text-[11px] font-bold text-[#e6b07c]"><span id="setup-rank-soldier">Soldato</span></span>
-                      <span class="text-[11px] font-mono font-extrabold text-zinc-100"><span id="setup-cap-soldier-value">180</span><span id="setup-cap-soldier-max" class="text-zinc-500"> / 180</span></span>
+                      <span class="text-[11px] font-mono font-extrabold text-zinc-100"><span id="setup-cap-soldier-value">112</span><span id="setup-cap-soldier-max" class="text-zinc-500"> / 112</span></span>
                     </div>
-                    <input id="setup-cap-soldier" type="range" min="10" max="180" value="180" step="1" class="w-full accent-emerald-400 cursor-pointer" aria-label="Maximum Soldiers" />
-                    <div class="flex justify-between text-[9px] font-mono text-zinc-500"><span>min 10</span><span id="setup-cap-soldier-ceiling">grid max 180</span></div>
+                    <input id="setup-cap-soldier" type="range" min="4" max="112" value="112" step="1" class="w-full accent-emerald-400 cursor-pointer" aria-label="Maximum Soldiers" />
+                    <div class="flex justify-between text-[9px] font-mono text-zinc-500"><span>min 4</span><span id="setup-cap-soldier-ceiling">full-map max 112</span></div>
                   </div>
 
                   <div>
                     <div class="flex items-center justify-between">
                       <span class="text-[11px] font-bold text-[#e5e7eb]"><span id="setup-rank-captain">Caporegime</span></span>
-                      <span class="text-[11px] font-mono font-extrabold text-zinc-100"><span id="setup-cap-captain-value">30</span><span id="setup-cap-captain-max" class="text-zinc-500"> / 30</span></span>
+                      <span class="text-[11px] font-mono font-extrabold text-zinc-100"><span id="setup-cap-captain-value">19</span><span id="setup-cap-captain-max" class="text-zinc-500"> / 19</span></span>
                     </div>
-                    <input id="setup-cap-captain" type="range" min="2" max="30" value="30" step="1" class="w-full accent-zinc-300 cursor-pointer" aria-label="Maximum Captains" />
-                    <div class="flex justify-between text-[9px] font-mono text-zinc-500"><span>min 2</span><span id="setup-cap-captain-ceiling">grid max 30</span></div>
+                    <input id="setup-cap-captain" type="range" min="1" max="19" value="19" step="1" class="w-full accent-zinc-300 cursor-pointer" aria-label="Maximum Captains" />
+                    <div class="flex justify-between text-[9px] font-mono text-zinc-500"><span>min 1</span><span id="setup-cap-captain-ceiling">full-map max 19</span></div>
                   </div>
 
                   <div>
                     <div class="flex items-center justify-between">
                       <span class="text-[11px] font-bold text-[#fcd34d]"><span id="setup-rank-underboss">Sottocapo</span></span>
-                      <span class="text-[11px] font-mono font-extrabold text-zinc-100"><span id="setup-cap-underboss-value">15</span><span id="setup-cap-underboss-max" class="text-zinc-500"> / 15</span></span>
+                      <span class="text-[11px] font-mono font-extrabold text-zinc-100"><span id="setup-cap-underboss-value">10</span><span id="setup-cap-underboss-max" class="text-zinc-500"> / 10</span></span>
                     </div>
-                    <input id="setup-cap-underboss" type="range" min="1" max="15" value="15" step="1" class="w-full accent-amber-400 cursor-pointer" aria-label="Maximum Underbosses" />
-                    <div class="flex justify-between text-[9px] font-mono text-zinc-500"><span>min 1</span><span id="setup-cap-underboss-ceiling">grid max 15</span></div>
+                    <input id="setup-cap-underboss" type="range" min="1" max="10" value="10" step="1" class="w-full accent-amber-400 cursor-pointer" aria-label="Maximum Underbosses" />
+                    <div class="flex justify-between text-[9px] font-mono text-zinc-500"><span>min 1</span><span id="setup-cap-underboss-ceiling">full-map max 10</span></div>
                   </div>
                 </div>
                 <div class="mt-2.5 pt-2 border-t border-zinc-800/80 flex items-center justify-between text-[10px]">
-                  <span class="text-zinc-500">Crew cap at these limits</span>
-                  <span id="setup-crew-total" class="font-mono font-bold text-emerald-300">225</span>
+                  <span class="text-zinc-500">Full-map crew cap at these limits</span>
+                  <span id="setup-crew-total" class="font-mono font-bold text-emerald-300">141</span>
                 </div>
               </div>
 
@@ -1222,7 +1231,7 @@
                       <th scope="col" title="HP per second on friendly turf while not taking damage">Regen</th>
                       <th scope="col" title="One-time recruitment cost">Hire</th>
                       <th scope="col" title="Paid every hour">Upkeep</th>
-                      <th scope="col" title="Maximum per grid side">Cap</th>
+                      <th scope="col" title="Share of the full-map supported crew">Cap</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1254,7 +1263,7 @@
                       <td class="stat-cell"><span class="stat-main">4/s</span><span class="stat-sub">own turf</span></td>
                       <td class="stat-cell"><span class="stat-main money">$2,000</span></td>
                       <td class="stat-cell"><span class="stat-main">$300</span><span class="stat-sub">/ hr</span></td>
-                      <td class="stat-cell"><span class="cap-pill" title="Max = grid side ×1">×1</span></td>
+                      <td class="stat-cell"><span class="cap-pill" title="1 of every 15 supported crew slots">1/15</span></td>
                     </tr>
                     <tr class="tier-silver">
                       <th scope="row" class="rank-cell">
@@ -1269,7 +1278,7 @@
                       <td class="stat-cell"><span class="stat-main">2/s</span><span class="stat-sub">own turf</span></td>
                       <td class="stat-cell"><span class="stat-main money">$1,250</span></td>
                       <td class="stat-cell"><span class="stat-main">$150</span><span class="stat-sub">/ hr</span></td>
-                      <td class="stat-cell"><span class="cap-pill" title="Max = grid side ×2">×2</span></td>
+                      <td class="stat-cell"><span class="cap-pill" title="2 of every 15 supported crew slots">2/15</span></td>
                     </tr>
                     <tr class="tier-copper">
                       <th scope="row" class="rank-cell">
@@ -1284,18 +1293,18 @@
                       <td class="stat-cell"><span class="stat-main">1/s</span><span class="stat-sub">own turf</span></td>
                       <td class="stat-cell"><span class="stat-main money">$400</span></td>
                       <td class="stat-cell"><span class="stat-main">$40</span><span class="stat-sub">/ hr</span></td>
-                      <td class="stat-cell"><span class="cap-pill" title="Max = grid side ×12">×12</span></td>
+                      <td class="stat-cell"><span class="cap-pill" title="12 of every 15 supported crew slots">12/15</span></td>
                     </tr>
                   </tbody>
                 </table>
               </div>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
-                Hire is one-time; upkeep is paid every hour. Rank is the shared structure; each syndicate uses its own title in-game (Boss, Pakhan, Sottocapo …). Caps scale with the grid side (see the Cap column); the total crew cap is 15 × side — 225 at 15×15 and 375 at 25×25. Minimums are 1 / 2 / 10. Lower each rank's ceiling in Crew Limits, then set your own recruitment target in Crew Management. The three economy widgets show Treasury, Income and Expenses. Crew corruption scales linearly from 0% at no crew to 50% at the crew cap (half cap = 25%). Turf administration follows a power curve: 55 × (owned / total)^1.6, so 10% of the map costs 1.4%, half the map 18%, and a full map 55%. Expenses are upkeep + crew corruption + turf admin, and Net is gross income minus all expenses.
+                Hire is one-time; upkeep is paid every hour. Rank is the shared structure; each syndicate uses its own title in-game (Boss, Pakhan, Sottocapo …). Crew support scales with controlled turf, not grid side: each neighborhood supports 0.6 crew plus a six-man family base. A full 5×5 town supports 21 crew, a full 15×15 city 141, and a full 25×25 metropolis 381 (the Cap column shows each rank's ratio of the supported total). The family opens at 1 Underboss / 1 Captain / 4 Soldiers; minimum targets are 1 / 1 / 4. Lower each rank's ceiling in Crew Limits, then set your own recruitment target in Crew Management. The three economy widgets show Treasury, Income and Expenses; the Income card also shows the crew support granted by your current turf. Crew corruption scales linearly from 0% at no crew to 50% of the full-map configured crew cap (half cap = 25%). Turf administration follows a power curve: 55 × (owned / total)^1.6, so 10% of the map costs 1.4%, half the map 18%, and a full map 55%. Administration is charged on the income remaining after crew corruption, so the combined effective overhead caps at 77.5% instead of exceeding 100%. Expenses are upkeep + crew corruption + turf administration, and Net is gross income minus all expenses; the Expenses card shows the effective combined overhead.
               </p>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
-                <b class="text-zinc-300">Reinforcements:</b> every faction starts with a free 1 Underboss / 2 Captains / 12 Soldiers squad, clamped by caps. Each hourly tick then spends up to clamp(floor(sqrt(owned) × 1.4), 4, 16) recruits, picking the most under-filled rank. All stances build a frontier-first queue and allocate round-robin, so blocks get reinforcements in turn. A spawn block must be owned, contain no living enemies and have no active capture progress; contested blocks are skipped and safe support one block back is preferred. Expand prioritizes neutral frontier, then enemy frontier, then safe support, then Boss turf; Defend prioritizes safe threatened frontier, then safe support, then other enemy frontier, then neutral frontier, then Boss turf. If a block is full or contested, the next one is tried; if no clean block can spawn, the owned block closest to the boss is used (even if contested), ignoring unit spacing as a last resort. Recruitment only fails when the faction owns no turf.
+                <b class="text-zinc-300">Reinforcements:</b> every faction starts with a free 1 Underboss / 1 Captain / 4 Soldiers family, clamped by the one-block turf support. Each hourly tick then spends up to clamp(floor(sqrt(owned) × 1.4), 4, 16) recruits, picking the most under-filled rank. All stances build a frontier-first queue and allocate round-robin, so blocks get reinforcements in turn. A spawn block must be owned, contain no living enemies and have no active capture progress; contested blocks are skipped and safe support one block back is preferred. Expand prioritizes neutral frontier, then enemy frontier, then safe support, then Boss turf; Defend prioritizes safe threatened frontier, then safe support, then other enemy frontier, then neutral frontier, then Boss turf. If a block is full or contested, the next one is tried; if no clean block can spawn, the owned block closest to the boss is used (even if contested), ignoring unit spacing as a last resort. Recruitment only fails when the faction owns no turf.
               </p>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">

@@ -152,7 +152,7 @@ export function renderGuestLobby({ roster, settings, me }) {
       ? caps.maxSoldiers + caps.maxCaptains + caps.maxUnderbosses
       : 0;
     const capText = caps
-      ? ` · Crew max: ${caps.maxSoldiers} Soldiers / ${caps.maxCaptains} Captains / ${caps.maxUnderbosses} Underbosses (${crewTotal} total)`
+      ? ` · Full-map crew: ${caps.maxSoldiers} Soldiers / ${caps.maxCaptains} Captains / ${caps.maxUnderbosses} Underbosses (${crewTotal} total)`
       : '';
     settingsEl.textContent = `Map: ${settings.gridSize}×${settings.gridSize} · Tick: ${settings.tickSeconds}s · Income: ${settings.incomeTier}${capText}`;
   }

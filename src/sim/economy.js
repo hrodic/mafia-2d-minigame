@@ -8,6 +8,7 @@ import {
   CREW_CORRUPTION_MAX_PERCENT,
   TURF_ADMIN_MAX_PERCENT,
   TURF_ADMIN_EXPONENT,
+  combinedOverheadPercent,
   totalHeat,
   killHeatDecayForGrid,
   POLICE_TUNING,
@@ -20,6 +21,7 @@ import {
   buildSpawnQueue,
   chooseBalancedRecruitRank,
   getFactionRankLimit,
+  getFactionSupportedCaps,
   getUnitCaps,
   recruitUnit,
 } from './units.js';
@@ -174,21 +176,31 @@ export function calculateEconomySummary(force = false) {
     const turfCount = turfCounts[faction] || 0;
     const crewCorruption = crewCorruptionPercent(crewCount, crewCap);
     const turfAdmin = turfAdminPercent(turfCount, totalTurf);
+    const supported = getFactionSupportedCaps(faction, turfCount);
+    const supportedCrew =
+      supported.maxSoldiers + supported.maxCaptains + supported.maxUnderbosses;
     const killHeat = Number(state.factionKillHeat?.[faction]) || 0;
     const baseHeat = totalTurf > 0 ? (turfCount / totalTurf) * 100 : 0;
     const heat = heatWithPrecincts(baseHeat, killHeat, faction, turfCount, totalTurf);
     const crewCorruptionCost = Math.round((grossIncome * crewCorruption) / 100);
-    const turfAdminCost = Math.round((grossIncome * turfAdmin) / 100);
-    const totalExpenses = upkeep + crewCorruptionCost + turfAdminCost;
+    const afterCrewCorruption = grossIncome - crewCorruptionCost;
+    const turfAdminCost = Math.round((afterCrewCorruption * turfAdmin) / 100);
+    const overheadCost = crewCorruptionCost + turfAdminCost;
+    const effectiveOverheadPercent = combinedOverheadPercent(crewCorruption, turfAdmin);
+    const totalExpenses = upkeep + overheadCost;
     factions[faction] = {
       grossIncome,
       upkeep,
       turfCount,
       crewCount,
+      supportedCrew,
+      supportedCaps: supported,
       crewCorruptionPercent: crewCorruption,
       crewCorruptionCost,
       turfAdminPercent: turfAdmin,
       turfAdminCost,
+      effectiveOverheadPercent,
+      overheadCost,
       baseHeat,
       killHeat,
       totalHeat: heat,
@@ -289,12 +301,13 @@ export function processHourlyTick() {
     if (wantCaptain) allowedRanks.add(UnitRank.CAPTAIN);
     if (wantSoldier) allowedRanks.add(UnitRank.SOLDIER);
 
+    const ownedBlocks = cachedOwned[f].length;
     const limits = {
-      [UnitRank.UNDERBOSS]: getFactionRankLimit(f, UnitRank.UNDERBOSS),
-      [UnitRank.CAPTAIN]: getFactionRankLimit(f, UnitRank.CAPTAIN),
-      [UnitRank.SOLDIER]: getFactionRankLimit(f, UnitRank.SOLDIER),
+      [UnitRank.UNDERBOSS]: getFactionRankLimit(f, UnitRank.UNDERBOSS, ownedBlocks),
+      [UnitRank.CAPTAIN]: getFactionRankLimit(f, UnitRank.CAPTAIN, ownedBlocks),
+      [UnitRank.SOLDIER]: getFactionRankLimit(f, UnitRank.SOLDIER, ownedBlocks),
     };
-    const budget = recruitBudget(cachedOwned[f].length);
+    const budget = recruitBudget(ownedBlocks);
     const spawnQueue = buildSpawnQueue(f, cachedOwned[f]);
     const blockedRanks = new Set();
     let recruited = 0;
@@ -338,6 +351,7 @@ export function processHourlyTick() {
   const upkeep = {};
   const crewCorruption = {};
   const turfAdmin = {};
+  const effectiveOverhead = {};
   const heat = {};
   const totalExpenses = {};
   const net = {};
@@ -347,6 +361,10 @@ export function processHourlyTick() {
     upkeep[faction] = row.upkeep;
     crewCorruption[faction] = { percent: row.crewCorruptionPercent, cost: row.crewCorruptionCost };
     turfAdmin[faction] = { percent: row.turfAdminPercent, cost: row.turfAdminCost };
+    effectiveOverhead[faction] = {
+      percent: row.effectiveOverheadPercent,
+      cost: row.overheadCost,
+    };
     heat[faction] = row.totalHeat;
     totalExpenses[faction] = row.totalExpenses;
     net[faction] = row.net;
@@ -358,6 +376,7 @@ export function processHourlyTick() {
     upkeep,
     crewCorruption,
     turfAdmin,
+    effectiveOverhead,
     heat,
     totalExpenses,
     net,

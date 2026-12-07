@@ -21,6 +21,8 @@ import {
 import { onUnitRecruited } from '../src/render/recruitFx.js';
 import {
   getUnitCaps,
+  getFactionSupportedCaps,
+  getFactionRankLimit,
   resetDefaultPlayerSpawnCaps,
   clampPlayerSpawnCaps,
   chooseBalancedRecruitRank,
@@ -116,13 +118,13 @@ function spawnedChunk(map, unit) {
   return { cx: tile.cx, cy: tile.cy };
 }
 
-test('units: caps scale with the number of neighborhoods', () => {
+test('units: caps scale with controlled turf and the full-map ceiling', () => {
   withUnitsState({ map: { chunks: { size: 100 } } }, () => {
     assertDeepEqual(getUnitCaps(), {
       totalNeighborhoods: 100,
-      maxSoldiers: 120,
-      maxCaptains: 20,
-      maxUnderbosses: 10,
+      maxSoldiers: 52,
+      maxCaptains: 9,
+      maxUnderbosses: 5,
     });
   });
   withUnitsState({ map: { chunks: { size: 0 } }, currentGridSize: 10 }, () => {
@@ -133,22 +135,22 @@ test('units: caps scale with the number of neighborhoods', () => {
   });
 });
 
-test('units: tier caps scale by grid side with tier minimums', () => {
+test('units: full-map caps use the territory support curve', () => {
   withUnitsState({ map: { chunks: { size: 25 } } }, () => {
     assertDeepEqual(getUnitCaps(), {
       totalNeighborhoods: 25,
-      maxSoldiers: 60,
-      maxCaptains: 10,
-      maxUnderbosses: 5,
+      maxSoldiers: 16,
+      maxCaptains: 3,
+      maxUnderbosses: 2,
     });
   });
 
   withUnitsState({ map: { chunks: { size: 625 } } }, () => {
     assertDeepEqual(getUnitCaps(), {
       totalNeighborhoods: 625,
-      maxSoldiers: 300,
-      maxCaptains: 50,
-      maxUnderbosses: 25,
+      maxSoldiers: 304,
+      maxCaptains: 51,
+      maxUnderbosses: 26,
     });
   });
 
@@ -163,9 +165,51 @@ test('units: tier caps scale by grid side with tier minimums', () => {
     },
     () => {
       clampPlayerSpawnCaps();
-      assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 10);
-      assertEqual(state.playerSpawnCaps[UnitRank.CAPTAIN], 2);
+      assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 4);
+      assertEqual(state.playerSpawnCaps[UnitRank.CAPTAIN], 1);
       assertEqual(state.playerSpawnCaps[UnitRank.UNDERBOSS], 1);
+    }
+  );
+});
+
+test('units: supported caps follow the turf a faction actually owns', () => {
+  withUnitsState(
+    {
+      map: new CityMap({
+        seed: 778899,
+        gridSize: 5,
+        incomeTier: 'HIGH',
+        activeFactions: ALL_FACTION_SLOTS,
+      }),
+    },
+    ({ map }) => {
+      for (let cy = 0; cy < 5; cy++) {
+        for (let cx = 0; cx < 5; cx++) {
+          if (cx === 0 && cy === 0) ownedChunk(map, Faction.PLAYER, cx, cy);
+          else map.generateChunk(cx, cy);
+        }
+      }
+      assertDeepEqual(getFactionSupportedCaps(Faction.PLAYER), {
+        maxUnderbosses: 1,
+        maxCaptains: 1,
+        maxSoldiers: 4,
+      });
+      assertEqual(getFactionRankLimit(Faction.PLAYER, UnitRank.SOLDIER), 4);
+      assertEqual(getFactionRankLimit(Faction.PLAYER, UnitRank.CAPTAIN), 1);
+      assertEqual(getFactionRankLimit(Faction.PLAYER, UnitRank.UNDERBOSS), 1);
+
+      for (let i = 1; i < 25; i++) {
+        const chunk = map.getChunk(i % 5, Math.floor(i / 5));
+        chunk.faction = Faction.PLAYER;
+      }
+      assertDeepEqual(getFactionSupportedCaps(Faction.PLAYER), {
+        maxUnderbosses: 2,
+        maxCaptains: 3,
+        maxSoldiers: 16,
+      });
+      assertEqual(getFactionRankLimit(Faction.PLAYER, UnitRank.SOLDIER), 16);
+      state.playerSpawnCaps[UnitRank.SOLDIER] = 6;
+      assertEqual(getFactionRankLimit(Faction.PLAYER, UnitRank.SOLDIER), 6);
     }
   );
 });
@@ -179,8 +223,8 @@ test('units: match-configured caps lower the grid ceiling', () => {
     () => {
       assertDeepEqual(getUnitCaps(), {
         totalNeighborhoods: 225,
-        maxSoldiers: 140,
-        maxCaptains: 20,
+        maxSoldiers: 112,
+        maxCaptains: 19,
         maxUnderbosses: 10,
       });
     }
@@ -194,15 +238,15 @@ test('units: match-configured caps lower the grid ceiling', () => {
     () => {
       assertDeepEqual(getUnitCaps(), {
         totalNeighborhoods: 225,
-        maxSoldiers: 180,
-        maxCaptains: 30,
-        maxUnderbosses: 15,
+        maxSoldiers: 112,
+        maxCaptains: 19,
+        maxUnderbosses: 10,
       });
     }
   );
 });
 
-test('units: clamp keeps player spawn caps within hard limits and above 1', () => {
+test('units: clamp keeps player spawn caps within full-map limits and above minimums', () => {
   withUnitsState(
     {
       map: { chunks: { size: 100 } },
@@ -210,8 +254,8 @@ test('units: clamp keeps player spawn caps within hard limits and above 1', () =
     },
     () => {
       clampPlayerSpawnCaps();
-      assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 120);
-      assertEqual(state.playerSpawnCaps[UnitRank.CAPTAIN], 2);
+      assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 52);
+      assertEqual(state.playerSpawnCaps[UnitRank.CAPTAIN], 1);
       assertEqual(state.playerSpawnCaps[UnitRank.UNDERBOSS], 5);
     }
   );
@@ -225,16 +269,16 @@ test('units: default caps give every faction the full quota', () => {
     },
     () => {
       resetDefaultPlayerSpawnCaps();
-      assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 120);
-      assertEqual(state.playerSpawnCaps[UnitRank.CAPTAIN], 20);
-      assertEqual(state.playerSpawnCaps[UnitRank.UNDERBOSS], 10);
+      assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 52);
+      assertEqual(state.playerSpawnCaps[UnitRank.CAPTAIN], 9);
+      assertEqual(state.playerSpawnCaps[UnitRank.UNDERBOSS], 5);
 
       const prefs = state.factionRecruitmentPrefs;
-      assertEqual(prefs[Faction.PLAYER].caps[UnitRank.SOLDIER], 120);
-      assertEqual(prefs[Faction.RIVAL_1].caps[UnitRank.SOLDIER], 120);
-      assertEqual(prefs[Faction.RIVAL_2].caps[UnitRank.SOLDIER], 120);
-      assertEqual(prefs[Faction.RIVAL_2].caps[UnitRank.CAPTAIN], 20);
-      assertEqual(prefs[Faction.RIVAL_2].caps[UnitRank.UNDERBOSS], 10);
+      assertEqual(prefs[Faction.PLAYER].caps[UnitRank.SOLDIER], 52);
+      assertEqual(prefs[Faction.RIVAL_1].caps[UnitRank.SOLDIER], 52);
+      assertEqual(prefs[Faction.RIVAL_2].caps[UnitRank.SOLDIER], 52);
+      assertEqual(prefs[Faction.RIVAL_2].caps[UnitRank.CAPTAIN], 9);
+      assertEqual(prefs[Faction.RIVAL_2].caps[UnitRank.UNDERBOSS], 5);
       assertEqual(prefs[Faction.RIVAL_3].autoSoldier, true);
     }
   );
@@ -772,7 +816,7 @@ test('units: the player spawn cap stops recruitment', () => {
   withUnitsState(
     { treasuries: { [Faction.PLAYER]: 20000 }, playerSpawnCaps: { [UnitRank.SOLDIER]: 10 } },
     ({ map }) => {
-      ownedChunk(map, Faction.PLAYER);
+      for (let cx = 0; cx < 13; cx++) ownedChunk(map, Faction.PLAYER, cx, 0);
       for (let i = 0; i < 10; i++) {
         assertEqual(recruitUnit(Faction.PLAYER, UnitRank.SOLDIER), true, `soldier ${i + 1}`);
       }
@@ -789,7 +833,7 @@ test('units: remote-human pref caps are honoured', () => {
       net: { isHumanFaction: (faction) => faction === Faction.RIVAL_1 },
     },
     ({ map }) => {
-      ownedChunk(map, Faction.RIVAL_1, 14, 0);
+      for (let cx = 0; cx < 13; cx++) ownedChunk(map, Faction.RIVAL_1, cx, 0);
       state.factionRecruitmentPrefs[Faction.RIVAL_1].caps[UnitRank.SOLDIER] = 10;
       for (let i = 0; i < 10; i++) {
         assertEqual(recruitUnit(Faction.RIVAL_1, UnitRank.SOLDIER), true, `soldier ${i + 1}`);

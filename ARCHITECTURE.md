@@ -375,14 +375,17 @@ orchestration loop; presentation is separate.
 ## Systems
 
 ### Units and recruitment
-`sim/units.js` owns per-rank caps scaled by the grid side (underbosses ×1, captains ×2,
-soldiers ×12; total crew cap = 15 × side; selectable minimums 1/2/10), unit stat tables
-(inline ternaries today),
-spawn placement, and recruitment (cost, caps, treasury, cached counts). Setup lets the
-player lower each rank's maximum under the grid ceiling; `state.matchUnitCaps` carries that
-choice into the match and multiplayer host/guest init. Caps clamp player and remote-human
-preferences to the configured range; every faction (human or AI) starts at the full quota
-until the player lowers a slider. It emits `unit:recruited`; `render/recruitFx.js` draws the
+`sim/units.js` owns crew support scaled by controlled turf: `6 + 0.6 × owned blocks`
+(max 400), split into ranks from a 1/1/2 family base plus a 1:2:12 extra-slot ratio.
+A one-block family supports 1 Underboss / 1 Captain / 4 Soldiers; full-map ceilings are
+21 crew at 5×5, 141 at 15×15 and 381 at 25×25. `getFactionSupportedCaps()` is the live
+limit; `getFactionRankLimit()` takes the minimum of that support and the configured
+`state.matchUnitCaps` targets. Setup sliders show the full-map ceiling, and the HUD shows
+current turf support beside the target caps. Crew corruption still uses the configured
+full-map cap as its denominator. Selectable minimums are 1/2/4. Unit stat tables
+(inline ternaries today), spawn placement, and recruitment (cost, caps, treasury, cached
+counts) stay here. `state.matchUnitCaps` carries the player's ceiling choice into the match
+and multiplayer host/guest init. It emits `unit:recruited`; `render/recruitFx.js` draws the
 `+RANK ($cost)` text. Rival bosses controlled by a human peer have `humanPeerId`; all bosses
 use speed `130` (AI and human), while non-boss AI ranks use their per-rank speeds (`132`
 Underboss, `135` Captain, `140` Soldier, `130` Cop, `125` Special Force). Cops and Special
@@ -394,8 +397,9 @@ included); other factions always collide.
 top-left start point, and every active rival gets one Boss on its corner: `RIVAL_1`
 top-right, `RIVAL_2` bottom-left, `RIVAL_3` bottom-right. The 2-faction preset keeps
 `PLAYER` + `RIVAL_3`, 3 factions use `PLAYER` + `RIVAL_1` + `RIVAL_2`, and 4 factions use
-all slots. Every faction then receives a free opening squad: **1 Underboss, 2 Captains,
-12 Soldiers**, clamped by its effective caps.
+all slots. Every faction then receives a free opening family: **1 Underboss, 1 Captain,
+4 Soldiers**, clamped by the one-block turf support. The family costs $4,850 to replace,
+roughly the $5,000 opening treasury.
 
 **Hourly recruitment:** after income/expenses are applied, the per-tick budget is
 `clamp(floor(sqrt(owned blocks) × 1.4), 4, 16)`. Each pick is the rank with the lowest
@@ -446,17 +450,19 @@ guests.
 
 ### Economy
 `sim/economy.js`: income totals from owned chunks, upkeep per hired unit, linear crew
-corruption (0–50% of gross against the crew cap), power-curve turf administration
-(`55 × (owned / total)^1.6`, 0–55% of gross) and police heat (turf share + capped kill
-heat, scaled by a grid-invariant precinct shield; full-map control forces 100%), then the
-hourly tick pays `gross − upkeep − corruption − administration`, runs police raids and
+corruption (0–50% of gross against the configured full-map crew cap), power-curve turf
+administration (`55 × (owned / total)^1.6`, 0–55% of the post-corruption remainder) and
+police heat (turf share + capped kill heat, scaled by a grid-invariant precinct shield;
+full-map control forces 100%). The two deductions are layered, so the effective overhead
+is `1 − (1 − corruption) × (1 − administration)` and caps at 77.5%, never above 100%. The
+hourly tick pays `gross − upkeep − layered overhead`, runs police raids and
 auto-recruits underbosses/captains/soldiers within caps. Dead factions are skipped.
 `calculateEconomySummary()` is the single snapshot used by the tick and the HUD. It computes
 income, upkeep and faction counts in one chunk pass and one unit pass, then caches until
 invalidated; `main.js` invalidates on unit death/recruit, capture, elimination, hourly tick
 and match initialization, while `processHourlyTick` forces a fresh snapshot. It emits
-`hour:tick` with `{ hour, grossIncome, upkeep, crewCorruption, turfAdmin, heat,
-totalExpenses, net, treasuries }`. The HUD subscribes.
+`hour:tick` with `{ hour, grossIncome, upkeep, crewCorruption, turfAdmin, effectiveOverhead,
+heat, totalExpenses, net, treasuries }`. The HUD subscribes.
 `sim/police.js` owns raid thresholds (30% → 2 cops per block, scaling by +2 cops per 10%
 heat to 16 at 100%), multi-block targeting (`ceil(grid side / 5)` distinct blocks, weighted
 random so weak blocks are likely but bait blocks cannot be guaranteed, each receiving the

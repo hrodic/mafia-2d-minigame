@@ -195,6 +195,26 @@ test('economy: summary cache reuses until invalidated', () => {
   );
 });
 
+test('economy: summary reports crew support from current turf', () => {
+  withEconomyState(
+    {
+      prepareMap: (map) => {
+        for (let i = 0; i < 10; i++) withChunk(map, i, 0, Faction.PLAYER, 0);
+      },
+    },
+    () => {
+      const summary = calculateEconomySummary();
+      const row = summary.factions[Faction.PLAYER];
+      assertEqual(summary.crewCap, 21);
+      assertEqual(row.supportedCrew, 12);
+      assertEqual(row.supportedCaps.maxSoldiers, 9);
+      assertEqual(row.supportedCaps.maxCaptains, 2);
+      assertEqual(row.supportedCaps.maxUnderbosses, 1);
+      assertEqual(row.crewCorruptionPercent, 0, 'corruption denominator is the configured cap');
+    }
+  );
+});
+
 test('economy: full map control forces 100 heat despite precincts', () => {
   withEconomyState(
     {
@@ -299,12 +319,14 @@ test('economy: summary charges upkeep, crew corruption and turf administration',
       assertEqual(player.grossIncome, 1000);
       assertEqual(player.upkeep, UPKEEP_SOLDIER * 13);
       assertEqual(player.crewCorruptionCost, 500);
-      assertEqual(player.turfAdminCost, 550);
-      assertEqual(player.totalExpenses, 1570);
-      assertEqual(player.net, -570);
+      assertEqual(player.turfAdminCost, 275);
+      assertEqual(player.effectiveOverheadPercent, 77.5);
+      assertEqual(player.overheadCost, 775);
+      assertEqual(player.totalExpenses, 1295);
+      assertEqual(player.net, -295);
 
       processHourlyTick();
-      assertEqual(state.treasuries[Faction.PLAYER], 5000 - 570);
+      assertEqual(state.treasuries[Faction.PLAYER], 5000 - 295);
     }
   );
 });
@@ -415,6 +437,14 @@ test('economy: the hourly tick advances the clock and pays net income', () => {
       assertEqual(ticks[0].payload.upkeep[Faction.RIVAL_1], UPKEEP_CAPTAIN);
       assertEqual(ticks[0].payload.crewCorruption[Faction.PLAYER].percent, 50 / 13);
       assertClose(ticks[0].payload.turfAdmin[Faction.PLAYER].percent, 18.14, 0.01);
+      assertEqual(
+        ticks[0].payload.effectiveOverhead[Faction.PLAYER].percent,
+        before[Faction.PLAYER].effectiveOverheadPercent
+      );
+      assertEqual(
+        ticks[0].payload.effectiveOverhead[Faction.PLAYER].cost,
+        before[Faction.PLAYER].overheadCost
+      );
       assertEqual(ticks[0].payload.totalExpenses[Faction.PLAYER], before[Faction.PLAYER].totalExpenses);
       assertEqual(ticks[0].payload.net[Faction.PLAYER], before[Faction.PLAYER].net);
       assertEqual(ticks[0].payload.treasuries[Faction.PLAYER], 400 + before[Faction.PLAYER].net);

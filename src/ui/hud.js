@@ -16,7 +16,12 @@ import { SPRINT_MAX_DURATION, SPRINT_COOLDOWN_DURATION } from '../config/constan
 import { FACTION_META } from '../config/organizations.js';
 import { state, getLocalFaction, getHudFaction, getHudBoss, isHudBossAlive } from '../core/state.js';
 import { isDayHour, isRaining } from '../core/weather.js';
-import { clampPlayerSpawnCaps, getUnitCaps, getUnitCapMin } from '../sim/units.js';
+import {
+  clampPlayerSpawnCaps,
+  getFactionSupportedCaps,
+  getUnitCaps,
+  getUnitCapMin,
+} from '../sim/units.js';
 import { calculateEconomySummary } from '../sim/economy.js';
 
 
@@ -238,12 +243,14 @@ const hudEls = {
   eventFeedCount: document.getElementById('event-feed-count'),
   totalCash: document.getElementById('mgmt-total-cash'),
   incomeTurf: document.getElementById('mgmt-income-turf'),
+  crewSupport: document.getElementById('mgmt-crew-support'),
   totalGross: document.getElementById('mgmt-total-gross'),
   totalNet: document.getElementById('mgmt-total-net'),
   expensesCrew: document.getElementById('mgmt-expenses-crew'),
   totalUpkeep: document.getElementById('mgmt-total-upkeep'),
   crewCorruption: document.getElementById('mgmt-crew-corruption'),
   turfAdmin: document.getElementById('mgmt-turf-admin'),
+  effectiveOverhead: document.getElementById('mgmt-effective-overhead'),
   totalExpenses: document.getElementById('mgmt-total-expenses'),
 };
 
@@ -274,7 +281,8 @@ export function syncRecruitButtonLabels() {
   clampPlayerSpawnCaps();
   const myFac = getLocalFaction();
   const { maxSoldiers, maxCaptains, maxUnderbosses } = getUnitCaps();
-  const pRanks = FACTION_META[myFac].ranks;
+  const supported = getFactionSupportedCaps(myFac);
+  const pRanks = (FACTION_META[myFac] || FACTION_META[Faction.PLAYER]).ranks;
   const setSwitch = (buttonId, labelId, on, rankName) => {
     const button = document.getElementById(buttonId);
     if (button) {
@@ -302,18 +310,28 @@ export function syncRecruitButtonLabels() {
   setEconomy('captain', COST_CAPTAIN, UPKEEP_CAPTAIN);
   setEconomy('underboss', COST_UNDERBOSS, UPKEEP_UNDERBOSS);
 
+  const supportFor = (rank) =>
+    rank === UnitRank.UNDERBOSS
+      ? supported.maxUnderbosses
+      : rank === UnitRank.CAPTAIN
+        ? supported.maxCaptains
+        : supported.maxSoldiers;
   const setCapLabel = (key, rank, max) => {
     const el = document.getElementById(`cap-${key}-label`);
     if (!el) return;
     const min = getUnitCapMin(rank);
+    const supportMax = supportFor(rank);
     el.textContent = `${state.playerSpawnCaps[rank]}/${max}`;
-    el.title = `${pRanks[rank]} spawn cap · min ${min}, max ${max}`;
+    el.title =
+      `${pRanks[rank]} target ${state.playerSpawnCaps[rank]} · ` +
+      `supported now ${supportMax} · full-map max ${max}`;
     el.setAttribute(
       'aria-label',
-      `${pRanks[rank]} spawn cap ${state.playerSpawnCaps[rank]} of ${max}, minimum ${min}`
+      `${pRanks[rank]} target ${state.playerSpawnCaps[rank]}, supported now ${supportMax}, full-map maximum ${max}, minimum ${min}`
     );
     if (el.parentElement) {
-      el.parentElement.title = `${pRanks[rank]} spawn cap · ${min}–${max}`;
+      el.parentElement.title =
+        `${pRanks[rank]} target / full-map max · supported now ${supportMax}`;
     }
   };
   setCapLabel('soldier', UnitRank.SOLDIER, maxSoldiers);
@@ -435,8 +453,7 @@ export function updateHUD() {
     ? `-$${Math.abs(myCash).toLocaleString()}`
     : `$${myCash.toLocaleString()}`;
   hudEls.cashText.classList.toggle('is-negative', myCash < 0);
-  syncCapButtons();
-  syncRankAliveCounts();
+  syncRecruitButtonLabels();
 
   if (myBoss.sprintCooldown > 0) {
     setBarFill(
@@ -475,10 +492,13 @@ export function updateHUD() {
     upkeep: 0,
     turfCount: 0,
     crewCount: 0,
+    supportedCrew: 0,
     crewCorruptionPercent: 0,
     crewCorruptionCost: 0,
     turfAdminPercent: 0,
     turfAdminCost: 0,
+    effectiveOverheadPercent: 0,
+    overheadCost: 0,
     baseHeat: 0,
     killHeat: 0,
     totalHeat: 0,
@@ -494,11 +514,15 @@ export function updateHUD() {
   if (hudEls.incomeTurf) {
     hudEls.incomeTurf.textContent = `${myEconomy.turfCount} turf`;
   }
+  if (hudEls.crewSupport) {
+    hudEls.crewSupport.textContent = `${myEconomy.supportedCrew || 0} crew`;
+  }
   if (hudEls.totalGross) {
     hudEls.totalGross.textContent = `+$${myEconomy.grossIncome.toLocaleString()}/hr`;
   }
   if (hudEls.expensesCrew) {
-    hudEls.expensesCrew.textContent = `${myEconomy.crewCount} crew`;
+    hudEls.expensesCrew.textContent =
+      `${myEconomy.crewCount}/${myEconomy.supportedCrew || 0} crew`;
   }
   if (hudEls.totalUpkeep) {
     hudEls.totalUpkeep.textContent = myEconomy.upkeep > 0
@@ -515,6 +539,15 @@ export function updateHUD() {
     hudEls.turfAdmin.textContent = formatPenalty(
       myEconomy.turfAdminCost,
       myEconomy.turfAdminPercent
+    );
+    hudEls.turfAdmin.title =
+      `Turf administration takes ${formatPercent(myEconomy.turfAdminPercent)}% ` +
+      'of the income remaining after crew corruption';
+  }
+  if (hudEls.effectiveOverhead) {
+    hudEls.effectiveOverhead.textContent = formatPenalty(
+      myEconomy.overheadCost,
+      myEconomy.effectiveOverheadPercent
     );
   }
   if (hudEls.totalExpenses) {
@@ -546,7 +579,11 @@ export function updateHUD() {
     hudEls.totalNet.classList.toggle('is-positive', myNetIncome >= 0);
     hudEls.totalNet.classList.toggle('is-negative', myNetIncome < 0);
   }
-  hudEls.statsBadge.textContent = `Turf: ${blockCounts[hudFac] || 0}/${totalBlocks} | Crew: ${myEconomy.crewCount}/${economy.crewCap} | Heat: ${Math.floor(myEconomy.totalHeat || 0)}% | Net: ${netText}`;
+  hudEls.statsBadge.textContent =
+    `Turf: ${blockCounts[hudFac] || 0}/${totalBlocks} | ` +
+    `Crew: ${myEconomy.crewCount}/${myEconomy.supportedCrew || 0} ` +
+    `(cap ${economy.crewCap}) | ` +
+    `Heat: ${Math.floor(myEconomy.totalHeat || 0)}% | Net: ${netText}`;
 
   if (hudEls.factionCountLabel) {
     hudEls.factionCountLabel.textContent = `${state.activeFactions.length} syndicates`;

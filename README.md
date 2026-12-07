@@ -17,17 +17,20 @@ source module with esbuild (no bundling).
   costs, upkeep, caps and weapons. A non-playable Police faction adds pistol-armed cops and
   MP9-armed Special Force units.
 - Hourly economy: neighborhood income, crew upkeep, linear crew corruption and a
-  power-curve turf administration expense, negative cash, auto-recruitment and treasury.
-- Reinforcements start with a free 1 Underboss / 2 Captains / 12 Soldiers squad, then
+  power-curve turf administration layered on the post-corruption remainder (effective
+  overhead capped at 77.5%), negative cash, auto-recruitment and treasury.
+- Reinforcements start with a free 1 Underboss / 1 Captain / 4 Soldiers family, then
   spend `clamp(floor(sqrt(owned) * 1.4), 4, 16)` recruits per tick. Spawns use a
   frontier-first queue (neutral or enemy frontier per stance), round-robin across the best
   blocks, and fall back to the boss-nearest owned block when no clean block can spawn;
   recruitment only fails when the faction owns no turf.
 - Spawning requires a clean owned block: no living enemies and no active capture progress.
   Contested fronts are skipped, so reinforcements spawn one block back and walk in.
-- Grid N×N has N² neighborhoods (225 at 15×15, 625 at 25×25). Hard crew caps are
-  N Underbosses / 2N Captains / 12N Soldiers; the full total is 15N (225 at 15×15,
-  375 at 25×25).
+- Crew support scales with controlled turf, not grid side: `6 + 0.6 × owned blocks`
+  (maximum 400). A full 5×5 town supports 21 crew, a 15×15 city 141, and a 25×25
+  metropolis 381. The opening family needs one block; the full-map setup ceilings are
+  16/3/2, 112/19/10 and 304/51/26 (Soldiers/Captains/Underbosses). Crew corruption is
+  still measured against that full-map configured cap.
 - Friendly pushing separates units without slowing the mover; friendly units can push the
   boss too, but his 1.25 mass makes each shove slower.
 - Combat: the knife is the default active weapon (arc, up to 3 targets), plus a

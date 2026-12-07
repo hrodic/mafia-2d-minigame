@@ -37,6 +37,13 @@ architecture description here.
   camera + 1×/2×/4× speed, persistent police tracker + 100-entry live feed, winner-first
   post-match summary with same-seed rematch, police-aware and city-free endings, and adaptive
   AI global/local orders with landmark patrol bias.
+- **`0.13.0` — DONE:** territory-supported crew cap (`6 + 0.6 × owned blocks`, max 400)
+  replaces the grid-side quota; full-map caps are 21/141/381 at 5/15/25 with a 1/1/4 free
+  opening family; setup sliders show the full-map supported ceiling and the HUD shows
+  current turf support; crew corruption keeps its configured full-map denominator. Crew
+  corruption and turf administration are layered instead of additive; the effective
+  overhead is `1 − (1 − corruption) × (1 − administration)` and caps at 77.5%, so
+  full-map/full-crew is positive. HUD adds an effective-overhead line.
 - **`0.12.0` — DONE:** capped Local Guard ring (20 seats: 2 Underbosses /
   4 Captains / 14 Soldiers), stable guard posts/facing, low-health Boss recovery/safe
   retreat, shared ranged spacing, weapon discipline (Underbosses never knife; Boss

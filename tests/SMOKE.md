@@ -25,9 +25,10 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 
 - [ ] `http://localhost:8123/` loads with no console errors; setup modal renders.
 - [ ] Launch single player (default 15×15). Check the setup preview: 225 neighborhoods,
-  180/30/15 rank ceilings and a 225 crew cap.
-- [ ] Select 25×25: the preview and match summary show 625 neighborhoods, 300/50/25 caps
-  and a 375 crew cap; the HUD shows `Crew: X/375`.
+  112/19/10 full-map rank ceilings and a 141 crew cap.
+- [ ] Select 25×25: the preview and match summary show 625 neighborhoods, 304/51/26 caps
+  and a 381 crew cap; the HUD shows current turf support (`Crew: 6/6 (cap 381)` at one block)
+  and the crew panel shows `Turf support: 6 crew`.
 - [ ] Move: WASD + right-click-to-move + minimap right-click.
 - [ ] Single-player setup has a Boss Name defaulting to `Player`; the label reads `Boss <Player> (American Mafia)`.
 - [ ] Single-player setup -> **Spectate an AI-only match**: no human boss spawns, the spectator

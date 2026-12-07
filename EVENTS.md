@@ -46,7 +46,7 @@ Naming: `domain:pastTense` (`unit:damaged`, `chunk:captured`, `match:victory`).
 | `armor:equipped` | `{ unit, amount, faction, isPlayer, textOffset }` | combat |
 | `armor:broken` | `{ unit, isPlayer }` | combat |
 | `unit:recruited` | `{ unit, faction, rank, cost }` (silent recruits do not emit) | units/economy |
-| `hour:tick` | `{ hour, grossIncome, upkeep, crewCorruption, turfAdmin, heat, totalExpenses, net, treasuries }` | economy |
+| `hour:tick` | `{ hour, grossIncome, upkeep, crewCorruption, turfAdmin, effectiveOverhead, heat, totalExpenses, net, treasuries }` | economy |
 | `police:raid` | `{ faction, cops, perTurf, specialForces, specialPerTurf, turfs, heat, x, y }` | police |
 | `police:squad:cleared` | `{ faction }` | police |
 | `police:raid:alert` | `{ faction, cops, turfs, specialForces }` | guest controller (targeted local alert) |

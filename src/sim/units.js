@@ -12,6 +12,8 @@ import {
   clampMatchUnitCaps,
   defaultSpawnCaps,
   getGridTurfTotal,
+  getSupportedCrewTotal,
+  splitCrewSupport,
 } from '../config/balance.js';
 import { GLOBAL_STANCE } from '../config/tactics.js';
 import { ALL_FACTION_SLOTS } from '../config/organizations.js';
@@ -33,6 +35,35 @@ export function getUnitCaps() {
     totalNeighborhoods: getGridTurfTotal(gridSize),
     ...caps,
   };
+}
+
+/** Living owned neighborhoods for a faction. */
+export function getFactionOwnedBlockCount(faction) {
+  if (!state.world || !state.world.chunks || typeof state.world.chunks.values !== 'function') {
+    return 0;
+  }
+  let count = 0;
+  for (const chunk of state.world.chunks.values()) {
+    if (chunk.faction === faction) count++;
+  }
+  return count;
+}
+
+/**
+ * Crew the faction's current turf can support, split by rank. `ownedBlocks` can be
+ * supplied by callers that already counted turf to avoid another chunk pass.
+ */
+export function getFactionSupportedCaps(faction, ownedBlocks = null) {
+  const owned = ownedBlocks == null
+    ? getFactionOwnedBlockCount(faction)
+    : Math.max(0, Number(ownedBlocks) || 0);
+  return splitCrewSupport(getSupportedCrewTotal(owned));
+}
+
+/** Total supported crew for a faction (soldiers + captains + underbosses). */
+export function getFactionSupportedCrewTotal(faction, ownedBlocks = null) {
+  const caps = getFactionSupportedCaps(faction, ownedBlocks);
+  return caps.maxSoldiers + caps.maxCaptains + caps.maxUnderbosses;
 }
 
 /** Lowest selectable spawn cap for a rank. */
@@ -90,15 +121,27 @@ function rankCountKey(rank) {
   return 'soldiers';
 }
 
-/** Effective per-faction recruitment limit for a rank after user preferences. */
-export function getFactionRankLimit(faction, rank) {
-  const { maxSoldiers, maxCaptains, maxUnderbosses } = getUnitCaps();
-  const hardLimit =
+/**
+ * Effective per-faction recruitment limit for a rank after turf support and user
+ * preferences. The configured match caps are the full-map ceiling; current turf
+ * decides how much of that ceiling the faction can actually field right now.
+ */
+export function getFactionRankLimit(faction, rank, ownedBlocks = null) {
+  const configured = getUnitCaps();
+  const supported = getFactionSupportedCaps(faction, ownedBlocks);
+  const configuredLimit =
     rank === UnitRank.UNDERBOSS
-      ? maxUnderbosses
+      ? configured.maxUnderbosses
       : rank === UnitRank.CAPTAIN
-      ? maxCaptains
-      : maxSoldiers;
+      ? configured.maxCaptains
+      : configured.maxSoldiers;
+  const supportedLimit =
+    rank === UnitRank.UNDERBOSS
+      ? supported.maxUnderbosses
+      : rank === UnitRank.CAPTAIN
+      ? supported.maxCaptains
+      : supported.maxSoldiers;
+  const hardLimit = Math.min(configuredLimit, supportedLimit);
   const hardMin = getUnitCapMin(rank);
   let limit = hardLimit;
   if (faction === Faction.PLAYER && !state.spectatorMode) {
@@ -323,7 +366,10 @@ export function spawnStartingSquad(faction) {
   if (ownedChunks.length === 0) return spawned;
 
   for (const rank of [UnitRank.UNDERBOSS, UnitRank.CAPTAIN, UnitRank.SOLDIER]) {
-    const target = Math.min(STARTING_SQUAD[rank] || 0, getFactionRankLimit(faction, rank));
+    const target = Math.min(
+      STARTING_SQUAD[rank] || 0,
+      getFactionRankLimit(faction, rank, ownedChunks.length)
+    );
     for (let i = 0; i < target; i++) {
       let unit = null;
       for (const chunk of ownedChunks) {
@@ -631,7 +677,11 @@ export function recruitUnit(
   const currentCount = cachedCounts
     ? cachedCounts[faction][countKey]
     : state.npcs.filter((n) => n.faction === faction && n.rank === rank).length;
-  const limit = getFactionRankLimit(faction, rank);
+  const limit = getFactionRankLimit(
+    faction,
+    rank,
+    cachedOwnedChunks ? cachedOwnedChunks.length : null
+  );
   if (currentCount >= limit) return false;
 
   let ownedChunks = cachedOwnedChunks;

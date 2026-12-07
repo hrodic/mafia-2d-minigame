@@ -431,10 +431,10 @@ test('menus: match impact summary follows grid, tick and income choices', () => 
     updateMapSizePreview(10);
     const summary = document.getElementById('match-impact-summary').textContent;
     assert(summary.includes('100 neighborhoods'), summary);
-    assert(summary.includes('120 Soldiers'), summary);
-    assert(summary.includes('20 Captains'), summary);
-    assert(summary.includes('10 Underbosses'), summary);
-    assert(summary.includes('150 crew'), summary);
+    assert(summary.includes('52 Soldiers'), summary);
+    assert(summary.includes('9 Captains'), summary);
+    assert(summary.includes('5 Underbosses'), summary);
+    assert(summary.includes('66 crew'), summary);
     assert(summary.includes('10s ticks'), summary);
     assert(summary.includes('$1,500'), summary);
 
@@ -451,27 +451,27 @@ test('menus: match impact summary follows grid, tick and income choices', () => 
 test('menus: crew limits follow the grid ceiling and can be lowered', () => {
   const saved = { ...state.matchUnitCaps };
   try {
-    state.matchUnitCaps = { maxSoldiers: 180, maxCaptains: 30, maxUnderbosses: 15 };
+    state.matchUnitCaps = { maxSoldiers: 112, maxCaptains: 19, maxUnderbosses: 10 };
     updateMapSizePreview(15);
 
     const soldier = document.getElementById('setup-cap-soldier');
-    assertEqual(soldier.max, '180');
-    soldier.value = '140';
-    setSetupUnitCap('soldier', 140);
-    assertEqual(state.matchUnitCaps.maxSoldiers, 140);
-    assertEqual(document.getElementById('setup-cap-soldier-value').textContent, '140');
-    assertEqual(document.getElementById('setup-crew-total').textContent, '185');
-    assert(document.getElementById('match-impact-summary').textContent.includes('140 Soldiers'));
+    assertEqual(soldier.max, '112');
+    soldier.value = '80';
+    setSetupUnitCap('soldier', 80);
+    assertEqual(state.matchUnitCaps.maxSoldiers, 80);
+    assertEqual(document.getElementById('setup-cap-soldier-value').textContent, '80');
+    assertEqual(document.getElementById('setup-crew-total').textContent, '109');
+    assert(document.getElementById('match-impact-summary').textContent.includes('80 Soldiers'));
 
     updateMapSizePreview(5);
-    assertEqual(soldier.max, '60');
-    assertEqual(soldier.value, '60');
-    assertEqual(state.matchUnitCaps.maxSoldiers, 60);
-    assertEqual(document.getElementById('setup-cap-captain').max, '10');
-    assertEqual(document.getElementById('setup-cap-captain').value, '10');
-    assertEqual(document.getElementById('setup-cap-underboss').max, '5');
-    assertEqual(document.getElementById('setup-cap-underboss').value, '5');
-    assertEqual(document.getElementById('setup-crew-total').textContent, '75');
+    assertEqual(soldier.max, '16');
+    assertEqual(soldier.value, '16');
+    assertEqual(state.matchUnitCaps.maxSoldiers, 16);
+    assertEqual(document.getElementById('setup-cap-captain').max, '3');
+    assertEqual(document.getElementById('setup-cap-captain').value, '3');
+    assertEqual(document.getElementById('setup-cap-underboss').max, '2');
+    assertEqual(document.getElementById('setup-cap-underboss').value, '2');
+    assertEqual(document.getElementById('setup-crew-total').textContent, '21');
   } finally {
     state.matchUnitCaps = saved;
     document.getElementById('setup-cap-soldier').value = String(saved.maxSoldiers);
@@ -490,11 +490,11 @@ test('menus: presets apply grid, tick and income together', () => {
     assertEqual(document.getElementById('map-size-slider').value, '10');
     assertEqual(document.getElementById('tick-speed-slider').value, '10');
     assertEqual(state.currentIncomeTier, 'HIGH');
-    assertDeepEqual(state.matchUnitCaps, { maxSoldiers: 120, maxCaptains: 20, maxUnderbosses: 10 });
-    assertEqual(document.getElementById('setup-cap-soldier').value, '120');
+    assertDeepEqual(state.matchUnitCaps, { maxSoldiers: 52, maxCaptains: 9, maxUnderbosses: 5 });
+    assertEqual(document.getElementById('setup-cap-soldier').value, '52');
     assert(document.getElementById('match-impact-summary').textContent.includes('100 neighborhoods'));
-    assert(document.getElementById('match-impact-summary').textContent.includes('120 Soldiers'));
-    assert(document.getElementById('match-impact-summary').textContent.includes('150 crew'));
+    assert(document.getElementById('match-impact-summary').textContent.includes('52 Soldiers'));
+    assert(document.getElementById('match-impact-summary').textContent.includes('66 crew'));
     assert(document.getElementById('match-impact-summary').textContent.includes('10s ticks'));
     assert(document.getElementById('match-impact-summary').textContent.includes('$1,500'));
     assertEqual(
@@ -506,11 +506,11 @@ test('menus: presets apply grid, tick and income together', () => {
     assertEqual(document.getElementById('map-size-slider').value, '15');
     assertEqual(document.getElementById('tick-speed-slider').value, '15');
     assertEqual(state.currentIncomeTier, 'MID');
-    assertDeepEqual(state.matchUnitCaps, { maxSoldiers: 180, maxCaptains: 30, maxUnderbosses: 15 });
+    assertDeepEqual(state.matchUnitCaps, { maxSoldiers: 112, maxCaptains: 19, maxUnderbosses: 10 });
     assert(document.getElementById('match-impact-summary').textContent.includes('225 neighborhoods'));
-    assert(document.getElementById('match-impact-summary').textContent.includes('180 Soldiers'));
-    assert(document.getElementById('match-impact-summary').textContent.includes('15 Underbosses'));
-    assert(document.getElementById('match-impact-summary').textContent.includes('225 crew'));
+    assert(document.getElementById('match-impact-summary').textContent.includes('112 Soldiers'));
+    assert(document.getElementById('match-impact-summary').textContent.includes('10 Underbosses'));
+    assert(document.getElementById('match-impact-summary').textContent.includes('141 crew'));
     assert(document.getElementById('match-impact-summary').textContent.includes('15s ticks'));
     assert(document.getElementById('match-impact-summary').textContent.includes('$1,000'));
 
@@ -518,10 +518,10 @@ test('menus: presets apply grid, tick and income together', () => {
     assertEqual(document.getElementById('map-size-slider').value, '20');
     assertEqual(document.getElementById('tick-speed-slider').value, '25');
     assertEqual(state.currentIncomeTier, 'LOW');
-    assertDeepEqual(state.matchUnitCaps, { maxSoldiers: 240, maxCaptains: 40, maxUnderbosses: 20 });
+    assertDeepEqual(state.matchUnitCaps, { maxSoldiers: 196, maxCaptains: 33, maxUnderbosses: 17 });
     assert(document.getElementById('match-impact-summary').textContent.includes('400 neighborhoods'));
-    assert(document.getElementById('match-impact-summary').textContent.includes('240 Soldiers'));
-    assert(document.getElementById('match-impact-summary').textContent.includes('300 crew'));
+    assert(document.getElementById('match-impact-summary').textContent.includes('196 Soldiers'));
+    assert(document.getElementById('match-impact-summary').textContent.includes('246 crew'));
     assert(document.getElementById('match-impact-summary').textContent.includes('25s ticks'));
     assert(document.getElementById('match-impact-summary').textContent.includes('$500'));
     assertEqual(
@@ -541,17 +541,17 @@ test('menus: map size preview updates display and caps', () => {
   assertEqual(document.getElementById('map-size-display').textContent, '10×10');
   const preview = document.getElementById('map-cap-preview').textContent;
   assert(preview.includes('100 neighborhoods'), preview);
-  assert(preview.includes('120 Soldiers · 20 Captains · 10 Underbosses'), preview);
-  assert(preview.includes('150 crew'), preview);
+  assert(preview.includes('52 Soldiers · 9 Captains · 5 Underbosses'), preview);
+  assert(preview.includes('66 crew'), preview);
 
   updateMapSizePreview(25);
   assertEqual(document.getElementById('map-size-slider').value, '25');
   assertEqual(document.getElementById('map-size-display').textContent, '25×25');
   const bigPreview = document.getElementById('map-cap-preview').textContent;
   assert(bigPreview.includes('625 neighborhoods'), bigPreview);
-  assert(bigPreview.includes('300 Soldiers · 50 Captains · 25 Underbosses'), bigPreview);
-  assert(bigPreview.includes('375 crew'), bigPreview);
-  assertEqual(document.getElementById('setup-crew-total').textContent, '375');
+  assert(bigPreview.includes('304 Soldiers · 51 Captains · 26 Underbosses'), bigPreview);
+  assert(bigPreview.includes('381 crew'), bigPreview);
+  assertEqual(document.getElementById('setup-crew-total').textContent, '381');
 
   updateMapSizePreview(15);
   assertEqual(document.getElementById('map-size-display').textContent, '15×15 (Default)');

@@ -9,6 +9,7 @@ import {
   CREW_CORRUPTION_MAX_PERCENT,
   TURF_ADMIN_MAX_PERCENT,
   TURF_ADMIN_EXPONENT,
+  combinedOverheadPercent,
   INCOME_TIERS,
   SLASH,
   PISTOL,
@@ -35,6 +36,11 @@ import {
   killHeatGainForGrid,
   killHeatDecayForGrid,
   STARTING_SQUAD,
+  FAMILY_BASE_CREW,
+  CREW_PER_BLOCK,
+  MAX_CREW,
+  splitCrewSupport,
+  getSupportedCrewTotal,
   RECRUIT_MIN_PER_TICK,
   RECRUIT_MAX_PER_TICK,
   RECRUIT_SQRT_FACTOR,
@@ -173,56 +179,89 @@ test('balance: cost/upkeep/HP aliases derive from rank stats', () => {
   });
 });
 
-test('balance: unit caps scale by grid side and tier minimums are locked', () => {
+test('balance: crew support scales with controlled turf and rank minimums are locked', () => {
   assertDeepEqual(UNIT_CAPS, {
-    underbossPerSide: 1,
-    captainPerSide: 2,
-    soldierPerSide: 12,
     minUnderbosses: 1,
-    minCaptains: 2,
-    minSoldiers: 10,
+    minCaptains: 1,
+    minSoldiers: 4,
     humanCapFraction: 1,
   });
+  assertEqual(FAMILY_BASE_CREW, 6);
+  assertEqual(CREW_PER_BLOCK, 0.6);
+  assertEqual(MAX_CREW, 400);
+  assertEqual(getSupportedCrewTotal(0), 6);
+  assertEqual(getSupportedCrewTotal(1), 6);
+  assertEqual(getSupportedCrewTotal(10), 12);
+  assertEqual(getSupportedCrewTotal(25), 21);
+  assertEqual(getSupportedCrewTotal(225), 141);
+  assertEqual(getSupportedCrewTotal(625), 381);
+  assertEqual(getSupportedCrewTotal(10000), 400);
+  assertDeepEqual(splitCrewSupport(6), {
+    maxUnderbosses: 1,
+    maxCaptains: 1,
+    maxSoldiers: 4,
+  });
+  assertDeepEqual(splitCrewSupport(21), {
+    maxUnderbosses: 2,
+    maxCaptains: 3,
+    maxSoldiers: 16,
+  });
+  assertDeepEqual(splitCrewSupport(141), {
+    maxUnderbosses: 10,
+    maxCaptains: 19,
+    maxSoldiers: 112,
+  });
+  assertDeepEqual(splitCrewSupport(381), {
+    maxUnderbosses: 26,
+    maxCaptains: 51,
+    maxSoldiers: 304,
+  });
+
   assertDeepEqual(getGridUnitCaps(5), {
+    maxUnderbosses: 2,
+    maxCaptains: 3,
+    maxSoldiers: 16,
+  });
+  assertDeepEqual(getGridUnitCaps(10), {
     maxUnderbosses: 5,
-    maxCaptains: 10,
-    maxSoldiers: 60,
+    maxCaptains: 9,
+    maxSoldiers: 52,
   });
   assertDeepEqual(getGridUnitCaps(15), {
-    maxUnderbosses: 15,
-    maxCaptains: 30,
-    maxSoldiers: 180,
+    maxUnderbosses: 10,
+    maxCaptains: 19,
+    maxSoldiers: 112,
   });
   assertDeepEqual(getGridUnitCaps(25), {
-    maxUnderbosses: 25,
-    maxCaptains: 50,
-    maxSoldiers: 300,
+    maxUnderbosses: 26,
+    maxCaptains: 51,
+    maxSoldiers: 304,
   });
   assertDeepEqual(clampMatchUnitCaps(15, { maxSoldiers: 140 }), {
-    maxUnderbosses: 15,
-    maxCaptains: 30,
-    maxSoldiers: 140,
+    maxUnderbosses: 10,
+    maxCaptains: 19,
+    maxSoldiers: 112,
   });
   assertDeepEqual(
     clampMatchUnitCaps(15, { maxSoldiers: 999, maxCaptains: 1, maxUnderbosses: 0 }),
-    { maxUnderbosses: 1, maxCaptains: 2, maxSoldiers: 180 }
+    { maxUnderbosses: 1, maxCaptains: 1, maxSoldiers: 112 }
   );
   assertDeepEqual(defaultMatchUnitCaps(10), {
-    maxSoldiers: 120,
-    maxCaptains: 20,
-    maxUnderbosses: 10,
+    maxSoldiers: 52,
+    maxCaptains: 9,
+    maxUnderbosses: 5,
   });
   assertDeepEqual(defaultMatchUnitCaps(15), {
-    maxSoldiers: 180,
-    maxCaptains: 30,
-    maxUnderbosses: 15,
+    maxSoldiers: 112,
+    maxCaptains: 19,
+    maxUnderbosses: 10,
   });
   assertEqual(getGridTurfTotal(5), 25);
   assertEqual(getGridTurfTotal(15), 225);
   assertEqual(getGridTurfTotal(25), 625);
-  assertEqual(getGridCrewCap(5), 75);
-  assertEqual(getGridCrewCap(15), 225);
-  assertEqual(getGridCrewCap(25), 375);
+  assertEqual(getGridCrewCap(5), 21);
+  assertEqual(getGridCrewCap(15), 141);
+  assertEqual(getGridCrewCap(25), 381);
 });
 
 test('balance: non-boss AI ranks use their rank speed, bosses use 130 for sprint headroom', () => {
@@ -253,8 +292,8 @@ test('balance: income tiers and economy penalty ceilings are locked', () => {
   assertEqual(TURF_ADMIN_EXPONENT, 1.6);
   assertDeepEqual(STARTING_SQUAD, {
     [UnitRank.UNDERBOSS]: 1,
-    [UnitRank.CAPTAIN]: 2,
-    [UnitRank.SOLDIER]: 12,
+    [UnitRank.CAPTAIN]: 1,
+    [UnitRank.SOLDIER]: 4,
   });
   assertEqual(RECRUIT_MIN_PER_TICK, 4);
   assertEqual(RECRUIT_MAX_PER_TICK, 16);
@@ -266,6 +305,16 @@ test('balance: income tiers and economy penalty ceilings are locked', () => {
   assertEqual(recruitBudget(100), 14);
   assertEqual(recruitBudget(131), 16);
   assertEqual(recruitBudget(400), 16);
+});
+
+test('balance: layered overhead combines corruption and administration below 100%', () => {
+  assertEqual(combinedOverheadPercent(0, 0), 0);
+  assertClose(combinedOverheadPercent(50, 0), 50, 1e-9);
+  assertClose(combinedOverheadPercent(0, 55), 55, 1e-9);
+  assertClose(combinedOverheadPercent(50, 55), 77.5, 1e-9);
+  assertClose(combinedOverheadPercent(100, 100), 100, 1e-9);
+  assertEqual(combinedOverheadPercent(-20, 0), 0);
+  assertEqual(combinedOverheadPercent(50, 120), 100);
 });
 
 test('balance: knife rules tier reach, targets, arcs and cooldowns', () => {

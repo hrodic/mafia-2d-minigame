@@ -287,7 +287,7 @@ function renderSetupCapControls() {
     const maxEl = document.getElementById(`setup-cap-${rank.key}-max`);
     if (maxEl) maxEl.textContent = ` / ${max}`;
     const ceilingEl = document.getElementById(`setup-cap-${rank.key}-ceiling`);
-    if (ceilingEl) ceilingEl.textContent = `grid max ${max}`;
+    if (ceilingEl) ceilingEl.textContent = `full-map max ${max}`;
   }
   const crewTotalEl = document.getElementById('setup-crew-total');
   if (crewTotalEl) {
@@ -328,7 +328,7 @@ export function updateMatchImpactSummary() {
   textEl.textContent =
     `${total} neighborhoods · ${plural(caps.maxSoldiers, 'Soldier', 'Soldiers')} · ` +
     `${plural(caps.maxCaptains, 'Captain', 'Captains')} · ` +
-    `${plural(caps.maxUnderbosses, 'Underboss', 'Underbosses')} · ${crewTotal} crew · ` +
+    `${plural(caps.maxUnderbosses, 'Underboss', 'Underbosses')} · ${crewTotal} crew at full map · ` +
     `${tick}s ticks · $${income.min.toLocaleString()}–$${income.max.toLocaleString()}/tick`;
   syncPresetButtons();
 }
