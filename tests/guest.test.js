@@ -431,7 +431,7 @@ test('guest: snapshot chunks generate unknown chunks and refresh the radar', () 
       {
         type: MSG.SNAPSHOT,
         seq: 1,
-        payload: { chunks: [[4, 5, 'RIVAL_1', 0.42, 'PLAYER']] },
+        payload: { chunks: [[4, 5, 'RIVAL_1', 0.42, 'PLAYER', 1, 0]] },
       },
       'host'
     );
@@ -441,6 +441,7 @@ test('guest: snapshot chunks generate unknown chunks and refresh the radar', () 
     assertEqual(chunk.faction, 'RIVAL_1');
     assertEqual(chunk.captureProgress, 0.42);
     assertEqual(chunk.capturingFaction, 'PLAYER');
+    assertEqual(chunk.safehouse.status, 'active');
     assertEqual(state.minimapCacheTimer, 1.0);
   });
 });

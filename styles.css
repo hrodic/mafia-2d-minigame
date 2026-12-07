@@ -436,6 +436,9 @@
     }
     .mgmt-tier-underboss .mgmt-rank-name,
     .mgmt-tier-underboss .mgmt-cap-value { color: #fcd34d; }
+    #mgmt-safehouse-status.is-ready { color: #86efac; }
+    #mgmt-safehouse-status.is-warning { color: #fda4af; }
+
     .mgmt-tier-head {
       display: flex;
       align-items: center;

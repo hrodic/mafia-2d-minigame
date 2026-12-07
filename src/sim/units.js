@@ -12,6 +12,8 @@ import {
   clampMatchUnitCaps,
   defaultSpawnCaps,
   getGridTurfTotal,
+  getSupportedCrewTotal,
+  splitCrewSupport,
 } from '../config/balance.js';
 import { GLOBAL_STANCE } from '../config/tactics.js';
 import { ALL_FACTION_SLOTS } from '../config/organizations.js';
@@ -33,6 +35,35 @@ export function getUnitCaps() {
     totalNeighborhoods: getGridTurfTotal(gridSize),
     ...caps,
   };
+}
+
+/** Living owned neighborhoods for a faction. */
+export function getFactionOwnedBlockCount(faction) {
+  if (!state.world || !state.world.chunks || typeof state.world.chunks.values !== 'function') {
+    return 0;
+  }
+  let count = 0;
+  for (const chunk of state.world.chunks.values()) {
+    if (chunk.faction === faction) count++;
+  }
+  return count;
+}
+
+/**
+ * Crew the faction's current turf can support, split by rank. `ownedBlocks` can be
+ * supplied by callers that already counted turf to avoid another chunk pass.
+ */
+export function getFactionSupportedCaps(faction, ownedBlocks = null) {
+  const owned = ownedBlocks == null
+    ? getFactionOwnedBlockCount(faction)
+    : Math.max(0, Number(ownedBlocks) || 0);
+  return splitCrewSupport(getSupportedCrewTotal(owned));
+}
+
+/** Total supported crew for a faction (soldiers + captains + underbosses). */
+export function getFactionSupportedCrewTotal(faction, ownedBlocks = null) {
+  const caps = getFactionSupportedCaps(faction, ownedBlocks);
+  return caps.maxSoldiers + caps.maxCaptains + caps.maxUnderbosses;
 }
 
 /** Lowest selectable spawn cap for a rank. */
@@ -90,15 +121,27 @@ function rankCountKey(rank) {
   return 'soldiers';
 }
 
-/** Effective per-faction recruitment limit for a rank after user preferences. */
-export function getFactionRankLimit(faction, rank) {
-  const { maxSoldiers, maxCaptains, maxUnderbosses } = getUnitCaps();
-  const hardLimit =
+/**
+ * Effective per-faction recruitment limit for a rank after turf support and user
+ * preferences. The configured match caps are the full-map ceiling; current turf
+ * decides how much of that ceiling the faction can actually field right now.
+ */
+export function getFactionRankLimit(faction, rank, ownedBlocks = null) {
+  const configured = getUnitCaps();
+  const supported = getFactionSupportedCaps(faction, ownedBlocks);
+  const configuredLimit =
     rank === UnitRank.UNDERBOSS
-      ? maxUnderbosses
+      ? configured.maxUnderbosses
       : rank === UnitRank.CAPTAIN
-      ? maxCaptains
-      : maxSoldiers;
+      ? configured.maxCaptains
+      : configured.maxSoldiers;
+  const supportedLimit =
+    rank === UnitRank.UNDERBOSS
+      ? supported.maxUnderbosses
+      : rank === UnitRank.CAPTAIN
+      ? supported.maxCaptains
+      : supported.maxSoldiers;
+  const hardLimit = Math.min(configuredLimit, supportedLimit);
   const hardMin = getUnitCapMin(rank);
   let limit = hardLimit;
   if (faction === Faction.PLAYER && !state.spectatorMode) {
@@ -323,7 +366,10 @@ export function spawnStartingSquad(faction) {
   if (ownedChunks.length === 0) return spawned;
 
   for (const rank of [UnitRank.UNDERBOSS, UnitRank.CAPTAIN, UnitRank.SOLDIER]) {
-    const target = Math.min(STARTING_SQUAD[rank] || 0, getFactionRankLimit(faction, rank));
+    const target = Math.min(
+      STARTING_SQUAD[rank] || 0,
+      getFactionRankLimit(faction, rank, ownedChunks.length)
+    );
     for (let i = 0; i < target; i++) {
       let unit = null;
       for (const chunk of ownedChunks) {
@@ -355,21 +401,6 @@ function factionBossPosition(faction) {
     if (unit && unit.faction === faction && unit.rank === UnitRank.BOSS) return unit;
   }
   return null;
-}
-
-/** Owned blocks ordered by distance to the faction boss (fallback spawn order). */
-function ownedChunksByBossDistance(faction, ownedChunks) {
-  const boss = factionBossPosition(faction);
-  const record = state.factionTactics && state.factionTactics[faction];
-  const anchorX = boss ? boss.x : record ? record.bossX : 0;
-  const anchorY = boss ? boss.y : record ? record.bossY : 0;
-  return ownedChunks.slice().sort(
-    (a, b) =>
-      distanceToChunkPoint(a, anchorX, anchorY) -
-        distanceToChunkPoint(b, anchorX, anchorY) ||
-      a.cy - b.cy ||
-      a.cx - b.cx
-  );
 }
 
 /**
@@ -474,6 +505,18 @@ function buildChunkSpawnInfo(chunk, faction, bossChunk, threatenedSet, anchorX, 
     threatened: threatenedSet.has(chunk),
     bossChunk: bossChunk === chunk,
   };
+}
+
+/** Active Safehouse chunks for a faction, in deterministic map order. */
+export function buildSafehouseSpawnQueue(faction, ownedChunks = null) {
+  const chunks = ownedChunks || getFactionOwnedChunks(faction);
+  const queue = [];
+  for (const chunk of chunks) {
+    if (chunk.faction !== faction) continue;
+    if (chunk.safehouse?.status !== 'active') continue;
+    queue.push(chunk);
+  }
+  return queue;
 }
 
 /**
@@ -631,7 +674,11 @@ export function recruitUnit(
   const currentCount = cachedCounts
     ? cachedCounts[faction][countKey]
     : state.npcs.filter((n) => n.faction === faction && n.rank === rank).length;
-  const limit = getFactionRankLimit(faction, rank);
+  const limit = getFactionRankLimit(
+    faction,
+    rank,
+    cachedOwnedChunks ? cachedOwnedChunks.length : null
+  );
   if (currentCount >= limit) return false;
 
   let ownedChunks = cachedOwnedChunks;
@@ -645,43 +692,29 @@ export function recruitUnit(
 
   const queue = spawnQueue && spawnQueue.length > 0
     ? spawnQueue
-    : buildSpawnQueue(faction, ownedChunks);
-  // Prefer clean blocks, but never starve a faction that has only contested turf:
-  // the fallback below tries the boss-nearest owned block even if contested.
-  let ordered = queue.filter((chunk) => !isSpawnBlocked(chunk, faction));
+    : buildSafehouseSpawnQueue(faction, ownedChunks);
+  // Only active Safehouses can produce. A crowded safe block may use its own loose
+  // spawn point; a contested Safehouse is skipped. No arbitrary-turf fallback.
+  let ordered = queue.filter(
+    (chunk) =>
+      chunk.faction === faction &&
+      chunk.safehouse?.status === 'active' &&
+      !isSpawnBlocked(chunk, faction)
+  );
   if (preferredChunk && ordered.includes(preferredChunk) && ordered[0] !== preferredChunk) {
     ordered = [preferredChunk, ...ordered.filter((chunk) => chunk !== preferredChunk)];
   }
+  if (ordered.length === 0) return false;
 
   state.treasuries[faction] -= cost;
   let unit = null;
-  const tried = new Set();
   for (const chunk of ordered) {
-    tried.add(chunk);
     unit = spawnUnitInChunk(faction, chunk, rank);
     if (unit) break;
   }
-  let fallback = null;
-  if (!unit) {
-    fallback = ownedChunksByBossDistance(faction, ownedChunks);
-    for (const chunk of fallback) {
-      if (tried.has(chunk)) continue;
-      tried.add(chunk);
-      unit = spawnUnitInChunk(faction, chunk, rank);
-      if (unit) break;
-    }
-  }
-  // Last resort: ignore unit spacing on the clean blocks, then on any owned block.
-  // A faction with owned turf must always be able to reinforce.
+  // The Safehouse is safe but its tiles are full: ignore spacing on the same block.
   if (!unit) {
     for (const chunk of ordered) {
-      const point = findLooseSpawnPoint(chunk, stats.radius);
-      unit = spawnUnitInChunk(faction, chunk, rank, point);
-      if (unit) break;
-    }
-  }
-  if (!unit && fallback) {
-    for (const chunk of fallback) {
       const point = findLooseSpawnPoint(chunk, stats.radius);
       unit = spawnUnitInChunk(faction, chunk, rank, point);
       if (unit) break;

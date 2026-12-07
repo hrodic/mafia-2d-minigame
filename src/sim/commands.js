@@ -19,6 +19,7 @@ import {
 } from './combat.js';
 import { clampUnitCap } from './units.js';
 import { setGlobalStance, setLocalOrder } from './tactics.js';
+import { tryStartSafehouseForBoss } from './safehouse.js';
 
 export function getBossForFaction(faction) {
   if (faction === Faction.PLAYER) return state.player;
@@ -126,6 +127,8 @@ export function dispatchCommand(faction, payload) {
       if (faction === Faction.PLAYER && !state.player.alive) return false;
       return switchBossWeapon(boss, payload.weapon);
     }
+    case 'BUILD_SAFEHOUSE':
+      return tryStartSafehouseForBoss(faction);
     case 'RECRUIT_PREF':
       return applyRecruitPrefs(faction, payload);
     case 'SET_GLOBAL_STANCE':

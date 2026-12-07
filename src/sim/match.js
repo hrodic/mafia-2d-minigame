@@ -81,6 +81,15 @@ export function initWorld(
     [Faction.RIVAL_3]: { cx: last, cy: last },
   };
 
+  // Every faction starts with its corner turf as an active Safehouse.
+  for (const slot of state.activeFactions) {
+    const pos = slot === Faction.PLAYER ? { cx: 0, cy: 0 } : cornerCoords[slot];
+    const hq = state.world.getChunk(pos.cx, pos.cy);
+    if (hq && hq.faction === slot) {
+      hq.safehouse = { status: 'active', readyTick: 0 };
+    }
+  }
+
   for (const slot of state.activeFactions) {
     if (slot === Faction.PLAYER && !state.spectatorMode) continue;
     const pos = slot === Faction.PLAYER ? { cx: 0, cy: 0 } : cornerCoords[slot];

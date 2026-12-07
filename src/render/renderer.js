@@ -2,7 +2,7 @@
 
 import { CHUNK_PX, TILE_SIZE } from '../config/constants.js';
 import { Faction, UnitRank, PropType } from '../config/enums.js';
-import { SLASH, LANDMARK_TUNING } from '../config/balance.js';
+import { SLASH, LANDMARK_TUNING, SAFEHOUSE_TUNING } from '../config/balance.js';
 import {
   DEFAULT_SINGLE_BOSS_NAME,
   FACTION_META,
@@ -384,42 +384,53 @@ export function render(dt = 1 / 60) {
       const meta = FACTION_META[chunk.faction] || FACTION_META[Faction.NEUTRAL];
       const landmark = chunk.landmark ? LANDMARK_TUNING[chunk.landmark] : null;
       const label = chunk.incomeLabel;
+      const safehouseSuffix = chunk.safehouse
+        ? ` · ${SAFEHOUSE_TUNING.label}${chunk.safehouse.status === 'building' ? ' (building)' : ''}`
+        : '';
       const centerX = cx * CHUNK_PX + CHUNK_PX / 2;
       const labelY = cy * CHUNK_PX + 29;
       const pillH = 16;
 
       if (!landmark) {
-        const halfWidth = ctx.measureText(label).width / 2;
+        const fullLabel = `${label}${safehouseSuffix}`;
+        const halfWidth = ctx.measureText(fullLabel).width / 2;
         const pillW = halfWidth * 2 + 12;
         ctx.beginPath();
         ctx.roundRect(centerX - pillW / 2, labelY - pillH / 2, pillW, pillH, 5);
         ctx.fillStyle = 'rgba(9, 9, 11, 0.82)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(251, 191, 36, 0.34)';
+        ctx.strokeStyle = chunk.safehouse
+          ? 'rgba(248, 250, 252, 0.75)'
+          : 'rgba(251, 191, 36, 0.34)';
         ctx.lineWidth = 1;
         ctx.stroke();
         ctx.fillStyle = chunk.faction === Faction.NEUTRAL ? '#d4d4d8' : meta.accent;
-        ctx.fillText(label, centerX, labelY);
+        ctx.fillText(fullLabel, centerX, labelY);
       } else {
         const mapLabel = landmark.mapLabel || landmark.label;
         const gap = 6;
         ctx.font = 'bold 9px Inter, sans-serif';
         const mapLabelW = ctx.measureText(mapLabel).width;
+        const suffixW = safehouseSuffix ? ctx.measureText(safehouseSuffix).width : 0;
         ctx.font = 'bold 10px Inter, sans-serif';
         const incomeW = ctx.measureText(label).width;
-        const pillW = mapLabelW + gap + incomeW + 12;
+        const pillW =
+          mapLabelW + gap + incomeW + (safehouseSuffix ? gap + suffixW : 0) + 12;
         const left = centerX - pillW / 2;
         const markerColor = factionMarkerColor(chunk.faction);
         const markerOutline = factionMarkerOutline(chunk.faction);
-        const borderColor =
-          chunk.faction === Faction.NEUTRAL ? 'rgba(244, 244, 245, 0.38)' : markerColor;
+        const borderColor = chunk.safehouse
+          ? 'rgba(248, 250, 252, 0.85)'
+          : chunk.faction === Faction.NEUTRAL
+            ? 'rgba(244, 244, 245, 0.38)'
+            : markerColor;
 
         ctx.beginPath();
         ctx.roundRect(left, labelY - pillH / 2, pillW, pillH, 5);
         ctx.fillStyle = 'rgba(9, 9, 11, 0.9)';
         ctx.fill();
         ctx.strokeStyle = borderColor;
-        ctx.lineWidth = 1;
+        ctx.lineWidth = chunk.safehouse ? 1.4 : 1;
         ctx.stroke();
 
         ctx.font = 'bold 9px Inter, sans-serif';
@@ -433,7 +444,13 @@ export function render(dt = 1 / 60) {
 
         ctx.font = 'bold 10px Inter, sans-serif';
         ctx.fillStyle = chunk.faction === Faction.NEUTRAL ? '#d4d4d8' : meta.accent;
-        ctx.fillText(label, left + 6 + mapLabelW + gap, labelY);
+        const incomeX = left + 6 + mapLabelW + gap;
+        ctx.fillText(label, incomeX, labelY);
+        if (safehouseSuffix) {
+          ctx.font = 'bold 9px Inter, sans-serif';
+          ctx.fillStyle = SAFEHOUSE_TUNING.color;
+          ctx.fillText(safehouseSuffix, incomeX + incomeW + gap, labelY + 0.5);
+        }
         ctx.textAlign = 'center';
       }
     }

@@ -11,6 +11,29 @@ export const INCOME_TIERS = {
   HIGH: { label: 'High', min: 1000, max: 1500 },
 };
 
+// Safehouses are buildable turf properties, not landmarks. They enable spawning.
+export const SAFEHOUSE_TUNING = Object.freeze({
+  label: 'Safehouse',
+  mapLabel: 'Safehouse',
+  glyph: '⌂',
+  color: '#f8fafc',
+  buildCost: 3000,
+  buildTicks: 2,
+  upkeepPerTick: 100,
+  captureTimeMultiplier: 4,
+  maxCount: 12,
+  blocksPerExtra: 15,
+});
+
+/** Safehouse cap: one HQ plus one per 15 owned blocks, capped at 12. */
+export function safehouseLimit(ownedBlocks) {
+  const owned = Math.max(0, Number(ownedBlocks) || 0);
+  return Math.min(
+    SAFEHOUSE_TUNING.maxCount,
+    1 + Math.floor(owned / SAFEHOUSE_TUNING.blocksPerExtra)
+  );
+}
+
 // City landmarks: rare special blocks placed after normal chunk generation.
 export const LANDMARK_TUNING = Object.freeze({
   minSameTypeDistance: 2,
@@ -163,6 +186,17 @@ export const CREW_CORRUPTION_MAX_PERCENT = 50;
 export const TURF_ADMIN_MAX_PERCENT = 55;
 export const TURF_ADMIN_EXPONENT = 1.6;
 
+/**
+ * Effective overhead when crew corruption is taken from gross income and turf
+ * administration is taken from the income that remains. The combined percentage
+ * can approach 100% but can never exceed it.
+ */
+export function combinedOverheadPercent(crewCorruptionPercent, turfAdminPercent) {
+  const crew = Math.max(0, Math.min(100, Number(crewCorruptionPercent) || 0));
+  const admin = Math.max(0, Math.min(100, Number(turfAdminPercent) || 0));
+  return 100 * (1 - (1 - crew / 100) * (1 - admin / 100));
+}
+
 // Ranged aggro stealth: only ranged shooters use these multipliers.
 export const RANGED_AGGRO_STEALTH = {
   dayClear: 1,
@@ -301,43 +335,86 @@ export function getPushMass(rank) {
 
 export const STARTING_SQUAD = Object.freeze({
   [UnitRank.UNDERBOSS]: 1,
-  [UnitRank.CAPTAIN]: 2,
-  [UnitRank.SOLDIER]: 12,
+  [UnitRank.CAPTAIN]: 1,
+  [UnitRank.SOLDIER]: 4,
 });
 
 /** Per-tick recruitment floors and ceilings. */
 export const RECRUIT_MIN_PER_TICK = 4;
-export const RECRUIT_MAX_PER_TICK = 16;
-export const RECRUIT_SQRT_FACTOR = 1.4;
+export const RECRUIT_MAX_PER_TICK = 36;
+// 1.4 × 1.5: a 50% larger sub-linear production curve than the previous pass.
+export const RECRUIT_SQRT_FACTOR = 1.65;
 
-/** Per-tick recruitment budget: sub-linear in owned blocks, clamped to 4..16. */
+/** Per-tick recruitment budget: sub-linear in owned blocks, clamped to 4..36. */
 export function recruitBudget(ownedBlocks) {
   const owned = Math.max(0, Number(ownedBlocks) || 0);
   return Math.min(
     RECRUIT_MAX_PER_TICK,
-    Math.max(RECRUIT_MIN_PER_TICK, Math.floor(Math.sqrt(owned) * RECRUIT_SQRT_FACTOR))
+    Math.max(RECRUIT_MIN_PER_TICK, Math.round(Math.sqrt(owned) * RECRUIT_SQRT_FACTOR))
   );
 }
 
+// A family always has a small officer core; controlled neighborhoods add the rest.
+// A one-neighborhood family supports exactly the 1 Underboss / 1 Captain / 4 Soldiers
+// opening, while a full city approaches the familiar 1 / 2 / 12 command ratio.
+export const FAMILY_BASE_CREW = 6;
+export const CREW_PER_BLOCK = 0.6;
+export const MAX_CREW = 400;
+
+/**
+ * Split a supported crew total into rank limits.
+ *
+ * The base family is 1 Underboss, 1 Captain and 2 Soldiers. Extra slots follow the
+ * 1 : 2 : 12 ratio, so the opening is 1/1/4 and a large organization approaches
+ * 1/2/12. The returned counts always sum to the requested total.
+ */
+export function splitCrewSupport(totalCrew) {
+  const total = Math.max(0, Math.floor(Number(totalCrew) || 0));
+  if (total <= 0) {
+    return { maxUnderbosses: 0, maxCaptains: 0, maxSoldiers: 0 };
+  }
+  const baseUnderbosses = 1;
+  const baseCaptains = total >= 2 ? 1 : 0;
+  const baseSoldiers = Math.max(
+    0,
+    Math.min(total - baseUnderbosses - baseCaptains, 2)
+  );
+  const baseTotal = baseUnderbosses + baseCaptains + baseSoldiers;
+  const extra = Math.max(0, total - baseTotal);
+  const extraUnderbosses = Math.floor(extra / 15);
+  const extraCaptains = Math.floor((extra * 2) / 15);
+  const maxSoldiers = Math.max(
+    0,
+    total - baseUnderbosses - baseCaptains - extraUnderbosses - extraCaptains
+  );
+  return {
+    maxUnderbosses: baseUnderbosses + extraUnderbosses,
+    maxCaptains: baseCaptains + extraCaptains,
+    maxSoldiers,
+  };
+}
+
 export const UNIT_CAPS = {
-  underbossPerSide: 1,
-  captainPerSide: 2,
-  soldierPerSide: 12,
   minUnderbosses: 1,
-  minCaptains: 2,
-  minSoldiers: 10,
+  minCaptains: 1,
+  minSoldiers: 4,
   // Humans and AI both start at the full ceiling; lowering a slider is opt-in.
   humanCapFraction: 1,
 };
 
-/** Hard caps for a square city grid: underbosses ×1, captains ×2, soldiers ×12 per side. */
+/** Crew supported by a faction at a given number of owned neighborhoods. */
+export function getSupportedCrewTotal(ownedBlocks) {
+  const owned = Math.max(0, Number(ownedBlocks) || 0);
+  return Math.min(MAX_CREW, FAMILY_BASE_CREW + Math.floor(owned * CREW_PER_BLOCK));
+}
+
+/**
+ * Full-map ceilings for a square city grid. The setup sliders use these values:
+ * 21 at 5×5, 141 at 15×15 and 381 at 25×25.
+ */
 export function getGridUnitCaps(gridSize) {
   const side = Math.max(5, Math.min(25, Math.floor(Number(gridSize) || 5)));
-  return {
-    maxUnderbosses: Math.max(UNIT_CAPS.minUnderbosses, side * UNIT_CAPS.underbossPerSide),
-    maxCaptains: Math.max(UNIT_CAPS.minCaptains, side * UNIT_CAPS.captainPerSide),
-    maxSoldiers: Math.max(UNIT_CAPS.minSoldiers, side * UNIT_CAPS.soldierPerSide),
-  };
+  return splitCrewSupport(getSupportedCrewTotal(side * side));
 }
 
 /** Total neighborhoods on a square grid (side × side, 5..25). */
@@ -346,7 +423,7 @@ export function getGridTurfTotal(gridSize) {
   return side * side;
 }
 
-/** Hard crew cap at full ceilings: soldiers + captains + underbosses. */
+/** Full-map crew cap: soldiers + captains + underbosses. */
 export function getGridCrewCap(gridSize) {
   const caps = getGridUnitCaps(gridSize);
   return caps.maxSoldiers + caps.maxCaptains + caps.maxUnderbosses;

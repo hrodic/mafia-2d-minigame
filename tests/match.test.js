@@ -143,7 +143,7 @@ test('match: the player boss is reset and spawns at the top-left corner', () => 
     assertEqual(state.isSpectating, false);
     assertEqual(state.gameHour, 19);
     assertEqual(state.tickTimer, 0);
-    assertEqual(state.nextNpcId, 64, 'three rival bosses plus four 15-unit opening squads');
+    assertEqual(state.nextNpcId, 28, 'three rival bosses plus four 6-unit opening squads');
     assertEqual(state.camera.x, state.player.x);
     assertEqual(state.camera.y, state.player.y);
   });
@@ -195,20 +195,22 @@ test('match: the player boss start is walkable for any seed', () => {
   });
 });
 
-test('match: each faction starts with the free 1/2/12 opening squad', () => {
+test('match: each faction starts with the free 1/1/4 opening squad', () => {
   withMatchState(() => {
     initWorld(15, false, 10, 'HIGH', 2, ['COSA_NOSTRA', 'BRATVA'], 2468);
     for (const faction of [Faction.PLAYER, Faction.RIVAL_3]) {
       const crew = state.npcs.filter((unit) => unit.faction === faction && unit.rank !== UnitRank.BOSS);
       assertEqual(crew.filter((unit) => unit.rank === UnitRank.UNDERBOSS).length, 1);
-      assertEqual(crew.filter((unit) => unit.rank === UnitRank.CAPTAIN).length, 2);
-      assertEqual(crew.filter((unit) => unit.rank === UnitRank.SOLDIER).length, 12);
+      assertEqual(crew.filter((unit) => unit.rank === UnitRank.CAPTAIN).length, 1);
+      assertEqual(crew.filter((unit) => unit.rank === UnitRank.SOLDIER).length, 4);
     }
     assertEqual(state.treasuries[Faction.PLAYER], 5000, 'opening squad is free');
+    assertEqual(state.world.getChunk(0, 0).safehouse?.status, 'active');
+    assertEqual(state.world.getChunk(14, 14).safehouse?.status, 'active');
   });
 });
 
-test('match: the opening squad respects lowered user caps', () => {
+test('match: the opening squad respects lowered user caps inside turf support', () => {
   withMatchState(() => {
     initWorld(
       15,
@@ -218,14 +220,14 @@ test('match: the opening squad respects lowered user caps', () => {
       2,
       ['COSA_NOSTRA', 'BRATVA'],
       1357,
-      { maxSoldiers: 10, maxCaptains: 2, maxUnderbosses: 1 }
+      { maxSoldiers: 4, maxCaptains: 1, maxUnderbosses: 1 }
     );
     const crew = state.npcs.filter(
       (unit) => unit.faction === Faction.PLAYER && unit.rank !== UnitRank.BOSS
     );
     assertEqual(crew.filter((unit) => unit.rank === UnitRank.UNDERBOSS).length, 1);
-    assertEqual(crew.filter((unit) => unit.rank === UnitRank.CAPTAIN).length, 2);
-    assertEqual(crew.filter((unit) => unit.rank === UnitRank.SOLDIER).length, 10);
+    assertEqual(crew.filter((unit) => unit.rank === UnitRank.CAPTAIN).length, 1);
+    assertEqual(crew.filter((unit) => unit.rank === UnitRank.SOLDIER).length, 4);
   });
 });
 
@@ -251,7 +253,7 @@ test('match: initWorld clears stale entities and effects', () => {
     state.npcs.push({ id: 1 });
     state.floatingTexts.push({ text: 'old' });
     initWorld(5, false, 10, 'HIGH', 2, ['COSA_NOSTRA', 'BRATVA'], 5);
-    assertEqual(state.npcs.length, 31); // one rival boss + two 15-unit opening squads
+    assertEqual(state.npcs.length, 13); // one rival boss + two 6-unit opening squads
     assertEqual(state.floatingTexts.length, 0);
   });
 });
@@ -332,7 +334,7 @@ test('match: initWorld resets stale flags, timers, economy, caps and player stat
     assertEqual(state.gameHour, 19);
     assertEqual(state.hudUpdateTimer, 0);
     assertEqual(state.minimapCacheTimer, 1.0);
-    assertEqual(state.nextNpcId, 32, 'one rival boss plus two 15-unit opening squads');
+    assertEqual(state.nextNpcId, 14, 'one rival boss plus two 6-unit opening squads');
     assertEqual(state.astarBudgetThisFrame, 0);
 
     assertEqual(state.treasuries[Faction.PLAYER], 5000);
@@ -343,10 +345,10 @@ test('match: initWorld resets stale flags, timers, economy, caps and player stat
     assertEqual(state.factionAlive[Faction.RIVAL_1], false);
     assertEqual(state.factionKills[Faction.PLAYER], 0);
 
-    // 5x5 grid: 60 soldiers, 10 captains, 5 underbosses; humans start at the full ceiling too.
-    assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 60);
-    assertEqual(state.playerSpawnCaps[UnitRank.CAPTAIN], 10);
-    assertEqual(state.playerSpawnCaps[UnitRank.UNDERBOSS], 5);
+    // 5x5 full map: 16 soldiers, 3 captains, 2 underbosses. The opening is 1/1/4.
+    assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 16);
+    assertEqual(state.playerSpawnCaps[UnitRank.CAPTAIN], 3);
+    assertEqual(state.playerSpawnCaps[UnitRank.UNDERBOSS], 2);
 
     assertEqual(state.player.x, 1.5 * TILE_SIZE);
     assertEqual(state.player.y, 1.5 * TILE_SIZE);

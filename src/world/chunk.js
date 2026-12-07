@@ -45,6 +45,7 @@ export class DistrictChunk {
     this.incomeLabel = `$${this.income.toLocaleString()}/hr`;
     this.baseIncome = this.income;
     this.landmark = null;
+    this.safehouse = null;
     this.generateUrbanBlock(rng);
 
     this.buildSolidMask();

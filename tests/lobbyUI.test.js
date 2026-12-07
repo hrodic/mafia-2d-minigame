@@ -151,7 +151,7 @@ test('lobbyUI: guest roster renders assignment and safe player names', () => {
     assertEqual(assigned.textContent, 'Pakhan (Russian Bratva)');
     assertEqual(
       settings.textContent,
-      'Map: 15×15 · Tick: 10s · Income: HIGH · Crew max: 180 Soldiers / 30 Captains / 15 Underbosses (225 total)'
+      'Map: 15×15 · Tick: 10s · Income: HIGH · Full-map crew: 180 Soldiers / 30 Captains / 15 Underbosses (225 total)'
     );
     assertEqual(guestRoster.children.length, 3);
     assertEqual(guestRoster.querySelector('img'), null);

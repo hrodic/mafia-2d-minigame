@@ -17,17 +17,24 @@ source module with esbuild (no bundling).
   costs, upkeep, caps and weapons. A non-playable Police faction adds pistol-armed cops and
   MP9-armed Special Force units.
 - Hourly economy: neighborhood income, crew upkeep, linear crew corruption and a
-  power-curve turf administration expense, negative cash, auto-recruitment and treasury.
-- Reinforcements start with a free 1 Underboss / 2 Captains / 12 Soldiers squad, then
-  spend `clamp(floor(sqrt(owned) * 1.4), 4, 16)` recruits per tick. Spawns use a
-  frontier-first queue (neutral or enemy frontier per stance), round-robin across the best
-  blocks, and fall back to the boss-nearest owned block when no clean block can spawn;
-  recruitment only fails when the faction owns no turf.
-- Spawning requires a clean owned block: no living enemies and no active capture progress.
-  Contested fronts are skipped, so reinforcements spawn one block back and walk in.
-- Grid N×N has N² neighborhoods (225 at 15×15, 625 at 25×25). Hard crew caps are
-  N Underbosses / 2N Captains / 12N Soldiers; the full total is 15N (225 at 15×15,
-  375 at 25×25).
+  power-curve turf administration layered on the post-corruption remainder (effective
+  overhead capped at 77.5%), negative cash, auto-recruitment and treasury.
+- Reinforcements start with a free 1 Underboss / 1 Captain / 4 Soldiers family, then
+  spend `clamp(round(sqrt(owned) * 1.65), 4, 36)` recruits per tick.
+- Safehouses are the only recruitment spawn points. Build one with **C** while the Boss
+  stands on a secure owned turf: $3,000, 2 ticks, $100/tick upkeep. The cap is
+  `min(12, 1 + floor(owned blocks / 15))`; the starting HQ counts. One project at a time;
+  capturing the turf destroys the Safehouse, and Safehouse capture takes 4× normal time.
+  Active Safehouses spawn recruits round-robin;
+  a crowded but safe Safehouse may use loose same-block spacing, while contested
+  Safehouses are skipped. No arbitrary-turf fallback. The HUD warns when recruitment is
+  halted by missing/contested Safehouses, and the event feed reports construction,
+  completion and loss.
+- Crew support scales with controlled turf, not grid side: `6 + 0.6 × owned blocks`
+  (maximum 400). A full 5×5 town supports 21 crew, a 15×15 city 141, and a 25×25
+  metropolis 381. The opening family needs one block; the full-map setup ceilings are
+  16/3/2, 112/19/10 and 304/51/26 (Soldiers/Captains/Underbosses). Crew corruption is
+  still measured against that full-map configured cap.
 - Friendly pushing separates units without slowing the mover; friendly units can push the
   boss too, but his 1.25 mass makes each shove slower.
 - Combat: the knife is the default active weapon (arc, up to 3 targets), plus a
@@ -135,6 +142,7 @@ log: [`PERFORMANCE.md`](PERFORMANCE.md).
 | Shift or hold Sprint button | Sprint (boss only) |
 | LMB / Space or weapon button | Attack with the active weapon; hold LMB with the MP9 for automatic fire |
 | E | Cycle knife → Glock 19 → MP9 → knife (owned weapons only) |
+| C (on owned turf) | Build a Safehouse ($3,000, 2 ticks, $100/tick upkeep) |
 | B or Buy button | Open the shop (1 armor · 2 ammo · 3 Glock 19 · 4 MP9) |
 | 1 / 2 / 3 / 4 (shop open) | Buy armor / 20 rounds for the active gun / Glock 19 / MP9 |
 | G (global orders) | Global stance: 1 Defend · 2 Expand (default Expand) |

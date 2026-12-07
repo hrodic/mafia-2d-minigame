@@ -2,11 +2,15 @@
 
 import { Faction, UnitRank } from '../config/enums.js';
 import { CHUNK_PX } from '../config/constants.js';
-import { LANDMARK_TUNING } from '../config/balance.js';
+import { LANDMARK_TUNING, SAFEHOUSE_TUNING } from '../config/balance.js';
 import { FACTION_META } from '../config/organizations.js';
 import { state, getLocalBoss, getLocalFaction } from '../core/state.js';
 import { canvas, minimapCanvas, minimapCtx } from './canvas.js';
-import { factionMarkerColor, factionMarkerOutline } from './markerColor.js';
+import {
+  boostColor,
+  factionMarkerColor,
+  factionMarkerOutline,
+} from './markerColor.js';
 import {
   getMinimapLayout,
   chunkToMinimap,
@@ -105,8 +109,10 @@ export function renderMinimap(dt = 1 / 60) {
       const rx = pos.x;
       const ry = pos.y;
       const meta = FACTION_META[chunk.faction] || FACTION_META[Faction.NEUTRAL];
+      minimapCacheCtx.globalAlpha = 0.68;
       minimapCacheCtx.fillStyle = chunk.faction === Faction.NEUTRAL ? '#34343a' : meta.badge;
       minimapCacheCtx.fillRect(rx, ry, cellSize, cellSize);
+      minimapCacheCtx.globalAlpha = 1;
       if (chunk.landmark) {
         const tuning = LANDMARK_TUNING[chunk.landmark];
         if (tuning) {
@@ -128,6 +134,28 @@ export function renderMinimap(dt = 1 / 60) {
           minimapCacheCtx.fillText(tuning.glyph, bx, by + 0.5);
           minimapCacheCtx.restore();
         }
+      }
+      if (chunk.safehouse) {
+        const building = chunk.safehouse.status === 'building';
+        minimapCacheCtx.save();
+        minimapCacheCtx.strokeStyle = SAFEHOUSE_TUNING.color;
+        minimapCacheCtx.lineWidth = building ? 1 : 1.5;
+        if (building) minimapCacheCtx.setLineDash([2, 2]);
+        minimapCacheCtx.strokeRect(
+          rx + 0.5,
+          ry + 0.5,
+          Math.max(1, cellSize - 1),
+          Math.max(1, cellSize - 1)
+        );
+        minimapCacheCtx.setLineDash([]);
+        const gx = chunk.landmark ? rx + cellSize - 2 : rx + cellSize / 2;
+        const gy = chunk.landmark ? ry + cellSize - 2 : ry + cellSize / 2;
+        minimapCacheCtx.font = `bold ${Math.max(5, Math.round(cellSize * 0.55))}px Inter, sans-serif`;
+        minimapCacheCtx.textAlign = 'center';
+        minimapCacheCtx.textBaseline = 'middle';
+        minimapCacheCtx.fillStyle = building ? 'rgba(248, 250, 252, 0.6)' : SAFEHOUSE_TUNING.color;
+        minimapCacheCtx.fillText(SAFEHOUSE_TUNING.glyph, gx, gy + 0.5);
+        minimapCacheCtx.restore();
       }
     }
 
@@ -166,9 +194,12 @@ export function renderMinimap(dt = 1 / 60) {
         const u = state.npcs[i];
         if (u.rank === UnitRank.BOSS) continue;
         const pos = worldToMinimap(layout, u.x, u.y);
-        const accent = FACTION_META[u.faction]?.accent || '#a1a1aa';
+        const accent = boostColor(
+          FACTION_META[u.faction]?.accent || '#a1a1aa',
+          0.35
+        );
         minimapUnitsCtx.fillStyle = accent;
-        minimapUnitsCtx.fillRect(pos.x - 1.5, pos.y - 1.5, 3, 3);
+        minimapUnitsCtx.fillRect(pos.x - 1.75, pos.y - 1.75, 3.5, 3.5);
       }
     }
     minimapCtx.drawImage(minimapUnitsCanvas, 0, 0);

@@ -2,7 +2,7 @@
 
 import { UnitRank } from '../config/enums.js';
 import { GLOBAL_STANCE, LOCAL_ORDER } from '../config/tactics.js';
-import { state, getLocalBoss, isLocalBossAlive } from '../core/state.js';
+import { state, getLocalBoss, getLocalFaction, isLocalBossAlive } from '../core/state.js';
 import { on } from '../core/events.js';
 import {
   getAudioCtx,
@@ -15,6 +15,7 @@ import { canvas, minimapCanvas } from '../render/canvas.js';
 import { getMinimapLayout, minimapToWorld, minimapCellAt } from '../render/minimapLayout.js';
 import { setMinimapHover, toggleMinimapExpanded } from '../render/minimap.js';
 import { sendOrDispatchCommand } from './commandBridge.js';
+import { safehouseBuildState } from '../sim/safehouse.js';
 import {
   syncRecruitButtonLabels,
   toggleCrewPanel,
@@ -109,6 +110,22 @@ function requestSwitchWeapon() {
   sendOrDispatchCommand({ cmd: 'SWITCH_WEAPON' });
 }
 
+function requestBuildSafehouse() {
+  if (!state.gameStarted || state.gameOver) return;
+  const build = safehouseBuildState(getLocalFaction());
+  if (!build.canBuild) {
+    showToast(build.message || 'Cannot build a Safehouse here.');
+    return;
+  }
+  const started = sendOrDispatchCommand({ cmd: 'BUILD_SAFEHOUSE' });
+  if (started) {
+    showToast(`Safehouse under construction · ${build.buildTicks} ticks`);
+    updateHUD();
+  } else {
+    showToast('Safehouse construction could not be started.');
+  }
+}
+
 function setBuyMenuOpen(open) {
   const next = Boolean(open && state.gameStarted);
   if (next) setOrdersMenu(null);
@@ -177,6 +194,7 @@ window.addEventListener('keydown', (e) => {
   if (k === 't' && !wasDown) requestBuyAmmo();
   if (k === 'r' && !wasDown) requestReload();
   if (k === 'e' && !wasDown) requestSwitchWeapon();
+  if (k === 'c' && !wasDown) requestBuildSafehouse();
   if (k === 'b' && !wasDown) {
     toggleBuyMenu();
   } else if (k === 'g' && !wasDown) {
@@ -482,6 +500,11 @@ document.getElementById('btn-cap-underboss-inc').addEventListener('click', () =>
   state.playerSpawnCaps[UnitRank.UNDERBOSS]++;
   syncRecruitButtonLabels();
   pushRecruitPrefs();
+});
+
+document.getElementById('btn-build-safehouse')?.addEventListener('click', () => {
+  getAudioCtx();
+  requestBuildSafehouse();
 });
 
 document.getElementById('btn-buy-armor').addEventListener('click', () => {

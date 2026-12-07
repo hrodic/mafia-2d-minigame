@@ -306,42 +306,27 @@ Underbosses, captains, soldiers and cops never shop.
 
 ### 8. Reinforce — safe owned block
 
-Every faction starts with a free **1 Underboss / 2 Captains / 12 Soldiers** opening squad,
-clamped by its caps. Each hourly tick then spends up to
-`clamp(floor(sqrt(owned blocks) × 1.4), 4, 16)` recruits, picking the most under-filled
+Every faction starts with a free **1 Underboss / 1 Captain / 4 Soldiers** opening family,
+clamped by one-block turf support. Each hourly tick then spends up to
+`clamp(round(sqrt(owned blocks) × 1.65), 4, 36)` recruits, picking the most under-filled
 rank relative to its cap.
 
-All stances build a frontier-first spawn queue and allocate recruits round-robin through
-it, so higher-priority blocks get first access but reinforcements are not dumped into one
-block. A spawn block must be owned, contain **no living enemies**, and have **no active
-capture progress**. Contested blocks are skipped; safe owned neighbours of contested blocks
-are prioritized so reinforcements spawn one block back and walk in.
+Only **active Safehouses** can spawn recruits. The queue is active Safehouses in map
+order, allocated round-robin. A Safehouse with a living enemy or active capture is
+skipped. If a Safehouse is safe but its tiles are full, use its loose same-block spawn
+point. If every Safehouse is contested or none exists, recruitment waits/refunds; there
+is no arbitrary-turf fallback. After spawning, the unit immediately follows the same
+independent patrol/engage directive.
 
-Under **Expand**, the queue is:
+Safehouse build: Boss stands on a secure owned turf, presses **C** or the Crew Management
+button, pays **$3,000**, waits **2 ticks**, and pays **$100/tick** upkeep. The cap is
+`min(12, 1 + floor(owned / 15))`, the starting HQ counts, and one project is allowed at a
+time. Safehouse turf takes **4× normal capture time**. Capturing it destroys/disables the
+Safehouse; the new owner must rebuild.
 
-1. **neutral frontier** — owned blocks touching neutral turf, ranked by neutral neighbors,
-   income, friendly shortage and distance;
-2. **enemy frontier** — weakest adjacent enemy pressure first;
-3. **safe support neighbours** of contested blocks;
-4. **Boss turf**;
-5. remaining owned turf.
-
-Under **Global Defend**, the queue is:
-
-1. **safe threatened frontier** — most enemies, highest capture pressure, fewest friendly
-   defenders, then distance;
-2. **safe support neighbours** of contested blocks;
-3. other enemy frontier;
-4. neutral frontier;
-5. Boss turf;
-6. remaining owned turf.
-
-If a block is full, the next candidate is tried. If no clean block can spawn, the recruit
-falls back to the owned block closest to the boss (even if contested), then ignores unit
-spacing as a last resort. Recruitment only fails when the faction owns no turf. After
-spawning, the unit immediately follows the same independent patrol/engage directive.
-
-There is no “send reinforcements to the front” or “defend this block” order.
+The Expand/Defend stance now changes where the spawned unit patrols and fights, not which
+block produces it. There is still no “send reinforcements to the front” or “defend this
+block” order.
 
 ### Police raids — hostile to everyone
 
@@ -493,7 +478,7 @@ These are not implemented today and are the natural next iteration points:
 | Tactics constants (`AI_TACTICS`, MP9 thresholds) | `src/config/balance.js` |
 | Command codes, aura radii, record factory | `src/config/tactics.js` |
 | Capture rules and progress | `src/sim/territory.js` |
-| Recruitment and reinforcement spawn location | `src/sim/units.js` |
+| Recruitment, Safehouse build and reinforcement spawn location | `src/sim/units.js`, `src/sim/safehouse.js` |
 | AI behavior tests | `tests/ai.test.js`, `tests/combat.test.js` |
 | Command-layer tests | `tests/tactics.test.js` |
 | Longer integration sanity | `tests/simulation-integration.test.js`, `tests/long-sim.html` |

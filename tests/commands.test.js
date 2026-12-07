@@ -445,10 +445,10 @@ test('commands: RECRUIT_PREF updates the player caps and remote faction prefs', 
     assertEqual(state.autoRecruitSoldier, false);
     assertEqual(state.autoRecruitCaptain, false);
     assertEqual(state.autoRecruitUnderboss, false);
-    // The test world has one chunk, so the 5x5 minimum grid applies: 60 soldiers, 10 captains, 5 underbosses.
-    assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 60);
-    assertEqual(state.playerSpawnCaps[UnitRank.CAPTAIN], 10);
-    assertEqual(state.playerSpawnCaps[UnitRank.UNDERBOSS], 5);
+    // The test world has one chunk, so the 5x5 full-map ceiling applies: 16/3/2.
+    assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 16);
+    assertEqual(state.playerSpawnCaps[UnitRank.CAPTAIN], 3);
+    assertEqual(state.playerSpawnCaps[UnitRank.UNDERBOSS], 2);
 
     assertEqual(
       dispatchCommand(Faction.RIVAL_1, {
@@ -468,9 +468,9 @@ test('commands: RECRUIT_PREF updates the player caps and remote faction prefs', 
     assertEqual(prefs.autoSoldier, false);
     assertEqual(prefs.autoCaptain, true);
     assertEqual(prefs.autoUnderboss, false);
-    assertEqual(prefs.caps[UnitRank.SOLDIER], 60);
-    assertEqual(prefs.caps[UnitRank.CAPTAIN], 10);
-    assertEqual(prefs.caps[UnitRank.UNDERBOSS], 5);
+    assertEqual(prefs.caps[UnitRank.SOLDIER], 16);
+    assertEqual(prefs.caps[UnitRank.CAPTAIN], 3);
+    assertEqual(prefs.caps[UnitRank.UNDERBOSS], 2);
   });
 });
 

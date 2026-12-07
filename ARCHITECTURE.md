@@ -50,7 +50,8 @@ src/
     ai.js                  NPC perception, attacks, patrol goals, A* steering, capture
     tactics.js             faction command facts: 250 ms boss danger/threat/focus/aura refresh
     movement.js            moveUnit/sprint, collision, remote-human boss, waypoint steering
-    units.js               caps, spawning, recruitment
+    units.js               caps, spawning, recruitment, Safehouse spawn queues
+    safehouse.js           buildable turf Safehouses, construction, upkeep, spawn gating
     combat.js              damage/armor, slashes, Glock/MP9 raycast, weapon purchases
     regen.js               friendly-turf HP regeneration; police regen on neutral turf
     territory.js           capture progress, elimination, victory
@@ -375,14 +376,17 @@ orchestration loop; presentation is separate.
 ## Systems
 
 ### Units and recruitment
-`sim/units.js` owns per-rank caps scaled by the grid side (underbosses ×1, captains ×2,
-soldiers ×12; total crew cap = 15 × side; selectable minimums 1/2/10), unit stat tables
-(inline ternaries today),
-spawn placement, and recruitment (cost, caps, treasury, cached counts). Setup lets the
-player lower each rank's maximum under the grid ceiling; `state.matchUnitCaps` carries that
-choice into the match and multiplayer host/guest init. Caps clamp player and remote-human
-preferences to the configured range; every faction (human or AI) starts at the full quota
-until the player lowers a slider. It emits `unit:recruited`; `render/recruitFx.js` draws the
+`sim/units.js` owns crew support scaled by controlled turf: `6 + 0.6 × owned blocks`
+(max 400), split into ranks from a 1/1/2 family base plus a 1:2:12 extra-slot ratio.
+A one-block family supports 1 Underboss / 1 Captain / 4 Soldiers; full-map ceilings are
+21 crew at 5×5, 141 at 15×15 and 381 at 25×25. `getFactionSupportedCaps()` is the live
+limit; `getFactionRankLimit()` takes the minimum of that support and the configured
+`state.matchUnitCaps` targets. Setup sliders show the full-map ceiling, and the HUD shows
+current turf support beside the target caps. Crew corruption still uses the configured
+full-map cap as its denominator. Selectable minimums are 1/2/4. Unit stat tables
+(inline ternaries today), spawn placement, and recruitment (cost, caps, treasury, cached
+counts) stay here. `state.matchUnitCaps` carries the player's ceiling choice into the match
+and multiplayer host/guest init. It emits `unit:recruited`; `render/recruitFx.js` draws the
 `+RANK ($cost)` text. Rival bosses controlled by a human peer have `humanPeerId`; all bosses
 use speed `130` (AI and human), while non-boss AI ranks use their per-rank speeds (`132`
 Underboss, `135` Captain, `140` Soldier, `130` Cop, `125` Special Force). Cops and Special
@@ -394,27 +398,35 @@ included); other factions always collide.
 top-left start point, and every active rival gets one Boss on its corner: `RIVAL_1`
 top-right, `RIVAL_2` bottom-left, `RIVAL_3` bottom-right. The 2-faction preset keeps
 `PLAYER` + `RIVAL_3`, 3 factions use `PLAYER` + `RIVAL_1` + `RIVAL_2`, and 4 factions use
-all slots. Every faction then receives a free opening squad: **1 Underboss, 2 Captains,
-12 Soldiers**, clamped by its effective caps.
+all slots. Every faction then receives a free opening family: **1 Underboss, 1 Captain,
+4 Soldiers**, clamped by the one-block turf support. The family costs $4,850 to replace,
+roughly the $5,000 opening treasury.
 
 **Hourly recruitment:** after income/expenses are applied, the per-tick budget is
-`clamp(floor(sqrt(owned blocks) × 1.4), 4, 16)`. Each pick is the rank with the lowest
+`clamp(round(sqrt(owned blocks) × 1.65), 4, 36)`. Each pick is the rank with the lowest
 `current / effective cap`, skipping blocked ranks, so the army stays near the cap ratio
 instead of filling one rank first. Player and remote humans follow their toggles; AI
 factions always want all ranks. Success is charged only when a unit actually spawns;
 failure refunds the cost.
 
-**Spawn chunk:** `buildSpawnQueue` first removes owned blocks that have any living enemy or
-active capture progress. It then ranks the remaining clean frontier blocks (blocks with at
-least one non-owned orthogonal neighbor). Defend: safe threatened frontier → safe support
-neighbours of contested blocks → other enemy frontier → neutral frontier → Boss turf →
-remaining owned turf. Expand: neutral frontier → enemy frontier → safe support neighbours →
-Boss turf → remaining owned turf. Queue allocation is round-robin across the ordered
-candidates, so an 8-unit budget is spread roughly 3/3/2 across three blocks rather than
-filling the first one. If a candidate is full, the next one is tried. If no clean block can
-spawn, `recruitUnit` falls back to the owned block closest to the boss (even if contested),
-then ignores unit spacing as a last resort on any owned block. Recruitment only fails when
-the faction owns no turf.
+**Spawn Safehouse:** only active Safehouse chunks can spawn. `buildSafehouseSpawnQueue`
+returns them in map order, and the recruitment budget walks them round-robin. A Safehouse
+with a living enemy or active capture is skipped. If a Safehouse is safe but its tiles are
+full, `recruitUnit` uses that same block's loose spawn point; if every Safehouse is
+contested or none exists, recruitment fails/refunds. There is no arbitrary-turf fallback.
+
+**Safehouses:** `sim/safehouse.js` owns the buildable turf property. Every faction starts
+with its corner turf active. The Boss must stand on a secure owned turf and press **C** or
+the Crew Management button: $3,000, 2 ticks, $100/tick upkeep, one project per faction,
+limit `min(12, 1 + floor(owned / 15))`. The HQ counts, and under-construction projects
+reserve a slot. Safehouse capture progress is quartered, so taking one takes 4× normal
+time. Capturing the turf destroys/disables the Safehouse before the flip; the new owner
+must rebuild. Construction continues if the Boss leaves, but the project is cancelled with
+no refund if the turf is captured. Safehouse state is snapshotted so guests can render
+the minimap border/label and spawn authority remains on the host. The Crew Management
+panel warns when recruitment is halted by a missing or contested Safehouse; `main.js`
+feeds `safehouse:started/completed/destroyed` facts into the live event feed and toasts the
+loss of the local faction's last Safehouse.
 
 **Spawn tile:** chunks lazily cache reachable tile centers (a flood fill from the perimeter
 roads excludes enclosed courtyards; perimeter first, then inner sidewalk/plaza/alley).
@@ -446,17 +458,22 @@ guests.
 
 ### Economy
 `sim/economy.js`: income totals from owned chunks, upkeep per hired unit, linear crew
-corruption (0–50% of gross against the crew cap), power-curve turf administration
-(`55 × (owned / total)^1.6`, 0–55% of gross) and police heat (turf share + capped kill
-heat, scaled by a grid-invariant precinct shield; full-map control forces 100%), then the
-hourly tick pays `gross − upkeep − corruption − administration`, runs police raids and
-auto-recruits underbosses/captains/soldiers within caps. Dead factions are skipped.
+corruption (0–50% of gross against the configured full-map crew cap), power-curve turf
+administration (`55 × (owned / total)^1.6`, 0–55% of the post-corruption remainder) and
+police heat (turf share + capped kill heat, scaled by a grid-invariant precinct shield;
+full-map control forces 100%). The two deductions are layered, so the effective overhead
+is `1 − (1 − corruption) × (1 − administration)` and caps at 77.5%, never above 100%. The
+hourly tick pays `gross - upkeep - safehouse upkeep - layered overhead`, runs police raids
+and auto-recruits underbosses/captains/soldiers within Safehouse spawn capacity. Dead
+factions are skipped.
 `calculateEconomySummary()` is the single snapshot used by the tick and the HUD. It computes
 income, upkeep and faction counts in one chunk pass and one unit pass, then caches until
 invalidated; `main.js` invalidates on unit death/recruit, capture, elimination, hourly tick
 and match initialization, while `processHourlyTick` forces a fresh snapshot. It emits
-`hour:tick` with `{ hour, grossIncome, upkeep, crewCorruption, turfAdmin, heat,
-totalExpenses, net, treasuries }`. The HUD subscribes.
+`hour:tick` with `{ hour, grossIncome, upkeep, safehouseUpkeep, safehouseCount,
+activeSafehouseCount, crewCorruption, turfAdmin, effectiveOverhead, heat, totalExpenses,
+net, treasuries }`.
+The HUD subscribes.
 `sim/police.js` owns raid thresholds (30% → 2 cops per block, scaling by +2 cops per 10%
 heat to 16 at 100%), multi-block targeting (`ceil(grid side / 5)` distinct blocks, weighted
 random so weak blocks are likely but bait blocks cannot be guaranteed, each receiving the
@@ -535,8 +552,9 @@ controllers live in their own modules):
   Seats map peers to factions; unused seats can be closed as AI. Version gate rejects
   mismatched clients.
 - **Channels:** `lobby`, `init` (initial match state), `snap` (snapshots), `input`
-  (guest movement/aim ~16 Hz), `cmd` (guest actions: move, slash, shoot, reload, armor, recruit
-  prefs), `event` (e.g. SHOT tracer broadcast).
+  (guest movement/aim ~16 Hz), `cmd` (guest actions: move, slash, shoot, reload, armor,
+  recruit prefs, build Safehouse), `event` (e.g. SHOT tracer broadcast). Chunk snapshots
+  carry Safehouse status and construction ready tick so guests render the same radar/labels.
 - **Authority:** the host runs the simulation and broadcasts full-state snapshots ~12 Hz;
   guests interpolate positions (`render/interpolation.js`) and send input/commands.
   Peer input older than 500 ms is treated as neutral (no ghost movement). Disconnects

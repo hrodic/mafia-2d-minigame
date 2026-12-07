@@ -14,6 +14,7 @@ import { packChunkKey } from '../world/city.js';
 import { computeTilePath, MAX_ASTAR_PER_FRAME } from '../world/pathfinding.js';
 import { moveUnit } from './movement.js';
 import { progressCapture, getCapturePerTick, hasLivingEnemyOnChunk } from './territory.js';
+import { safehouseBuildState, tryStartSafehouseForBoss } from './safehouse.js';
 import {
   hasClearShot,
   hasFriendlyInShotPath,
@@ -29,6 +30,64 @@ import {
 
 const NEARBY_ALLY_RADIUS_SQ = 360 * 360;
 const NEARBY_ENEMY_RADIUS_SQ = 420 * 420;
+const SAFEHOUSE_COVERAGE_CHUNKS = 5;
+const SAFEHOUSE_AI_CASH_BUFFER = 1000;
+
+function nearestSafehouseChunkDistance(chunk, safehouses) {
+  let best = Infinity;
+  for (const other of safehouses) {
+    const distance = Math.hypot(other.cx - chunk.cx, other.cy - chunk.cy);
+    if (distance < best) best = distance;
+  }
+  return best;
+}
+
+/**
+ * Coverage-driven AI build planning: pick a secure owned turf far from the nearest
+ * active Safehouse, then let the Boss walk there and start construction.
+ */
+function maybePlanAiSafehouse(boss) {
+  if (!boss || boss.rank !== UnitRank.BOSS || boss.humanPeerId) return;
+  if (boss.safehouseTarget || boss.bossDanger || boss.bossRecovering) return;
+  const build = safehouseBuildState(boss.faction);
+  if (build.building || build.count >= build.limit) return;
+  if ((state.treasuries[boss.faction] || 0) < build.cost + SAFEHOUSE_AI_CASH_BUFFER) return;
+
+  const safehouses = [];
+  for (const chunk of state.world.chunks.values()) {
+    if (chunk.faction === boss.faction && chunk.safehouse?.status === 'active') {
+      safehouses.push(chunk);
+    }
+  }
+
+  let best = null;
+  for (const chunk of state.world.chunks.values()) {
+    if (chunk.faction !== boss.faction || chunk.safehouse) continue;
+    if (chunk.captureProgress > 0 || chunk.capturingFaction) continue;
+    if (hasLivingEnemyOnChunk(chunk, boss.faction)) continue;
+    const coverage = nearestSafehouseChunkDistance(chunk, safehouses);
+    if (coverage < SAFEHOUSE_COVERAGE_CHUNKS) continue;
+    const bossDistance = Math.hypot(
+      (chunk.cx + 0.5) * CHUNK_PX - boss.x,
+      (chunk.cy + 0.5) * CHUNK_PX - boss.y
+    ) / CHUNK_PX;
+    const score = coverage - bossDistance * 0.2;
+    if (!best || score > best.score) {
+      best = { chunk, score, coverage };
+    }
+  }
+  if (!best) return;
+  const centerX = (best.chunk.cx + 0.5) * CHUNK_PX;
+  const centerY = (best.chunk.cy + 0.5) * CHUNK_PX;
+  const snapped = state.world.findNearestWalkablePoint(centerX, centerY, boss.bodyRadius);
+  if (!snapped) return;
+  boss.safehouseTarget = {
+    cx: best.chunk.cx,
+    cy: best.chunk.cy,
+    x: snapped.x,
+    y: snapped.y,
+  };
+}
 
 /** Shortest-path angular step toward a target heading. */
 function turnTowards(current, target, maxStep) {
@@ -1111,6 +1170,7 @@ export function updateNpcAi(u, dt) {
   u.flankTimer = Math.max(0, (u.flankTimer || 0) - dt);
   u.backoffTimer = Math.max(0, (u.backoffTimer || 0) - dt);
   u.shopTimer = Math.max(0, (u.shopTimer || 0) - dt);
+  u.safehouseTimer = Math.max(0, (u.safehouseTimer || 0) - dt);
 
   if (u.rank === UnitRank.BOSS && !u.humanPeerId && u.shopTimer <= 0) {
     u.shopTimer = 1;
@@ -1127,6 +1187,10 @@ export function updateNpcAi(u, dt) {
           )
         : false;
       if (!armorBought) tryBuyNpcBossEquipment(u);
+    }
+    if (u.safehouseTimer <= 0) {
+      u.safehouseTimer = 2;
+      maybePlanAiSafehouse(u);
     }
   }
 
@@ -1462,6 +1526,31 @@ export function updateNpcAi(u, dt) {
     u.goalY = u.y;
     u.path = null;
     u.pathTimer = 0;
+  } else if (u.safehouseTarget) {
+    const target = u.safehouseTarget;
+    const targetChunk = state.world.getChunk(target.cx, target.cy);
+    const targetInvalid =
+      !targetChunk ||
+      targetChunk.faction !== u.faction ||
+      targetChunk.safehouse ||
+      targetChunk.captureProgress > 0;
+    if (targetInvalid) {
+      u.safehouseTarget = null;
+      u.aiTimer = 0;
+    } else {
+      if (u.goalX !== target.x || u.goalY !== target.y) {
+        u.goalX = target.x;
+        u.goalY = target.y;
+        u.path = null;
+        u.pathTimer = 0;
+      }
+      const tile = state.world.worldToTile(u.x, u.y);
+      if (tile.cx === target.cx && tile.cy === target.cy) {
+        tryStartSafehouseForBoss(u.faction);
+        u.safehouseTarget = null;
+        u.aiTimer = 0;
+      }
+    }
   } else if (u.aiTimer <= 0) {
     u.aiTimer = 1.6 + Math.random() * 1.8;
     const defending = usesDefendStance(u);

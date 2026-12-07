@@ -33,9 +33,9 @@ Boss armor is bought separately; Underboss, Captain, Cop and Special Force start
 | Rank | HP | Armor | Blade dmg | Speed | Capture/tick | Regen/s | Radius | Hire | Upkeep/hr | Cap |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Boss | 800 | 0 → 600 | 30–40 | 130 | 1 | 5 | 13.5 | — | — | 1 |
-| Underboss | 800 | 200 | 25–35 | 132 | 1 | 4 | 12.8 | $2,000 | $300 | ×1 grid side |
-| Captain | 600 | 100 | 20–30 | 135 | 0.5 | 2 | 12 | $1,250 | $150 | ×2 grid side |
-| Soldier | 350 | 0 | 15–25 | 140 | 0.4 | 1 | 11 | $400 | $40 | ×12 grid side |
+| Underboss | 800 | 200 | 25–35 | 132 | 1 | 4 | 12.8 | $2,000 | $300 | 1/15 of support |
+| Captain | 600 | 100 | 20–30 | 135 | 0.5 | 2 | 12 | $1,250 | $150 | 2/15 of support |
+| Soldier | 350 | 0 | 15–25 | 140 | 0.4 | 1 | 11 | $400 | $40 | 12/15 of support |
 | Cop | 450 | 100 | 20–30 | 130 | 0.5 | 2 | 12 | — | — | police raids only |
 | Special Force | 450 | 300 | 20–30 | 125 | 0.8 | 4 | 12 | — | — | police raids only |
 
@@ -59,35 +59,43 @@ Derived notes:
 
 ## Rank caps
 
-Hard caps scale with the **grid side**, not the number of neighborhoods:
+Crew support scales with **controlled turf**, not the grid side:
 
-- Underbosses: `side × 1`, minimum **1**
-- Captains: `side × 2`, minimum **2**
-- Soldiers: `side × 12`, minimum **10**
-- Boss: always **1**
+```text
+supported crew = min(400, 6 + 0.6 × owned neighborhoods)
+```
 
-| Grid | Underboss max | Captain max | Soldier max | Total crew cap | Default slider (full) |
-|---|---:|---:|---:|---:|---|
-| 5×5 | 5 | 10 | 60 | 75 | 5 / 10 / 60 |
-| 10×10 | 10 | 20 | 120 | 150 | 10 / 20 / 120 |
-| 15×15 | 15 | 30 | 180 | 225 | 15 / 30 / 180 |
-| 20×20 | 20 | 40 | 240 | 300 | 20 / 40 / 240 |
-| 25×25 | 25 | 50 | 300 | 375 | 25 / 50 / 300 |
+The family base is 1 Underboss, 1 Captain and 2 Soldiers; extra slots follow the
+1 : 2 : 12 ratio. A one-block family is therefore **1 / 1 / 4**. Minimum targets are
+**1 Underboss / 1 Captain / 4 Soldiers**. The Boss is always **1** and is not part of
+the crew cap.
+
+Full-map ceilings (the setup slider maximums):
+
+| Grid | Underboss max | Captain max | Soldier max | Full-map crew cap |
+|---|---:|---:|---:|---:|
+| 5×5 | 2 | 3 | 16 | 21 |
+| 10×10 | 5 | 9 | 52 | 66 |
+| 15×15 | 10 | 19 | 112 | 141 |
+| 20×20 | 17 | 33 | 196 | 246 |
+| 25×25 | 26 | 51 | 304 | 381 |
 
 Crew Limits let the player lower each maximum inside that range. Changing grid size
-resets the sliders to the full ceiling. Human and AI factions both start at the full
-ceiling; lowering the sliders is an explicit choice.
+resets the sliders to the full ceiling. Human and AI factions both start with the same
+1/1/4 family; lowering the sliders is an explicit choice. The HUD shows the supported
+crew from the faction's current turf separately from the configured target.
 
 ### Recruitment & reinforcement tempo
 
-Matches start with the Boss plus a free opening squad: **1 Underboss, 2 Captains and
-12 Soldiers**, clamped independently by each faction's effective caps. The squad is free
-and does not emit recruit text.
+Matches start with the Boss plus a free opening family: **1 Underboss, 1 Captain and
+4 Soldiers**, clamped independently by each faction's one-block turf support. The family
+costs **$4,850** to replace, roughly the **$5,000** opening treasury. It is free and does
+not emit recruit text.
 
 On every hourly tick, after income and expenses:
 
-- the per-tick recruitment budget is **`clamp(floor(sqrt(owned blocks) × 1.4), 4, 16)`**;
-  16 blocks → 5, 40 → 8, 100 → 14, and 131+ blocks hit the 16 cap,
+- the per-tick recruitment budget is **`clamp(round(sqrt(owned blocks) × 1.65), 4, 36)`**;
+  16 blocks → 7, 40 → 10, 100 → 17, 225 → 25, 400 → 33, and 529+ blocks hit the 36 cap,
 - each pick is the rank with the lowest **current count / effective cap**,
 - the budget stops when cash, caps or spawn space run out,
 - blocked ranks are skipped so a cheap Soldier can still be recruited if an expensive
@@ -100,20 +108,36 @@ filling one rank at a time.
 
 Spawn location:
 
-- **All stances:** a spawn block must be owned, contain **no living enemies**, and have
-  **no active capture progress**. Contested blocks are skipped entirely.
-- **One block back:** safe owned neighbours of contested blocks are prioritized, so new
-  reinforcements spawn behind the fight and walk in while the attacker finishes.
-- **Defend:** safe threatened frontier → safe support neighbours of contested blocks →
-  other enemy frontier → neutral frontier → Boss turf → remaining owned turf.
-- **Expand:** neutral frontier → enemy frontier → safe support neighbours → Boss turf →
-  remaining owned turf. Neutral blocks rank by neutral neighbors and income; enemy blocks
-  by the weakest adjacent enemy.
-- Recruits are allocated **round-robin** through the ordered queue, so an 8-unit budget
-  across three candidates is spread roughly 3 / 3 / 2 instead of filling the first block.
-- If a block is full, the next candidate is tried. If no clean block can spawn, fall back
-  to the owned block closest to the boss (even if contested), ignoring unit spacing as a
-  last resort. Recruitment only fails when the faction owns no turf.
+- **Safehouse only:** only active Safehouse chunks can spawn recruits.
+- **Round-robin:** the budget walks the active Safehouse queue in map order.
+- A Safehouse with a living enemy or active capture progress is skipped.
+- If a Safehouse is safe but its tiles are full, use its **loose same-block spawn point**.
+- If every Safehouse is contested or none exists, recruitment fails/refunds. There is no
+  arbitrary-turf fallback.
+
+## Safehouses
+
+A Safehouse is a buildable turf property, separate from landmarks. It can coexist with a
+Bank, Casino, Armory or Precinct. Every faction's starting corner turf is active, and the
+HQ counts toward the limit.
+
+```text
+limit       = min(12, 1 + floor(owned blocks / 15))
+build cost  = $3,000
+build time  = 2 hourly ticks
+upkeep      = $100/tick per active Safehouse
+```
+
+- The Boss must stand on a secure owned turf to start construction.
+- Secure: no living enemy on the block and no active capture progress. Enemy-adjacent
+  turf is allowed.
+- One project per faction; under-construction Safehouses reserve a limit slot.
+- The Boss may leave after starting; construction continues.
+- Capturing a Safehouse turf takes **4× normal capture time** (capture progress is quartered).
+- If the turf is captured during construction, the project is cancelled with no refund.
+- Capturing an active Safehouse destroys/disables it; the new owner must rebuild.
+- Safehouses provide spawn only: no extra income, defense, healing or heat reduction.
+- Construction is visible as a dashed minimap border and `Safehouse (building)` label.
 
 ## Combat
 
@@ -372,32 +396,41 @@ The economy summary is three widgets in Crew Management:
 |---|---|
 | **Treasury** | Current cash in hand |
 | **Income** | Owned turf / map turf, gross income, net income |
-| **Expenses** | Living crew / crew cap, upkeep, crew corruption %, turf administration %, total |
+| **Expenses** | Living crew / current turf support, configured full-map cap, crew upkeep, Safehouse upkeep, crew corruption %, turf administration % (layered), effective overhead %, total |
 
 ```text
 gross income      = sum of owned neighborhood income
-upkeep            = Σ hired crew upkeep
-crew corruption % = 50 × living crew / total crew cap       (0% → 50%)
+crew upkeep       = Σ hired crew upkeep
+safehouse upkeep  = active Safehouses × $100
+crew corruption % = 50 × living crew / configured full-map cap (0% → 50%)
 turf admin %      = 55 × (owned turf / total map turf)^1.6 (0% → 55%)
 crew corruption $ = round(gross × crew corruption % / 100)
-turf admin $      = round(gross × turf admin % / 100)
-total expenses    = upkeep + crew corruption $ + turf admin $
+remaining         = gross − crew corruption $
+turf admin $      = round(remaining × turf admin % / 100)
+effective overhead % = 100 × (1 − (1 − corruption%/100) × (1 − admin%/100))
+total expenses    = crew upkeep + safehouse upkeep + crew corruption $ + turf admin $
 net               = gross income − total expenses
 ```
+
+The two deductions are layered: administration is charged on the income left after
+corruption, not on the original gross. At the 50% / 55% maxima the effective overhead is
+**77.5%**, never above 100%.
 
 Crew means hired Soldiers, Captains and Underbosses; the Boss is not counted and is not
 part of the crew cap. Crew corruption is linear; turf administration is a power curve:
 **10% map = 1.4%**, **50% map = 18%**, **75% map = 35%**, **full map = 55%**.
 
-Examples on the default 15×15 map (225 turf, 225 crew cap at the full ceiling):
+Examples on the default 15×15 map (225 turf, 141 crew at the full turf support):
 
+- one owned block → **6 crew support** (1 / 1 / 4)
 - half the map → **18%** turf admin
 - full map → **55%** turf admin
-- half the crew cap → **25%** crew corruption
-- full crew cap → **50%** crew corruption
-- full map + full crew cap → 55% + 50% = **105%** of gross income in penalties before upkeep
+- half the full-map cap → **25%** crew corruption
+- full configured cap → **50%** crew corruption
+- full map + full crew cap → layered **77.5%** effective overhead before upkeep
+- 15×15 LOW full map + full crew → $84,375 gross, $65,391 overhead, $10,330 crew upkeep, **+$8,654 net** before Safehouse upkeep
 
-On a 25×25 map the full ceilings are **625 turf** and a **375 crew cap**; the same
+On a 25×25 map the full ceilings are **625 turf** and **381 crew**; the same
 50% corruption / 55% administration limits apply.
 
 ### Police heat & raids
