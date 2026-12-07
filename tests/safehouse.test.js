@@ -12,6 +12,7 @@ import {
   countActiveSafehouses,
   countFactionSafehouses,
   getFactionSafehouses,
+  hasSafeSpawnPoint,
   processSafehouseConstruction,
   safehouseBuildState,
   safehouseUpkeepForFaction,
@@ -157,6 +158,7 @@ test('safehouse: tuning and cap formula are locked', () => {
   assertEqual(SAFEHOUSE_TUNING.buildCost, 3000);
   assertEqual(SAFEHOUSE_TUNING.buildTicks, 2);
   assertEqual(SAFEHOUSE_TUNING.upkeepPerTick, 100);
+  assertEqual(SAFEHOUSE_TUNING.captureTimeMultiplier, 4);
   assertEqual(SAFEHOUSE_TUNING.maxCount, 12);
   assertEqual(safehouseLimit(0), 1);
   assertEqual(safehouseLimit(1), 1);
@@ -264,6 +266,8 @@ test('safehouse: capture destroys an active Safehouse', () => {
     });
     assertEqual(countActiveSafehouses(Faction.PLAYER), 1);
     state.player.alive = false;
+    for (let i = 0; i < 3; i++) progressCapture(chunk, Faction.RIVAL_1, 1, 1);
+    assertEqual(chunk.faction, Faction.PLAYER, 'Safehouse capture takes four normal ticks');
     progressCapture(chunk, Faction.RIVAL_1, 1, 1);
     assertEqual(chunk.faction, Faction.RIVAL_1);
     assertEqual(chunk.safehouse, null);
@@ -287,6 +291,25 @@ test('safehouse: recruitment only uses active Safehouse spawn points', () => {
     safe.safehouse = null;
     assertEqual(recruitUnit(Faction.PLAYER, UnitRank.SOLDIER, true), false);
     assertEqual(state.npcs.length, 1, 'no Safehouse means no spawn');
+  });
+});
+
+test('safehouse: a contested active Safehouse is not a safe spawn point', () => {
+  withSafehouseState(({ map }) => {
+    const chunk = own(map, Faction.PLAYER, 0, 0, { status: 'active', readyTick: 0 });
+    assertEqual(hasSafeSpawnPoint(Faction.PLAYER), true);
+    const enemy = {
+      id: 91,
+      faction: Faction.RIVAL_1,
+      rank: UnitRank.SOLDIER,
+      hp: 100,
+      maxHp: 100,
+      x: chunk.cx * CHUNK_PX + 20,
+      y: chunk.cy * CHUNK_PX + 20,
+    };
+    state.npcs.push(enemy);
+    addUnitToBuckets(enemy);
+    assertEqual(hasSafeSpawnPoint(Faction.PLAYER), false);
   });
 });
 

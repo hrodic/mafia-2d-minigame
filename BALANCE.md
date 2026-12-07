@@ -133,6 +133,7 @@ upkeep      = $100/tick per active Safehouse
   turf is allowed.
 - One project per faction; under-construction Safehouses reserve a limit slot.
 - The Boss may leave after starting; construction continues.
+- Capturing a Safehouse turf takes **4× normal capture time** (capture progress is quartered).
 - If the turf is captured during construction, the project is cancelled with no refund.
 - Capturing an active Safehouse destroys/disables it; the new owner must rebuild.
 - Safehouses provide spawn only: no extra income, defense, healing or heat reduction.

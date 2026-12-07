@@ -463,7 +463,11 @@ test('hud: safehouse panel shows cap, upkeep and build availability', () => {
     assertEqual(document.getElementById('btn-build-safehouse').disabled, false);
     assertEqual(
       document.getElementById('mgmt-safehouse-status').textContent,
-      'Boss is ready to build here.'
+      'Recruitment halted — no active Safehouse. Boss is ready to build here.'
+    );
+    assert(
+      document.getElementById('mgmt-safehouse-status').classList.contains('is-warning'),
+      'missing no-safehouse warning class'
     );
   });
 });

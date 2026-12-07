@@ -321,7 +321,8 @@ independent patrol/engage directive.
 Safehouse build: Boss stands on a secure owned turf, presses **C** or the Crew Management
 button, pays **$3,000**, waits **2 ticks**, and pays **$100/tick** upkeep. The cap is
 `min(12, 1 + floor(owned / 15))`, the starting HQ counts, and one project is allowed at a
-time. Capturing the turf destroys the Safehouse; the new owner must rebuild.
+time. Safehouse turf takes **4× normal capture time**. Capturing it destroys/disables the
+Safehouse; the new owner must rebuild.
 
 The Expand/Defend stance now changes where the spawned unit patrols and fights, not which
 block produces it. There is still no “send reinforcements to the front” or “defend this

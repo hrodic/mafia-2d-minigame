@@ -47,6 +47,7 @@ const FEED_ICONS = {
   'raid-cleared': '✅',
   capture: '🚩',
   landmark: '⭐',
+  safehouse: '⌂',
   info: '•',
 };
 
@@ -300,10 +301,24 @@ export function syncSafehousePanel() {
       `active ${info.activeCount} · cost $${info.cost.toLocaleString()} · upkeep $${info.upkeep}/hr`;
   }
   if (hudEls.safehouseStatus) {
-    hudEls.safehouseStatus.textContent = info.building
-      ? `Under construction · ${buildingTicksLeft} tick${buildingTicksLeft === 1 ? '' : 's'} left`
-      : info.message;
+    if (info.building) {
+      hudEls.safehouseStatus.textContent =
+        `Under construction · ${buildingTicksLeft} tick${buildingTicksLeft === 1 ? '' : 's'} left` +
+        ' · recruitment paused';
+    } else if (info.activeCount === 0) {
+      hudEls.safehouseStatus.textContent =
+        `Recruitment halted — no active Safehouse. ${info.message}`;
+    } else if (!info.hasSafeSpawnPoint) {
+      hudEls.safehouseStatus.textContent =
+        `All Safehouses contested — recruitment waiting. ${info.message}`;
+    } else {
+      hudEls.safehouseStatus.textContent = info.message;
+    }
     hudEls.safehouseStatus.classList.toggle('is-ready', info.canBuild);
+    hudEls.safehouseStatus.classList.toggle(
+      'is-warning',
+      info.activeCount === 0 || !info.hasSafeSpawnPoint
+    );
   }
   if (hudEls.buildSafehouse) {
     hudEls.buildSafehouse.disabled = !info.canBuild;

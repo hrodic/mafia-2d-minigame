@@ -48,6 +48,7 @@ import { sfx } from './audio/sfx.js';
 import * as combatSfx from './audio/combatSfx.js';
 import { update } from './sim/simulation.js';
 import { invalidateEconomySummary } from './sim/economy.js';
+import { countActiveSafehouses } from './sim/safehouse.js';
 import { updateGuest, updatePresentation, updateLocalAim } from './render/presentation.js';
 
 // One shared CityMap instance; match setup (sim/match.js) fills it per game.
@@ -123,6 +124,51 @@ function feedChunkCaptured(event) {
     x,
     y,
   });
+}
+
+function feedSafehouseEvent(event, kind) {
+  const chunk = event.chunk;
+  if (!chunk) return;
+  const x = (chunk.cx + 0.5) * CHUNK_PX;
+  const y = (chunk.cy + 0.5) * CHUNK_PX;
+  const coords = `${chunk.cx}, ${chunk.cy}`;
+  const faction = event.faction || chunk.faction;
+  const owner = factionLabel(faction);
+  const text =
+    kind === 'started'
+      ? `${owner} started a Safehouse at (${coords})`
+      : kind === 'completed'
+        ? `${owner}'s Safehouse is online at (${coords})`
+        : `Safehouse at (${coords}) destroyed`;
+  pushEventFeed({
+    kind: 'safehouse',
+    faction,
+    color: factionMarkerColor(faction),
+    text,
+    x,
+    y,
+  });
+}
+
+function onSafehouseDestroyed(event) {
+  feedSafehouseEvent(event, 'destroyed');
+  if (
+    event.faction &&
+    state.factionAlive?.[event.faction] &&
+    countActiveSafehouses(event.faction) === 0
+  ) {
+    if (event.faction === getLocalFaction()) {
+      showToast('Your last Safehouse is gone — recruitment halted until you build another.');
+    }
+    pushEventFeed({
+      kind: 'safehouse',
+      faction: event.faction,
+      color: factionMarkerColor(event.faction),
+      text: `${factionLabel(event.faction)} has no active Safehouse — recruitment halted`,
+      x: null,
+      y: null,
+    });
+  }
 }
 
 // Economy cache invalidation must run before any HUD refresh triggered by these facts.
@@ -224,8 +270,11 @@ on('match:city-free', () => {
 on('unit:recruited', recruitFx.onUnitRecruited);
 on('hour:tick', updateHUD);
 on('safehouse:started', updateHUD);
+on('safehouse:started', (event) => feedSafehouseEvent(event, 'started'));
 on('safehouse:completed', updateHUD);
+on('safehouse:completed', (event) => feedSafehouseEvent(event, 'completed'));
 on('safehouse:destroyed', updateHUD);
+on('safehouse:destroyed', onSafehouseDestroyed);
 on('chunk:captured', territoryFx.onChunkCaptured);
 on('chunk:captured', updateHUD);
 on('chunk:captured', feedChunkCaptured);

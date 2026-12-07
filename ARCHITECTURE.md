@@ -419,10 +419,14 @@ contested or none exists, recruitment fails/refunds. There is no arbitrary-turf 
 with its corner turf active. The Boss must stand on a secure owned turf and press **C** or
 the Crew Management button: $3,000, 2 ticks, $100/tick upkeep, one project per faction,
 limit `min(12, 1 + floor(owned / 15))`. The HQ counts, and under-construction projects
-reserve a slot. Capturing the turf destroys/disables the Safehouse before the flip; the new
-owner must rebuild. Construction continues if the Boss leaves, but the project is cancelled
-with no refund if the turf is captured. Safehouse state is snapshotted so guests can render
-the minimap border/label and spawn authority remains on the host.
+reserve a slot. Safehouse capture progress is quartered, so taking one takes 4× normal
+time. Capturing the turf destroys/disables the Safehouse before the flip; the new owner
+must rebuild. Construction continues if the Boss leaves, but the project is cancelled with
+no refund if the turf is captured. Safehouse state is snapshotted so guests can render
+the minimap border/label and spawn authority remains on the host. The Crew Management
+panel warns when recruitment is halted by a missing or contested Safehouse; `main.js`
+feeds `safehouse:started/completed/destroyed` facts into the live event feed and toasts the
+loss of the local faction's last Safehouse.
 
 **Spawn tile:** chunks lazily cache reachable tile centers (a flood fill from the perimeter
 roads excludes enclosed courtyards; perimeter first, then inner sidewalk/plaza/alley).

@@ -1044,7 +1044,7 @@
                     <tr>
                       <th scope="row"><span class="manual-action action-amber">Build Safehouse</span></th>
                       <td><span class="manual-key">C</span></td>
-                      <td>Stand on a secure owned turf, then press C or use Crew Management. $3,000, 2 ticks, $100/tick upkeep. Active Safehouses are the only spawn points; capturing the turf destroys the Safehouse.</td>
+                      <td>Stand on a secure owned turf, then press C or use Crew Management. $3,000, 2 ticks, $100/tick upkeep. Active Safehouses are the only spawn points; Safehouse capture takes 4× normal time and capturing the turf destroys the Safehouse.</td>
                     </tr>
                     <tr>
                       <th scope="row"><span class="manual-action action-sky">Buy armor</span></th>
@@ -1332,7 +1332,7 @@
               </p>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
-                <b class="text-zinc-300">Reinforcements:</b> every faction starts with a free 1 Underboss / 1 Captain / 4 Soldiers family, clamped by the one-block turf support. Each hourly tick then spends up to clamp(round(sqrt(owned) × 1.65), 4, 36) recruits, picking the most under-filled rank. Recruits spawn only at active Safehouses, round-robin across the safehouse queue. Build a Safehouse by standing on a secure owned turf and pressing C or the Crew Management button: $3,000, 2 ticks, $100/tick upkeep, limit min(12, 1 + owned / 15); the starting HQ counts, one project is allowed at a time, and capturing the turf destroys the Safehouse. A Safehouse with a living enemy or active capture is skipped; a safe but crowded Safehouse may use a loose same-block spawn. If every Safehouse is contested or none exists, recruitment waits/refunds. One project is allowed at a time, under-construction Safehouses reserve a slot, and they cannot spawn until complete.
+                <b class="text-zinc-300">Reinforcements:</b> every faction starts with a free 1 Underboss / 1 Captain / 4 Soldiers family, clamped by the one-block turf support. Each hourly tick then spends up to clamp(round(sqrt(owned) × 1.65), 4, 36) recruits, picking the most under-filled rank. Recruits spawn only at active Safehouses, round-robin across the safehouse queue. Build a Safehouse by standing on a secure owned turf and pressing C or the Crew Management button: $3,000, 2 ticks, $100/tick upkeep, limit min(12, 1 + owned / 15); the starting HQ counts, one project is allowed at a time, Safehouse capture takes 4x normal time, and capturing the turf destroys the Safehouse. A Safehouse with a living enemy or active capture is skipped; a safe but crowded Safehouse may use a loose same-block spawn. If every Safehouse is contested or none exists, recruitment waits/refunds. One project is allowed at a time, under-construction Safehouses reserve a slot, and they cannot spawn until complete.
               </p>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">

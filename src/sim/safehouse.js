@@ -68,12 +68,23 @@ export function safehouseUpkeepForFaction(faction) {
   return countActiveSafehouses(faction) * SAFEHOUSE_TUNING.upkeepPerTick;
 }
 
+/** Whether any active Safehouse can currently accept a spawn (not contested). */
+export function hasSafeSpawnPoint(faction) {
+  for (const chunk of getFactionSafehouses(faction, true)) {
+    if (chunk.captureProgress > 0 || chunk.capturingFaction) continue;
+    if (countLivingEnemiesOnChunk(chunk, faction) > 0) continue;
+    return true;
+  }
+  return false;
+}
+
 export function safehouseBuildState(faction) {
   const ownedBlocks = ownedBlockCount(faction);
   const limit = safehouseLimit(ownedBlocks);
   const count = countFactionSafehouses(faction, true);
   const activeCount = countFactionSafehouses(faction, false);
   const building = getFactionSafehouses(faction).find(isSafehouseBuilding) || null;
+  const safeSpawnPoint = hasSafeSpawnPoint(faction);
   const boss = getBossForFaction(faction);
   const result = {
     faction,
@@ -81,6 +92,7 @@ export function safehouseBuildState(faction) {
     limit,
     count,
     activeCount,
+    hasSafeSpawnPoint: safeSpawnPoint,
     building,
     boss,
     chunk: null,

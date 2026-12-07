@@ -20,6 +20,7 @@ export const SAFEHOUSE_TUNING = Object.freeze({
   buildCost: 3000,
   buildTicks: 2,
   upkeepPerTick: 100,
+  captureTimeMultiplier: 4,
   maxCount: 12,
   blocksPerExtra: 15,
 });

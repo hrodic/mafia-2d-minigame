@@ -2,7 +2,7 @@
 // Emits facts; presentation lives in subscribers (see EVENTS.md).
 
 import { Faction, LandmarkType, UnitRank } from '../config/enums.js';
-import { RANK_STATS } from '../config/balance.js';
+import { RANK_STATS, SAFEHOUSE_TUNING } from '../config/balance.js';
 import { CHUNK_PX } from '../config/constants.js';
 import { packChunkKey } from '../world/city.js';
 import { state, getLocalFaction } from '../core/state.js';
@@ -125,7 +125,10 @@ export function progressCapture(chunk, faction, dt, pointsPerTick) {
     chunk.captureProgress = 0;
   }
   const tickSeconds = Math.max(1, Number(state.tickDuration) || 1);
-  chunk.captureProgress += (pointsPerTick * dt) / tickSeconds;
+  const safehouseFactor = chunk.safehouse
+    ? 1 / Math.max(1, SAFEHOUSE_TUNING.captureTimeMultiplier)
+    : 1;
+  chunk.captureProgress += ((pointsPerTick * dt) / tickSeconds) * safehouseFactor;
   if (chunk.captureProgress >= 1) {
     const previousFaction = chunk.faction;
     const wasPrecinct = chunk.landmark === LandmarkType.PRECINCT;

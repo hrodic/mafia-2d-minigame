@@ -47,7 +47,7 @@ architecture description here.
   budget is now `clamp(round(sqrt(owned) × 1.65), 4, 36)`, a 50% larger sub-linear
   production curve. Safehouses are buildable turf properties and the only spawn points:
   $3,000, 2 ticks, $100/tick upkeep, cap `min(12, 1 + owned / 15)`, round-robin spawning,
-  capture destroys them, and the HUD/minimap/labels expose their state.
+  4× capture time, capture destroys them, and the HUD/minimap/labels expose their state.
 - **`0.12.0` — DONE:** capped Local Guard ring (20 seats: 2 Underbosses /
   4 Captains / 14 Soldiers), stable guard posts/facing, low-health Boss recovery/safe
   retreat, shared ranged spacing, weapon discipline (Underbosses never knife; Boss

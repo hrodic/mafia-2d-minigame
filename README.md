@@ -24,9 +24,12 @@ source module with esbuild (no bundling).
 - Safehouses are the only recruitment spawn points. Build one with **C** while the Boss
   stands on a secure owned turf: $3,000, 2 ticks, $100/tick upkeep. The cap is
   `min(12, 1 + floor(owned blocks / 15))`; the starting HQ counts. One project at a time;
-  capturing the turf destroys the Safehouse. Active Safehouses spawn recruits round-robin;
+  capturing the turf destroys the Safehouse, and Safehouse capture takes 4× normal time.
+  Active Safehouses spawn recruits round-robin;
   a crowded but safe Safehouse may use loose same-block spacing, while contested
-  Safehouses are skipped. No arbitrary-turf fallback.
+  Safehouses are skipped. No arbitrary-turf fallback. The HUD warns when recruitment is
+  halted by missing/contested Safehouses, and the event feed reports construction,
+  completion and loss.
 - Crew support scales with controlled turf, not grid side: `6 + 0.6 × owned blocks`
   (maximum 400). A full 5×5 town supports 21 crew, a 15×15 city 141, and a 25×25
   metropolis 381. The opening family needs one block; the full-map setup ceilings are
