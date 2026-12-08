@@ -99,8 +99,8 @@ source module with esbuild (no bundling).
   lane instead of queueing up behind each other.
 - Neighborhood income is center-weighted inside its tier: 65% of the roll comes from
   map-center proximity and 35% from the seeded PRNG, so downtown blocks pay more than
-  corners without leaving the selected Low/Mid/High band. Starting HQ corners are lifted
-  to at least the tier midpoint so the one-block opening stays viable.
+  corners without leaving the selected Low/Mid/High band. Starting HQ corners use the same
+  generated roll as any other turf.
 - Police heat: every syndicate's turf share, owned-landmark attention heat and kill heat is
   shown in the HUD. Kill heat is
   map-size scaled: at 15×15 it is **+0.1 per kill** and **−0.5 per hour**; smaller maps gain

@@ -38,10 +38,10 @@ architecture description here.
   post-match summary with same-seed rematch, police-aware and city-free endings, and adaptive
   AI global/local orders with landmark patrol bias.
 - **`0.14.0` — DONE:** neighborhood income is center-weighted inside the selected
-  Low/Mid/High band (65% map-center proximity, 35% seeded roll); starting HQ corners are
-  lifted to at least the tier midpoint so the one-block opening stays viable. A 30% gross
-  admin tax is charged before crew corruption and turf administration, so the layered
-  overhead now caps at 84.25%. Owned landmarks add attention heat in bonus order
+  Low/Mid/High band (65% map-center proximity, 35% seeded roll); every block, including a
+  starting HQ corner, uses the same generated income. A 30% gross admin tax is charged
+  before crew corruption and turf administration, so the layered overhead now caps at
+  84.25%. Owned landmarks add attention heat in bonus order
   (Casino +2, Bank +1.5, Armory +1, Precinct +0.5) before the precinct shield, so
   high-value turf carries police risk without a second money cost. The Long game preset
   now uses Mid income on 20×20, so the larger map and slower tick are the only differences

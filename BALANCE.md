@@ -401,10 +401,9 @@ income      = min + floor(roll × (max − min + 1))
 ```
 
 On a 15×15 Mid map that is roughly **$825–$1,000 downtown**, **$660–$840 mid-ring** and
-**$500–$675 at the corners**. Starting HQ corners are lifted to at least the tier midpoint
-(**$750** on Mid) so a one-block opening stays viable. Landmarks multiply that
-location-adjusted base, so a downtown Casino is worth more than a fringe Casino without
-using a fixed value.
+**$500–$675 at the corners**. Every block, including a starting HQ corner, uses this same
+generated roll; there is no special income floor. Landmarks multiply that location-adjusted
+base, so a downtown Casino is worth more than a fringe Casino without using a fixed value.
 
 Income is paid every tick/hour. Gross admin tax, crew corruption, turf administration and
 upkeep are charged at the same time. Net can push the treasury **negative**. Negative cash

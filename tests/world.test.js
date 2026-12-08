@@ -93,11 +93,15 @@ test('world: central blocks earn more than fringe blocks inside the same tier', 
   assert(fringe.income <= 1197, `fringe income ${fringe.income} should be at most 1197`);
 });
 
-test('world: starting HQ corners are guaranteed the tier midpoint', () => {
+test('world: starting HQ corners use the normal generated income', () => {
   const hq = new DistrictChunk(0, 0, GENERATION);
   const neutralCorner = new DistrictChunk(0, 0, { ...GENERATION, activeFactions: [] });
-  assertEqual(hq.income, 1250, 'an active HQ is lifted to the tier midpoint');
-  assert(neutralCorner.income < 1250, 'a neutral corner keeps the raw fringe roll');
+  assertEqual(
+    hq.income,
+    neutralCorner.income,
+    'an HQ must not receive a special income floor'
+  );
+  assert(hq.income < 1250, `corner income ${hq.income} should stay below the Mid hard floor`);
 });
 
 test('world: starting corners are assigned to the right factions', () => {

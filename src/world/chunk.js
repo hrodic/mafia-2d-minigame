@@ -55,17 +55,6 @@ export class DistrictChunk {
       tier.max,
       tier.min + Math.floor(roll * (tier.max - tier.min + 1))
     );
-    // Starting HQs are established bases: keep a one-block opening viable even
-    // though the four corners are the cheapest fringe of the rent gradient.
-    const last = size - 1;
-    const isHqCorner =
-      (cx === 0 && cy === 0) ||
-      (cx === last && cy === 0) ||
-      (cx === 0 && cy === last) ||
-      (cx === last && cy === last);
-    if (isHqCorner && this.faction !== Faction.NEUTRAL) {
-      this.income = Math.max(this.income, Math.round((tier.min + tier.max) / 2));
-    }
     this.incomeLabel = `$${this.income.toLocaleString()}/hr`;
     this.baseIncome = this.income;
     this.landmark = null;
