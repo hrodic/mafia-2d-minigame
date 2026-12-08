@@ -3,7 +3,7 @@
 
 import { LandmarkType, TileType } from '../config/enums.js';
 import { LANDMARK_TUNING } from '../config/balance.js';
-import { CHUNK_PX, CHUNK_SIZE, TILE_SIZE } from '../config/constants.js';
+import { CHUNK_PX, CHUNK_SIZE, FLOOR_HEIGHT_PX, TILE_SIZE } from '../config/constants.js';
 import { state } from '../core/state.js';
 import { ctx } from './canvas.js';
 
@@ -258,7 +258,7 @@ export function drawLandmarkFacade(item) {
   if (!info || !info.tiles.has(item)) return;
   const tuning = LANDMARK_TUNING[chunk.landmark];
   if (!tuning) return;
-  const wallHeight = Math.max(0, item.elev * 15);
+  const wallHeight = Math.max(0, item.elev * FLOOR_HEIGHT_PX);
   if (wallHeight <= 0) return;
   const wallTop = item.wy + TILE_SIZE - wallHeight;
   const center = item === info.centerTile;

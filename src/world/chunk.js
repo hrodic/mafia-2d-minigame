@@ -50,6 +50,8 @@ export class DistrictChunk {
     this.capturingFaction = null;
     this.buildingRenderList = [];
     this.propRenderList = [];
+    this.footprints = [];
+    this.footprintByTile = new Map();
 
     const chunkSeed = this.generation.seed !== null ? hashChunkSeed(this.generation.seed, cx, cy) : null;
     const rng = chunkSeed !== null ? createMulberry32(chunkSeed) : Math.random;
@@ -76,6 +78,7 @@ export class DistrictChunk {
 
     this.buildSolidMask();
     this.buildPropRects();
+    this.buildBuildingFootprints();
     this.buildStaticRenderLists();
     this.buildStreetDetailList();
     this.buildSemaphoreList();
@@ -91,6 +94,102 @@ export class DistrictChunk {
     return true;
   }
 
+  /**
+   * Group connected building tiles into footprints so a multi-tile building
+   * reads as one mass: one height, one style, one entrance and one roof plane.
+   * The footprint seed also assigns the remaining floors: 2 floors are rare,
+   * 3-6 dominate and only large footprints reach 7.
+   */
+  buildBuildingFootprints() {
+    this.footprints.length = 0;
+    this.footprintByTile.clear();
+    const seed = Number(this.generation.seed ?? 1) >>> 0;
+    const seen = new Set();
+    const isBuilding = (x, y) => (
+      x >= 0 && y >= 0 && x < CHUNK_SIZE && y < CHUNK_SIZE
+      && this.ground[y][x] === TileType.BUILDING
+    );
+
+    for (let ly = 0; ly < CHUNK_SIZE; ly++) {
+      for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+        if (this.ground[ly][lx] !== TileType.BUILDING) continue;
+        const startKey = `${lx},${ly}`;
+        if (seen.has(startKey)) continue;
+
+        const stack = [[lx, ly]];
+        const tiles = [];
+        let minX = lx;
+        let maxX = lx;
+        let minY = ly;
+        let maxY = ly;
+        while (stack.length > 0) {
+          const [x, y] = stack.pop();
+          const key = `${x},${y}`;
+          if (seen.has(key) || !isBuilding(x, y)) continue;
+          seen.add(key);
+          tiles.push({ x, y });
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+          stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+        }
+
+        const area = tiles.length;
+        const centerGx = this.cx * CHUNK_SIZE + Math.floor((minX + maxX) / 2);
+        const centerGy = this.cy * CHUNK_SIZE + Math.floor((minY + maxY) / 2);
+        const floorRoll = streetHash(seed, centerGx, centerGy, 71) % 100;
+        let floors =
+          floorRoll < 5 ? 2
+            : floorRoll < 30 ? 3
+              : floorRoll < 60 ? 4
+                : floorRoll < 80 ? 5
+                  : floorRoll < 94 ? 6
+                    : 7;
+        const cap = area <= 12 ? 4 : area <= 24 ? 6 : 7;
+        if (floors > cap) floors = cap;
+
+        const styleCounts = [0, 0, 0];
+        for (const { x, y } of tiles) {
+          const style = this.buildingStyle[y][x];
+          if (style >= 0 && style < styleCounts.length) styleCounts[style]++;
+        }
+        const style = styleCounts.indexOf(Math.max(...styleCounts));
+
+        const southFace = tiles.filter(
+          ({ x, y }) => y + 1 >= CHUNK_SIZE || this.ground[y + 1][x] !== TileType.BUILDING
+        );
+        const blockCenter = (minX + maxX + 1) / 2;
+        const chunkCenter = CHUNK_SIZE / 2;
+        southFace.sort(
+          (a, b) =>
+            Math.abs(a.x + 0.5 - blockCenter) - Math.abs(b.x + 0.5 - blockCenter)
+            || Math.abs(a.x + 0.5 - chunkCenter) - Math.abs(b.x + 0.5 - chunkCenter)
+            || a.x - b.x
+        );
+
+        const footprint = {
+          minX,
+          maxX,
+          minY,
+          maxY,
+          tiles,
+          area,
+          floors,
+          style,
+          doorTile: southFace[0] || null,
+          southFace,
+        };
+        for (const { x, y } of tiles) {
+          this.elevation[y][x] = floors;
+          this.buildingStyle[y][x] = style;
+          this.footprintByTile.set(`${x},${y}`, footprint);
+        }
+        this.footprints.push(footprint);
+      }
+    }
+  }
+
   buildStaticRenderLists() {
     const chunkOriginX = this.cx * CHUNK_PX;
     const chunkOriginY = this.cy * CHUNK_PX;
@@ -104,6 +203,7 @@ export class DistrictChunk {
         const wy = chunkOriginY + ly * TILE_SIZE;
 
         if (tile === TileType.BUILDING) {
+          const footprint = this.footprintByTile.get(`${lx},${ly}`) || null;
           this.buildingRenderList.push({
             type: 'building',
             sortY: wy + TILE_SIZE,
@@ -112,6 +212,12 @@ export class DistrictChunk {
             seed: this.generation.seed ?? 0,
             elev: this.elevation[ly][lx],
             style: this.buildingStyle[ly][lx],
+            footprint,
+            isDoorTile: Boolean(
+              footprint && footprint.doorTile
+              && footprint.doorTile.x === lx && footprint.doorTile.y === ly
+            ),
+            hasNorthBuilding: ly - 1 >= 0 && this.ground[ly - 1][lx] === TileType.BUILDING,
             hasSouthBuilding: ly + 1 < CHUNK_SIZE && this.ground[ly + 1][lx] === TileType.BUILDING,
             hasEastBuilding: lx + 1 < CHUNK_SIZE && this.ground[ly][lx + 1] === TileType.BUILDING,
             hasWestBuilding: lx - 1 >= 0 && this.ground[ly][lx - 1] === TileType.BUILDING,

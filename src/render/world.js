@@ -1,6 +1,6 @@
 // Static world drawing: buildings (pseudo-3D roofs/walls) and street props.
 
-import { TILE_SIZE } from '../config/constants.js';
+import { FLOOR_HEIGHT_PX, TILE_SIZE } from '../config/constants.js';
 import { PropType } from '../config/enums.js';
 import { createMulberry32 } from '../core/rng.js';
 import { state } from '../core/state.js';
@@ -13,7 +13,7 @@ const UNIT_OCCLUSION_HEIGHT = 54;
 
 /** Roof rectangle for a building: the part that covers units standing north of it. */
 export function getBuildingRoofBounds(item) {
-  const wallHeight = Math.max(0, item.elev * 15);
+  const wallHeight = Math.max(0, item.elev * FLOOR_HEIGHT_PX);
   return {
     x: item.wx,
     y: item.wy - wallHeight,
@@ -109,15 +109,23 @@ export function windowLightAlpha(hash, hour, tickTimer, tickDuration = 15) {
   return 0.35 + flicker * 0.45;
 }
 
-/** Deterministic upper-floor window layout; the ground floor is reserved for the door. */
+/** Upper-floor window layout; one band per storey above the ground floor. */
 function windowLayout(item, wallHeight) {
   const seed = ((item.seed ?? 0)
     ^ Math.imul(item.wx + 512, 374761393)
     ^ Math.imul(item.wy + 512, 668265263)) >>> 0;
-  const start = 3 + (seed % 3);
+  const floors = Math.max(1, Math.round(wallHeight / FLOOR_HEIGHT_PX));
   const rows = [];
-  for (let y = start; y + 7 <= wallHeight - 12; y += 15) rows.push(y);
-  return { rows, columns: [10, 44], width: 12, height: 7 };
+  for (let floor = 1; floor < floors; floor++) {
+    const y = wallHeight - (floor + 1) * FLOOR_HEIGHT_PX + 6;
+    if (y >= 0) rows.push(y);
+  }
+  return {
+    rows,
+    columns: [10 + (seed % 2), 44 + (seed % 2)],
+    width: 11 + (seed % 3),
+    height: 7,
+  };
 }
 
 function doorLayout(wallHeight) {
@@ -185,8 +193,10 @@ function paintRoofDetails(g, item) {
 }
 
 function paintBuildingSprite(g, item, wallHeight, cutaway = false) {
-  const { style, hasSouthBuilding, hasEastBuilding, hasWestBuilding } = item;
+  const { style, hasNorthBuilding, hasSouthBuilding, hasEastBuilding, hasWestBuilding } = item;
   const wallY = TILE_SIZE;
+  const showDoor = item.isDoorTile !== false;
+  const door = doorLayout(wallHeight);
 
   g.fillStyle = 'rgba(0, 0, 0, 0.3)';
   g.fillRect(4, wallY + wallHeight - 1, TILE_SIZE + 2, 5);
@@ -211,24 +221,38 @@ function paintBuildingSprite(g, item, wallHeight, cutaway = false) {
       }
     }
 
-    const door = doorLayout(wallHeight);
-    const doorHash = hashWindow(item.seed ?? 0, item.wx, item.wy, 9, 9);
-    const doorColors = ['#3f2418', '#18181b', '#7f1d1d', '#1e3a5f'];
-    g.fillStyle = 'rgba(0, 0, 0, 0.35)';
-    g.fillRect(door.x - 2, wallY + door.y - 2, door.w + 4, door.h + 2);
-    g.fillStyle = doorColors[doorHash % doorColors.length];
-    g.fillRect(door.x, wallY + door.y, door.w, door.h);
-    g.fillStyle = 'rgba(255, 255, 255, 0.1)';
-    g.fillRect(door.x + 1, wallY + door.y + 1, door.w - 2, 1);
-    g.fillStyle = '#d4a017';
-    g.fillRect(door.x + door.w - 4, wallY + door.y + door.h * 0.55, 1.5, 2);
-    g.fillStyle = 'rgba(148, 163, 184, 0.35)';
-    g.fillRect(door.x - 2, wallY + door.y + door.h - 1, door.w + 4, 2);
-    if (doorHash % 3 === 0) {
-      g.fillStyle = doorHash % 2 === 0 ? '#7f1d1d' : '#1e3a5f';
-      g.fillRect(door.x - 4, wallY + door.y - 8, door.w + 8, 4);
-      g.fillStyle = 'rgba(255, 255, 255, 0.12)';
-      g.fillRect(door.x - 4, wallY + door.y - 8, door.w + 8, 1);
+    if (showDoor) {
+      const doorHash = hashWindow(item.seed ?? 0, item.wx, item.wy, 9, 9);
+      const doorColors = ['#3f2418', '#18181b', '#7f1d1d', '#1e3a5f'];
+      g.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      g.fillRect(door.x - 2, wallY + door.y - 2, door.w + 4, door.h + 2);
+      g.fillStyle = doorColors[doorHash % doorColors.length];
+      g.fillRect(door.x, wallY + door.y, door.w, door.h);
+      g.fillStyle = 'rgba(255, 255, 255, 0.1)';
+      g.fillRect(door.x + 1, wallY + door.y + 1, door.w - 2, 1);
+      g.fillStyle = '#d4a017';
+      g.fillRect(door.x + door.w - 4, wallY + door.y + door.h * 0.55, 1.5, 2);
+      g.fillStyle = 'rgba(148, 163, 184, 0.35)';
+      g.fillRect(door.x - 2, wallY + door.y + door.h - 1, door.w + 4, 2);
+      if (doorHash % 3 === 0) {
+        g.fillStyle = doorHash % 2 === 0 ? '#7f1d1d' : '#1e3a5f';
+        g.fillRect(door.x - 4, wallY + door.y - 8, door.w + 8, 4);
+        g.fillStyle = 'rgba(255, 255, 255, 0.12)';
+        g.fillRect(door.x - 4, wallY + door.y - 8, door.w + 8, 1);
+      }
+    } else {
+      // Only one entrance per footprint; other south tiles get a shopfront.
+      const shopY = wallY + wallHeight - 17;
+      g.fillStyle = 'rgba(15, 23, 42, 0.6)';
+      g.fillRect(5, shopY, TILE_SIZE - 10, 11);
+      g.fillStyle = 'rgba(125, 211, 252, 0.13)';
+      g.fillRect(6, shopY + 1, TILE_SIZE - 12, 2);
+      g.fillStyle = 'rgba(9, 9, 11, 0.45)';
+      for (let mx = 15; mx < TILE_SIZE - 10; mx += 12) {
+        g.fillRect(mx, shopY + 1, 1, 10);
+      }
+      g.fillStyle = 'rgba(212, 160, 23, 0.7)';
+      g.fillRect(5, shopY - 2, TILE_SIZE - 10, 2);
     }
 
     g.fillStyle = 'rgba(0, 0, 0, 0.22)';
@@ -245,11 +269,40 @@ function paintBuildingSprite(g, item, wallHeight, cutaway = false) {
     g.globalAlpha = 1;
     g.strokeStyle = 'rgba(226, 232, 240, 0.3)';
     g.lineWidth = 1;
-    g.strokeRect(0.5, 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
+    if (!hasNorthBuilding) {
+      g.beginPath();
+      g.moveTo(0, 0.5);
+      g.lineTo(TILE_SIZE, 0.5);
+      g.stroke();
+    }
+    if (!hasSouthBuilding) {
+      g.beginPath();
+      g.moveTo(0, TILE_SIZE - 0.5);
+      g.lineTo(TILE_SIZE, TILE_SIZE - 0.5);
+      g.stroke();
+    }
+    if (!hasWestBuilding) {
+      g.beginPath();
+      g.moveTo(0.5, 0);
+      g.lineTo(0.5, TILE_SIZE);
+      g.stroke();
+    }
+    if (!hasEastBuilding) {
+      g.beginPath();
+      g.moveTo(TILE_SIZE - 0.5, 0);
+      g.lineTo(TILE_SIZE - 0.5, TILE_SIZE);
+      g.stroke();
+    }
   }
 
   g.strokeStyle = 'rgba(15, 23, 42, 0.55)';
   g.lineWidth = 1.5;
+  if (!hasNorthBuilding) {
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(TILE_SIZE, 0);
+    g.stroke();
+  }
   if (!hasEastBuilding) {
     g.beginPath();
     g.moveTo(TILE_SIZE, 0);
@@ -264,15 +317,15 @@ function paintBuildingSprite(g, item, wallHeight, cutaway = false) {
   }
 
   g.fillStyle = 'rgba(255, 255, 255, 0.1)';
-  g.fillRect(0, 0, TILE_SIZE, 1);
-  g.fillRect(0, 0, 1, TILE_SIZE);
+  if (!hasNorthBuilding) g.fillRect(0, 0, TILE_SIZE, 1);
+  if (!hasWestBuilding) g.fillRect(0, 0, 1, TILE_SIZE);
 }
 
 function getBuildingSprite(item, cutaway = false) {
   if (!cutaway && item.sprite) return item.sprite;
   if (cutaway && item.cutawaySprite) return item.cutawaySprite;
   if (typeof document === 'undefined') return null;
-  const wallHeight = Math.max(0, item.elev * 15);
+  const wallHeight = Math.max(0, item.elev * FLOOR_HEIGHT_PX);
   const sprite = document.createElement('canvas');
   sprite.width = TILE_SIZE + BUILDING_SPRITE_PAD * 2;
   sprite.height = TILE_SIZE + wallHeight + BUILDING_SPRITE_PAD * 2;
@@ -307,7 +360,7 @@ function drawWindowLights(item, wallHeight) {
 }
 
 export function drawBuilding(item, cutaway = false) {
-  const wallHeight = Math.max(0, item.elev * 15);
+  const wallHeight = Math.max(0, item.elev * FLOOR_HEIGHT_PX);
   const sprite = getBuildingSprite(item, cutaway);
   if (!sprite) return;
   ctx.drawImage(sprite, item.wx - BUILDING_SPRITE_PAD, item.wy - wallHeight - BUILDING_SPRITE_PAD);

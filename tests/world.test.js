@@ -159,6 +159,57 @@ test('world: every chunk has a two-tile promenade and 3-5 double-tile parking ba
   assert(cars >= 1 && cars <= 3, `parked cars ${cars}`);
 });
 
+test('world: connected building tiles share one footprint, floor count and entrance', () => {
+  const chunk = new DistrictChunk(4, 4, GENERATION);
+  assert(chunk.footprints.length > 0, 'chunk should have buildings');
+  const doorTiles = new Set();
+  for (const footprint of chunk.footprints) {
+    assert(footprint.area > 0, 'footprint should have area');
+    assert(
+      footprint.floors >= 2 && footprint.floors <= 7,
+      `footprint floors ${footprint.floors}`
+    );
+    assert(footprint.doorTile, 'footprint needs one entrance');
+    assert(
+      footprint.southFace.some(
+        (tile) => tile.x === footprint.doorTile.x && tile.y === footprint.doorTile.y
+      ),
+      'the entrance must sit on the south face'
+    );
+    for (const { x, y } of footprint.tiles) {
+      assertEqual(chunk.elevation[y][x], footprint.floors, `floors ${x},${y}`);
+      assertEqual(chunk.buildingStyle[y][x], footprint.style, `style ${x},${y}`);
+      assert(
+        chunk.footprintByTile.get(`${x},${y}`) === footprint,
+        'every tile must map back to its footprint'
+      );
+    }
+    const key = `${footprint.doorTile.x},${footprint.doorTile.y}`;
+    assert(!doorTiles.has(key), 'each footprint must own its entrance tile');
+    doorTiles.add(key);
+  }
+});
+
+test('world: floor mix has no 1s, rare 2s and mostly 3-6s', () => {
+  const floors = [];
+  for (let cy = 0; cy < 5; cy++) {
+    for (let cx = 0; cx < 5; cx++) {
+      const chunk = new DistrictChunk(cx, cy, GENERATION);
+      for (const footprint of chunk.footprints) floors.push(footprint.floors);
+    }
+  }
+  const counts = { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0 };
+  for (const value of floors) counts[value] = (counts[value] || 0) + 1;
+  const total = floors.length;
+  assert(total > 50, `expected a real sample, got ${total}`);
+  assertEqual(counts[1] || 0, 0, 'no single-floor buildings');
+  const twos = counts[2] || 0;
+  assert(twos / total >= 0.01 && twos / total <= 0.09, `2-floor share ${twos}/${total}`);
+  const mid = (counts[3] + counts[4] + counts[5] + counts[6]) / total;
+  assert(mid >= 0.8, `3-6 floor share ${mid}`);
+  assert((counts[7] || 0) / total <= 0.15, '7 floors must stay rare');
+});
+
 test('world: starting corners are assigned to the right factions', () => {
   const last = GENERATION.gridSize - 1;
   assertEqual(new DistrictChunk(0, 0, GENERATION).faction, Faction.PLAYER);

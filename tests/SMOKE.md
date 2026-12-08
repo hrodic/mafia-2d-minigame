@@ -147,12 +147,15 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   promenade on all four sides, so there is room to walk before the limit; one promenade
   edge is a seeded parking lane with 3–5 double-tile bays and 1–3 cars in varied colours,
   and bays never touch a building. The Boss cannot leave the grid.
-- [ ] Building art: visible south walls have one ground-floor entrance door and upper-floor
-  windows; windows never touch the floor, and door colour/awning/window layout varies.
+- [ ] Building art: each connected building footprint reads as one mass with a shared roof
+  and style, **one** south-face entrance, a ground-floor shopfront on the other south
+  tiles, and one window band per upper floor. Floors are 2-7: 2 is rare, 3-6 dominate,
+  and 1 never appears. Door colour/awning/window layout varies.
   The north border building block shows doors/windows facing the map; east/west/south
   border blocks are roof-only.
-- [ ] Building occlusion: stand north of a tall building. Its roof fades by 10% (90%
-  opacity) with a bright outline, walls stay intact, and the name/HP badge stays above the
+- [ ] Building occlusion: stand north of a tall building. Its **whole footprint** roof
+  fades by 10% (90% opacity) with a bright perimeter outline, walls stay intact, and the
+  name/HP badge stays above the
   building. Standing beside or south of the building must not change its roof, and an AI
   unit behind a building must not fade it while the player is elsewhere.
 - [ ] Movement: mouse turns the boss while WASD moves independently; strafing/backpedaling is 25% slower.

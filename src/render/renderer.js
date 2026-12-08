@@ -1,6 +1,6 @@
 // Frame renderer: viewport culling, depth sorting, world/character/effect layers.
 
-import { CHUNK_PX, TILE_SIZE } from '../config/constants.js';
+import { CHUNK_PX, FLOOR_HEIGHT_PX, TILE_SIZE } from '../config/constants.js';
 import { Faction, UnitRank, PropType } from '../config/enums.js';
 import { SLASH, LANDMARK_TUNING, SAFEHOUSE_TUNING } from '../config/balance.js';
 import {
@@ -184,7 +184,7 @@ export function render(dt = 1 / 60) {
 
       for (let i = 0; i < chunk.buildingRenderList.length; i++) {
         const b = chunk.buildingRenderList[i];
-        if (b.wx + TILE_SIZE >= camLeft && b.wx <= camRight && b.wy + TILE_SIZE >= camTop && b.wy - TILE_SIZE * 1.5 <= camBottom) {
+        if (b.wx + TILE_SIZE >= camLeft && b.wx <= camRight && b.wy + TILE_SIZE >= camTop && b.wy - (b.elev * FLOOR_HEIGHT_PX + TILE_SIZE * 1.5) <= camBottom) {
           renderables.push(b);
         }
       }
@@ -326,6 +326,7 @@ export function render(dt = 1 / 60) {
 
   perf.start('renderSort');
   const occludingBuildings = new Set();
+  const occludingFootprints = new Set();
   for (let i = 0; i < renderables.length; i++) {
     const item = renderables[i];
     if (item.type !== 'building') continue;
@@ -333,6 +334,7 @@ export function render(dt = 1 / 60) {
       const unit = unitOccluders[u];
       if (buildingOccludesUnit(item, unit.x, unit.y)) {
         occludingBuildings.add(item);
+        if (item.footprint) occludingFootprints.add(item.footprint);
         break;
       }
     }
@@ -345,7 +347,9 @@ export function render(dt = 1 / 60) {
   for (let i = 0; i < renderables.length; i++) {
     const item = renderables[i];
     if (item.type === 'building') {
-      drawBuilding(item, occludingBuildings.has(item));
+      const cutaway = occludingBuildings.has(item)
+        || Boolean(item.footprint && occludingFootprints.has(item.footprint));
+      drawBuilding(item, cutaway);
       drawLandmarkFacade(item);
     } else if (item.type === 'prop') {
       drawProp(item);

@@ -238,7 +238,10 @@ spectating. Elimination of the player-slot faction emits `faction:eliminated` (n
   deterministic from
   a world seed + chunk coordinates via an explicit `createMulberry32(hashChunkSeed(...))`
   stream (no global `Math.random` mutation), so host and guests build identical cities.
-  Chunks precompute a solid mask and static render lists.
+  Connected building tiles are grouped into footprints after generation. Each footprint
+  gets one shared style and storey count, one south-face entrance and one continuous roof;
+  floors are 2-7 (2 floors are rare, 3-6 dominate, no single-floor buildings). Chunks
+  precompute a solid mask and static render lists.
 - **CityMap** (`world/city.js`) stores chunks, answers tile queries
   (`worldToTile`, `isWalkable`, `isTileNavigable`), does radius collision
   (`canMoveTo`), snaps to nearest walkable points, and expands perimeter rings.
@@ -595,10 +598,13 @@ faction tint, capture bars, turf income labels, blood decals/corpses, waypoint a
 muzzle-accurate aim/reticle UI, characters, then effects (slash arcs, muzzle flashes,
 tracers, blood, sparks, casings, floating text). Every block has a two-tile promenade, and
 one promenade edge is a painted parking lane of two-tile bays on a seeded side; river/sea
-never occupy touching sides. Visible south-facing building walls carry one ground-floor entrance door
-with upper-floor windows above it; the border building block shows doors and windows only
-on the north side, while its other orientations are roof-only because the camera never sees
-those walls. Landmark chunks replace one south-facing building frontage with a unique Bank,
+never occupy touching sides. Each building footprint is drawn as one mass: a shared roof
+plane, one style, one south-face entrance and one upper-floor window band per storey
+(2-7 floors; 2 is rare, 3-6 dominate, 1 is never generated). Non-entrance south tiles get
+a ground-floor shopfront instead of extra doors. The border building block shows doors
+and windows only on the north side, while its other orientations are roof-only because
+the camera never sees those walls. The local Boss north of a footprint fades that whole
+roof together, not one tile. Landmark chunks replace one south-facing building frontage with a unique Bank,
 Casino, Armory or Precinct facade, sign and street-level trim. Ground passes add manholes,
 curb drains, pavement cracks and litter without touching the existing painted
 pedestrian-walk stripes, and those crossings now frame every intersection on both road

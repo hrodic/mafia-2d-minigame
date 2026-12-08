@@ -4,6 +4,8 @@
 export const CHUNK_SIZE = 17;
 export const TILE_SIZE = 66;
 export const CHUNK_PX = CHUNK_SIZE * TILE_SIZE;
+// Visual storey height. Footprints store floors in `elevation`; rendering multiplies.
+export const FLOOR_HEIGHT_PX = 18;
 
 export const DEFAULT_GRID_SIZE = 15;
 export const DEFAULT_TICK_DURATION = 10;
