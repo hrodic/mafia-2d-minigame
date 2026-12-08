@@ -5,7 +5,7 @@ Rules for AI/human contributors. One source of truth per topic:
 - `README.md` — what the game is, controls, run/deploy.
 - `ARCHITECTURE.md` — layers, modules, data flow, invariants.
 - `TACTICS.md` — current AI operational stance, directives and rules of engagement.
-- `PLAN.md` — phase status and future ideas. **Current: `0.15.0` cosmetic factions and per-seat colour palettes: Nigerian Aye, Mocro Maffia, Japanese Yakuza naming, six curated seat palettes, stable unit skin tones, faction-specific unit silhouettes, and one combined faction/rank field-manual table.**
+- `PLAN.md` — phase status and future ideas. **Current: `0.16.0` Learn by Playing tutorial: split Field Manual entry, controlled 5×5 sandbox, scripted targets, key/button coaching and full controls walkthrough.**
 - `PERFORMANCE.md` — benchmark protocol, medians and before/after optimization log.
 - `EVENTS.md` — event-bus contract (implemented).
 - `.opencode/skills/` — task skills (zero-build refactor, multiplayer debug).

@@ -220,6 +220,7 @@ export function finishCityFree() {
 }
 
 export function checkVictoryCondition() {
+  if (state.tutorialMode) return;
   const aliveFactions = state.activeFactions.filter((faction) => state.factionAlive[faction]);
   if (aliveFactions.length === 0) {
     finishCityFree();
@@ -285,6 +286,7 @@ export function countLivingSyndicateUnits() {
 
 /** Police win when the last syndicate unit dies while at least one cop survives. */
 export function checkPoliceVictoryCondition() {
+  if (state.tutorialMode) return;
   if (!state.gameStarted || state.policeVictoryShown) return;
   if (countLivingSyndicateUnits() > 0) return;
   const policeAlive = state.npcs.some(

@@ -1,1 +1,1 @@
-const o="0.15.0";export{o as GAME_VERSION};
+const o="0.16.0";export{o as GAME_VERSION};

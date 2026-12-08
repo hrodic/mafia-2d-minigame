@@ -35,7 +35,7 @@
     </div>
 
     <div id="hud-zone-center" class="hud-zone hud-zone-center" aria-label="Critical gameplay telemetry">
-      <div class="hud-telemetry hud-telemetry-hp">
+      <div class="hud-telemetry hud-telemetry-hp" id="hp-hud-box">
         <span class="hud-telemetry-label">Boss HP</span>
         <div class="hud-bar hud-bar-hp">
           <div id="hp-bar-fill" class="hud-bar-fill bg-emerald-500" style="transform: scaleX(1)"></div>
@@ -919,11 +919,18 @@
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
                 <div class="text-sm font-extrabold uppercase tracking-wider text-white">Field Manual</div>
-                <p class="text-[11px] text-zinc-400">Combat controls and crew ranks. Ready? Jump straight into a solo match.</p>
+                <p class="text-[11px] text-zinc-400">Learn the controls, then jump into a solo match.</p>
               </div>
-              <button id="btn-manual-play" type="button" class="bg-gradient-to-b from-emerald-500 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 text-white font-extrabold px-6 py-2.5 rounded-xl shadow-lg border border-emerald-400/30 transition text-sm tracking-wide whitespace-nowrap">
-                Play
-              </button>
+              <div class="manual-entry-actions" role="group" aria-label="Start playing">
+                <button id="btn-manual-tutorial" type="button" class="manual-entry-card manual-entry-card-tutorial">
+                  <span class="manual-entry-title">I'm new</span>
+                  <span class="manual-entry-sub">Teach me how to play</span>
+                </button>
+                <button id="btn-manual-play" type="button" class="manual-entry-card manual-entry-card-play">
+                  <span class="manual-entry-title">I know how to play</span>
+                  <span class="manual-entry-sub">Let's go!</span>
+                </button>
+              </div>
             </div>
 
             <!-- 1 · Quick Summary -->
@@ -1495,6 +1502,11 @@
               <ol class="manual-changelog-list">
                 <li>
                   <span class="manual-changelog-date">2026-12-08</span>
+                  <span class="manual-changelog-version">0.16</span>
+                  <span>Learn-by-playing tutorial: a controlled 5×5 sandbox with step-by-step movement, combat, shop, radar, turf capture, Safehouses, recruitment, orders and a final kill; split Field Manual entry for new and experienced players.</span>
+                </li>
+                <li>
+                  <span class="manual-changelog-date">2026-12-08</span>
                   <span class="manual-changelog-version">0.15</span>
                   <span>Nigerian Aye and Mocro Maffia join the eight-syndicate roster with their own titles; new faction-equivalence table with a reserved unique-feature column.</span>
                 </li>
@@ -1538,17 +1550,60 @@
                   <span class="manual-changelog-version">0.8.0</span>
                   <span>Boss survival, the Glock/MP9 shop and the global/local tactical command layer.</span>
                 </li>
-                <li>
-                  <span class="manual-changelog-date">2026-11-27</span>
-                  <span class="manual-changelog-version">0.7.1</span>
-                  <span>Manual pistol reload, health regeneration, unified boss markers and rebalanced speeds.</span>
-                </li>
               </ol>
             </div>
             </div>
           </div>
 
         </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tutorial coach overlay -->
+    <div id="tutorial-overlay" class="tutorial-overlay hidden" aria-live="polite">
+      <div id="tutorial-coach" class="tutorial-coach">
+        <div class="tutorial-progress" id="tutorial-progress">STEP 1 / 18</div>
+        <div class="tutorial-title" id="tutorial-title">Move</div>
+        <p class="tutorial-prompt" id="tutorial-prompt"></p>
+        <div id="tutorial-controls" class="tutorial-controls"></div>
+        <p class="tutorial-hint hidden" id="tutorial-hint"></p>
+        <div class="tutorial-actions">
+          <button id="btn-tutorial-next" type="button" class="tutorial-btn tutorial-btn-primary hidden">Next</button>
+          <button id="btn-tutorial-hint" type="button" class="tutorial-btn tutorial-btn-ghost">Hint</button>
+          <button id="btn-tutorial-skip-step" type="button" class="tutorial-btn tutorial-btn-ghost">Skip step</button>
+          <button id="btn-tutorial-skip" type="button" class="tutorial-btn tutorial-btn-danger">Exit tutorial</button>
+        </div>
+      </div>
+
+      <div id="tutorial-welcome" class="tutorial-welcome hidden">
+        <div class="tutorial-welcome-badge">TRAINING GROUND</div>
+        <h2>Welcome, Boss.</h2>
+        <p class="tutorial-welcome-lead">
+          This is a safe 5×5 training city. Nothing here can end your real match.
+        </p>
+        <ul class="tutorial-welcome-list">
+          <li><b>Your goal:</b> capture turf, grow your crew and eliminate the rival Boss.</li>
+          <li><b>Your Boss is your life:</b> if he dies, the run is over. Keep him alive.</li>
+          <li><b>Learn every control:</b> we will highlight the keys or buttons to use.</li>
+          <li><b>No pressure:</b> skip a step or leave the tutorial at any time.</li>
+        </ul>
+        <div class="tutorial-actions">
+          <button id="btn-tutorial-begin" type="button" class="tutorial-btn tutorial-btn-primary">Start training</button>
+          <button id="btn-tutorial-welcome-back" type="button" class="tutorial-btn tutorial-btn-ghost">Back to Field Manual</button>
+        </div>
+      </div>
+
+      <div id="tutorial-arrow" class="tutorial-arrow" aria-hidden="true">➤</div>
+
+      <div id="tutorial-complete" class="tutorial-complete hidden">
+        <div class="tutorial-complete-badge">TRAINING COMPLETE</div>
+        <h2>You're ready, Boss.</h2>
+        <p>You covered movement, combat, the shop, turf, Safehouses, recruitment and orders.</p>
+        <div class="tutorial-actions">
+          <button id="btn-tutorial-finish" type="button" class="tutorial-btn tutorial-btn-primary">Start a real match</button>
+          <button id="btn-tutorial-replay" type="button" class="tutorial-btn tutorial-btn-ghost">Replay tutorial</button>
+          <button id="btn-tutorial-manual" type="button" class="tutorial-btn tutorial-btn-ghost">Back to Field Manual</button>
         </div>
       </div>
     </div>

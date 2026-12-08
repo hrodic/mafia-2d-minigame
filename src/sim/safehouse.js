@@ -97,7 +97,9 @@ export function hasSafeSpawnPoint(faction) {
 
 export function safehouseBuildState(faction) {
   const ownedBlocks = ownedBlockCount(faction);
-  const limit = safehouseLimit(ownedBlocks);
+  const limit = state.tutorialMode
+    ? Math.max(safehouseLimit(ownedBlocks), 2)
+    : safehouseLimit(ownedBlocks);
   const count = countFactionSafehouses(faction, true);
   const activeCount = countFactionSafehouses(faction, false);
   const building = getFactionSafehouses(faction).find(isSafehouseBuilding) || null;

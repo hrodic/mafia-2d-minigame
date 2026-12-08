@@ -84,6 +84,12 @@ architecture description here.
   7 Soldiers per tick. Full-map ceilings are 31/121/261/436/661 at 5/10/15/20/25.
   Equipment shops are limited to owned active Safehouses, Armories and Precincts; AI bosses
   that need gear path to the nearest of those.
+- **`0.16.0` — DONE:** **Learn by Playing** tutorial launched from the Field Manual. A
+  controlled 5×5 sandbox with a frozen Training Crew, scripted targets and step validation
+  covers movement, sprinting, aiming, melee, right-click pathing, radar open/close, armor,
+  the Glock, ammo, shooting, reloading, weapon cycling, turf capture, Safehouse building,
+  recruitment, global/local orders and a final kill. The Field Manual now offers separate
+  **I'm new — Teach me how to play** and **I know how to play — Let's go!** actions.
 - **`0.15.0` — DONE:** two new organizations, **Nigerian Aye** (Axe Head / Chief Priest /
   Chief Butcher / Axemen) and **Mocro Maffia** (De Baas / Rechterhand / Makelaar /
   Uitvoerders); Yakuza renamed **Japanese Yakuza**. Colour is now a per-seat choice from six

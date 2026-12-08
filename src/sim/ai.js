@@ -1179,6 +1179,8 @@ function getAiScan(u, dt) {
 
 /** One AI step for a non-remote, non-player unit. */
 export function updateNpcAi(u, dt) {
+  // The tutorial freezes autonomous NPC behaviour so scripted targets stay put.
+  if (state.tutorialMode) return;
   u.aiTimer -= dt;
   u.pathTimer -= dt;
   u.retreatTimer = Math.max(0, (u.retreatTimer || 0) - dt);

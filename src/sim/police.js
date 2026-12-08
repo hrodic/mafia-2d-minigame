@@ -328,7 +328,8 @@ function raidGridSide(totalTurf) {  const configured = Number(state.currentGridS
  * The interval is 2 × grid side ticks (5x5 -> 10, 10x10 -> 20, 25x25 -> 50).
  */
 export function processPoliceTick() {
-  if (!state.world || !state.world.chunks) return;
+  if (state.tutorialMode) return;
+  // Police heat and raids are disabled in the controlled tutorial sandbox.  if (!state.world || !state.world.chunks) return;
   if (!state.policeRaids) state.policeRaids = {};
   const totalTurf = state.world.chunks.size;
   const gridSide = raidGridSide(totalTurf);

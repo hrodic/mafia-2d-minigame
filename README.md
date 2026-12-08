@@ -21,6 +21,11 @@ source module with esbuild (no bundling).
   Connected building tiles render as
   one footprint with 2–7 floors and one
   entrance each.
+- **Learn by Playing tutorial:** the Field Manual now opens with two choices. New players
+  can enter a controlled 5×5 sandbox that teaches movement, sprinting, aiming, melee, the
+  shop, the radar, turf capture, Safehouses, recruitment, orders and a final kill with
+  highlighted controls and step-by-step validation. Experienced players can jump straight
+  into match setup.
 - 8 syndicate organizations, 2-4 per match, 4-rank hierarchy (Boss / Underboss /
   Captain / Soldier) with per-syndicate titles (Boss, Pakhan, Sottocapo, De Baas …) and
   per-rank costs, upkeep, caps and weapons. Each organization carries a population-grounded

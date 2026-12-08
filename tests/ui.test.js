@@ -148,8 +148,20 @@ test('ui: setup screen has a visible CTA, unified manual and live impact summary
   assertEqual(setupTabs[0].getAttribute('aria-selected'), 'true');
   assert(!doc.getElementById('setup-panel-manual').classList.contains('hidden'));
   assert(doc.getElementById('setup-panel-play').classList.contains('hidden'));
-  assert(doc.getElementById('btn-manual-play'), 'Field Manual needs a Play button');
-  assertEqual(doc.getElementById('btn-manual-play').textContent.trim(), 'Play');
+  assert(doc.getElementById('btn-manual-play'), 'Field Manual needs the experienced-player action');
+  assert(doc.getElementById('btn-manual-tutorial'), 'Field Manual needs the tutorial action');
+  assert(doc.getElementById('btn-manual-play').textContent.includes('I know how to play'));
+  assert(doc.getElementById('btn-manual-play').textContent.includes("Let's go!"));
+  assert(doc.getElementById('btn-manual-tutorial').textContent.includes("I'm new"));
+  assert(doc.getElementById('btn-manual-tutorial').textContent.includes('Teach me how to play'));
+  assertEqual(doc.querySelectorAll('.manual-entry-card').length, 2);
+  const actions = doc.querySelector('.manual-entry-actions');
+  assertEqual(actions.children[0].id, 'btn-manual-tutorial', 'tutorial should come first');
+  assertEqual(actions.children[1].id, 'btn-manual-play');
+  assert(doc.getElementById('tutorial-overlay'), 'tutorial overlay missing');
+  assert(doc.getElementById('tutorial-welcome'), 'tutorial welcome screen missing');
+  assert(doc.getElementById('btn-tutorial-begin'), 'tutorial welcome needs a start button');
+  assert(doc.getElementById('btn-tutorial-next'), 'tutorial info steps need a Next button');
 
   assertEqual(doc.querySelectorAll('#setup-panel-manual .manual-tab').length, 0);
   assertEqual(doc.querySelectorAll('#setup-panel-manual .manual-section').length, 6);
@@ -161,7 +173,7 @@ test('ui: setup screen has a visible CTA, unified manual and live impact summary
   assert(manualText.includes('Faction Equivalents'), 'faction equivalence section missing');
   assert(manualText.includes('Expand radar'), 'radar shortcut missing');
   assertEqual(doc.querySelectorAll('.manual-changelog-list li').length, 10);
-  assertEqual(doc.querySelector('.manual-changelog-version').textContent.trim(), '0.15');
+  assertEqual(doc.querySelector('.manual-changelog-version').textContent.trim(), '0.16');
   const guide = doc.getElementById('multiplayer-guide');
   assert(guide, 'multiplayer guide missing');
   assert(doc.getElementById('mp-join-panel').contains(guide), 'multiplayer guide belongs in the Join tab');
@@ -172,6 +184,10 @@ test('ui: setup screen has a visible CTA, unified manual and live impact summary
   const css = await cssResponse.text();
   assert(/\.setup-cta-bar\s*\{[^}]*position:\s*sticky/s.test(css), 'CTA bar must be sticky');
   assert(/\.setup-cta-bar\s*\{[^}]*top:\s*0/s.test(css), 'CTA bar must stick to the top');
+  assert(
+    /\.manual-entry-card-tutorial\s*\{[^}]*animation:/s.test(css),
+    'tutorial card should pulse for new players'
+  );
   assert(/\.setup-tab\[aria-selected='true'\]/s.test(css), 'active setup tab style missing');
 });
 
@@ -318,7 +334,8 @@ test('ui: setup modal is top-aligned with a stable height', async () => {
   const manual = doc.getElementById('setup-panel-manual');
   assert(manual, 'manual panel needs an id');
   assert(!manual.className.includes('lg:col-span-7'), 'manual should take the full panel width');
-  assert(manual.querySelector('#btn-manual-play'), 'manual needs a Play button');
+  assert(manual.querySelector('#btn-manual-play'), 'manual needs the experienced-player action');
+  assert(manual.querySelector('#btn-manual-tutorial'), 'manual needs the tutorial action');
 
   const css = await (await fetch('../styles.css', { cache: 'no-store' })).text();
   assert(

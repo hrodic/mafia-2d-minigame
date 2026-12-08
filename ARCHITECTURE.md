@@ -29,6 +29,7 @@ src/
     balance.js             RANK_STATS, UNIT_CAPS, SLASH, PISTOL, MP9, income/cost + police tuning
     tactics.js             global stance / local order codes, aura radii, record factory
     organizations.js       8 organizations, FACTION_META (incl. Police), seat + skin palettes, slot helpers, ensureUniqueOrgs
+    tutorial.js            tutorial step metadata, prompts, controls and target setup constants
   core/
     rng.js                 mulberry32, chunk seed hashing, explicit per-chunk RNG
     weather.js             pure day/night + rain schedule shared by sim and render
@@ -46,6 +47,7 @@ src/
     pathfinding.js         A* over tiles: LOS pre-check, binary heap, per-frame budget
   sim/                     headless gameplay logic (no DOM, no audio)
     match.js               initWorld: city/factions/economy/bosses for a new match
+    tutorial.js            Learn by Playing sandbox, scripted targets and step validation
     simulation.js          update(dt): headless host/single-player fixed sim step
     ai.js                  NPC perception, attacks, patrol goals, A* steering, capture
     tactics.js             faction command facts: 250 ms boss danger/threat/focus/aura refresh
@@ -92,6 +94,7 @@ src/
     actionBar.js           bottom combat bar: readiness, cooldowns, costs
     hudCadence.js          presentation cadence (4 Hz HUD refresh) driven by main.js
     version.js             applies GAME_VERSION to title + HUD/modal labels
+    tutorial.js            coach card, key/button highlights, arrow and completion actions
     menus.js               setup modal tabs, crew limits, lobby buttons, toast, map-size controls
     input.js               keyboard/mouse/minimap + HUD action bindings
     commandBridge.js       input boundary: guests stream, host/single dispatch
