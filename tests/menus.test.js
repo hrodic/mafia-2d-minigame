@@ -517,7 +517,7 @@ test('menus: presets apply grid, tick and income together', () => {
     applyMatchPreset('long');
     assertEqual(document.getElementById('map-size-slider').value, '20');
     assertEqual(document.getElementById('tick-speed-slider').value, '25');
-    assertEqual(state.currentIncomeTier, 'LOW');
+    assertEqual(state.currentIncomeTier, 'MID');
     assertDeepEqual(state.matchUnitCaps, { maxSoldiers: 196, maxCaptains: 33, maxUnderbosses: 17 });
     assert(document.getElementById('match-impact-summary').textContent.includes('400 neighborhoods'));
     assert(document.getElementById('match-impact-summary').textContent.includes('196 Soldiers'));

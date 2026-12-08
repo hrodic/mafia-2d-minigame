@@ -634,7 +634,11 @@ instead of orbiting the Boss.
 |---|---|---|---|
 | Turbo | 10×10 | 10 s | High |
 | Normal | 15×15 | 15 s | Mid |
-| Long game | 20×20 | 25 s | Low |
+| Long game | 20×20 | 25 s | Mid |
+
+Presets are pacing choices, not hidden difficulty tiers. **Long game** uses Mid income so
+the larger map and slower tick are the only differences from Normal; Low remains available
+as a manual hard-mode setting.
 
 ## Weather & time
 
