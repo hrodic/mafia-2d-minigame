@@ -12,10 +12,12 @@ source module with esbuild (no bundling).
 ## Features
 
 - Procedural city of 5×5–25×25 district blocks (seeded, so multiplayer peers match).
-  Every block is 17×17 tiles with a two-tile promenade; one promenade edge is a seeded
+  Every block is 21×21 tiles with a two-tile promenade; one promenade edge is a seeded
   3–5 bay parking lane (two tiles per bay) with 1–3 parked cars in real car colours.
   Internal intersections carry synchronized semaphores (10 s green, 2 s amber, 10 s red).
-  Connected building tiles render as one footprint with 2–7 floors and one entrance each.
+  Layout v2 fills each 15×15 interior with 3–5 buildings, a guaranteed 8×10 anchor and
+  2-tile alleys. Connected building tiles render as one footprint with 2–7 floors and one
+  entrance each.
 - 6 syndicate organizations, 2-4 per match, 4-rank hierarchy (Boss / Underboss /
   Captain / Soldier) with per-syndicate titles (Boss, Pakhan, Sottocapo …) and per-rank
   costs, upkeep, caps and weapons. A non-playable Police faction adds pistol-armed cops and

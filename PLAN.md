@@ -53,7 +53,7 @@ architecture description here.
   cannot remain stuck in “being captured”. Unit badges are drawn above buildings, and the
   local Boss’s building roof fades by 10% (90% opacity) when it covers him; units beside
   or south of a building no longer fade it, and AI units cannot trigger the fade. Every
-  block is now 17×17 with a two-tile walkable promenade on all four sides, and one
+  block is now 21×21 with a two-tile walkable promenade on all four sides, and one
   promenade edge is a seeded 3–5 bay parking lane (two tiles per bay) with 1–3 parked
   cars in real car colours. The four map sides get a seed-shuffled city limit: highway,
   solid building block, river quay, open sea or rail yard, with no adjacent sides sharing
@@ -65,6 +65,10 @@ architecture description here.
   existing pedestrian-walk stripes; painted crossings now frame intersections on both
   road axes. Every internal intersection carries one semaphore facing northbound traffic,
   and all semaphores switch together on a 10 s green / 2 s amber / 10 s red cycle.
+  Blocks are now 21×21 tiles; layout v2 fills the 15×15 interior with one guaranteed
+  8–9 × 10–11 anchor, a 4–5-wide side strip of 2–3 lots and one end lot, giving 3–5
+  footprints, 2-tile alleys and courtyards/parking. Flood-fill and door-reachability
+  tests keep the whole walkable graph connected.
   Connected building tiles now share one footprint: one roof and style, 2–7 floors (2 is
   rare, 1 never appears), one south-face entrance and one window band per upper floor. The
   whole footprint roof fades when the local Boss stands north of it.

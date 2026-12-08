@@ -1,4 +1,4 @@
-// District blocks: seeded 17x17 urban layouts with buildings, props and render lists.
+// District blocks: seeded 21x21 urban layouts with buildings, props and render lists.
 
 import { CHUNK_SIZE, TILE_SIZE, CHUNK_PX, DEFAULT_GRID_SIZE } from '../config/constants.js';
 import { TileType, PropType, Faction } from '../config/enums.js';
@@ -605,10 +605,10 @@ export class DistrictChunk {
 
   generateUrbanBlock(rng) {
     const LAST = CHUNK_SIZE - 1;
-    // The road ring stays at 0/LAST. Two promenade tiles (1..2) line every
-    // block, so the 11-tile archetype layout is offset one tile inward.
     const INNER = 2;
-    const LAYOUT_OFFSET = 1;
+    const OFFSET = 3;
+    const INTERIOR = CHUNK_SIZE - OFFSET * 2; // 15x15 buildable interior
+    const seed = Number(this.generation.seed ?? 1) >>> 0;
 
     for (let ly = 0; ly < CHUNK_SIZE; ly++) {
       for (let lx = 0; lx < CHUNK_SIZE; lx++) {
@@ -620,87 +620,108 @@ export class DistrictChunk {
       }
     }
 
-    const placeBuildingRect = (x0, y0, x1, y1, elevOverride = null, styleOverride = null) => {
-      const elev = elevOverride !== null ? elevOverride : 2 + Math.floor(rng() * 3);
-      const style = styleOverride !== null ? styleOverride : Math.floor(rng() * 3);
-      for (let y = y0 + LAYOUT_OFFSET; y <= y1 + LAYOUT_OFFSET; y++) {
-        for (let x = x0 + LAYOUT_OFFSET; x <= x1 + LAYOUT_OFFSET; x++) {
+    const placeBuildingRect = (x0, y0, x1, y1, style) => {
+      for (let y = y0 + OFFSET; y <= y1 + OFFSET; y++) {
+        for (let x = x0 + OFFSET; x <= x1 + OFFSET; x++) {
           this.ground[y][x] = TileType.BUILDING;
-          this.elevation[y][x] = elev;
+          this.elevation[y][x] = 1;
           this.buildingStyle[y][x] = style;
         }
       }
     };
 
-    const carvePlazaRect = (x0, y0, x1, y1) => {
-      for (let y = y0 + LAYOUT_OFFSET; y <= y1 + LAYOUT_OFFSET; y++) {
-        for (let x = x0 + LAYOUT_OFFSET; x <= x1 + LAYOUT_OFFSET; x++) {
-          this.ground[y][x] = TileType.PLAZA;
+    const carveGroundRect = (x0, y0, x1, y1, type) => {
+      for (let y = y0 + OFFSET; y <= y1 + OFFSET; y++) {
+        for (let x = x0 + OFFSET; x <= x1 + OFFSET; x++) {
+          this.ground[y][x] = type;
           this.elevation[y][x] = 1;
         }
       }
     };
+    const carvePlazaRect = (x0, y0, x1, y1) => carveGroundRect(x0, y0, x1, y1, TileType.PLAZA);
+    const carveAlleyRect = (x0, y0, x1, y1) => carveGroundRect(x0, y0, x1, y1, TileType.ALLEY);
 
-    const carveAlleyRect = (x0, y0, x1, y1) => {
-      for (let y = y0 + LAYOUT_OFFSET; y <= y1 + LAYOUT_OFFSET; y++) {
-        for (let x = x0 + LAYOUT_OFFSET; x <= x1 + LAYOUT_OFFSET; x++) {
-          this.ground[y][x] = TileType.ALLEY;
-          this.elevation[y][x] = 1;
-        }
+    // Hierarchical parcels: one guaranteed 8-9 x 10-11 anchor, a 4-5 wide
+    // side strip (2-3 lots) and a 3-tile end strip. Two-tile alleys separate
+    // every parcel and all of them connect back to the promenade.
+    const h = streetHash(seed, this.cx, this.cy, 91);
+    const corner = h % 4;
+    const anchorW = 8 + ((h >>> 2) & 1);
+    const anchorH = 10 + ((h >>> 3) & 1);
+    const anchorX = corner === 1 || corner === 3 ? INTERIOR - anchorW : 0;
+    const anchorY = corner >= 2 ? INTERIOR - anchorH : 0;
+    placeBuildingRect(
+      anchorX,
+      anchorY,
+      anchorX + anchorW - 1,
+      anchorY + anchorH - 1,
+      streetHash(seed, this.cx, this.cy, 120) % 3
+    );
+
+    const sideIsWest = anchorX > 0;
+    const sideX0 = sideIsWest ? 0 : anchorX + anchorW + 2;
+    const sideX1 = sideIsWest ? anchorX - 3 : INTERIOR - 1;
+    const gapX0 = sideIsWest ? anchorX - 2 : anchorX + anchorW;
+    const gapX1 = gapX0 + 1;
+    carveAlleyRect(gapX0, 0, gapX1, INTERIOR - 1);
+
+    const endIsNorth = anchorY > 0;
+    const endY0 = endIsNorth ? 0 : anchorY + anchorH + 2;
+    const endY1 = endIsNorth ? anchorY - 3 : INTERIOR - 1;
+    const endH = endY1 - endY0 + 1;
+    const gapY0 = endIsNorth ? anchorY - 2 : anchorY + anchorH;
+    const gapY1 = gapY0 + 1;
+    carveAlleyRect(anchorX, gapY0, anchorX + anchorW - 1, gapY1);
+
+    const sidePattern = (h >>> 4) & 1;
+    const lots = sidePattern === 0
+      ? [[0, 6], [9, 14]]
+      : [[0, 3], [6, 9], [12, 14]];
+    const lotGaps = sidePattern === 0 ? [[7, 8]] : [[4, 5], [10, 11]];
+    for (const [g0, g1] of lotGaps) {
+      carveAlleyRect(sideX0, g0, sideX1, g1);
+    }
+
+    let courtyardLot = -1;
+    if (sidePattern === 1 && (h >>> 5) % 3 === 0) {
+      courtyardLot = (h >>> 6) % lots.length;
+    }
+    for (let i = 0; i < lots.length; i++) {
+      const [ly0, ly1] = lots[i];
+      if (i === courtyardLot) {
+        carvePlazaRect(sideX0, ly0, sideX1, ly1);
+      } else {
+        placeBuildingRect(
+          sideX0,
+          ly0,
+          sideX1,
+          ly1,
+          streetHash(
+            seed,
+            this.cx * CHUNK_SIZE + sideX0,
+            this.cy * CHUNK_SIZE + ly0,
+            140 + i
+          ) % 3
+        );
       }
-    };
+    }
 
-    const archetype = Math.floor(rng() * 6);
-
-    if (archetype === 0) {
-      placeBuildingRect(2, 2, 5, 5);
-      placeBuildingRect(9, 2, 12, 5);
-      placeBuildingRect(2, 9, 5, 12);
-      placeBuildingRect(9, 9, 12, 12);
-      carveAlleyRect(6, 2, 8, 12);
-      carveAlleyRect(2, 6, 12, 8);
-      carvePlazaRect(5, 5, 9, 9);
-      placeBuildingRect(7, 7, 7, 7, 2, 1);
-    } else if (archetype === 1) {
-      placeBuildingRect(2, 2, 4, 5);
-      placeBuildingRect(6, 2, 8, 5);
-      placeBuildingRect(10, 2, 12, 5);
-      placeBuildingRect(2, 8, 4, 12);
-      placeBuildingRect(6, 8, 8, 12);
-      placeBuildingRect(10, 8, 12, 12);
-      carveAlleyRect(5, 2, 5, 12);
-      carveAlleyRect(9, 2, 9, 12);
-      carveAlleyRect(2, 6, 12, 7);
-    } else if (archetype === 2) {
-      placeBuildingRect(2, 2, 7, 4);
-      placeBuildingRect(9, 2, 12, 5);
-      placeBuildingRect(2, 6, 5, 9);
-      placeBuildingRect(7, 6, 12, 8);
-      placeBuildingRect(2, 11, 6, 12);
-      placeBuildingRect(8, 10, 12, 12);
-      carveAlleyRect(8, 2, 8, 5);
-      carveAlleyRect(6, 6, 6, 9);
-      carveAlleyRect(7, 10, 7, 12);
-    } else if (archetype === 3) {
-      placeBuildingRect(2, 2, 5, 12, 4, 0);
-      placeBuildingRect(9, 2, 12, 12, 4, 2);
-      carvePlazaRect(6, 2, 8, 12);
-      carveAlleyRect(7, 2, 7, 12);
-      placeBuildingRect(6, 4, 6, 4, 2, 1);
-      placeBuildingRect(8, 10, 8, 10, 2, 1);
-    } else if (archetype === 4) {
-      carvePlazaRect(2, 2, 12, 12);
-      placeBuildingRect(2, 2, 4, 3, 2, 1);
-      placeBuildingRect(10, 2, 12, 3, 2, 1);
-      placeBuildingRect(2, 11, 4, 12, 2, 1);
-      placeBuildingRect(10, 11, 12, 12, 2, 1);
-      placeBuildingRect(6, 6, 8, 8, 3, 0);
+    const endCourtyard = endH < 3 || (h >>> 7) % 4 === 0;
+    if (endCourtyard) {
+      carvePlazaRect(anchorX, endY0, anchorX + anchorW - 1, endY1);
     } else {
-      placeBuildingRect(2, 2, 12, 5, 3, 2);
-      placeBuildingRect(2, 7, 6, 12, 3, 2);
-      carveAlleyRect(2, 6, 12, 6);
-      carvePlazaRect(8, 7, 12, 12);
-      placeBuildingRect(10, 9, 12, 12, 2, 1);
+      placeBuildingRect(
+        anchorX,
+        endY0,
+        anchorX + anchorW - 1,
+        endY1,
+        streetHash(
+          seed,
+          this.cx * CHUNK_SIZE + anchorX,
+          this.cy * CHUNK_SIZE + endY0,
+          160
+        ) % 3
+      );
     }
 
     this.generateParkingStrip();

@@ -39,7 +39,7 @@ src/
     spatial.js             chunk buckets for perception + 64 px collision grid for movement
     perf.js                optional zero-cost-when-disabled performance counters
   world/
-    chunk.js               DistrictChunk: seeded 17×17 blocks, solid mask + car rect cache
+    chunk.js               DistrictChunk: seeded 21×21 blocks, solid mask + car rect cache
     city.js                CityMap: chunk store, tile queries, collision, ring expansion
     landmarks.js           deterministic post-gen Armory/Precinct/Casino/Bank placement
     geometry.js            prop footprints (collision + raycast + drawing source)
@@ -231,14 +231,16 @@ spectating. Elimination of the player-slot faction emits `faction:eliminated` (n
 
 ## World
 
-- **DistrictChunk** (`world/chunk.js`) generates a 17×17 block from six archetypes with
-  buildings, alleys, plazas, cars, dumpsters, streetlights and trees. The road ring is the
-  outer tile; two promenade tiles line every block, and one promenade edge becomes a 3–5
-  bay parking lane (two tiles per bay) with 1–3 parked cars on a seeded side. Generation is
+- **DistrictChunk** (`world/chunk.js`) generates a 21×21 block with layout v2: a 15×15
+  buildable interior holding one guaranteed 8–9 × 10–11 anchor, a 4–5-wide side strip of
+  2–3 lots and one end lot, separated by 2-tile alleys. Each turf gets 3–5 building
+  footprints, a courtyard/parking area and at least one 8×10 anchor, with every door on a
+  reachable sidewalk or alley. Generation is
   deterministic from
   a world seed + chunk coordinates via an explicit `createMulberry32(hashChunkSeed(...))`
   stream (no global `Math.random` mutation), so host and guests build identical cities.
-  Connected building tiles are grouped into footprints after generation. Each footprint
+  Connected building
+  tiles are grouped into footprints after generation. Each footprint
   gets one shared style and storey count, one south-face entrance and one continuous roof;
   floors are 2-7 (2 floors are rare, 3-6 dominate, no single-floor buildings). Chunks
   precompute a solid mask and static render lists.

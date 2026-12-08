@@ -210,6 +210,71 @@ test('world: floor mix has no 1s, rare 2s and mostly 3-6s', () => {
   assert((counts[7] || 0) / total <= 0.15, '7 floors must stay rare');
 });
 
+test('world: layout v2 keeps 3-5 buildings, an 8x10 anchor and a connected graph', () => {
+  const failures = [];
+  const counts = { 3: 0, 4: 0, 5: 0 };
+  for (let cy = 0; cy < 5; cy++) {
+    for (let cx = 0; cx < 5; cx++) {
+      const chunk = new DistrictChunk(cx, cy, { ...GENERATION, seed: 424242 });
+      const buildings = chunk.footprints.length;
+      if (buildings < 3 || buildings > 5) {
+        failures.push(`count ${buildings} @${cx},${cy}`);
+      } else {
+        counts[buildings]++;
+      }
+
+      let anchor = null;
+      for (const footprint of chunk.footprints) {
+        const w = footprint.maxX - footprint.minX + 1;
+        const h = footprint.maxY - footprint.minY + 1;
+        if (w < 2 || h < 2 || footprint.area < 6) {
+          failures.push(`sliver ${footprint.area} ${w}x${h} @${cx},${cy}`);
+        }
+        if (!anchor || footprint.area > anchor.area) anchor = footprint;
+        if (!footprint.doorTile) {
+          failures.push(`no door @${cx},${cy}`);
+        } else {
+          const x = footprint.doorTile.x;
+          const y = footprint.doorTile.y + 1;
+          if (y >= CHUNK_SIZE || chunk.ground[y][x] === TileType.BUILDING) {
+            failures.push(`blocked door @${cx},${cy} ${x},${y}`);
+          }
+        }
+      }
+      const anchorW = anchor ? anchor.maxX - anchor.minX + 1 : 0;
+      const anchorH = anchor ? anchor.maxY - anchor.minY + 1 : 0;
+      if (!anchor || anchor.area < 80 || anchorW < 8 || anchorH < 10) {
+        failures.push(`anchor ${anchorW}x${anchorH} @${cx},${cy}`);
+      }
+
+      const seen = new Uint8Array(CHUNK_SIZE * CHUNK_SIZE);
+      const stack = [[0, 0]];
+      while (stack.length > 0) {
+        const [x, y] = stack.pop();
+        if (x < 0 || y < 0 || x >= CHUNK_SIZE || y >= CHUNK_SIZE) continue;
+        const key = y * CHUNK_SIZE + x;
+        if (seen[key] || chunk.ground[y][x] === TileType.BUILDING) continue;
+        seen[key] = 1;
+        stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+      }
+      let walkable = 0;
+      let reached = 0;
+      for (let y = 0; y < CHUNK_SIZE; y++) {
+        for (let x = 0; x < CHUNK_SIZE; x++) {
+          if (chunk.ground[y][x] === TileType.BUILDING) continue;
+          walkable++;
+          if (seen[y * CHUNK_SIZE + x]) reached++;
+        }
+      }
+      if (walkable !== reached) {
+        failures.push(`flood ${walkable - reached} unreachable @${cx},${cy}`);
+      }
+    }
+  }
+  assert(failures.length === 0, failures.slice(0, 8).join('; '));
+  assert(counts[3] > 0 && counts[4] > 0 && counts[5] > 0, 'layout should vary 3-5 buildings');
+});
+
 test('world: starting corners are assigned to the right factions', () => {
   const last = GENERATION.gridSize - 1;
   assertEqual(new DistrictChunk(0, 0, GENERATION).faction, Faction.PLAYER);

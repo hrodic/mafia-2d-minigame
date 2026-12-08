@@ -274,6 +274,22 @@ Measured on a 15x15 city, 1200x900 viewport, camera on an intersection:
 Visual check: no seams at patch boundaries, and the existing render smoke tests pass.
 This is a render-memory step; sim wall/AI metrics are unchanged.
 
+## Step 11 - 21-tile blocks (0.14.0 Phase 3, checkpoint)
+
+What changed:
+- `CHUNK_SIZE` 17 -> 21; `CHUNK_PX` 1122 -> 1386; a 15x15 map is now **20,790 px** across.
+- A 21-tile chunk is exactly **3x3 ground patches**, so the patch ceiling stays ~42 MB.
+  A 1400x1000 view measured **9 patches / 7.9 MB**.
+- World/golden tests updated; sim and AI logic are untouched.
+
+Checkpoint state:
+- Layout v2 now fills the 15×15 interior with 3–5 buildings, a guaranteed 8×10 anchor,
+  2-tile alleys and courtyards/parking. A 25-chunk sample passed flood-fill, door,
+  no-sliver, count and anchor checks.
+- MP re-run after layout v2: 2 humans + 2 AI, guest moved **+112.7 px**, a guest
+  `MOVE_TO` was applied on the host, guest snapshot matched, and neither tab logged an
+  error.
+
 ## Targets (to be confirmed by measurements)
 
 - **AI:** reduce per-NPC decision work/cadence; target a measurable drop in `ms_simAi` and
