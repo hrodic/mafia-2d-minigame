@@ -78,7 +78,7 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   magazine and one fewer spare when switched back.
 - [ ] Ammo: B → 2 fills the active gun (2 Glock mags or 1 MP9 mag); with the knife out it fills
   the best owned gun; caps 20/10 and no cash is spent when full.
-- [ ] Shop opens only on friendly turf; purchases keep it open, B or any other key closes.
+- [ ] Shop opens only at your own active Safehouse, Armory or Precinct; Casinos, Banks and plain owned turf stay locked. Purchases keep it open, B or any other key closes. An AI boss that needs gear walks to the nearest owned shop.
 - [ ] Capture one block (progress bar → tint change).
 - [ ] One economy tick fires (hour advances, gross income, upkeep, crew corruption and turf admin applied).
 - [ ] Heat is visible in the top-bar stats and faction leaderboard; raising it past 30% spawns

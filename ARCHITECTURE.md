@@ -352,7 +352,9 @@ target per step for spacing, knife fallback and firing.
 Boss adds danger at 2+ threats outnumbering support. When unsupported, target selection stays
 inside 320 px and prefers the weak target over a distant Boss/ranged squad.
 a one-second boss equipment shop (Glock first with its loaded magazine, armor before ammo/MP9
-when threatened, then MP9 once the syndicate has 5 living units and 3 blocks), boss armor purchase,
+when threatened, then MP9 once the syndicate has 5 living units and 3 blocks). Equipment is
+only sold on an owned active Safehouse, Armory or Precinct; an AI boss that needs gear paths
+to the nearest of those while safe. Boss armor purchase,
 melee for every rank and
 weapon fire for bosses/underbosses/cops from their rank firing band (Boss **180–420 px**,
 Underboss **170–380 px**, Cop **160–360 px**, Special Force **200–440 px**) when the bullet
@@ -683,9 +685,9 @@ distance from the camera.
   single weapon badge attacks with the active weapon, swaps knife/Glock/MP9 icons, shows
   rounds left and the spare-magazine count, and fills with the active gun reload (3 s
   Glock / 4 s MP9); ammo purchases fall back to the best owned gun while the knife is out.
-  The shop stays open across purchases and is
-  locked off friendly turf; sprint is boss-only, hold-to-run, and guest input includes the
-  held state and held-fire flag.
+  The shop stays open across purchases and is locked unless the Boss stands on an owned
+  active Safehouse, Armory or Precinct; sprint is boss-only, hold-to-run, and guest input
+  includes the held state and held-fire flag.
 - `ui/hudCadence.js`: 4 Hz HUD refresh from the main loop.
 - `ui/menus.js`: setup modal tabs (Field Manual first, then Single/Host/Join), grid-derived
   crew-limit sliders, lobby buttons, start-game flow, `openSetupMenu`, banners and

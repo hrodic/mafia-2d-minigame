@@ -288,13 +288,13 @@ Checkpoint state:
   same-type landmarks are at least 3 chunks apart, and heights are 4–8 for Bank/Casino
   and 3–6 for Armory/Precinct.
 - A 25-chunk sample passed flood-fill, door, no-sliver, count and anchor checks.
-- MP re-run after the crew-support pass: 2 humans + 2 AI, host and guest both opened at
-  **4/4 crew (cap 261)**, guest moved **+148.8 px**, guest snapshot matched the host, and
+- MP re-run after the shop-gating pass: 2 humans + 2 AI, host and guest both opened at
+  **4/4 crew (cap 261)**, guest moved **+130.1 px**, guest snapshot matched the host, and
   neither tab logged an error.
 - 120 s long-sim, 10×10 Turbo, seed 4242, High income, 4 factions: **PASS**, 14,400 steps,
-  89 units, 0 invalid units, 0 overlap pairs, max overlap 0 px, 2,252 ms wall time.
-- 120 s Big Turbo 25×25, same seed/tick/income/factions: **PASS**, 14,400 steps, 97 units,
-  0 invalid units, 0 overlap pairs, max overlap 0 px, 2,193 ms wall time.
+  89 units, 0 invalid units, 0 overlap pairs, max overlap 0 px, 2,267 ms wall time.
+- 120 s Big Turbo 25×25, same seed/tick/income/factions: **PASS**, 14,400 steps, 102 units,
+  0 invalid units, 0 overlap pairs, max overlap 0 px, 2,268 ms wall time.
 
 ## Targets (to be confirmed by measurements)
 

@@ -51,6 +51,10 @@ function makeWorld(options = {}) {
     income: 0,
     captureProgress: 0,
     capturingFaction: null,
+    safehouse:
+      options.safehouse === null
+        ? null
+        : options.safehouse || { status: 'active', readyTick: 0 },
     props,
     propVertical: Array.from({ length: CHUNK_SIZE }, () => Array(CHUNK_SIZE).fill(false)),
     propCurbSide: Array.from({ length: CHUNK_SIZE }, () => Array(CHUNK_SIZE).fill('N')),

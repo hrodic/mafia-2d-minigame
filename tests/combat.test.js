@@ -60,6 +60,9 @@ import {
   switchBossWeapon,
   getRearmWeaponKey,
   isActiveWeaponReloading,
+  isOnShopTurf,
+  isShopChunkForFaction,
+  bossNeedsShop,
   buyBossArmor,
   tryBuyNpcBossArmor,
   tryBuyNpcBossEquipment,
@@ -98,6 +101,10 @@ function makeWorld(options = {}) {
     income: 0,
     captureProgress: 0,
     capturingFaction: null,
+    safehouse:
+      options.safehouse === null
+        ? null
+        : options.safehouse || { status: 'active', readyTick: 0 },
     props,
     propVertical: Array.from({ length: CHUNK_SIZE }, () => Array(CHUNK_SIZE).fill(false)),
     propCurbSide: Array.from({ length: CHUNK_SIZE }, () => Array(CHUNK_SIZE).fill('N')),
@@ -1307,7 +1314,7 @@ test('combat: Glock then MP9 are one-time boss-only purchases', () => {
   );
 });
 
-test('combat: shops require the boss to stand on friendly turf', () => {
+test('combat: shops require an owned Safehouse, Armory or Precinct', () => {
   withCombatState(
     {
       world: makeWorld({ chunkFaction: Faction.RIVAL_1 }),
@@ -1323,14 +1330,74 @@ test('combat: shops require the boss to stand on friendly turf', () => {
   );
   withCombatState(
     {
+      world: makeWorld({ chunkFaction: Faction.PLAYER, safehouse: null }),
       player: makePlayer({ x: 0, y: 0, weapon: 'none', pistolOwned: false, ammo: 0 }),
       treasuries: { [Faction.PLAYER]: 10000 },
     },
     () => {
-      assertEqual(executeBuyGlockForFaction(Faction.PLAYER), true, 'friendly turf allows shopping');
+      assertEqual(executeBuyGlockForFaction(Faction.PLAYER), false, 'plain owned turf is not a shop');
+      assertEqual(executeBuyArmorForFaction(Faction.PLAYER), false);
+    }
+  );
+  for (const landmark of [LandmarkType.CASINO, LandmarkType.BANK]) {
+    const world = makeWorld({ chunkFaction: Faction.PLAYER, safehouse: null });
+    world.getChunk().landmark = landmark;
+    withCombatState(
+      {
+        world,
+        player: makePlayer({ x: 0, y: 0, weapon: 'none', pistolOwned: false, ammo: 0 }),
+        treasuries: { [Faction.PLAYER]: 10000 },
+      },
+      () => {
+        assertEqual(executeBuyGlockForFaction(Faction.PLAYER), false, `${landmark} is not a shop`);
+        assertEqual(executeBuyArmorForFaction(Faction.PLAYER), false);
+      }
+    );
+  }
+  withCombatState(
+    {
+      player: makePlayer({ x: 0, y: 0, weapon: 'none', pistolOwned: false, ammo: 0 }),
+      treasuries: { [Faction.PLAYER]: 10000 },
+    },
+    () => {
+      assertEqual(executeBuyGlockForFaction(Faction.PLAYER), true, 'active Safehouse allows shopping');
       assertEqual(executeBuyArmorForFaction(Faction.PLAYER), true);
     }
   );
+  const precinctWorld = makeWorld({ chunkFaction: Faction.PLAYER, safehouse: null });
+  precinctWorld.getChunk().landmark = LandmarkType.PRECINCT;
+  withCombatState(
+    {
+      world: precinctWorld,
+      player: makePlayer({ x: 0, y: 0, weapon: 'none', pistolOwned: false, ammo: 0 }),
+      treasuries: { [Faction.PLAYER]: 10000 },
+    },
+    () => {
+      assertEqual(executeBuyGlockForFaction(Faction.PLAYER), true, 'Precinct allows shopping');
+    }
+  );
+});
+
+test('combat: shop eligibility helpers accept only Safehouse, Armory and Precinct', () => {
+  const chunk = (overrides) => ({
+    faction: Faction.PLAYER,
+    safehouse: null,
+    landmark: null,
+    ...overrides,
+  });
+  assertEqual(isShopChunkForFaction(chunk({ safehouse: { status: 'active' } }), Faction.PLAYER), true);
+  assertEqual(isShopChunkForFaction(chunk({ safehouse: { status: 'building' } }), Faction.PLAYER), false);
+  assertEqual(isShopChunkForFaction(chunk({ landmark: LandmarkType.ARMORY }), Faction.PLAYER), true);
+  assertEqual(isShopChunkForFaction(chunk({ landmark: LandmarkType.PRECINCT }), Faction.PLAYER), true);
+  assertEqual(isShopChunkForFaction(chunk({ landmark: LandmarkType.CASINO }), Faction.PLAYER), false);
+  assertEqual(isShopChunkForFaction(chunk({ landmark: LandmarkType.BANK }), Faction.PLAYER), false);
+  assertEqual(isShopChunkForFaction(chunk({}), Faction.RIVAL_1), false, 'wrong owner');
+  withCombatState({}, () => {
+    assertEqual(isOnShopTurf(state.player), true, 'default test chunk is an active Safehouse');
+  });
+  withCombatState({ world: makeWorld({ chunkFaction: Faction.PLAYER, safehouse: null }) }, () => {
+    assertEqual(isOnShopTurf(state.player), false, 'plain owned turf is not a shop');
+  });
 });
 
 test('combat: an owned Armory makes boss equipment free but keeps cooldowns', () => {

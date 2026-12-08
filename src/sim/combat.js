@@ -699,12 +699,38 @@ function getBossForFaction(faction) {
   return state.npcs.find((n) => n.faction === faction && n.rank === UnitRank.BOSS) || null;
 }
 
-/** Shops are only available while the boss stands on its own faction's turf. */
+/** True when the unit stands on its own faction's turf (not the shop gate). */
 export function isOnFriendlyTurf(unit) {
   if (!unit || !state.world || !state.world.worldToTile || !state.world.getChunk) return false;
   const tile = state.world.worldToTile(unit.x, unit.y);
   const chunk = state.world.getChunk(tile.cx, tile.cy);
   return Boolean(chunk && chunk.faction === unit.faction);
+}
+
+/**
+ * A turf that allows its owner's Boss to buy equipment: an active Safehouse,
+ * an Armory or a Precinct. Casinos, Banks and plain turf do not.
+ */
+export function isShopChunkForFaction(chunk, faction) {
+  if (!chunk || chunk.faction !== faction) return false;
+  if (chunk.safehouse?.status === 'active') return true;
+  return (
+    chunk.landmark === LandmarkType.ARMORY ||
+    chunk.landmark === LandmarkType.PRECINCT
+  );
+}
+
+/** The owned shop chunk under the unit, or null. */
+export function getShopChunkAt(unit) {
+  if (!unit || !state.world || !state.world.worldToTile || !state.world.getChunk) return null;
+  const tile = state.world.worldToTile(unit.x, unit.y);
+  const chunk = state.world.getChunk(tile.cx, tile.cy);
+  return isShopChunkForFaction(chunk, unit.faction) ? chunk : null;
+}
+
+/** Boss standing on an owned Safehouse, Armory or Precinct. */
+export function isOnShopTurf(unit) {
+  return Boolean(getShopChunkAt(unit));
 }
 
 /** Boss standing on its own faction's Armory block. */
@@ -730,7 +756,7 @@ export function executeBuyGlockForFaction(faction) {
   if (!state.factionAlive[faction]) return false;
   const boss = getBossForFaction(faction);
   if (!boss || boss.pistolOwned) return false;
-  if (!isOnFriendlyTurf(boss)) return false;
+  if (!isOnShopTurf(boss)) return false;
   const cost = getBossShopCost(boss, COST_BOSS_GLOCK);
   if (state.treasuries[faction] < cost) return false;
 
@@ -751,8 +777,8 @@ export function buyBossGlock() {
     emit('ui:toast', { message: 'Your Boss must be alive to buy the Glock 19!' });
     return;
   }
-  if (!isOnFriendlyTurf(state.player)) {
-    emit('ui:toast', { message: 'You can only buy on friendly turf!' });
+  if (!isOnShopTurf(state.player)) {
+    emit('ui:toast', { message: 'Buy equipment at your own Safehouse, Armory or Precinct!' });
     return;
   }
   if (state.player.pistolOwned) {
@@ -774,7 +800,7 @@ export function executeBuyMp9ForFaction(faction) {
   if (!state.factionAlive[faction]) return false;
   const boss = getBossForFaction(faction);
   if (!boss || !boss.pistolOwned || boss.mp9Owned) return false;
-  if (!isOnFriendlyTurf(boss)) return false;
+  if (!isOnShopTurf(boss)) return false;
   const cost = getBossShopCost(boss, COST_BOSS_MP9);
   if (state.treasuries[faction] < cost) return false;
 
@@ -792,8 +818,8 @@ export function buyBossMp9() {
     emit('ui:toast', { message: 'Your Boss must be alive to buy the MP9!' });
     return;
   }
-  if (!isOnFriendlyTurf(state.player)) {
-    emit('ui:toast', { message: 'You can only buy on friendly turf!' });
+  if (!isOnShopTurf(state.player)) {
+    emit('ui:toast', { message: 'Buy equipment at your own Safehouse, Armory or Precinct!' });
     return;
   }
   if (!state.player.pistolOwned) {
@@ -824,7 +850,7 @@ export function executeBuyAmmoForFaction(faction) {
   if (!gunKey) return false;
   const weapon = getWeaponStats(gunKey);
   if (!weapon) return false;
-  if (!isOnFriendlyTurf(boss)) return false;
+  if (!isOnShopTurf(boss)) return false;
   const cost = getBossShopCost(boss, COST_BOSS_AMMO);
   if (state.treasuries[faction] < cost) return false;
 
@@ -847,8 +873,8 @@ export function buyBossAmmo() {
     emit('ui:toast', { message: 'Your Boss must be alive to buy ammo!' });
     return;
   }
-  if (!isOnFriendlyTurf(state.player)) {
-    emit('ui:toast', { message: 'You can only buy on friendly turf!' });
+  if (!isOnShopTurf(state.player)) {
+    emit('ui:toast', { message: 'Buy equipment at your own Safehouse, Armory or Precinct!' });
     return;
   }
   if (!getRearmWeaponKey(state.player)) {
@@ -885,12 +911,31 @@ function shouldBuyMp9(bossNpc) {
 }
 
 /**
+ * True when an AI boss has something it would buy at an eligible shop.
+ * Used by the AI to choose a Safehouse/Armory/Precinct as its next goal.
+ */
+export function bossNeedsShop(bossNpc) {
+  if (!bossNpc || bossNpc.rank !== UnitRank.BOSS || bossNpc.humanPeerId) return false;
+  const faction = bossNpc.faction;
+  if (!state.factionAlive[faction]) return false;
+  if (!bossNpc.pistolOwned) return true;
+  if ((bossNpc.armor || 0) <= 0) return true;
+  const weapon = getWeaponStats(bossNpc);
+  const field = activeMagsField(bossNpc);
+  const mags = Number.isFinite(bossNpc[field]) ? bossNpc[field] : 0;
+  if (weapon && bossNpc.ammo <= 0 && (bossNpc.reloadTimer || 0) <= 0 && mags <= 0) {
+    return true;
+  }
+  return !bossNpc.mp9Owned && shouldBuyMp9(bossNpc);
+}
+
+/**
  * AI boss shop: Glock first, then its first ammo, then the MP9 once the
  * syndicate has some crew and turf. Runs on a one-second cadence.
  */
 export function tryBuyNpcBossEquipment(bossNpc) {
   if (!bossNpc || bossNpc.rank !== UnitRank.BOSS || bossNpc.humanPeerId) return false;
-  if (!isOnFriendlyTurf(bossNpc)) return false;
+  if (!isOnShopTurf(bossNpc)) return false;
   const faction = bossNpc.faction;
   if (!state.factionAlive[faction]) return false;
 
@@ -917,7 +962,7 @@ export function tryBuyNpcBossEquipment(bossNpc) {
 export function executeBuyArmorForFaction(faction) {
   if (!state.factionAlive[faction]) return false;
   const boss = getBossForFaction(faction);
-  if (!boss || !isOnFriendlyTurf(boss)) return false;
+  if (!boss || !isOnShopTurf(boss)) return false;
   if (faction === Faction.PLAYER) {
     if (!state.player.alive || state.player.armorCooldown > 0 || state.player.armor >= MAX_BOSS_ARMOR) return false;
     const cost = getBossShopCost(state.player, COST_BOSS_ARMOR);
@@ -958,8 +1003,8 @@ export function buyBossArmor() {
     emit('ui:toast', { message: 'Your Boss must be alive to equip armor!' });
     return;
   }
-  if (!isOnFriendlyTurf(state.player)) {
-    emit('ui:toast', { message: 'You can only buy on friendly turf!' });
+  if (!isOnShopTurf(state.player)) {
+    emit('ui:toast', { message: 'Buy equipment at your own Safehouse, Armory or Precinct!' });
     return;
   }
   if (state.player.armorCooldown > 0) {
@@ -991,7 +1036,7 @@ export function buyBossArmor() {
 
 export function tryBuyNpcBossArmor(bossNpc, nearbyEnemies = 0, nearbyAllies = 0) {
   if (!bossNpc || bossNpc.rank !== UnitRank.BOSS || bossNpc.humanPeerId) return false;
-  if (!isOnFriendlyTurf(bossNpc)) return false;
+  if (!isOnShopTurf(bossNpc)) return false;
   const faction = bossNpc.faction;
   if (!state.factionAlive[faction]) return false;
   if ((bossNpc.armorCooldown || 0) > 0) return false;

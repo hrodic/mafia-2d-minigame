@@ -27,6 +27,10 @@ function withActionState(opts, fn) {
     getChunk: () => ({
       faction: (opts.friendly ?? true) ? Faction.PLAYER : Faction.RIVAL_1,
       landmark: opts.landmark ?? null,
+      safehouse:
+        opts.safehouse === null
+          ? null
+          : opts.safehouse || { status: 'active' },
     }),
   };
   state.gameStarted = true;
@@ -241,7 +245,7 @@ test('action bar: an owned Armory shows FREE shop prices', () => {
   );
 });
 
-test('action bar: shops lock outside friendly turf', () => {
+test('action bar: shops lock outside an owned Safehouse, Armory or Precinct', () => {
   withActionState(
     {
       cash: 9999,
@@ -259,8 +263,40 @@ test('action bar: shops lock outside friendly turf', () => {
       assert($('btn-buy-glock').classList.contains('is-disabled'), 'Glock locked off turf');
       assert($('btn-buy-mp9').classList.contains('is-disabled'), 'MP9 locked off turf');
       assertEqual($('action-status-glock').textContent, 'OWNED');
-      assertEqual($('action-status-ammo').textContent, 'OWN TURF');
+      assertEqual($('action-status-ammo').textContent, 'NO SHOP');
       assert(!$('buy-menu-lock').classList.contains('hidden'), 'shop hint must show off turf');
+    }
+  );
+  for (const opts of [
+    { safehouse: null },
+    { safehouse: null, landmark: LandmarkType.CASINO },
+    { safehouse: null, landmark: LandmarkType.BANK },
+  ]) {
+    withActionState({ cash: 9999, weapon: 'pistol', pistolOwned: true, ...opts }, () => {
+      updateActionBar();
+      assert($('btn-buy-armor').classList.contains('is-disabled'), 'non-shop owned turf locks armor');
+      assert($('btn-buy-glock').classList.contains('is-disabled'), 'non-shop owned turf locks the Glock');
+      assert(!$('buy-menu-lock').classList.contains('hidden'), 'shop hint must show on non-shop turf');
+    });
+  }
+  withActionState({ cash: 9999, weapon: 'pistol', pistolOwned: true }, () => {
+    updateActionBar();
+    assert(!$('btn-buy-armor').classList.contains('is-disabled'), 'Safehouse opens the shop');
+    assert($('buy-menu-lock').classList.contains('hidden'), 'shop hint hidden on a shop');
+  });
+  withActionState(
+    { cash: 9999, weapon: 'pistol', pistolOwned: true, landmark: LandmarkType.ARMORY, safehouse: null },
+    () => {
+      updateActionBar();
+      assert(!$('btn-buy-armor').classList.contains('is-disabled'), 'Armory opens the shop');
+      assertEqual($('action-status-armor').textContent, 'FREE');
+    }
+  );
+  withActionState(
+    { cash: 9999, weapon: 'pistol', pistolOwned: true, landmark: LandmarkType.PRECINCT, safehouse: null },
+    () => {
+      updateActionBar();
+      assert(!$('btn-buy-armor').classList.contains('is-disabled'), 'Precinct opens the shop');
     }
   );
 });

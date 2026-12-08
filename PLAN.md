@@ -82,6 +82,8 @@ architecture description here.
   Crew support is now **1 per owned turf + 3 per active Safehouse**, every faction opens
   with four Soldiers, and each active Safehouse can recruit up to 1 Underboss / 2 Captains /
   7 Soldiers per tick. Full-map ceilings are 31/121/261/436/661 at 5/10/15/20/25.
+  Equipment shops are limited to owned active Safehouses, Armories and Precincts; AI bosses
+  that need gear path to the nearest of those.
 - **`0.13.0` — DONE:** territory-supported crew cap (`6 + 0.6 × owned blocks`, max 400)
   replaces the grid-side quota; full-map caps are 21/141/381 at 5/15/25 with a 1/1/4 free
   opening family; setup sliders show the full-map supported ceiling and the HUD shows
