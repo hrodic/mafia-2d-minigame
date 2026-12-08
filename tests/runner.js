@@ -28,6 +28,7 @@ import './commands.test.js';
 import './simulation-integration.test.js';
 import './interpolation.test.js';
 import './match.test.js';
+import './tutorial.test.js';
 import './simulation.test.js';
 import './ai.test.js';
 import './tactics.test.js';

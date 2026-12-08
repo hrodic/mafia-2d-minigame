@@ -506,7 +506,7 @@ function resetSpectateState() {
   syncSpectateSpeedButton();
 }
 
-function openSetupMenu() {
+export function openSetupMenu() {
   state.net.cleanup(true);
   state.net.setMode('SINGLE');
   state.gameStarted = false;

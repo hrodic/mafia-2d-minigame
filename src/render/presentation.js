@@ -153,7 +153,9 @@ export function updatePresentation(dt) {
 
   const localBoss = getLocalBoss();
   if (localBoss && isLocalBossAlive() && !state.isSpectating) {
-    const lookAhead = getLookAheadOffset(localBoss);
+    const lookAhead = state.tutorialMode
+      ? { x: 0, y: 0 }
+      : getLookAheadOffset(localBoss);
     const targetX = localBoss.x + lookAhead.x;
     const targetY = localBoss.y + lookAhead.y;
     const follow = Math.min(1, dt * CAMERA_FOLLOW_RATE);

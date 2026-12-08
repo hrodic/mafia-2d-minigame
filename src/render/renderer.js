@@ -245,17 +245,6 @@ export function render(dt = 1 / 60) {
         ctx.restore();
       }
 
-      // Capture progress bar in chunk center
-      if (chunk.captureProgress > 0 && chunk.capturingFaction) {
-        const capMeta = FACTION_META[chunk.capturingFaction];
-        const bx = ox + CHUNK_PX / 2 - 44;
-        const by = oy + 14;
-        ctx.fillStyle = 'rgba(9, 9, 11, 0.85)';
-        ctx.fillRect(bx, by, 88, 7);
-        ctx.fillStyle = capMeta.badge;
-        ctx.fillRect(bx + 1, by + 1, 86 * Math.min(1, chunk.captureProgress), 5);
-      }
-
       for (let i = 0; i < chunk.buildingRenderList.length; i++) {
         const b = chunk.buildingRenderList[i];
         if (b.wx + TILE_SIZE >= camLeft && b.wx <= camRight && b.wy + TILE_SIZE >= camTop && b.wy - (buildingWallHeight(b.elev) + TILE_SIZE * 1.5) <= camBottom) {
@@ -468,7 +457,7 @@ export function render(dt = 1 / 60) {
       const rankName = meta.ranks[u.rank] || u.rank;
       const label = isBoss
         ? formatBossLabel(rankName, npcBossName(u.faction), meta.name)
-        : rankName;
+        : u.tutorialLabel || rankName;
 
       const config = {
         coatColor: isSpecialForce ? '#000000' : meta.coat,
@@ -501,6 +490,37 @@ export function render(dt = 1 / 60) {
   }
   perf.end('renderObjects');
 
+  // Tutorial target marker: one moving ring/diamond in world space.
+  const tutorialMarker = state.tutorial?.active ? state.tutorial.marker : null;
+  if (tutorialMarker) {
+    const pulse = Math.sin((state.tutorial.elapsed || 0) * 4.2);
+    const radius = tutorialMarker.radius + pulse * 4;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.92)';
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([7, 5]);
+    ctx.lineDashOffset = -(state.tutorial.elapsed || 0) * 18;
+    ctx.beginPath();
+    ctx.arc(tutorialMarker.x, tutorialMarker.y, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.9)';
+    ctx.beginPath();
+    ctx.moveTo(tutorialMarker.x, tutorialMarker.y - 6);
+    ctx.lineTo(tutorialMarker.x + 6, tutorialMarker.y);
+    ctx.lineTo(tutorialMarker.x, tutorialMarker.y + 6);
+    ctx.lineTo(tutorialMarker.x - 6, tutorialMarker.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.font = '800 10px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(9, 9, 11, 0.85)';
+    ctx.fillText(tutorialMarker.label, tutorialMarker.x + 1, tutorialMarker.y - radius - 7);
+    ctx.fillStyle = '#fde68a';
+    ctx.fillText(tutorialMarker.label, tutorialMarker.x, tutorialMarker.y - radius - 8);
+    ctx.restore();
+  }
+
   // 4b. Turf income labels (visible overlay, drawn above buildings/characters).
   perf.start('renderLabels');
   ctx.save();
@@ -522,6 +542,20 @@ export function render(dt = 1 / 60) {
       const centerX = cx * CHUNK_PX + CHUNK_PX / 2;
       const labelY = cy * CHUNK_PX + CHUNK_PX / 2;
       const pillH = 16;
+
+      // Capture progress is anchored to the turf centre, above the income label.
+      if (chunk.captureProgress > 0 && chunk.capturingFaction) {
+        const capMeta =
+          FACTION_META[chunk.capturingFaction] || FACTION_META[Faction.NEUTRAL];
+        const barW = 88;
+        const barH = 7;
+        const bx = centerX - barW / 2;
+        const by = labelY - 30;
+        ctx.fillStyle = 'rgba(9, 9, 11, 0.85)';
+        ctx.fillRect(bx, by, barW, barH);
+        ctx.fillStyle = capMeta.badge;
+        ctx.fillRect(bx + 1, by + 1, (barW - 2) * Math.min(1, chunk.captureProgress), barH - 2);
+      }
 
       ctx.font = 'bold 10px Inter, sans-serif';
       ctx.textAlign = 'center';

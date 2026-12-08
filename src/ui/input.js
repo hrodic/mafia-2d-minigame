@@ -448,6 +448,7 @@ document.getElementById('event-feed')?.addEventListener('click', (e) => {
 
 function toggleRadarPanel() {
   const expanded = toggleMinimapExpanded();
+  state.radarExpanded = expanded;
   const panel = document.getElementById('radar-panel');
   if (panel) panel.classList.toggle('is-expanded', expanded);
   const btn = document.getElementById('btn-radar-expand');

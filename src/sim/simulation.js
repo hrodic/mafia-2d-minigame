@@ -47,6 +47,7 @@ export function update(dt) {
   if (state.player.alive) {
     let moveX = 0;
     let moveY = 0;
+    const wantsSprint = state.keys.has('shift') || state.sprintButtonHeld;
     if (state.keys.has('w') || state.keys.has('arrowup')) moveY -= 1;
     if (state.keys.has('s') || state.keys.has('arrowdown')) moveY += 1;
     if (state.keys.has('a') || state.keys.has('arrowleft')) moveX -= 1;
@@ -72,7 +73,23 @@ export function update(dt) {
       }
     }
 
-    const wantsSprint = state.keys.has('shift') || state.sprintButtonHeld;
+    // Tutorial: hold the boss still during the welcome/HUD tour, then lock
+    // movement again on the sprint lesson until Shift is actually held.
+    const tutorialMovementLock =
+      state.tutorialMode
+      && state.tutorial?.active
+      && (
+        !state.tutorial.movementUnlocked
+        || (state.tutorial.stepId === 'sprint' && !wantsSprint)
+      );
+    if (tutorialMovementLock) {
+      moveX = 0;
+      moveY = 0;
+      state.player.targetX = null;
+      state.player.targetY = null;
+      state.player.path = null;
+    }
+
     moveUnit(
       state.player,
       {

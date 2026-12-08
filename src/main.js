@@ -39,6 +39,8 @@ import {
 } from './ui/menus.js';
 import { initInput } from './ui/input.js';
 import { initSupport } from './ui/support.js';
+import { initTutorialUI } from './ui/tutorial.js';
+import { updateTutorial } from './sim/tutorial.js';
 import { applyVersionLabels } from './ui/version.js';
 import { updateHudCadence } from './ui/hudCadence.js';
 import { updateActionBar } from './ui/actionBar.js';
@@ -347,6 +349,7 @@ function gameLoop(now) {
     updatePresentation(frameDt);
   }
 
+  updateTutorial(frameDt);
   updateHudCadence(frameDt, updateHUD);
   updateActionBar();
   render(frameDt);
@@ -367,6 +370,7 @@ window.addEventListener('pagehide', () => hiddenSim.stop());
 // Bootstrap UI, input bindings and invite-link auto-detection.
 applyVersionLabels();
 initMenus();
+initTutorialUI();
 initInput();
 initSupport();
 renderFactionSlotsUI();
