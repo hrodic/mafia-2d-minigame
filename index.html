@@ -945,10 +945,10 @@
                 <article class="manual-quick-card">
                   <div class="manual-quick-title">Landmarks</div>
                   <ul class="manual-quick-list">
-                    <li><b>🛡︎ Armory</b> — boss gear is free while you stand on your own Armory.</li>
-                    <li><b>⛊ Precinct</b> — owning all precincts caps heat at 0.5625× on any grid; the whole city still forces 100%.</li>
-                    <li><b>♠ Casino</b> — 4× neighborhood income.</li>
-                    <li><b>$ Bank</b> — 2× neighborhood income.</li>
+                    <li><b>🛡︎ Armory</b> — boss gear is free while you stand on your own Armory; owned Armories add +1 heat.</li>
+                    <li><b>⛊ Precinct</b> — owning all precincts caps heat at 0.5625× on any grid; the whole city still forces 100%. Owned Precincts add +0.5 heat.</li>
+                    <li><b>♠ Casino</b> — 4× neighborhood income; +2 attention heat.</li>
+                    <li><b>$ Bank</b> — 2× neighborhood income; +1.5 attention heat.</li>
                   </ul>
                 </article>
                 <article class="manual-quick-card">
@@ -962,7 +962,9 @@
                 <article class="manual-quick-card">
                   <div class="manual-quick-title">Money & heat</div>
                   <ul class="manual-quick-list">
+                    <li>Blocks near the map center pay more than corners inside the same Low/Mid/High income band; starting HQ corners are lifted to at least the band midpoint.</li>
                     <li>Owned turf pays every hour; crew upkeep, Safehouse upkeep, corruption and turf admin eat into it.</li>
+                    <li>Owned landmarks add attention heat: Casino +2, Bank +1.5, Armory +1, Precinct +0.5.</li>
                     <li>30%+ heat triggers police raids on weighted-random owned blocks; owning the whole city forces 100%.</li>
                     <li>Losing a precinct immediately triggers a reprisal raid.</li>
                   </ul>
@@ -1337,7 +1339,7 @@
               </div>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
-                Hire is one-time; upkeep is paid every hour. Rank is the shared structure; each syndicate uses its own title in-game (Boss, Pakhan, Sottocapo …). Crew support scales with controlled turf, not grid side: each neighborhood supports 0.6 crew plus a six-man family base. A full 5×5 town supports 21 crew, a full 15×15 city 141, and a full 25×25 metropolis 381 (the Cap column shows each rank's ratio of the supported total). The family opens at 1 Underboss / 1 Captain / 4 Soldiers; minimum targets are 1 / 1 / 4. Lower each rank's ceiling in Crew Limits, then set your own recruitment target in Crew Management. The three economy widgets show Treasury, Income and Expenses; the Income card also shows the crew support granted by your current turf. Crew corruption scales linearly from 0% at no crew to 50% of the full-map configured crew cap (half cap = 25%). Turf administration follows a power curve: 55 × (owned / total)^1.6, so 10% of the map costs 1.4%, half the map 18%, and a full map 55%. Administration is charged on the income remaining after crew corruption, so the combined effective overhead caps at 77.5% instead of exceeding 100%. Expenses are crew upkeep + Safehouse upkeep + crew corruption + turf administration, and Net is gross income minus all expenses; the Expenses card shows the effective combined overhead and the Safehouses card shows the current cap, cost and construction state.
+                Hire is one-time; upkeep is paid every hour. Rank is the shared structure; each syndicate uses its own title in-game (Boss, Pakhan, Sottocapo …). Crew support scales with controlled turf, not grid side: each neighborhood supports 0.6 crew plus a six-man family base. A full 5×5 town supports 21 crew, a full 15×15 city 141, and a full 25×25 metropolis 381 (the Cap column shows each rank's ratio of the supported total). The family opens at 1 Underboss / 1 Captain / 4 Soldiers; minimum targets are 1 / 1 / 4. Lower each rank's ceiling in Crew Limits, then set your own recruitment target in Crew Management. The three economy widgets show Treasury, Income and Expenses; the Income card also shows the crew support granted by your current turf. Crew corruption scales linearly from 0% at no crew to 50% of the full-map configured crew cap (half cap = 25%). Turf administration follows a power curve: 55 × (owned / total)^1.6, so 10% of the map costs 1.4%, half the map 18%, and a full map 55%. Administration is charged on the income remaining after crew corruption, so the combined effective overhead caps at 77.5% instead of exceeding 100%. Expenses are crew upkeep + Safehouse upkeep + crew corruption + turf administration, and Net is gross income minus all expenses; the Expenses card shows the effective combined overhead and the Safehouses card shows the current cap, cost and construction state. Income rolls are center-weighted: 65% from proximity to the map center and 35% from the seeded PRNG, so downtown blocks pay more than corners inside the same Low/Mid/High tier; starting HQ corners are lifted to at least the tier midpoint. Owned landmarks add attention heat before the precinct multiplier: Casino +2, Bank +1.5, Armory +1, Precinct +0.5.
               </p>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
@@ -1381,6 +1383,16 @@
               </div>
               <ol class="manual-changelog-list">
                 <li>
+                  <span class="manual-changelog-date">2026-12-08</span>
+                  <span class="manual-changelog-version">0.14</span>
+                  <span>Economy coherence: neighborhood income is center-weighted inside its tier, starting HQ corners get a midpoint floor, and owned landmarks add attention heat in bonus order (Casino &gt; Bank &gt; Armory &gt; Precinct) before the precinct shield.</span>
+                </li>
+                <li>
+                  <span class="manual-changelog-date">2026-12-08</span>
+                  <span class="manual-changelog-version">0.13</span>
+                  <span>Territory-supported crew caps and layered economy overhead, plus Safehouse production: buildable spawn-only bases, 4× capture time, HUD/minimap/event-feed state and AI construction.</span>
+                </li>
+                <li>
                   <span class="manual-changelog-date">2026-12-06</span>
                   <span class="manual-changelog-version">0.12</span>
                   <span>Boss survival pass: 20-guard cap, low-health recovery, escort cohesion and ranged hold bands. Police heat gets a grid-invariant precinct shield, +20 kill cap and weighted reprisal raids, plus AI, pathfinding and render optimizations.</span>
@@ -1394,16 +1406,6 @@
                   <span class="manual-changelog-date">2026-11-28</span>
                   <span class="manual-changelog-version">0.10.1</span>
                   <span>AI-only spectator matches with free camera panning.</span>
-                </li>
-                <li>
-                  <span class="manual-changelog-date">2026-11-28</span>
-                  <span class="manual-changelog-version">0.9.0</span>
-                  <span>Anti-snowball patch: night/rain stealth, police heat and raids, capture and economy tuning.</span>
-                </li>
-                <li>
-                  <span class="manual-changelog-date">2026-11-28</span>
-                  <span class="manual-changelog-version">0.8.1</span>
-                  <span>Balance and quality pass on armor, corruption, caps, weapons and weather accuracy.</span>
                 </li>
               </ol>
             </div>

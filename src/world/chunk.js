@@ -41,7 +41,31 @@ export class DistrictChunk {
     const chunkSeed = this.generation.seed !== null ? hashChunkSeed(this.generation.seed, cx, cy) : null;
     const rng = chunkSeed !== null ? createMulberry32(chunkSeed) : Math.random;
     const tier = INCOME_TIERS[this.generation.incomeTier] || INCOME_TIERS.HIGH;
-    this.income = tier.min + Math.floor(rng() * (tier.max - tier.min + 1));
+    // Rent gradient: a block near the map center is worth more than one on the
+    // fringe, with a small seeded roll so equal-distance blocks still differ.
+    const size = Math.max(1, Number(this.generation.gridSize) || DEFAULT_GRID_SIZE);
+    const centerBias =
+      1 -
+      Math.min(
+        1,
+        Math.hypot((cx + 0.5) / size - 0.5, (cy + 0.5) / size - 0.5) / Math.SQRT1_2
+      );
+    const roll = 0.65 * centerBias + 0.35 * rng();
+    this.income = Math.min(
+      tier.max,
+      tier.min + Math.floor(roll * (tier.max - tier.min + 1))
+    );
+    // Starting HQs are established bases: keep a one-block opening viable even
+    // though the four corners are the cheapest fringe of the rent gradient.
+    const last = size - 1;
+    const isHqCorner =
+      (cx === 0 && cy === 0) ||
+      (cx === last && cy === 0) ||
+      (cx === 0 && cy === last) ||
+      (cx === last && cy === last);
+    if (isHqCorner && this.faction !== Faction.NEUTRAL) {
+      this.income = Math.max(this.income, Math.round((tier.min + tier.max) / 2));
+    }
     this.incomeLabel = `$${this.income.toLocaleString()}/hr`;
     this.baseIncome = this.income;
     this.landmark = null;

@@ -44,6 +44,8 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   the legend matches.
 - [ ] Armory: stand on your own Armory and buy Glock/MP9/ammo/armor for FREE; the armor cooldown
   still applies. Casino/Bank blocks pay 4×/2× income at the hourly tick.
+- [ ] Landmark heat: owning a Casino/Bank/Armory/Precinct adds +2/+1.5/+1/+0.5 attention heat
+  before the precinct multiplier; the HUD heat rises even with no kills.
 - [ ] While moving, right-click a new street point: the boss immediately switches to the new target.
 - [ ] Attack with LMB or Space; the knife and gun buttons are merged into one active-weapon button.
 - [ ] Left-click gun fires (tracer + accuracy label); R reloads early.
@@ -168,6 +170,8 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Economy: hourly tick adds gross income minus crew upkeep, Safehouse upkeep, layered
   crew corruption and turf admin; turf admin follows 55 × (owned / total)^1.6 (10% map ≈
   1.4%, 50% ≈ 18%, full map 55%); treasury can go negative.
+- [ ] Center-weighted income: a downtown block pays more than a corner block in the same tier,
+  and every label stays inside the selected Low/Mid/High band.
 - [ ] Opening: every faction starts with 1 Underboss / 1 Captain / 4 Soldiers, clamped by turf support.
 - [ ] Auto-recruit: toggles + caps work; each tick spends `clamp(round(sqrt(owned) × 1.65), 4, 36)`, keeps ranks balanced, and spreads recruits round-robin across active Safehouses.
 - [ ] Crowded/hostile Safehouses: only active Safehouses spawn; contested ones are skipped;

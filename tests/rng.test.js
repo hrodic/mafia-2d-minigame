@@ -28,8 +28,15 @@ test('rng: unseeded worldgen still uses the global random source', () => {
     configurable: true,
   });
   try {
-    const chunk = new DistrictChunk(0, 0, { seed: null, gridSize: 15, incomeTier: 'HIGH' });
-    assertEqual(chunk.income, 1250);
+    const chunk = new DistrictChunk(0, 0, {
+      seed: null,
+      gridSize: 15,
+      incomeTier: 'HIGH',
+      activeFactions: [],
+    });
+    // Neutral corner with a 0.5 roll:
+    // 1000 + floor((0.65 * 0.0667 + 0.35 * 0.5) * 501)
+    assertEqual(chunk.income, 1109);
   } finally {
     Object.defineProperty(Math, 'random', descriptor);
   }

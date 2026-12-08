@@ -46,6 +46,7 @@ export const LANDMARK_TUNING = Object.freeze({
     ratio: 0.01,
     incomeMultiplier: 1,
     heatGrowthReduction: 0,
+    heatContribution: 1,
     color: '#f59e0b',
   }),
   [LandmarkType.PRECINCT]: Object.freeze({
@@ -57,6 +58,7 @@ export const LANDMARK_TUNING = Object.freeze({
     ratio: 0.01,
     incomeMultiplier: 1,
     heatGrowthReduction: 0.25,
+    heatContribution: 0.5,
     color: '#60a5fa',
   }),
   [LandmarkType.CASINO]: Object.freeze({
@@ -68,6 +70,7 @@ export const LANDMARK_TUNING = Object.freeze({
     ratio: 0.02,
     incomeMultiplier: 4,
     heatGrowthReduction: 0,
+    heatContribution: 2,
     color: '#a855f7',
   }),
   [LandmarkType.BANK]: Object.freeze({
@@ -79,6 +82,7 @@ export const LANDMARK_TUNING = Object.freeze({
     ratio: 0.04,
     incomeMultiplier: 2,
     heatGrowthReduction: 0,
+    heatContribution: 1.5,
     color: '#22c55e',
   }),
 });

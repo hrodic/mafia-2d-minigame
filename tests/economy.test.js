@@ -172,6 +172,26 @@ test('economy: summary exposes base, kill and total police heat per faction', ()
   );
 });
 
+test('economy: landmark attention heat is exposed separately from turf share', () => {
+  withEconomyState(
+    {
+      prepareMap: (map) => {
+        for (let i = 0; i < 10; i++) {
+          withChunk(map, i, 0, i < 3 ? Faction.PLAYER : Faction.NEUTRAL, 0);
+        }
+        map.getChunk(0, 0).landmark = LandmarkType.CASINO;
+        map.getChunk(1, 0).landmark = LandmarkType.BANK;
+      },
+    },
+    () => {
+      const row = calculateEconomySummary().factions[Faction.PLAYER];
+      assertEqual(row.baseHeat, 30);
+      assertEqual(row.landmarkHeat, 3.5);
+      assertEqual(row.totalHeat, 33.5);
+    }
+  );
+});
+
 test('economy: summary cache reuses until invalidated', () => {
   withEconomyState(
     {

@@ -81,6 +81,25 @@ test('world: neighborhood income stays inside the selected tier', () => {
   }
 });
 
+test('world: central blocks earn more than fringe blocks inside the same tier', () => {
+  const neutral = { ...GENERATION, activeFactions: [] };
+  const center = new DistrictChunk(7, 7, neutral);
+  const fringe = new DistrictChunk(0, 0, neutral);
+  assert(
+    center.income > fringe.income,
+    `center ${center.income} should beat fringe ${fringe.income}`
+  );
+  assert(center.income >= 1325, `center income ${center.income} should be at least 1325`);
+  assert(fringe.income <= 1197, `fringe income ${fringe.income} should be at most 1197`);
+});
+
+test('world: starting HQ corners are guaranteed the tier midpoint', () => {
+  const hq = new DistrictChunk(0, 0, GENERATION);
+  const neutralCorner = new DistrictChunk(0, 0, { ...GENERATION, activeFactions: [] });
+  assertEqual(hq.income, 1250, 'an active HQ is lifted to the tier midpoint');
+  assert(neutralCorner.income < 1250, 'a neutral corner keeps the raw fringe roll');
+});
+
 test('world: starting corners are assigned to the right factions', () => {
   const last = GENERATION.gridSize - 1;
   assertEqual(new DistrictChunk(0, 0, GENERATION).faction, Faction.PLAYER);

@@ -30,6 +30,17 @@ function ownedChunksFor(faction) {
   return owned;
 }
 
+/** Landmark attention heat owned by one syndicate: casino > bank > armory > precinct. */
+export function landmarkHeatForFaction(faction) {
+  let heat = 0;
+  if (!state.world || !state.world.chunks) return heat;
+  for (const chunk of state.world.chunks.values()) {
+    if (chunk.faction !== faction || !chunk.landmark) continue;
+    heat += LANDMARK_TUNING[chunk.landmark]?.heatContribution || 0;
+  }
+  return heat;
+}
+
 /** Any living cop still assigned to this syndicate's raid? */
 export function policeSquadAliveFor(faction) {
   for (let i = 0; i < state.npcs.length; i++) {
@@ -57,7 +68,7 @@ export function factionHeat(faction, totalTurf = null) {
   const owned = ownedChunksFor(faction).length;
   const baseHeat = total > 0 ? (owned / total) * 100 : 0;
   return heatWithPrecincts(
-    baseHeat,
+    baseHeat + landmarkHeatForFaction(faction),
     state.factionKillHeat?.[faction] || 0,
     faction,
     owned,

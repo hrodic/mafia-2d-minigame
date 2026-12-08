@@ -384,6 +384,22 @@ lane, then fire as soon as it is clear.
 | Mid | $500-$1,000 |
 | High | $1,000-$1,500 |
 
+Rolls are **center-weighted**: 65% of the roll comes from how close the block is to
+the map center and 35% from the seeded PRNG. Downtown blocks sit near the top of their
+tier and fringe blocks near the bottom, so location matters without leaving the band:
+
+```text
+center bias = 1 − distance to center / distance to corner
+roll        = 0.65 × center bias + 0.35 × rng()
+income      = min + floor(roll × (max − min + 1))
+```
+
+On a 15×15 Mid map that is roughly **$825–$1,000 downtown**, **$660–$840 mid-ring** and
+**$500–$675 at the corners**. Starting HQ corners are lifted to at least the tier midpoint
+(**$750** on Mid) so a one-block opening stays viable. Landmarks multiply that
+location-adjusted base, so a downtown Casino is worth more than a fringe Casino without
+using a fixed value.
+
 Income is paid every tick/hour. Upkeep, crew corruption and turf administration are
 charged at the same time. Net can push the treasury **negative**. Negative cash does not
 block movement, but all purchases and auto-recruitment require enough cash for their cost.
@@ -441,10 +457,12 @@ player's top-bar stats.
 ```text
 heat tempo        = sqrt(clamp(15 / grid side, 0.5, 3))
 base heat         = owned turf / total map turf × 100
+landmark heat     = Σ owned landmark heatContribution
+                    (Casino +2, Bank +1.5, Armory +1, Precinct +0.5)
 kill heat         = +0.1 × tempo per enemy or police kill, −0.5 / tempo per hour (floor 0)
 kill heat cap     = +20 heat maximum
 precinct multiplier = 0.75 ^ (ownedPrecincts / totalPrecincts × 2)
-total heat        = clamp((base heat + kill heat) × precinct multiplier, 0, 100)
+total heat        = clamp((base heat + landmark heat + kill heat) × precinct multiplier, 0, 100)
 full-map control  = 100 heat, ignoring precincts
 ```
 
@@ -461,6 +479,12 @@ heat uses the tempo so the steady-state contribution stays roughly map-neutral: 
 produce fewer kills but each kill matters more; larger maps produce more kills but each kill
 matters less and cools faster. Kill heat from rivals **and police** is capped at **+20**, so a
 long defensive fight can raise heat but cannot spiral into permanent 100%.
+
+Owned landmarks add a small amount of **attention heat** on top of the turf share, in bonus
+order: **Casino +2, Bank +1.5, Armory +1, Precinct +0.5** each. This makes high-value turf
+risky without adding a second money cost — the existing crew corruption and turf
+administration already tax landmark revenue. Landmark heat is added before the precinct
+multiplier, so owning Precincts still helps suppress it.
 
 Precincts use the **owned share of all precincts**, not the raw count. Owning every precinct
 on any grid is always `0.75² = 0.5625×` heat (43.75% reduction); owning half is always
@@ -523,15 +547,17 @@ Landmarks are assigned after normal chunk generation with a dedicated seeded PRN
 (`hashChunkSeed(seed, 999, 999)`). HQ corners are excluded, one landmark per block, and
 same-type landmarks keep Chebyshev distance **≥ 2**. Placement is deterministic per seed.
 
-| Landmark | Ratio | Income | Effect |
-|---|---:|---:|---|
-| Armory | 1% | 1× | Boss gear is free on a friendly owned Armory |
-| Police Precinct | 1% | 1× | Grid-invariant heat shield: owning all precincts is always 0.5625×; losing one while at ≥30% heat triggers one reprisal raid (cooldown-protected) |
-| Casino | 2% | 4× | 4× neighborhood income |
-| Bank | 4% | 2× | 2× neighborhood income |
+| Landmark | Ratio | Income | Heat | Effect |
+|---|---:|---:|---:|---|
+| Armory | 1% | 1× | +1 | Boss gear is free on a friendly owned Armory |
+| Police Precinct | 1% | 1× | +0.5 | Grid-invariant heat shield: owning all precincts is always 0.5625×; losing one while at ≥30% heat triggers one reprisal raid (cooldown-protected) |
+| Casino | 2% | 4× | +2 | 4× neighborhood income |
+| Bank | 4% | 2× | +1.5 | 2× neighborhood income |
 
 `chunk.baseIncome` keeps the generated tier value; `chunk.setLandmark(type)` applies the
-multiplier to `chunk.income`. A 15×15 city gets 2 Armories, 2 Precincts, 5 Casinos and 9 Banks.
+multiplier to `chunk.income`. Landmark heat is summed from owned landmark blocks and added
+to the turf-share heat before the precinct multiplier. A 15×15 city gets 2 Armories,
+2 Precincts, 5 Casinos and 9 Banks.
 
 ### AI order switching
 

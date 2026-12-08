@@ -460,12 +460,15 @@ guests.
 `sim/economy.js`: income totals from owned chunks, upkeep per hired unit, linear crew
 corruption (0–50% of gross against the configured full-map crew cap), power-curve turf
 administration (`55 × (owned / total)^1.6`, 0–55% of the post-corruption remainder) and
-police heat (turf share + capped kill heat, scaled by a grid-invariant precinct shield;
-full-map control forces 100%). The two deductions are layered, so the effective overhead
-is `1 − (1 − corruption) × (1 − administration)` and caps at 77.5%, never above 100%. The
-hourly tick pays `gross - upkeep - safehouse upkeep - layered overhead`, runs police raids
-and auto-recruits underbosses/captains/soldiers within Safehouse spawn capacity. Dead
-factions are skipped.
+police heat (turf share + landmark attention heat + capped kill heat, scaled by a
+grid-invariant precinct shield; full-map control forces 100%). Neighborhood income is
+center-weighted inside its tier: 65% of the roll comes from map-center proximity and 35%
+from the seeded PRNG. Owned landmarks add attention heat in bonus order
+(Casino +2, Bank +1.5, Armory +1, Precinct +0.5). The two deductions are layered, so the
+effective overhead is `1 − (1 − corruption) × (1 − administration)` and caps at 77.5%,
+never above 100%. The hourly tick pays
+`gross - upkeep - safehouse upkeep - layered overhead`, runs police raids and auto-recruits
+underbosses/captains/soldiers within Safehouse spawn capacity. Dead factions are skipped.
 `calculateEconomySummary()` is the single snapshot used by the tick and the HUD. It computes
 income, upkeep and faction counts in one chunk pass and one unit pass, then caches until
 invalidated; `main.js` invalidates on unit death/recruit, capture, elimination, hourly tick

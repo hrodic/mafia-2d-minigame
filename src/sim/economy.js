@@ -26,7 +26,7 @@ import {
   getUnitCaps,
   recruitUnit,
 } from './units.js';
-import { processPoliceTick, heatWithPrecincts } from './police.js';
+import { processPoliceTick, heatWithPrecincts, landmarkHeatForFaction } from './police.js';
 import { processSafehouseConstruction } from './safehouse.js';
 
 
@@ -224,7 +224,14 @@ export function calculateEconomySummary(force = false) {
       supported.maxSoldiers + supported.maxCaptains + supported.maxUnderbosses;
     const killHeat = Number(state.factionKillHeat?.[faction]) || 0;
     const baseHeat = totalTurf > 0 ? (turfCount / totalTurf) * 100 : 0;
-    const heat = heatWithPrecincts(baseHeat, killHeat, faction, turfCount, totalTurf);
+    const landmarkHeat = landmarkHeatForFaction(faction);
+    const heat = heatWithPrecincts(
+      baseHeat + landmarkHeat,
+      killHeat,
+      faction,
+      turfCount,
+      totalTurf
+    );
     const crewCorruptionCost = Math.round((grossIncome * crewCorruption) / 100);
     const afterCrewCorruption = grossIncome - crewCorruptionCost;
     const turfAdminCost = Math.round((afterCrewCorruption * turfAdmin) / 100);
@@ -248,6 +255,7 @@ export function calculateEconomySummary(force = false) {
       effectiveOverheadPercent,
       overheadCost,
       baseHeat,
+      landmarkHeat,
       killHeat,
       totalHeat: heat,
       totalExpenses,

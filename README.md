@@ -66,7 +66,8 @@ source module with esbuild (no bundling).
   Owned Armories make Boss gear free; Precincts use the owned share of all precincts for a
   grid-invariant heat shield (all precincts = 0.5625× heat), and losing one at 30%+ heat
   triggers one cooldown-protected reprisal raid. Casinos pay 4× income and Banks 2×.
-  Same-type landmarks stay at least 2 blocks apart; HQ corners are excluded.
+  Landmarks also add attention heat in bonus order: **Casino +2, Bank +1.5, Armory +1,
+  Precinct +0.5** each. Same-type landmarks stay at least 2 blocks apart; HQ corners are excluded.
 - **Police tracker & live feed:** a persistent collapsible police card shows living cops,
   Special Force, police kills and targeted syndicates. The collapsible/scrolling live feed
   keeps the last 100 boss kills, eliminations, raids, cleared raids and turf/landmark flips.
@@ -95,7 +96,12 @@ source module with esbuild (no bundling).
   Boss draws it.
 - **Police anti-stack:** cops stop at their band edge and sidestep out of a cop’s firing
   lane instead of queueing up behind each other.
-- Police heat: every syndicate's turf share plus kill heat is shown in the HUD. Kill heat is
+- Neighborhood income is center-weighted inside its tier: 65% of the roll comes from
+  map-center proximity and 35% from the seeded PRNG, so downtown blocks pay more than
+  corners without leaving the selected Low/Mid/High band. Starting HQ corners are lifted
+  to at least the tier midpoint so the one-block opening stays viable.
+- Police heat: every syndicate's turf share, owned-landmark attention heat and kill heat is
+  shown in the HUD. Kill heat is
   map-size scaled: at 15×15 it is **+0.1 per kill** and **−0.5 per hour**; smaller maps gain
   more and cool slower, larger maps gain less and cool faster. Kill heat is capped at **+20**
   so killing police raises heat without creating an endless spiral. Precincts use the owned
