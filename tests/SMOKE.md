@@ -25,10 +25,10 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 
 - [ ] `http://localhost:8123/` loads with no console errors; setup modal renders.
 - [ ] Launch single player (default 15×15). Check the setup preview: 225 neighborhoods,
-  112/19/10 full-map rank ceilings and a 141 crew cap.
-- [ ] Select 25×25: the preview and match summary show 625 neighborhoods, 304/51/26 caps
-  and a 381 crew cap; the HUD shows current turf support (`Crew: 6/6 (cap 381)` at one block)
-  and the crew panel shows `Turf support: 6 crew`.
+  183/52/26 full-map rank ceilings and a 261 crew cap.
+- [ ] Select 25×25: the preview and match summary show 625 neighborhoods, 463/132/66 caps
+  and a 661 crew cap; the HUD shows current turf support (`Crew: 4/4 (cap 661)` at one block)
+  and the crew panel shows `Turf support: 4 crew`.
 - [ ] Safehouses: the HQ shows an ivory radar border, a house glyph and a `$X/hr · Safehouse` label; Crew Management shows `1/1` and the turf-scaled upkeep. Capture a secure turf, stand the Boss there, press **C**: the button shows `2×` that turf's income, the status switches to `Safehouse (building)`, the dashed radar border appears, and after 3 ticks it becomes active. Only active Safehouses spawn recruits. Capturing a Safehouse block should take 4× as long as a normal block.
 - [ ] Lose every active Safehouse: Crew Management warns `Recruitment halted`, the event feed reports the loss, and the local faction gets a toast. Existing units still follow Expand/Defend; no new recruits spawn.
 - [ ] Move: WASD + right-click-to-move + minimap right-click.
@@ -216,8 +216,8 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   Treasury can go negative.
 - [ ] Center-weighted income: a downtown block pays more than a corner block in the same tier,
   and every label stays inside the selected Low/Mid/High band.
-- [ ] Opening: every faction starts with 1 Underboss / 1 Captain / 4 Soldiers, clamped by turf support.
-- [ ] Auto-recruit: toggles + caps work; each tick spends `clamp(round(sqrt(owned) × 1.65), 4, 36)`, keeps ranks balanced, and spreads recruits round-robin across active Safehouses.
+- [ ] Opening: every faction starts with four Soldiers, clamped by turf support.
+- [ ] Auto-recruit: toggles + caps work; each tick allows up to 1 Underboss / 2 Captains / 7 Soldiers per active Safehouse, keeps ranks balanced, and spreads recruits round-robin across active Safehouses.
 - [ ] Crowded/hostile Safehouses: only active Safehouses spawn; contested ones are skipped;
   a safe crowded Safehouse uses a loose same-block spawn; no safehouse means wait/refund.
 - [ ] Frontier queues: Expand leads with neutral frontier, then enemy frontier, then safe support, then Boss turf; Defend leads with safe threatened frontier, then safe support, then other enemy frontier.

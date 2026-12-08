@@ -79,6 +79,9 @@ architecture description here.
   Ground floors are 24 px, upper floors 18 px; entrances are 18 px (24 px on landmarks)
   and windows 13-15 x 8 px, with shopfronts on commercial styles and ground windows on
   the residential style. The whole footprint roof fades when the local Boss stands north of it.
+  Crew support is now **1 per owned turf + 3 per active Safehouse**, every faction opens
+  with four Soldiers, and each active Safehouse can recruit up to 1 Underboss / 2 Captains /
+  7 Soldiers per tick. Full-map ceilings are 31/121/261/436/661 at 5/10/15/20/25.
 - **`0.13.0` — DONE:** territory-supported crew cap (`6 + 0.6 × owned blocks`, max 400)
   replaces the grid-side quota; full-map caps are 21/141/381 at 5/15/25 with a 1/1/4 free
   opening family; setup sliders show the full-map supported ceiling and the HUD shows

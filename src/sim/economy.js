@@ -12,7 +12,8 @@ import {
   totalHeat,
   killHeatDecayForGrid,
   POLICE_TUNING,
-  recruitBudget,
+  recruitBudgetForRank,
+  recruitBudgetTotal,
 } from '../config/balance.js';
 import { state } from '../core/state.js';
 import { emit } from '../core/events.js';
@@ -366,8 +367,14 @@ export function processHourlyTick() {
       [UnitRank.CAPTAIN]: getFactionRankLimit(f, UnitRank.CAPTAIN, ownedBlocks),
       [UnitRank.SOLDIER]: getFactionRankLimit(f, UnitRank.SOLDIER, ownedBlocks),
     };
-    const budget = recruitBudget(ownedBlocks);
     const spawnQueue = buildSafehouseSpawnQueue(f, cachedOwned[f]);
+    const activeSafehouses = spawnQueue.length;
+    const rankBudget = {
+      [UnitRank.UNDERBOSS]: recruitBudgetForRank(UnitRank.UNDERBOSS, activeSafehouses),
+      [UnitRank.CAPTAIN]: recruitBudgetForRank(UnitRank.CAPTAIN, activeSafehouses),
+      [UnitRank.SOLDIER]: recruitBudgetForRank(UnitRank.SOLDIER, activeSafehouses),
+    };
+    const budget = recruitBudgetTotal(activeSafehouses);
     const blockedRanks = new Set();
     let recruited = 0;
     let spawnCursor = 0;
@@ -380,6 +387,10 @@ export function processHourlyTick() {
         blockedRanks
       );
       if (!rank) break;
+      if ((rankBudget[rank] || 0) <= 0) {
+        blockedRanks.add(rank);
+        continue;
+      }
       const preferredChunk = spawnQueue.length
         ? spawnQueue[spawnCursor % spawnQueue.length]
         : null;
@@ -395,6 +406,8 @@ export function processHourlyTick() {
         )
       ) {
         recruited++;
+        rankBudget[rank]--;
+        if (rankBudget[rank] <= 0) blockedRanks.add(rank);
         spawnCursor++;
       } else {
         blockedRanks.add(rank);

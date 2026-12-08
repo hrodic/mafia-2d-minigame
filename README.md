@@ -28,8 +28,8 @@ source module with esbuild (no bundling).
 - Hourly economy: neighborhood income; crew and Safehouse upkeep are paid first, then
   turf administration, linear crew corruption and a 30% citywide legal/administration take
   from the remaining profit. Negative cash, auto-recruitment and treasury.
-- Reinforcements start with a free 1 Underboss / 1 Captain / 4 Soldiers family, then
-  spend `clamp(round(sqrt(owned) * 1.65), 4, 36)` recruits per tick.
+- Reinforcements start with four free Soldiers, then each tick can add up to
+  **1 Underboss / 2 Captains / 7 Soldiers per active Safehouse**.
 - Safehouses are the only recruitment spawn points. Build one with **C** while the Boss
   stands on a secure owned turf: **2× the turf's income**, 3 ticks, **15% of the turf's
   income per tick** upkeep. The cap is
@@ -40,10 +40,11 @@ source module with esbuild (no bundling).
   Safehouses are skipped. No arbitrary-turf fallback. The HUD warns when recruitment is
   halted by missing/contested Safehouses, and the event feed reports construction,
   completion and loss.
-- Crew support scales with controlled turf, not grid side: `6 + 0.6 × owned blocks`
-  (maximum 400). A full 5×5 town supports 21 crew, a 15×15 city 141, and a 25×25
-  metropolis 381. The opening family needs one block; the full-map setup ceilings are
-  16/3/2, 112/19/10 and 304/51/26 (Soldiers/Captains/Underbosses). Crew corruption is
+- Crew support comes from territory and Safehouses: **1 crew per owned turf + 3 per active
+  Safehouse**. A full 5×5 town supports 31 crew, a 10×10 121, a 15×15 261 and a 25×25
+  metropolis 661. The split is **1 Underboss / 2 Captains / 7 Soldiers per 10 crew**, so
+  the opening four crew are Soldiers. The full-map setup ceilings are 22/6/3, 85/24/12,
+  183/52/26, 306/87/43 and 463/132/66 (Soldiers/Captains/Underbosses). Crew corruption is
   still measured against that full-map configured cap.
 - Friendly pushing separates units without slowing the mover; friendly units can push the
   boss too, but his 1.25 mass makes each shove slower.

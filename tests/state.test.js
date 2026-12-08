@@ -86,19 +86,19 @@ test('state: match unit caps are clamped between tier minimums and the grid ceil
     unitCaps: { maxSoldiers: 80, maxCaptains: 99, maxUnderbosses: 4 },
   });
   assertDeepEqual(fresh.matchUnitCaps, {
-    maxSoldiers: 52,
-    maxCaptains: 9,
+    maxSoldiers: 80,
+    maxCaptains: 24,
     maxUnderbosses: 4,
   });
-  assertEqual(fresh.playerSpawnCaps[UnitRank.SOLDIER], 52);
-  assertEqual(fresh.playerSpawnCaps[UnitRank.CAPTAIN], 9);
+  assertEqual(fresh.playerSpawnCaps[UnitRank.SOLDIER], 80);
+  assertEqual(fresh.playerSpawnCaps[UnitRank.CAPTAIN], 24);
   assertEqual(fresh.playerSpawnCaps[UnitRank.UNDERBOSS], 4);
 });
 
 test('state: spawn caps and recruitment prefs are initialized', () => {
-  assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 112);
-  assertEqual(state.playerSpawnCaps[UnitRank.CAPTAIN], 19);
-  assertEqual(state.playerSpawnCaps[UnitRank.UNDERBOSS], 10);
+  assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 183);
+  assertEqual(state.playerSpawnCaps[UnitRank.CAPTAIN], 52);
+  assertEqual(state.playerSpawnCaps[UnitRank.UNDERBOSS], 26);
   for (const faction of [Faction.PLAYER, Faction.RIVAL_1, Faction.RIVAL_2, Faction.RIVAL_3]) {
     assert(state.factionRecruitmentPrefs[faction], `missing prefs for ${faction}`);
   }
@@ -427,9 +427,9 @@ test('state factory: active factions get cash and inactive slots are zeroed', ()
 
 test('state factory: caps and recruitment preferences reset to defaults', () => {
   const fresh = createGameState();
-  assertEqual(fresh.playerSpawnCaps[UnitRank.SOLDIER], 112);
-  assertEqual(fresh.playerSpawnCaps[UnitRank.CAPTAIN], 19);
-  assertEqual(fresh.playerSpawnCaps[UnitRank.UNDERBOSS], 10);
+  assertEqual(fresh.playerSpawnCaps[UnitRank.SOLDIER], 183);
+  assertEqual(fresh.playerSpawnCaps[UnitRank.CAPTAIN], 52);
+  assertEqual(fresh.playerSpawnCaps[UnitRank.UNDERBOSS], 26);
   for (const faction of [Faction.PLAYER, Faction.RIVAL_1, Faction.RIVAL_2, Faction.RIVAL_3]) {
     const prefs = fresh.factionRecruitmentPrefs[faction];
     assert(prefs, `missing prefs for ${faction}`);

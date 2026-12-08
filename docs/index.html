@@ -712,7 +712,7 @@
             <div id="match-settings-wrapper" class="grid grid-cols-1 xl:grid-cols-2 gap-3">
               <div id="match-impact-summary" class="match-impact hud-num xl:col-span-2">
                 <span class="match-impact-label">YOUR SETUP</span>
-                <span id="match-impact-text">225 neighborhoods · 112 Soldiers · 19 Captains · 10 Underbosses · 141 crew at full map · 15s ticks · $500–$1,000/tick</span>
+                <span id="match-impact-text">225 neighborhoods · 183 Soldiers · 52 Captains · 26 Underbosses · 261 crew at full map · 15s ticks · $500–$1,000/tick</span>
                 <div class="match-presets" role="group" aria-label="Match presets">
                   <button type="button" class="match-preset" data-preset="turbo" aria-pressed="false" title="10×10 · 10s tick · High income">Turbo</button>
                   <button type="button" class="match-preset" data-preset="normal" aria-pressed="true" title="15×15 · 15s tick · Mid income">Normal</button>
@@ -765,7 +765,7 @@
 
                 <div id="map-cap-preview" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] text-zinc-400 border-t border-zinc-800/90 pt-2">
                   <span>225 neighborhoods</span>
-                  <span class="font-mono text-emerald-400">Max: 112 Soldiers · 19 Captains · 10 Underbosses · 141 crew</span>
+                  <span class="font-mono text-emerald-400">Max: 183 Soldiers · 52 Captains · 26 Underbosses · 261 crew</span>
                 </div>
               </div>
 
@@ -776,41 +776,42 @@
                   <span class="text-[9px] font-mono text-zinc-500">MAX PER RANK</span>
                 </div>
                 <p class="text-[10px] text-zinc-500 leading-relaxed mb-2.5">
-                  Controlled turf sets the ceiling: each neighborhood supports 0.6 crew, plus a
-                  six-man family. Lower any rank to keep this match's crews smaller.
+                  Controlled turf and Safehouses set the ceiling: each neighborhood supports 1
+                  crew and each active Safehouse adds 3. Lower any rank to keep this match's
+                  crews smaller.
                 </p>
 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div>
                     <div class="flex items-center justify-between">
                       <span class="text-[11px] font-bold text-[#e6b07c]"><span id="setup-rank-soldier">Soldato</span></span>
-                      <span class="text-[11px] font-mono font-extrabold text-zinc-100"><span id="setup-cap-soldier-value">112</span><span id="setup-cap-soldier-max" class="text-zinc-500"> / 112</span></span>
+                      <span class="text-[11px] font-mono font-extrabold text-zinc-100"><span id="setup-cap-soldier-value">183</span><span id="setup-cap-soldier-max" class="text-zinc-500"> / 183</span></span>
                     </div>
-                    <input id="setup-cap-soldier" type="range" min="4" max="112" value="112" step="1" class="w-full accent-emerald-400 cursor-pointer" aria-label="Maximum Soldiers" />
-                    <div class="flex justify-between text-[9px] font-mono text-zinc-500"><span>min 4</span><span id="setup-cap-soldier-ceiling">full-map max 112</span></div>
+                    <input id="setup-cap-soldier" type="range" min="0" max="183" value="183" step="1" class="w-full accent-emerald-400 cursor-pointer" aria-label="Maximum Soldiers" />
+                    <div class="flex justify-between text-[9px] font-mono text-zinc-500"><span>min 0</span><span id="setup-cap-soldier-ceiling">full-map max 183</span></div>
                   </div>
 
                   <div>
                     <div class="flex items-center justify-between">
                       <span class="text-[11px] font-bold text-[#e5e7eb]"><span id="setup-rank-captain">Caporegime</span></span>
-                      <span class="text-[11px] font-mono font-extrabold text-zinc-100"><span id="setup-cap-captain-value">19</span><span id="setup-cap-captain-max" class="text-zinc-500"> / 19</span></span>
+                      <span class="text-[11px] font-mono font-extrabold text-zinc-100"><span id="setup-cap-captain-value">52</span><span id="setup-cap-captain-max" class="text-zinc-500"> / 52</span></span>
                     </div>
-                    <input id="setup-cap-captain" type="range" min="1" max="19" value="19" step="1" class="w-full accent-zinc-300 cursor-pointer" aria-label="Maximum Captains" />
-                    <div class="flex justify-between text-[9px] font-mono text-zinc-500"><span>min 1</span><span id="setup-cap-captain-ceiling">full-map max 19</span></div>
+                    <input id="setup-cap-captain" type="range" min="0" max="52" value="52" step="1" class="w-full accent-zinc-300 cursor-pointer" aria-label="Maximum Captains" />
+                    <div class="flex justify-between text-[9px] font-mono text-zinc-500"><span>min 0</span><span id="setup-cap-captain-ceiling">full-map max 52</span></div>
                   </div>
 
                   <div>
                     <div class="flex items-center justify-between">
                       <span class="text-[11px] font-bold text-[#fcd34d]"><span id="setup-rank-underboss">Sottocapo</span></span>
-                      <span class="text-[11px] font-mono font-extrabold text-zinc-100"><span id="setup-cap-underboss-value">10</span><span id="setup-cap-underboss-max" class="text-zinc-500"> / 10</span></span>
+                      <span class="text-[11px] font-mono font-extrabold text-zinc-100"><span id="setup-cap-underboss-value">26</span><span id="setup-cap-underboss-max" class="text-zinc-500"> / 26</span></span>
                     </div>
-                    <input id="setup-cap-underboss" type="range" min="1" max="10" value="10" step="1" class="w-full accent-amber-400 cursor-pointer" aria-label="Maximum Underbosses" />
-                    <div class="flex justify-between text-[9px] font-mono text-zinc-500"><span>min 1</span><span id="setup-cap-underboss-ceiling">full-map max 10</span></div>
+                    <input id="setup-cap-underboss" type="range" min="0" max="26" value="26" step="1" class="w-full accent-amber-400 cursor-pointer" aria-label="Maximum Underbosses" />
+                    <div class="flex justify-between text-[9px] font-mono text-zinc-500"><span>min 0</span><span id="setup-cap-underboss-ceiling">full-map max 26</span></div>
                   </div>
                 </div>
                 <div class="mt-2.5 pt-2 border-t border-zinc-800/80 flex items-center justify-between text-[10px]">
                   <span class="text-zinc-500">Full-map crew cap at these limits</span>
-                  <span id="setup-crew-total" class="font-mono font-bold text-emerald-300">141</span>
+                  <span id="setup-crew-total" class="font-mono font-bold text-emerald-300">261</span>
                 </div>
               </div>
 
@@ -956,8 +957,9 @@
                 <article class="manual-quick-card">
                   <div class="manual-quick-title">Safehouses</div>
                   <ul class="manual-quick-list">
-                    <li><b>⌂ Safehouse</b> — the only recruitment spawn point. Build with <kbd class="manual-key">C</kbd> on a secure owned turf.</li>
+                    <li><b>⌂ Safehouse</b> — the only recruitment spawn point and <b>+3 crew support</b>. Build with <kbd class="manual-key">C</kbd> on a secure owned turf.</li>
                     <li>HQ starts active. Limit is 1 + one per 15 owned blocks (max 12); build cost is <b>2× the turf's income</b>, takes <b>3 ticks</b>, and upkeep is <b>15% of that income per tick</b>.</li>
+                    <li>Each active Safehouse can recruit up to <b>1 Underboss / 2 Captains / 7 Soldiers per tick</b>.</li>
                     <li>A $2,500 Casino turf costs $5,000 to build and $375/tick in upkeep; a $500 turf costs $1,000 and $75/tick.</li>
                     <li>Capture takes <b>4×</b> normal time and destroys it. No active Safehouse means no recruits.</li>
                   </ul>
@@ -1327,7 +1329,7 @@
                       <td class="stat-cell"><span class="stat-main">4/s</span><span class="stat-sub">own turf</span></td>
                       <td class="stat-cell"><span class="stat-main money">$2,000</span></td>
                       <td class="stat-cell"><span class="stat-main">$300</span><span class="stat-sub">/ hr</span></td>
-                      <td class="stat-cell"><span class="cap-pill" title="1 of every 15 supported crew slots">1/15</span></td>
+                      <td class="stat-cell"><span class="cap-pill" title="1 of every 10 supported crew slots">1/10</span></td>
                     </tr>
                     <tr class="tier-silver">
                       <th scope="row" class="rank-cell">
@@ -1342,7 +1344,7 @@
                       <td class="stat-cell"><span class="stat-main">2/s</span><span class="stat-sub">own turf</span></td>
                       <td class="stat-cell"><span class="stat-main money">$1,250</span></td>
                       <td class="stat-cell"><span class="stat-main">$150</span><span class="stat-sub">/ hr</span></td>
-                      <td class="stat-cell"><span class="cap-pill" title="2 of every 15 supported crew slots">2/15</span></td>
+                      <td class="stat-cell"><span class="cap-pill" title="2 of every 10 supported crew slots">2/10</span></td>
                     </tr>
                     <tr class="tier-copper">
                       <th scope="row" class="rank-cell">
@@ -1357,18 +1359,18 @@
                       <td class="stat-cell"><span class="stat-main">1/s</span><span class="stat-sub">own turf</span></td>
                       <td class="stat-cell"><span class="stat-main money">$400</span></td>
                       <td class="stat-cell"><span class="stat-main">$40</span><span class="stat-sub">/ hr</span></td>
-                      <td class="stat-cell"><span class="cap-pill" title="12 of every 15 supported crew slots">12/15</span></td>
+                      <td class="stat-cell"><span class="cap-pill" title="7 of every 10 supported crew slots">7/10</span></td>
                     </tr>
                   </tbody>
                 </table>
               </div>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
-                Hire is one-time; upkeep is paid every hour. Each syndicate uses its own titles for the shared ranks (Boss, Pakhan, Sottocapo…). Crew support grows with controlled turf: six family slots plus 0.6 per owned block — 21 crew on a full 5×5, 141 on 15×15 and 381 on 25×25 — split 1 Underboss / 1 Captain / 4 Soldiers at the opening and approaching 1 / 2 / 12 at scale. Lower each rank's ceiling in Crew Limits and set your own recruitment target in Crew Management. The economy widgets show Treasury, Income and Expenses. Income is center-weighted: downtown blocks pay more than corners inside the same Low/Mid/High tier, and every block including your starting HQ uses the same seeded roll. Each hour crew and Safehouse upkeep are paid first, then turf administration (light at first, up to 55% on a full map), crew corruption (0–50% as you fill the crew cap) and a 30% legal &amp; administration take on what remains. Owned landmarks add attention heat before the precinct shield: Casino +2, Bank +1.5, Armory +1, Precinct +0.5.
+                Hire is one-time; upkeep is paid every hour. Each syndicate uses its own titles for the shared ranks (Boss, Pakhan, Sottocapo…). Crew support comes from territory and Safehouses: each owned turf supports 1 crew and each active Safehouse adds 3 — 31 crew on a full 5×5, 121 on 10×10, 261 on 15×15 and 661 on 25×25. The split is 1 Underboss / 2 Captains / 7 Soldiers per 10 crew, so the opening four crew are Soldiers. Lower each rank's ceiling in Crew Limits and set your own recruitment target in Crew Management. The economy widgets show Treasury, Income and Expenses. Income is center-weighted: downtown blocks pay more than corners inside the same Low/Mid/High tier, and every block including your starting HQ uses the same seeded roll. Each hour crew and Safehouse upkeep are paid first, then turf administration (light at first, up to 55% on a full map), crew corruption (0–50% as you fill the crew cap) and a 30% legal &amp; administration take on what remains. Owned landmarks add attention heat before the precinct shield: Casino +2, Bank +1.5, Armory +1, Precinct +0.5.
               </p>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
-                <b class="text-zinc-300">Reinforcements:</b> every faction starts with a free 1 Underboss / 1 Captain / 4 Soldiers family, clamped by its one-block turf support. Each hourly tick recruits 4–36 crew, spending more as you own more blocks and filling the most under-filled rank. Recruits spawn only at active Safehouses, round-robin across your safehouse queue. Build one with C on a secure owned turf: 2× the turf's income, 3 ticks, 15% of that income per tick in upkeep, limit one HQ plus one per 15 owned blocks (max 12). One project at a time; a Safehouse with enemies or an active capture is skipped, and capturing its turf destroys it. If every Safehouse is contested or none exists, recruitment waits.
+                <b class="text-zinc-300">Reinforcements:</b> every faction starts with four free Soldiers. Each hourly tick can recruit at most <b>1 Underboss, 2 Captains and 7 Soldiers per active Safehouse</b>, filling the most under-filled rank. Recruits spawn only at active Safehouses, round-robin across your safehouse queue. Build one with C on a secure owned turf: 2× the turf's income, 3 ticks, 15% of that income per tick in upkeep, limit one HQ plus one per 15 owned blocks (max 12). One project at a time; a Safehouse with enemies or an active capture is skipped, and capturing its turf destroys it. If every Safehouse is contested or none exists, recruitment waits.
               </p>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
@@ -1410,7 +1412,7 @@
                 <li>
                   <span class="manual-changelog-date">2026-12-08</span>
                   <span class="manual-changelog-version">0.14</span>
-                  <span>21×21 blocks with promenades and parking, massed textured buildings, landmark facades, layered economy, Safehouse costs and a clearer turf HUD.</span>
+                  <span>21×21 blocks with promenades and parking, massed textured buildings, landmark facades, layered economy, turf and Safehouse crew support, four-Soldier opening, per-Safehouse recruitment and a clearer turf HUD.</span>
                 </li>
                 <li>
                   <span class="manual-changelog-date">2026-12-08</span>

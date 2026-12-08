@@ -386,14 +386,14 @@ orchestration loop; presentation is separate.
 ## Systems
 
 ### Units and recruitment
-`sim/units.js` owns crew support scaled by controlled turf: `6 + 0.6 × owned blocks`
-(max 400), split into ranks from a 1/1/2 family base plus a 1:2:12 extra-slot ratio.
-A one-block family supports 1 Underboss / 1 Captain / 4 Soldiers; full-map ceilings are
-21 crew at 5×5, 141 at 15×15 and 381 at 25×25. `getFactionSupportedCaps()` is the live
-limit; `getFactionRankLimit()` takes the minimum of that support and the configured
+`sim/units.js` owns crew support from territory and Safehouses: `1 × owned turf + 3 ×
+active Safehouse`, split into ranks at 1 Underboss / 2 Captains / 7 Soldiers per 10 crew.
+A one-block family with its HQ supports 4 crew, all Soldiers; full-map ceilings are 31
+crew at 5×5, 121 at 10×10, 261 at 15×15 and 661 at 25×25. `getFactionSupportedCaps()` is
+the live limit; `getFactionRankLimit()` takes the minimum of that support and the configured
 `state.matchUnitCaps` targets. Setup sliders show the full-map ceiling, and the HUD shows
 current turf support beside the target caps. Crew corruption still uses the configured
-full-map cap as its denominator. Selectable minimums are 1/2/4. Unit stat tables
+full-map cap as its denominator. Selectable minimums are 0/0/0. Unit stat tables
 (inline ternaries today), spawn placement, and recruitment (cost, caps, treasury, cached
 counts) stay here. `state.matchUnitCaps` carries the player's ceiling choice into the match
 and multiplayer host/guest init. It emits `unit:recruited`; `render/recruitFx.js` draws the
@@ -408,13 +408,13 @@ included); other factions always collide.
 top-left start point, and every active rival gets one Boss on its corner: `RIVAL_1`
 top-right, `RIVAL_2` bottom-left, `RIVAL_3` bottom-right. The 2-faction preset keeps
 `PLAYER` + `RIVAL_3`, 3 factions use `PLAYER` + `RIVAL_1` + `RIVAL_2`, and 4 factions use
-all slots. Every faction then receives a free opening family: **1 Underboss, 1 Captain,
-4 Soldiers**, clamped by the one-block turf support. The family costs $4,850 to replace,
-roughly the $5,000 opening treasury.
+all slots. Every faction then receives a free opening squad of **four Soldiers**, clamped
+by the one-block turf support. The squad costs $1,600 to replace.
 
-**Hourly recruitment:** after income/expenses are applied, the per-tick budget is
-`clamp(round(sqrt(owned blocks) × 1.65), 4, 36)`. Each pick is the rank with the lowest
-`current / effective cap`, skipping blocked ranks, so the army stays near the cap ratio
+**Hourly recruitment:** after income/expenses are applied, each active Safehouse allows up
+to **1 Underboss, 2 Captains and 7 Soldiers** per tick. Each pick is the rank with the lowest
+`current / effective cap`, skipping ranks whose per-tick budget is spent or whose spawn is
+blocked, so the army stays near the cap ratio
 instead of filling one rank first. Player and remote humans follow their toggles; AI
 factions always want all ranks. Success is charged only when a unit actually spawns;
 failure refunds the cost.
