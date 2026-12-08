@@ -46,7 +46,7 @@ Naming: `domain:pastTense` (`unit:damaged`, `chunk:captured`, `match:victory`).
 | `armor:equipped` | `{ unit, amount, faction, isPlayer, textOffset }` | combat |
 | `armor:broken` | `{ unit, isPlayer }` | combat |
 | `unit:recruited` | `{ unit, faction, rank, cost }` (silent recruits do not emit) | units/economy |
-| `hour:tick` | `{ hour, grossIncome, upkeep, safehouseUpkeep, safehouseCount, activeSafehouseCount, adminTax, crewCorruption, turfAdmin, effectiveOverhead, heat, totalExpenses, net, treasuries }` | economy |
+| `hour:tick` | `{ hour, grossIncome, upkeep, safehouseUpkeep, safehouseCount, activeSafehouseCount, legalAdmin, crewCorruption, turfAdmin, heat, totalExpenses, net, treasuries }` | economy |
 | `safehouse:started` | `{ chunk, faction, cost, readyTick }` | safehouse |
 | `safehouse:completed` | `{ chunk, faction }` | safehouse |
 | `safehouse:destroyed` | `{ chunk, faction, reason }` | safehouse / territory |

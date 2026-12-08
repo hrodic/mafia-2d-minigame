@@ -460,25 +460,26 @@ plays the combat SFX. The host's `shot:fired` subscriber broadcasts ephemeral tr
 guests.
 
 ### Economy
-`sim/economy.js`: income totals from owned chunks, upkeep per hired unit, a 30% gross
-admin tax, linear crew corruption (0–50% of the post-tax remainder against the configured
-full-map crew cap) and power-curve turf administration (`55 × (owned / total)^1.6`, 0–55%
-of the post-corruption remainder). The three deductions are layered, so the effective
-overhead is `1 − (1 − tax) × (1 − corruption) × (1 − administration)` and caps at 84.25%,
-never above 100%. Neighborhood income is center-weighted inside its tier: 65% of the roll
+`sim/economy.js`: income totals from owned chunks, operating costs (crew upkeep and
+Safehouse upkeep) paid first, then power-curve turf administration
+(`55 × (owned / total)^1.6`, 0–55% of operating income), linear crew corruption (0–50% of
+the post-turf-admin remainder against the configured full-map crew cap) and a 30%
+citywide legal/administration take from what remains. Percentage layers apply to profit,
+so the HUD shows each line and the total instead of a combined overhead row.
+Neighborhood income is center-weighted inside its tier: 65% of the roll
 comes from map-center proximity and 35% from the seeded PRNG. Police heat uses turf share +
 landmark attention heat + capped kill heat, scaled by a grid-invariant precinct shield;
 full-map control forces 100%. Owned landmarks add attention heat in bonus order
-(Casino +2, Bank +1.5, Armory +1, Precinct +0.5). The hourly tick pays
-`gross - upkeep - safehouse upkeep - layered overhead`, runs police raids and auto-recruits
+(Casino +2, Bank +1.5, Armory +1, Precinct +0.5). The hourly tick pays operating costs and
+the percentage layers, runs police raids and auto-recruits
 underbosses/captains/soldiers within Safehouse spawn capacity. Dead factions are skipped.
 `calculateEconomySummary()` is the single snapshot used by the tick and the HUD. It computes
 income, upkeep and faction counts in one chunk pass and one unit pass, then caches until
 invalidated; `main.js` invalidates on unit death/recruit, capture, elimination, hourly tick
 and match initialization, while `processHourlyTick` forces a fresh snapshot. It emits
 `hour:tick` with `{ hour, grossIncome, upkeep, safehouseUpkeep, safehouseCount,
-activeSafehouseCount, adminTax, crewCorruption, turfAdmin, effectiveOverhead, heat,
-totalExpenses, net, treasuries }`.
+activeSafehouseCount, legalAdmin, crewCorruption, turfAdmin, heat, totalExpenses, net,
+treasuries }`.
 The HUD subscribes.
 `sim/police.js` owns raid thresholds (30% → 2 cops per block, scaling by +2 cops per 10%
 heat to 16 at 100%), multi-block targeting (`ceil(grid side / 5)` distinct blocks, weighted

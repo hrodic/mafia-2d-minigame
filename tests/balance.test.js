@@ -7,10 +7,9 @@ import {
   RANK_STATS,
   UNIT_CAPS,
   CREW_CORRUPTION_MAX_PERCENT,
-  ADMIN_TAX_PERCENT,
+  LEGAL_ADMIN_PERCENT,
   TURF_ADMIN_MAX_PERCENT,
   TURF_ADMIN_EXPONENT,
-  combinedOverheadPercent,
   INCOME_TIERS,
   SLASH,
   PISTOL,
@@ -311,20 +310,8 @@ test('balance: income tiers and economy penalty ceilings are locked', () => {
   assertEqual(recruitBudget(625), 36);
 });
 
-test('balance: layered overhead combines gross admin tax, corruption and administration below 100%', () => {
-  assertEqual(ADMIN_TAX_PERCENT, 30);
-  assertEqual(combinedOverheadPercent(0, 0, 0), 0);
-  assertClose(combinedOverheadPercent(50, 0, 0), 50, 1e-9);
-  assertClose(combinedOverheadPercent(0, 55, 0), 55, 1e-9);
-  assertClose(combinedOverheadPercent(50, 55, 0), 77.5, 1e-9);
-  assertClose(combinedOverheadPercent(0, 0, 30), 30, 1e-9);
-  assertClose(combinedOverheadPercent(50, 0, 30), 65, 1e-9);
-  assertClose(combinedOverheadPercent(0, 55, 30), 68.5, 1e-9);
-  assertClose(combinedOverheadPercent(50, 55, 30), 84.25, 1e-9);
-  assertClose(combinedOverheadPercent(100, 100, 100), 100, 1e-9);
-  assertEqual(combinedOverheadPercent(-20, 0, 0), 0);
-  assertEqual(combinedOverheadPercent(50, 120, 0), 100);
-  assertEqual(combinedOverheadPercent(0, 0, 120), 100);
+test('balance: citywide legal and administration takes 30% of the take', () => {
+  assertEqual(LEGAL_ADMIN_PERCENT, 30);
 });
 
 test('balance: knife rules tier reach, targets, arcs and cooldowns', () => {

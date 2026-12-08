@@ -405,10 +405,10 @@ On a 15×15 Mid map that is roughly **$825–$1,000 downtown**, **$660–$840 mi
 generated roll; there is no special income floor. Landmarks multiply that location-adjusted
 base, so a downtown Casino is worth more than a fringe Casino without using a fixed value.
 
-Income is paid every tick/hour. Gross admin tax, crew corruption, turf administration and
-upkeep are charged at the same time. Net can push the treasury **negative**. Negative cash
-does not block movement, but all purchases and auto-recruitment require enough cash for
-their cost.
+Income is paid every tick/hour. Crew and Safehouse upkeep are paid first, then turf
+administration, crew corruption and citywide legal/administration are charged on the
+remaining profit. Net can push the treasury **negative**. Negative cash does not block
+movement, but all purchases and auto-recruitment require enough cash for their cost.
 
 ### Income and expenses
 
@@ -418,27 +418,29 @@ The economy summary is three widgets in Crew Management:
 |---|---|
 | **Treasury** | Current cash in hand |
 | **Income** | Owned turf / map turf, gross income, net income |
-| **Expenses** | Living crew / current turf support, configured full-map cap, crew upkeep, Safehouse upkeep, gross admin tax %, crew corruption %, turf administration % (layered), effective overhead %, total |
+| **Expenses** | Living crew / current turf support, configured full-map cap, crew upkeep, Safehouse upkeep, turf administration %, crew corruption %, legal & administration %, total |
 
 ```text
 gross income        = sum of owned neighborhood income
 crew upkeep         = Σ hired crew upkeep
-safehouse upkeep    = active Safehouses × $100
-gross admin tax $   = round(gross × 30%)
-after admin tax     = gross − gross admin tax $
-crew corruption %   = 50 × living crew / configured full-map cap (0% → 50%)
+safehouse upkeep    = Σ active Safehouse turf upkeep
+operating costs     = crew upkeep + safehouse upkeep
+operating income    = max(0, gross income − operating costs)
 turf admin %        = 55 × (owned turf / total map turf)^1.6 (0% → 55%)
-crew corruption $   = round(after admin tax × crew corruption % / 100)
-remaining           = after admin tax − crew corruption $
-turf admin $        = round(remaining × turf admin % / 100)
-effective overhead % = 100 × (1 − (1 − tax%/100) × (1 − corruption%/100) × (1 − admin%/100))
-total expenses      = crew upkeep + safehouse upkeep + admin tax $ + crew corruption $ + turf admin $
+turf admin $        = round(operating income × turf admin % / 100)
+after turf admin    = operating income − turf admin $
+crew corruption %   = 50 × living crew / configured full-map cap (0% → 50%)
+crew corruption $   = round(after turf admin × crew corruption % / 100)
+after corruption    = after turf admin − crew corruption $
+legal/admin $       = round(after corruption × 30%)
+total expenses      = operating costs + turf admin $ + crew corruption $ + legal/admin $
 net                 = gross income − total expenses
 ```
 
-The three deductions are layered in this order: **30% gross admin tax**, then crew
-corruption on the remainder, then turf administration on what is left. At the 30% / 50% /
-55% maxima the effective overhead is **84.25%**, never above 100%.
+The layers are charged in this order: **crew and Safehouse upkeep**, then **turf
+administration**, then **crew corruption**, then **legal & administration**. Percentage
+layers apply to the profit that is left, not to gross revenue, so the Expenses card
+shows each line and the total instead of a single combined overhead row.
 
 Crew means hired Soldiers, Captains and Underbosses; the Boss is not counted and is not
 part of the crew cap. Crew corruption is linear; turf administration is a power curve:
@@ -451,9 +453,9 @@ Examples on the default 15×15 map (225 turf, 141 crew at the full turf support)
 - full map → **55%** turf admin
 - half the full-map cap → **25%** crew corruption
 - full configured cap → **50%** crew corruption
-- full map + full crew cap → layered **84.25%** effective overhead before upkeep
-- 15×15 LOW full map + full crew → about $83,200 gross, $70,100 overhead, $9,880 crew
-  upkeep and **+$3,200 net** before Safehouse upkeep
+- 15×15 LOW full map + full crew + 12 Safehouses → about $83,200 gross, $11,100 operating
+  costs, $39,700 turf admin, $16,200 crew corruption, $4,900 legal/admin and
+  **+$11,300 net**
 
 On a 25×25 map the full ceilings are **625 turf** and **381 crew**; the same
 30% tax / 50% corruption / 55% administration limits apply.

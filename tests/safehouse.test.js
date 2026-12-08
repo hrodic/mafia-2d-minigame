@@ -353,7 +353,7 @@ test('safehouse: active upkeep is charged in the hourly economy summary', () => 
       row.totalExpenses,
       row.upkeep +
         row.safehouseUpkeep +
-        row.adminTaxCost +
+        row.legalAdminCost +
         row.crewCorruptionCost +
         row.turfAdminCost
     );

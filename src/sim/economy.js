@@ -8,8 +8,7 @@ import {
   CREW_CORRUPTION_MAX_PERCENT,
   TURF_ADMIN_MAX_PERCENT,
   TURF_ADMIN_EXPONENT,
-  combinedOverheadPercent,
-  ADMIN_TAX_PERCENT,
+  LEGAL_ADMIN_PERCENT,
   totalHeat,
   killHeatDecayForGrid,
   POLICE_TUNING,
@@ -182,8 +181,9 @@ export function calculateFactionHeat(ownedTurf, totalTurf, killHeat = 0) {
 }
 
 /**
- * One economy snapshot per faction. `net` is gross income minus upkeep, the gross
- * admin tax, crew corruption and turf administration. Costs are rounded to whole dollars.
+ * One economy snapshot per faction. `net` is gross income minus operating costs,
+ * turf administration, crew corruption and legal/administration. Costs are rounded
+ * to whole dollars.
  */
 export function calculateEconomySummary(force = false) {
   const totalTurf = state.world && state.world.chunks ? state.world.chunks.size : 0;
@@ -232,19 +232,16 @@ export function calculateEconomySummary(force = false) {
       turfCount,
       totalTurf
     );
-    const adminTax = ADMIN_TAX_PERCENT;
-    const adminTaxCost = Math.round((grossIncome * adminTax) / 100);
-    const afterAdminTax = grossIncome - adminTaxCost;
-    const crewCorruptionCost = Math.round((afterAdminTax * crewCorruption) / 100);
-    const afterCrewCorruption = afterAdminTax - crewCorruptionCost;
-    const turfAdminCost = Math.round((afterCrewCorruption * turfAdmin) / 100);
-    const overheadCost = adminTaxCost + crewCorruptionCost + turfAdminCost;
-    const effectiveOverheadPercent = combinedOverheadPercent(
-      crewCorruption,
-      turfAdmin,
-      adminTax
-    );
-    const totalExpenses = upkeep + safehouseUpkeep + overheadCost;
+    const legalAdmin = LEGAL_ADMIN_PERCENT;
+    const operatingCosts = upkeep + safehouseUpkeep;
+    const operatingIncome = Math.max(0, grossIncome - operatingCosts);
+    const turfAdminCost = Math.round((operatingIncome * turfAdmin) / 100);
+    const afterTurfAdmin = operatingIncome - turfAdminCost;
+    const crewCorruptionCost = Math.round((afterTurfAdmin * crewCorruption) / 100);
+    const afterCorruption = afterTurfAdmin - crewCorruptionCost;
+    const legalAdminCost = Math.round((afterCorruption * legalAdmin) / 100);
+    const overheadCost = turfAdminCost + crewCorruptionCost + legalAdminCost;
+    const totalExpenses = operatingCosts + overheadCost;
     factions[faction] = {
       grossIncome,
       upkeep,
@@ -255,14 +252,12 @@ export function calculateEconomySummary(force = false) {
       crewCount,
       supportedCrew,
       supportedCaps: supported,
-      adminTaxPercent: adminTax,
-      adminTaxCost,
+      legalAdminPercent: legalAdmin,
+      legalAdminCost,
       crewCorruptionPercent: crewCorruption,
       crewCorruptionCost,
       turfAdminPercent: turfAdmin,
       turfAdminCost,
-      effectiveOverheadPercent,
-      overheadCost,
       baseHeat,
       landmarkHeat,
       killHeat,
@@ -416,10 +411,9 @@ export function processHourlyTick() {
   const safehouseUpkeep = {};
   const safehouseCount = {};
   const activeSafehouseCount = {};
-  const adminTax = {};
+  const legalAdmin = {};
   const crewCorruption = {};
   const turfAdmin = {};
-  const effectiveOverhead = {};
   const heat = {};
   const totalExpenses = {};
   const net = {};
@@ -430,13 +424,9 @@ export function processHourlyTick() {
     safehouseUpkeep[faction] = row.safehouseUpkeep;
     safehouseCount[faction] = row.safehouseCount;
     activeSafehouseCount[faction] = row.activeSafehouseCount;
-    adminTax[faction] = { percent: row.adminTaxPercent, cost: row.adminTaxCost };
+    legalAdmin[faction] = { percent: row.legalAdminPercent, cost: row.legalAdminCost };
     crewCorruption[faction] = { percent: row.crewCorruptionPercent, cost: row.crewCorruptionCost };
     turfAdmin[faction] = { percent: row.turfAdminPercent, cost: row.turfAdminCost };
-    effectiveOverhead[faction] = {
-      percent: row.effectiveOverheadPercent,
-      cost: row.overheadCost,
-    };
     heat[faction] = row.totalHeat;
     totalExpenses[faction] = row.totalExpenses;
     net[faction] = row.net;
@@ -449,10 +439,9 @@ export function processHourlyTick() {
     safehouseUpkeep,
     safehouseCount,
     activeSafehouseCount,
-    adminTax,
+    legalAdmin,
     crewCorruption,
     turfAdmin,
-    effectiveOverhead,
     heat,
     totalExpenses,
     net,

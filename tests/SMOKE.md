@@ -167,10 +167,10 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Territory: capture bar fills (per tick), block tint updates, minimap updates.
 - [ ] Contested turf: no capture progress while an enemy unit stands on enemy turf; neutral
   turf captures freely.
-- [ ] Economy: hourly tick takes a 30% gross admin tax first, then adds gross income minus
-  crew upkeep, Safehouse upkeep, crew corruption and turf admin; turf admin follows
-  55 × (owned / total)^1.6 (10% map ≈ 1.4%, 50% ≈ 18%, full map 55%); the effective
-  overhead caps at 84.25%; treasury can go negative.
+- [ ] Economy: crew and Safehouse upkeep are paid first; turf admin then follows
+  55 × (owned / total)^1.6 (10% map ≈ 1.4%, 50% ≈ 18%, full map 55%); crew corruption is
+  charged on the remainder; a 30% citywide legal &amp; administration take is charged last.
+  Treasury can go negative.
 - [ ] Center-weighted income: a downtown block pays more than a corner block in the same tier,
   and every label stays inside the selected Low/Mid/High band.
 - [ ] Opening: every faction starts with 1 Underboss / 1 Captain / 4 Soldiers, clamped by turf support.
