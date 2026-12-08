@@ -20,6 +20,7 @@ import {
 } from '../src/core/weather.js';
 import { drawCharacter, drawCharacterBadge, drawDeadBody } from '../src/render/characters.js';
 import { renderMinimap, setMinimapExpanded } from '../src/render/minimap.js';
+import { drawCityEdge, edgeThemesForSeed } from '../src/render/cityEdge.js';
 
 const STATE_KEYS = [
   'world',
@@ -242,6 +243,47 @@ test('render: a building roof only occludes units north of its footprint', () =>
     !buildingOccludesUnit({ ...building, elev: 0 }, 10, -10),
     'a flat building roof does not reach a unit north of it'
   );
+});
+
+test('render: edge themes are seed-driven and use four different sides', () => {
+  const first = edgeThemesForSeed(1);
+  const values = new Set(Object.values(first));
+  assertEqual(values.size, 4, 'all four sides must use different themes');
+  assertEqual(JSON.stringify(edgeThemesForSeed(1)), JSON.stringify(first), 'same seed is stable');
+  const variants = new Set(
+    [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => JSON.stringify(edgeThemesForSeed(seed)))
+  );
+  assert(variants.size > 1, 'different seeds should rearrange the themes');
+  for (let seed = 1; seed <= 24; seed++) {
+    const t = edgeThemesForSeed(seed);
+    const sides = [t.top, t.right, t.bottom, t.left];
+    const water = (theme) => theme === 'river' || theme === 'sea';
+    for (let i = 0; i < 4; i++) {
+      const a = sides[i];
+      const b = sides[(i + 1) % 4];
+      assert(
+        !(water(a) && water(b)),
+        `seed ${seed} has touching water sides: ${a} / ${b}`
+      );
+    }
+  }
+});
+
+test('render: perimeter highway belt draws at the city edge', () => {
+  withRenderState({}, () => {
+    const originalFillRect = ctx.fillRect;
+    let fills = 0;
+    ctx.fillRect = function (...args) {
+      fills++;
+      return originalFillRect.apply(this, args);
+    };
+    try {
+      drawCityEdge(ctx, -200, -200, canvas.width, canvas.height);
+    } finally {
+      ctx.fillRect = originalFillRect;
+    }
+    assert(fills > 0, 'the perimeter belt should draw at least one segment');
+  });
 });
 
 test('render: chunk ground layers and building sprites are cached', () => {

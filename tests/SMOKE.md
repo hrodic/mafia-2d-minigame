@@ -130,6 +130,15 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Boss HP/armor/cash/sprint/hour HUD values update correctly.
 - [ ] Movement: WASD, arrows, click street, minimap click; waypoint marker shows.
 - [ ] Collision: cannot walk through buildings/cars/dumpsters; doors/alley paths work.
+- [ ] Map edge: each side uses a different themed city limit (highway, solid building
+  block, river quay, open sea or rail yard), with a hazard barrier, fence, quay or compound
+  wall at the playable edge. Adjacent sides never share a theme, and river/sea never touch.
+  The arrangement changes with the world seed. The outer two tiles of edge chunks are a walkable promenade, so
+  there is room to walk before the limit. The Boss cannot leave the grid.
+- [ ] Building art: visible south walls have one ground-floor entrance door and upper-floor
+  windows; windows never touch the floor, and door colour/awning/window layout varies.
+  The north border building block shows doors/windows facing the map; east/west/south
+  border blocks are roof-only.
 - [ ] Building occlusion: stand north of a tall building. Its roof fades by 10% (90%
   opacity) with a bright outline, walls stay intact, and the name/HP badge stays above the
   building. Standing beside or south of the building must not change its roof, and an AI

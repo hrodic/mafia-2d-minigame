@@ -60,6 +60,7 @@ export class DistrictChunk {
     this.landmark = null;
     this.safehouse = null;
     this.generateUrbanBlock(rng);
+    this.reserveEdgePromenade(rng);
 
     this.buildSolidMask();
     this.buildPropRects();
@@ -234,6 +235,45 @@ export class DistrictChunk {
           }
           targetCtx.fillRect(wx, wy - curbLift, TILE_SIZE, TILE_SIZE);
         }
+      }
+    }
+  }
+
+  /**
+   * Reserve a two-tile promenade along the map edge so the border has real
+   * walking room before the impassable city limit. Only edge chunks change;
+   * the buildings that remain face the promenade with clean walls.
+   */
+  reserveEdgePromenade(rng) {
+    const gridSize = Math.max(1, Number(this.generation.gridSize) || DEFAULT_GRID_SIZE);
+    const west = this.cx === 0;
+    const east = this.cx === gridSize - 1;
+    const north = this.cy === 0;
+    const south = this.cy === gridSize - 1;
+    if (!west && !east && !north && !south) return;
+
+    const depth = 2;
+    const clearProp = (x, y) => {
+      this.ground[y][x] = TileType.SIDEWALK;
+      this.elevation[y][x] = 1;
+      this.props[y][x] = PropType.NONE;
+      this.propColors[y][x] = '#18181b';
+      this.propVertical[y][x] = false;
+      this.propCurbSide[y][x] = 'N';
+    };
+    const decorate = (x, y) => {
+      if (rng() < 0.16) this.props[y][x] = PropType.TREE;
+    };
+
+    for (let y = 1; y < CHUNK_SIZE - 1; y++) {
+      for (let x = 1; x < CHUNK_SIZE - 1; x++) {
+        const onWest = west && x >= 2 && x < 2 + depth;
+        const onEast = east && x <= CHUNK_SIZE - 3 && x > CHUNK_SIZE - 3 - depth;
+        const onNorth = north && y >= 2 && y < 2 + depth;
+        const onSouth = south && y <= CHUNK_SIZE - 3 && y > CHUNK_SIZE - 3 - depth;
+        if (!onWest && !onEast && !onNorth && !onSouth) continue;
+        clearProp(x, y);
+        decorate(x, y);
       }
     }
   }

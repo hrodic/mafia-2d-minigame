@@ -109,6 +109,22 @@ export function windowLightAlpha(hash, hour, tickTimer, tickDuration = 15) {
   return 0.35 + flicker * 0.45;
 }
 
+/** Deterministic upper-floor window layout; the ground floor is reserved for the door. */
+function windowLayout(item, wallHeight) {
+  const seed = ((item.seed ?? 0)
+    ^ Math.imul(item.wx + 512, 374761393)
+    ^ Math.imul(item.wy + 512, 668265263)) >>> 0;
+  const start = 3 + (seed % 3);
+  const rows = [];
+  for (let y = start; y + 7 <= wallHeight - 12; y += 15) rows.push(y);
+  return { rows, columns: [10, 44], width: 12, height: 7 };
+}
+
+function doorLayout(wallHeight) {
+  const height = Math.min(18, Math.max(12, wallHeight - 14));
+  return { x: 26, y: wallHeight - height, w: 14, h: height };
+}
+
 export function createAsphaltGrainTile(seed = 1) {
   if (typeof document === 'undefined') return null;
   const size = 64;
@@ -182,10 +198,37 @@ function paintBuildingSprite(g, item, wallHeight, cutaway = false) {
     g.fillStyle = 'rgba(251, 191, 36, 0.06)';
     g.fillRect(3, wallY + 2, TILE_SIZE - 6, Math.max(0, wallHeight - 4));
 
-    g.fillStyle = 'rgba(15, 23, 42, 0.62)';
-    for (let wyOff = 8; wyOff < wallHeight - 5; wyOff += 15) {
-      g.fillRect(12, wallY + wyOff, 12, 7);
-      g.fillRect(39, wallY + wyOff, 12, 7);
+    const windows = windowLayout(item, wallHeight);
+    for (const y of windows.rows) {
+      for (const x of windows.columns) {
+        g.fillStyle = 'rgba(15, 23, 42, 0.62)';
+        g.fillRect(x, wallY + y, windows.width, windows.height);
+        g.strokeStyle = 'rgba(15, 23, 42, 0.5)';
+        g.lineWidth = 1;
+        g.strokeRect(x + 0.5, wallY + y + 0.5, windows.width - 1, windows.height - 1);
+        g.fillStyle = 'rgba(255, 255, 255, 0.07)';
+        g.fillRect(x + 1, wallY + y + 1, windows.width - 2, 1);
+      }
+    }
+
+    const door = doorLayout(wallHeight);
+    const doorHash = hashWindow(item.seed ?? 0, item.wx, item.wy, 9, 9);
+    const doorColors = ['#3f2418', '#18181b', '#7f1d1d', '#1e3a5f'];
+    g.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    g.fillRect(door.x - 2, wallY + door.y - 2, door.w + 4, door.h + 2);
+    g.fillStyle = doorColors[doorHash % doorColors.length];
+    g.fillRect(door.x, wallY + door.y, door.w, door.h);
+    g.fillStyle = 'rgba(255, 255, 255, 0.1)';
+    g.fillRect(door.x + 1, wallY + door.y + 1, door.w - 2, 1);
+    g.fillStyle = '#d4a017';
+    g.fillRect(door.x + door.w - 4, wallY + door.y + door.h * 0.55, 1.5, 2);
+    g.fillStyle = 'rgba(148, 163, 184, 0.35)';
+    g.fillRect(door.x - 2, wallY + door.y + door.h - 1, door.w + 4, 2);
+    if (doorHash % 3 === 0) {
+      g.fillStyle = doorHash % 2 === 0 ? '#7f1d1d' : '#1e3a5f';
+      g.fillRect(door.x - 4, wallY + door.y - 8, door.w + 8, 4);
+      g.fillStyle = 'rgba(255, 255, 255, 0.12)';
+      g.fillRect(door.x - 4, wallY + door.y - 8, door.w + 8, 1);
     }
 
     g.fillStyle = 'rgba(0, 0, 0, 0.22)';
@@ -246,14 +289,19 @@ function drawWindowLights(item, wallHeight) {
   const wallTop = item.wy + TILE_SIZE - wallHeight;
   const hour = state.gameHour || 0;
   const tickTimer = state.tickTimer || 0;
-  let row = 0;
-  for (let wyOff = 8; wyOff < wallHeight - 5; wyOff += 15, row++) {
-    for (let col = 0; col < 2; col++) {
+  const layout = windowLayout(item, wallHeight);
+  for (let row = 0; row < layout.rows.length; row++) {
+    for (let col = 0; col < layout.columns.length; col++) {
       const hash = hashWindow(item.seed ?? 0, item.wx, item.wy, row, col);
       if (!isWindowLit(item.seed ?? 0, item.wx, item.wy, row, col, hour)) continue;
       const alpha = windowLightAlpha(hash, hour, tickTimer, state.tickDuration || 15);
       ctx.fillStyle = `rgba(245, 194, 107, ${alpha.toFixed(2)})`;
-      ctx.fillRect(item.wx + (col === 0 ? 12 : 39), wallTop + wyOff, 12, 7);
+      ctx.fillRect(
+        item.wx + layout.columns[col],
+        wallTop + layout.rows[row],
+        layout.width,
+        layout.height
+      );
     }
   }
 }

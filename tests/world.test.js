@@ -104,6 +104,44 @@ test('world: starting HQ corners use the normal generated income', () => {
   assert(hq.income < 1250, `corner income ${hq.income} should stay below the Mid hard floor`);
 });
 
+test('world: edge chunks reserve a walkable promenade strip', () => {
+  const northWest = new DistrictChunk(0, 0, GENERATION);
+  for (let y = 1; y < 14; y++) {
+    for (const x of [2, 3]) {
+      assert(
+        northWest.ground[y][x] !== TileType.BUILDING,
+        `west promenade tile ${x},${y} should be walkable`
+      );
+    }
+  }
+  for (let x = 1; x < 14; x++) {
+    for (const y of [2, 3]) {
+      assert(
+        northWest.ground[y][x] !== TileType.BUILDING,
+        `north promenade tile ${x},${y} should be walkable`
+      );
+    }
+  }
+
+  const southEast = new DistrictChunk(14, 14, GENERATION);
+  for (let y = 1; y < 14; y++) {
+    for (const x of [11, 12]) {
+      assert(
+        southEast.ground[y][x] !== TileType.BUILDING,
+        `east promenade tile ${x},${y} should be walkable`
+      );
+    }
+  }
+  for (let x = 1; x < 14; x++) {
+    for (const y of [11, 12]) {
+      assert(
+        southEast.ground[y][x] !== TileType.BUILDING,
+        `south promenade tile ${x},${y} should be walkable`
+      );
+    }
+  }
+});
+
 test('world: starting corners are assigned to the right factions', () => {
   const last = GENERATION.gridSize - 1;
   assertEqual(new DistrictChunk(0, 0, GENERATION).faction, Faction.PLAYER);

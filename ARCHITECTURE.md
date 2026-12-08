@@ -584,9 +584,16 @@ per-snapshot unit index (O(n) lookups). Chunk deltas and NAT/TURN work are track
 
 `render/renderer.js` culls chunks/tiles to the viewport, collects ground/buildings/props
 and characters into a depth-sorted list, and draws layers: a subtle world-space city
-backdrop (outside the playable chunks), ground + faction tint, capture bars, turf income
-labels, blood decals/corpses, waypoint and muzzle-accurate aim/reticle UI, characters, then
-effects (slash arcs, muzzle flashes, tracers, blood, sparks, casings, floating text).
+backdrop (outside the playable chunks), a themed city-limit belt whose four sides are
+seed-shuffled among highway, solid building block, river quay, open sea and rail yard
+(with a hazard barrier, fence, quay or compound wall at the playable edge), ground +
+faction tint, capture bars, turf income labels, blood decals/corpses, waypoint and
+muzzle-accurate aim/reticle UI, characters, then effects (slash arcs, muzzle flashes,
+tracers, blood, sparks, casings, floating text). Edge chunks reserve a two-tile walkable
+promenade before the belt, and river/sea never occupy touching sides. Visible south-facing
+building walls carry one ground-floor entrance door with upper-floor windows above it; the
+border building block shows doors and windows only on the north side, while its other
+orientations are roof-only because the camera never sees those walls.
 Character HP/armor bars and rank/boss labels are drawn as a separate final overlay, so they
 stay visible above buildings. Only the local Boss can trigger the roof fade: when its body
 is north of a building footprint and overlaps the roof, the renderer draws a cached

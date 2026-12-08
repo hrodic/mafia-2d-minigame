@@ -28,6 +28,7 @@ import { canvas, ctx } from './canvas.js';
 import { drawBuilding, drawProp, drawStreetlightGlows, createAsphaltGrainTile, buildingOccludesUnit } from './world.js';
 import { drawCharacter, drawCharacterBadge, drawDeadBody } from './characters.js';
 import { drawCityBackdrop } from './backdrop.js';
+import { drawCityEdge } from './cityEdge.js';
 import { renderMinimap } from './minimap.js';
 import { updateAndDrawRain, drawAmbientLight } from './weather.js';
 import { isRaining } from '../core/weather.js';
@@ -137,6 +138,7 @@ export function render(dt = 1 / 60) {
 
   // Decorative city outside the generated/playable chunks.
   drawCityBackdrop(ctx, camLeft, camTop, viewW, viewH);
+  drawCityEdge(ctx, camLeft, camTop, viewW, viewH);
 
   const minCx = Math.floor(camLeft / CHUNK_PX) - 1;
   const maxCx = Math.floor(camRight / CHUNK_PX) + 1;
