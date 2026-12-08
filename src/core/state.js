@@ -22,7 +22,9 @@ import {
   ALL_FACTION_SLOTS,
   DEFAULT_SINGLE_BOSS_NAME,
   clampFactionCount,
+  defaultPalettesForOrgs,
   ensureUniqueOrgs,
+  ensureUniquePalettes,
   getActiveFactionSlots,
 } from '../config/organizations.js';
 import { createFactionTactics } from '../config/tactics.js';
@@ -49,8 +51,8 @@ function createMatchStats() {
  * Build a complete fresh state object for a new match.
  *
  * `config` mirrors the `initWorld` arguments: `gridSize`, `tickDuration`,
- * `incomeTier`, `factionCount`, `orgRoster`, `seed`, `autoStart`, plus the
- * long-lived `world` and `net` references that a reset must preserve.
+ * `incomeTier`, `factionCount`, `orgRoster`, `paletteRoster`, `seed`, `autoStart`,
+ * plus the long-lived `world` and `net` references that a reset must preserve.
  */
 export function createGameState(config = {}) {
   const currentGridSize = Math.max(5, Math.min(25, config.gridSize ?? DEFAULT_GRID_SIZE));
@@ -58,6 +60,9 @@ export function createGameState(config = {}) {
   const currentIncomeTier = INCOME_TIERS[config.incomeTier] ? config.incomeTier : 'HIGH';
   const activeFactionCount = clampFactionCount(config.factionCount);
   const selectedFactionOrgs = ensureUniqueOrgs(config.orgRoster ?? DEFAULT_ORG_ROSTER);
+  const selectedFactionPalettes = ensureUniquePalettes(
+    config.paletteRoster ?? defaultPalettesForOrgs(selectedFactionOrgs)
+  );
   const activeFactions = getActiveFactionSlots(activeFactionCount);
   const matchUnitCaps = clampMatchUnitCaps(currentGridSize, config.unitCaps);
   const playerDefaultCaps = defaultSpawnCaps(matchUnitCaps, UNIT_CAPS.humanCapFraction);
@@ -185,6 +190,7 @@ export function createGameState(config = {}) {
     playerBossName: config.playerBossName ?? DEFAULT_SINGLE_BOSS_NAME,
     activeFactions,
     selectedFactionOrgs,
+    selectedFactionPalettes,
     activeFactionCount,
     currentGridSize,
     tickDuration,

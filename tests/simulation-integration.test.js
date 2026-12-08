@@ -29,6 +29,7 @@ const STATE_KEYS = [
   'sprintButtonHeld',
   'activeFactions',
   'selectedFactionOrgs',
+  'selectedFactionPalettes',
   'activeFactionCount',
   'currentGridSize',
   'tickDuration',

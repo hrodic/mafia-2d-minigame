@@ -6,6 +6,7 @@ import { renderHostLobby, renderGuestLobby } from '../src/ui/lobbyUI.js';
 const CFG4 = {
   factionCount: 4,
   orgRoster: ['COSA_NOSTRA', 'BRATVA', 'TRIADS', 'CARTEL'],
+  paletteRoster: ['LIME', 'SKY', 'AMBER', 'TEAL'],
 };
 
 function withLobbyFixtures(fn) {
@@ -55,7 +56,7 @@ test('lobbyUI: host roster renders humans, AI slots and open slots', () => {
     assert(roster.textContent.includes('Host Boss'));
     assert(roster.textContent.includes('Guest Boss'));
     assert(roster.textContent.includes('AI 1'));
-    assert(roster.textContent.includes('Open Slot (Mexican Cartel)'));
+    assert(roster.textContent.includes('Open Slot (Mexican Cartel · Teal)'));
     assertEqual(count.textContent, '2/3 Humans · 1 AI');
     assertEqual(start.disabled, true);
     assert(start.textContent.includes('Waiting for Open Slots'));
@@ -143,12 +144,15 @@ test('lobbyUI: guest roster renders assignment and safe player names', () => {
       tickSeconds: 10,
       incomeTier: 'HIGH',
       orgRoster: CFG4.orgRoster,
+      paletteRoster: CFG4.paletteRoster,
       unitCaps: { maxSoldiers: 180, maxCaptains: 30, maxUnderbosses: 15 },
     };
 
     renderGuestLobby({ roster, settings: guestSettings, me: guest });
 
-    assertEqual(assigned.textContent, 'Pakhan (Russian Bratva)');
+    assertEqual(assigned.textContent, 'Pakhan (Russian Bratva · Sky)');
+    assert(guestRoster.textContent.includes('Chinese Triads · Amber'));
+    assert(guestRoster.textContent.includes('American Mafia · Lime'));
     assertEqual(
       settings.textContent,
       'Map: 15×15 · Tick: 10s · Income: HIGH · Full-map crew: 180 Soldiers / 30 Captains / 15 Underbosses (225 total)'

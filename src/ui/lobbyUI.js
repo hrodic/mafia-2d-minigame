@@ -2,7 +2,7 @@
 // receives plain data and writes safe DOM nodes. Peer names are never inserted
 // through innerHTML.
 
-import { ORGANIZATIONS, defaultAiBossName } from '../config/organizations.js';
+import { ORGANIZATIONS, applyPalette, defaultAiBossName } from '../config/organizations.js';
 
 function make(tag, className, text) {
   const el = document.createElement(tag);
@@ -11,21 +11,22 @@ function make(tag, className, text) {
   return el;
 }
 
-function makeBadge(org, sizeClass = 'w-2.5 h-2.5', extraClass = '') {
+function makeBadge(meta, sizeClass = 'w-2.5 h-2.5', extraClass = '') {
   const badge = make('span', `${sizeClass} rounded-full flex-shrink-0 ${extraClass}`.trim());
-  badge.style.background = org.badge;
+  badge.style.background = meta.badge;
+  badge.title = meta.paletteName || '';
   return badge;
 }
 
-function occupantRow(occupant, org) {
+function occupantRow(occupant, meta) {
   const row = make(
     'div',
     'flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-[11px]'
   );
   const info = make('div', 'flex items-center gap-2 truncate');
-  info.append(makeBadge(org));
+  info.append(makeBadge(meta));
   info.append(make('span', 'font-bold text-white truncate', occupant.name));
-  info.append(make('span', 'text-zinc-400', `(${org.short})`));
+  info.append(make('span', 'text-zinc-400', `(${meta.short} · ${meta.paletteName})`));
   const role = make(
     'span',
     `font-mono text-[10px] font-bold ${occupant.isHost ? 'text-amber-300' : 'text-emerald-400'}`,
@@ -35,15 +36,15 @@ function occupantRow(occupant, org) {
   return row;
 }
 
-function aiRow(idx, org, onToggleSlot, aiName = 'AI') {
+function aiRow(idx, meta, onToggleSlot, aiName = 'AI') {
   const row = make(
     'div',
     'flex items-center justify-between bg-zinc-900/70 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-[11px]'
   );
   const info = make('div', 'flex items-center gap-2 truncate');
-  info.append(makeBadge(org));
+  info.append(makeBadge(meta));
   info.append(make('span', 'font-semibold text-purple-300', aiName));
-  info.append(make('span', 'text-zinc-400', `(${org.short})`));
+  info.append(make('span', 'text-zinc-400', `(${meta.short} · ${meta.paletteName})`));
   const btn = make(
     'button',
     'mp-slot-toggle bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-200 text-[10px] font-bold px-2 py-0.5 rounded transition',
@@ -56,14 +57,14 @@ function aiRow(idx, org, onToggleSlot, aiName = 'AI') {
   return row;
 }
 
-function openSlotRow(idx, org, onToggleSlot) {
+function openSlotRow(idx, meta, onToggleSlot) {
   const row = make(
     'div',
     'flex items-center justify-between bg-zinc-900/40 border border-dashed border-zinc-800 rounded-lg px-2.5 py-1.5 text-[11px]'
   );
   const info = make('div', 'flex items-center gap-2 truncate');
-  info.append(makeBadge(org, 'w-2.5 h-2.5', 'opacity-50'));
-  info.append(make('span', 'text-zinc-500 italic', `Open Slot (${org.short})`));
+  info.append(makeBadge(meta, 'w-2.5 h-2.5', 'opacity-50'));
+  info.append(make('span', 'text-zinc-500 italic', `Open Slot (${meta.short} · ${meta.paletteName})`));
   const btn = make(
     'button',
     'mp-slot-toggle bg-purple-950/80 hover:bg-purple-900 border border-purple-500/50 text-purple-200 text-[10px] font-bold px-2 py-0.5 rounded transition',
@@ -97,15 +98,16 @@ export function renderHostLobby({
   for (let idx = 0; idx < config.factionCount; idx++) {
     const slotFaction = slots[idx];
     const org = ORGANIZATIONS[config.orgRoster[idx]] || ORGANIZATIONS.COSA_NOSTRA;
+    const meta = applyPalette(org, config.paletteRoster?.[idx]);
     const occupant = seatedPeers.find((p) => p.faction === slotFaction);
 
     if (occupant) {
-      rosterEl.append(occupantRow(occupant, org));
+      rosterEl.append(occupantRow(occupant, meta));
     } else if (slotClosedAsAI[idx]) {
       aiCount++;
-      rosterEl.append(aiRow(idx, org, toggleSlot, defaultAiBossName(aiCount)));
+      rosterEl.append(aiRow(idx, meta, toggleSlot, defaultAiBossName(aiCount)));
     } else {
-      rosterEl.append(openSlotRow(idx, org, toggleSlot));
+      rosterEl.append(openSlotRow(idx, meta, toggleSlot));
     }
   }
 
@@ -138,8 +140,9 @@ export function renderGuestLobby({ roster, settings, me }) {
     assignedEl.textContent = '';
     if (me && settings) {
       const org = ORGANIZATIONS[settings.orgRoster?.[me.slotIdx]] || ORGANIZATIONS.BRATVA;
-      const label = make('span', '', `${org.ranks.BOSS} (${org.name})`);
-      label.style.color = org.accent;
+      const meta = applyPalette(org, settings.paletteRoster?.[me.slotIdx]);
+      const label = make('span', '', `${org.ranks.BOSS} (${org.name} · ${meta.paletteName})`);
+      label.style.color = meta.accent;
       assignedEl.append(label);
     } else {
       assignedEl.textContent = 'Assigning seat...';
@@ -162,14 +165,15 @@ export function renderGuestLobby({ roster, settings, me }) {
 
   for (const p of roster) {
     const org = ORGANIZATIONS[settings?.orgRoster?.[p.slotIdx]] || ORGANIZATIONS.COSA_NOSTRA;
+    const meta = applyPalette(org, settings?.paletteRoster?.[p.slotIdx]);
     const row = make(
       'div',
       'flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1 text-[11px]'
     );
     const info = make('div', 'flex items-center gap-2 truncate');
-    info.append(makeBadge(org, 'w-2 h-2'));
+    info.append(makeBadge(meta, 'w-2 h-2'));
     info.append(make('span', 'font-bold text-zinc-200 truncate', p.name));
-    info.append(make('span', 'text-zinc-500', `(${org.short})`));
+    info.append(make('span', 'text-zinc-500', `(${org.short} · ${meta.paletteName})`));
     const role = make(
       'span',
       `font-mono text-[10px] ${p.isHost ? 'text-amber-300' : p.isAI ? 'text-purple-300' : 'text-emerald-400'}`,

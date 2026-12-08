@@ -2,7 +2,7 @@
 // floating combat text. The simulation only calls the spawn helpers.
 
 import { Faction, UnitRank } from '../config/enums.js';
-import { FACTION_META } from '../config/organizations.js';
+import { DEFAULT_SKIN_COLOR, FACTION_META } from '../config/organizations.js';
 import { state } from '../core/state.js';
 
 
@@ -61,7 +61,15 @@ export function spawnBloodSplash(x, y, intensity = 1, isKill = false, dirAngle =
   }
 }
 
-export function spawnDeadBody(x, y, faction, rank, facing, fallAngle = facing) {
+export function spawnDeadBody(
+  x,
+  y,
+  faction,
+  rank,
+  facing,
+  fallAngle = facing,
+  skinColor = null
+) {
   const meta = FACTION_META[faction] || FACTION_META[Faction.NEUTRAL];
   const collapseDir = Math.cos(fallAngle) >= 0 ? 1 : -1;
   deadBodies.push({
@@ -69,6 +77,7 @@ export function spawnDeadBody(x, y, faction, rank, facing, fallAngle = facing) {
     y,
     coatColor: meta.coat,
     accentColor: meta.accent,
+    skinColor: skinColor || meta.skins?.[0] || DEFAULT_SKIN_COLOR,
     isBoss: rank === UnitRank.BOSS,
     isUnderboss: rank === UnitRank.UNDERBOSS,
     isCaptain: rank === UnitRank.CAPTAIN,

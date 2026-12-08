@@ -1,5 +1,6 @@
 // Character and corpse drawing: directional fedora figures, weapons, bars.
 
+import { DEFAULT_SKIN_COLOR } from '../config/organizations.js';
 import { ctx } from './canvas.js';
 
 
@@ -42,7 +43,7 @@ export function drawDeadBody(body) {
   ctx.fillRect(-1, -9, 2, 7);
 
   // Head with closed eyes
-  ctx.fillStyle = '#eab38f';
+  ctx.fillStyle = body.skinColor || DEFAULT_SKIN_COLOR;
   ctx.beginPath();
   ctx.arc(0, -17, 6.2, 0, Math.PI * 2);
   ctx.fill();
@@ -109,8 +110,8 @@ function drawWeaponArm(shoulderX, shoulderY, handX, handY, coatColor, accentColo
 }
 
 /** Hand wrapped around the weapon grip (drawn after the weapon). */
-function drawWeaponHand() {
-  ctx.fillStyle = '#f1c29b';
+function drawWeaponHand(skinColor) {
+  ctx.fillStyle = skinColor;
   ctx.beginPath();
   ctx.arc(0, 0, 1.9, 0, Math.PI * 2);
   ctx.fill();
@@ -210,10 +211,713 @@ function drawGunSprite(type, isShooting) {
   }
 }
 
+/** Classic wide-brim fedora used by the American Mafia and as a safe fallback. */
+function drawFedora(isBoss, accentColor) {
+  ctx.fillStyle = isBoss ? '#09090b' : '#18181b';
+  ctx.beginPath();
+  ctx.ellipse(0, -36.5, isBoss ? 11.5 : 10, 3.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.roundRect(isBoss ? -6.5 : -5.5, -42.5, isBoss ? 13 : 11, 6.5, 2.5);
+  ctx.fill();
+
+  ctx.fillStyle = accentColor;
+  ctx.fillRect(isBoss ? -6.5 : -5.5, -38.2, isBoss ? 13 : 11, 1.8);
+}
+
+/** Dark hood shell drawn behind the head so the face stays readable. */
+function drawFactionHoodBack(style, hitFlash) {
+  if (!style || style.collar !== 'hood') return;
+  ctx.save();
+  ctx.fillStyle = hitFlash ? 'rgba(255, 255, 255, 0.92)' : 'rgba(24, 24, 27, 0.96)';
+  ctx.beginPath();
+  ctx.roundRect(-9.5, -42, 19, 22, 8);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Faction collar / lapel silhouette; drawn after the shirt but before the head. */
+function drawFactionCollar(style, hitFlash, accentColor) {
+  if (!style) return;
+  const dark = hitFlash ? '#ffffff' : 'rgba(9, 9, 11, 0.74)';
+  const trim = hitFlash ? '#ffffff' : accentColor;
+  const fur = hitFlash ? '#ffffff' : '#52525b';
+  const furLight = hitFlash ? '#ffffff' : '#71717a';
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  switch (style.collar) {
+    case 'lapel': {
+      ctx.strokeStyle = dark;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-7.5, -26);
+      ctx.lineTo(-1.5, -19.5);
+      ctx.moveTo(7.5, -26);
+      ctx.lineTo(1.5, -19.5);
+      ctx.stroke();
+      ctx.fillStyle = hitFlash ? '#ffffff' : '#f4f4f5';
+      ctx.beginPath();
+      ctx.arc(-2.8, -22.5, 0.75, 0, Math.PI * 2);
+      ctx.arc(2.8, -22.5, 0.75, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'fur': {
+      ctx.fillStyle = fur;
+      ctx.beginPath();
+      ctx.roundRect(-9.5, -27.5, 19, 4.5, 2.5);
+      ctx.fill();
+      ctx.fillStyle = furLight;
+      for (let x = -8; x <= 8; x += 2.4) {
+        ctx.beginPath();
+        ctx.arc(x, -25.4, 1.05, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+    case 'high': {
+      ctx.fillStyle = dark;
+      ctx.beginPath();
+      ctx.moveTo(-7.5, -26.5);
+      ctx.lineTo(-3, -29.5);
+      ctx.lineTo(-1.5, -22);
+      ctx.lineTo(-6, -21);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(7.5, -26.5);
+      ctx.lineTo(3, -29.5);
+      ctx.lineTo(1.5, -22);
+      ctx.lineTo(6, -21);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = trim;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(-5.8, -25.2);
+      ctx.lineTo(-2.8, -26.8);
+      ctx.moveTo(5.8, -25.2);
+      ctx.lineTo(2.8, -26.8);
+      ctx.stroke();
+      break;
+    }
+    case 'mandarin': {
+      ctx.fillStyle = trim;
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.roundRect(-4.5, -28.5, 9, 3.2, 1.2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = dark;
+      ctx.fillRect(-0.8, -28.2, 1.6, 2.6);
+      break;
+    }
+    case 'scarf': {
+      ctx.fillStyle = trim;
+      ctx.globalAlpha = 0.88;
+      ctx.beginPath();
+      ctx.roundRect(-7.5, -28.2, 15, 3.2, 1.6);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(3.6, -26);
+      ctx.lineTo(6.3, -18.5);
+      ctx.lineTo(4.5, -17.8);
+      ctx.lineTo(2.2, -25.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      break;
+    }
+    case 'vest': {
+      ctx.fillStyle = hitFlash ? '#ffffff' : 'rgba(9, 9, 11, 0.34)';
+      ctx.beginPath();
+      ctx.roundRect(-6, -25, 12, 14.5, 3);
+      ctx.fill();
+      ctx.fillStyle = trim;
+      for (let y = -22; y <= -14; y += 3) {
+        ctx.beginPath();
+        ctx.arc(0, y, 0.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+    case 'sash': {
+      ctx.strokeStyle = trim;
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(-8, -24.5);
+      ctx.lineTo(5.5, -12.5);
+      ctx.stroke();
+      ctx.fillStyle = trim;
+      ctx.beginPath();
+      ctx.arc(-8, -24.5, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      break;
+    }
+    case 'hood': {
+      ctx.strokeStyle = dark;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(-8, -27);
+      ctx.quadraticCurveTo(-9, -20, 0, -18);
+      ctx.quadraticCurveTo(9, -20, 8, -27);
+      ctx.stroke();
+      ctx.strokeStyle = trim;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-3, -23);
+      ctx.lineTo(-3.2, -17.5);
+      ctx.moveTo(3, -23);
+      ctx.lineTo(3.2, -17.5);
+      ctx.stroke();
+      ctx.fillStyle = trim;
+      ctx.beginPath();
+      ctx.arc(-3.2, -17.2, 0.9, 0, Math.PI * 2);
+      ctx.arc(3.2, -17.2, 0.9, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    default:
+      break;
+  }
+  ctx.restore();
+}
+
+/** Small chest prop; skipped when the unit faces away. */
+function drawFactionChestProp(style, hitFlash, accentColor, facingUp) {
+  if (!style || facingUp) return;
+  const ink = hitFlash ? '#ffffff' : '#d4d4d8';
+  const dark = hitFlash ? '#ffffff' : '#3f3f46';
+  const trim = hitFlash ? '#ffffff' : accentColor;
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  switch (style.prop) {
+    case 'chain': {
+      ctx.strokeStyle = hitFlash ? '#ffffff' : '#facc15';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-4.5, -24);
+      ctx.quadraticCurveTo(0, -19.5, 4.5, -24);
+      ctx.stroke();
+      ctx.fillStyle = hitFlash ? '#ffffff' : '#fde047';
+      ctx.beginPath();
+      ctx.arc(0, -21.2, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'axe': {
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, -24);
+      ctx.lineTo(0, -18.5);
+      ctx.stroke();
+      ctx.fillStyle = ink;
+      ctx.beginPath();
+      ctx.moveTo(-2.8, -23.5);
+      ctx.lineTo(2.8, -23.5);
+      ctx.lineTo(1.6, -21);
+      ctx.lineTo(-1.6, -21);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = dark;
+      ctx.fillRect(-0.7, -21.2, 1.4, 2.4);
+      break;
+    }
+    case 'rosary': {
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(-3.5, -24);
+      ctx.quadraticCurveTo(0, -18.8, 3.5, -24);
+      ctx.stroke();
+      ctx.fillStyle = ink;
+      for (let i = -3; i <= 3; i += 1.5) {
+        const t = (i + 3) / 6;
+        const y = -24 + Math.sin(t * Math.PI) * 4.3;
+        ctx.beginPath();
+        ctx.arc(i * 0.95, y, 0.55, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillRect(-0.45, -19.5, 0.9, 2.6);
+      ctx.fillRect(-1.3, -18.7, 2.6, 0.8);
+      break;
+    }
+    case 'jade': {
+      ctx.fillStyle = hitFlash ? '#ffffff' : '#4ade80';
+      ctx.beginPath();
+      ctx.roundRect(-1.6, -23.5, 3.2, 4, 1.2);
+      ctx.fill();
+      ctx.fillStyle = hitFlash ? '#ffffff' : '#bbf7d0';
+      ctx.beginPath();
+      ctx.arc(-0.5, -22.4, 0.6, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'bulletbelt': {
+      ctx.strokeStyle = dark;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-7, -24);
+      ctx.lineTo(6, -16.5);
+      ctx.stroke();
+      ctx.fillStyle = hitFlash ? '#ffffff' : '#facc15';
+      for (let i = 0; i < 4; i++) {
+        const x = -5.5 + i * 2.8;
+        const y = -23.2 + i * 1.8;
+        ctx.fillRect(x - 0.55, y - 1.2, 1.1, 2.4);
+      }
+      break;
+    }
+    case 'keys': {
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.arc(4.8, -18.5, 1.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(4.8, -17);
+      ctx.lineTo(4.2, -14.5);
+      ctx.moveTo(5.2, -17);
+      ctx.lineTo(5.8, -14.8);
+      ctx.stroke();
+      ctx.fillStyle = trim;
+      ctx.beginPath();
+      ctx.arc(4.2, -14.3, 0.6, 0, Math.PI * 2);
+      ctx.arc(5.8, -14.5, 0.6, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    default:
+      break;
+  }
+  ctx.restore();
+}
+
+/** Face detail drawn over the head but under the headwear. */
+function drawFactionFace(style, hitFlash, facingUp) {
+  if (!style || facingUp || style.face === 'clean') return;
+  const ink = hitFlash ? '#ffffff' : '#18181b';
+  ctx.save();
+  ctx.strokeStyle = ink;
+  ctx.fillStyle = ink;
+  ctx.lineCap = 'round';
+
+  const mustache = (width, thickness) => {
+    ctx.lineWidth = thickness;
+    ctx.beginPath();
+    ctx.moveTo(-width, -28.4);
+    ctx.quadraticCurveTo(-width * 0.45, -27.5, 0, -28.1);
+    ctx.quadraticCurveTo(width * 0.45, -27.5, width, -28.4);
+    ctx.stroke();
+  };
+
+  switch (style.face) {
+    case 'mustache':
+      mustache(3, 1.3);
+      break;
+    case 'thinmustache':
+      mustache(2.6, 0.9);
+      break;
+    case 'fullmustache':
+      mustache(3.4, 1.9);
+      break;
+    case 'goatee':
+      mustache(2.8, 1.2);
+      ctx.beginPath();
+      ctx.ellipse(0, -25.6, 2.2, 2.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    case 'beard':
+      mustache(3.4, 1.6);
+      ctx.beginPath();
+      ctx.ellipse(0, -26.8, 5.3, 4.6, 0, 0, Math.PI);
+      ctx.fill();
+      break;
+    case 'stubble':
+      ctx.globalAlpha = 0.34;
+      ctx.beginPath();
+      ctx.ellipse(0, -26.8, 5.5, 4.5, 0, 0, Math.PI);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      break;
+    default:
+      break;
+  }
+  ctx.restore();
+}
+
+/** Faction headwear. Officers and soldiers can wear different silhouettes. */
+function drawFactionHeadwear(style, isOfficer, isBoss, hitFlash, accentColor, horizShift) {
+  if (!style) {
+    if (isOfficer) drawFedora(isBoss, accentColor);
+    return;
+  }
+  const hat = isOfficer ? style.hat : style.soldierHat;
+  if (!hat || hat === 'none') return;
+
+  const dark = hitFlash ? '#ffffff' : '#18181b';
+  const mid = hitFlash ? '#ffffff' : '#27272a';
+  const trim = hitFlash ? '#ffffff' : accentColor;
+  const fur = hitFlash ? '#ffffff' : '#52525b';
+  const furLight = hitFlash ? '#ffffff' : '#71717a';
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  switch (hat) {
+    case 'fedora':
+      drawFedora(isBoss, accentColor);
+      break;
+    case 'flatcap': {
+      ctx.fillStyle = mid;
+      ctx.beginPath();
+      ctx.roundRect(-7, -40, 14, 6, 3);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(horizShift * 2, -34.8, 13, 2.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = trim;
+      ctx.fillRect(-7, -37.4, 14, 1.4);
+      ctx.beginPath();
+      ctx.arc(0, -40.3, 1, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'coppola': {
+      ctx.fillStyle = mid;
+      ctx.beginPath();
+      ctx.roundRect(-7.5, -39.8, 15, 5.4, 3);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(horizShift * 2.5, -35, 12.5, 2.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = trim;
+      ctx.fillRect(-7.5, -37.5, 15, 1.2);
+      ctx.fillStyle = dark;
+      ctx.beginPath();
+      ctx.arc(0, -39.8, 0.9, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'ushanka': {
+      ctx.fillStyle = mid;
+      ctx.beginPath();
+      ctx.roundRect(-7.5, -42.5, 15, 8.5, 4);
+      ctx.fill();
+      ctx.fillStyle = fur;
+      ctx.beginPath();
+      ctx.roundRect(-9.5, -37.5, 4, 7, 2);
+      ctx.roundRect(5.5, -37.5, 4, 7, 2);
+      ctx.fill();
+      ctx.fillStyle = furLight;
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        ctx.arc(-8.1 + i * 5.4, -38.2, 1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = trim;
+      ctx.fillRect(-7.5, -37.2, 15, 1.5);
+      break;
+    }
+    case 'roundcap': {
+      ctx.fillStyle = mid;
+      ctx.beginPath();
+      ctx.arc(0, -36.2, 7, Math.PI, 0);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(horizShift * 2, -35.2, 9, 2.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = trim;
+      ctx.fillRect(-7, -36.8, 14, 1.2);
+      break;
+    }
+    case 'vaquero': {
+      ctx.fillStyle = dark;
+      ctx.beginPath();
+      ctx.ellipse(0, -35.2, 15.5, 3.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = mid;
+      ctx.beginPath();
+      ctx.roundRect(-5.5, -45, 11, 9.5, 3);
+      ctx.fill();
+      ctx.fillStyle = trim;
+      ctx.fillRect(-5.5, -38.2, 11, 1.6);
+      ctx.strokeStyle = dark;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(-3, -44);
+      ctx.quadraticCurveTo(0, -42.5, 3, -44);
+      ctx.stroke();
+      break;
+    }
+    case 'headband': {
+      ctx.fillStyle = trim;
+      ctx.globalAlpha = 0.9;
+      ctx.fillRect(-7.5, -36.2, 15, 2.2);
+      const side = horizShift >= 0 ? -1 : 1;
+      ctx.beginPath();
+      ctx.moveTo(side * 7, -36);
+      ctx.lineTo(side * 10.5, -33.5);
+      ctx.lineTo(side * 9.8, -31.8);
+      ctx.lineTo(side * 6.8, -34.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = dark;
+      ctx.beginPath();
+      ctx.arc(side * 6.6, -35.2, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'bandana': {
+      ctx.fillStyle = trim;
+      ctx.globalAlpha = 0.88;
+      ctx.fillRect(-8, -36.6, 16, 3);
+      const side = horizShift >= 0 ? -1 : 1;
+      ctx.beginPath();
+      ctx.moveTo(side * 8, -36.4);
+      ctx.lineTo(side * 11.5, -34.2);
+      ctx.lineTo(side * 10.4, -31.5);
+      ctx.lineTo(side * 7.4, -34.4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      break;
+    }
+    case 'headwrap': {
+      ctx.fillStyle = trim;
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.roundRect(-8, -39.5, 16, 4, 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.75;
+      ctx.beginPath();
+      ctx.roundRect(-7.5, -36, 15, 3, 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      const side = horizShift >= 0 ? -1 : 1;
+      ctx.fillStyle = dark;
+      ctx.beginPath();
+      ctx.arc(side * 7.5, -38, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(side * 7.5, -37);
+      ctx.lineTo(side * 10.5, -33.5);
+      ctx.lineTo(side * 9.2, -32.2);
+      ctx.lineTo(side * 6.8, -35.5);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
+    case 'hood': {
+      ctx.fillStyle = dark;
+      ctx.beginPath();
+      ctx.moveTo(-3.5, -41);
+      ctx.lineTo(0, -45);
+      ctx.lineTo(3.5, -41);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = dark;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(0, -31.5, 8.7, Math.PI * 0.94, Math.PI * 2.06);
+      ctx.stroke();
+      ctx.fillStyle = dark;
+      ctx.beginPath();
+      ctx.moveTo(-9.2, -34);
+      ctx.lineTo(-8.2, -22.5);
+      ctx.lineTo(-6.2, -22.5);
+      ctx.lineTo(-7.2, -34);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(9.2, -34);
+      ctx.lineTo(8.2, -22.5);
+      ctx.lineTo(6.2, -22.5);
+      ctx.lineTo(7.2, -34);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
+    default:
+      break;
+  }
+  ctx.restore();
+}
+
+/** Mouth-level prop drawn after the face. */
+function drawFactionMouthProp(style, hitFlash, horizShift, facingUp) {
+  if (!style || facingUp || style.prop !== 'cigar') return;
+  const dir = horizShift >= 0 ? 1 : -1;
+  ctx.save();
+  ctx.strokeStyle = hitFlash ? '#ffffff' : '#78350f';
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(dir * 2.4, -28.4);
+  ctx.lineTo(dir * 7.4, -28.1);
+  ctx.stroke();
+  ctx.fillStyle = hitFlash ? '#ffffff' : '#f97316';
+  ctx.beginPath();
+  ctx.arc(dir * 7.4, -28.1, 0.85, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Boss cape and underboss shoulder mantle, drawn behind the torso. */
+function drawRankMantle(rankTier, hitFlash, accentColor) {
+  if (rankTier < 2) return;
+  ctx.save();
+  if (rankTier === 3) {
+    ctx.fillStyle = hitFlash ? '#ffffff' : 'rgba(9, 9, 11, 0.92)';
+    ctx.beginPath();
+    ctx.moveTo(-9.5, -25);
+    ctx.lineTo(9.5, -25);
+    ctx.lineTo(12.5, -8);
+    ctx.lineTo(7, -6.5);
+    ctx.lineTo(0, -11);
+    ctx.lineTo(-7, -6.5);
+    ctx.lineTo(-12.5, -8);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = hitFlash ? '#ffffff' : accentColor;
+    ctx.lineWidth = 0.9;
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    ctx.moveTo(-11.2, -22);
+    ctx.lineTo(-12.5, -8);
+    ctx.moveTo(11.2, -22);
+    ctx.lineTo(12.5, -8);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = hitFlash ? '#ffffff' : 'rgba(9, 9, 11, 0.76)';
+    ctx.beginPath();
+    ctx.moveTo(-10, -25);
+    ctx.lineTo(10, -25);
+    ctx.lineTo(9, -14.5);
+    ctx.lineTo(4, -12);
+    ctx.lineTo(0, -14.5);
+    ctx.lineTo(-4, -12);
+    ctx.lineTo(-9, -14.5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = hitFlash ? '#ffffff' : accentColor;
+    ctx.lineWidth = 0.8;
+    ctx.globalAlpha = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(-9.6, -22);
+    ctx.lineTo(-9, -14.5);
+    ctx.moveTo(9.6, -22);
+    ctx.lineTo(9, -14.5);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+/** Rank insignia on the torso: boss crest, underboss epaulettes, captain chevron. */
+function drawRankInsignia(rankTier, hitFlash, accentColor) {
+  if (rankTier <= 0) return;
+  const trim = hitFlash ? '#ffffff' : accentColor;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.fillStyle = trim;
+  ctx.strokeStyle = trim;
+
+  if (rankTier === 3) {
+    ctx.beginPath();
+    ctx.moveTo(-6.4, -23.2);
+    ctx.lineTo(-5.3, -21.8);
+    ctx.lineTo(-6.4, -20.4);
+    ctx.lineTo(-7.5, -21.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-9, -24.2);
+    ctx.lineTo(-5.8, -24.2);
+    ctx.moveTo(5.8, -24.2);
+    ctx.lineTo(9, -24.2);
+    ctx.stroke();
+  } else if (rankTier === 2) {
+    ctx.beginPath();
+    ctx.roundRect(-9.6, -25.4, 4.1, 1.8, 0.9);
+    ctx.roundRect(5.5, -25.4, 4.1, 1.8, 0.9);
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-7.6, -25.6);
+    ctx.lineTo(-7.6, -26.8);
+    ctx.moveTo(7.6, -25.6);
+    ctx.lineTo(7.6, -26.8);
+    ctx.stroke();
+  } else if (rankTier === 1) {
+    ctx.beginPath();
+    ctx.roundRect(-9.2, -25.2, 3.2, 1.5, 0.7);
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-6.5, -22.6);
+    ctx.lineTo(-4.2, -20.7);
+    ctx.lineTo(-6.5, -18.8);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Boss-only plume/crest above the faction headwear. */
+function drawRankHatAccent(rankTier, style, isOfficer, hitFlash, accentColor) {
+  if (rankTier !== 3 || !style) return;
+  const hat = isOfficer ? style.hat : style.soldierHat;
+  const tops = {
+    fedora: -43,
+    ushanka: -43,
+    flatcap: -40.5,
+    coppola: -40,
+    roundcap: -36.5,
+    vaquero: -45.5,
+    headband: -36.5,
+    bandana: -37,
+    headwrap: -40,
+    hood: -45.5,
+  };
+  const top = tops[hat] ?? -40;
+  const trim = hitFlash ? '#ffffff' : accentColor;
+  ctx.save();
+  ctx.strokeStyle = trim;
+  ctx.fillStyle = trim;
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(0, top);
+  ctx.quadraticCurveTo(2.8, top - 4, 1.2, top - 8);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(1.2, top - 8.2, 1.25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 export function drawCharacter(x, y, config) {
   const {
     coatColor,
     accentColor,
+    skinColor = DEFAULT_SKIN_COLOR,
+    style = null,
     label,
     hp,
     maxHp,
@@ -239,6 +943,7 @@ export function drawCharacter(x, y, config) {
   const sinF = Math.sin(facing);
   const facingUp = sinF < -0.45;
   const horizShift = Math.max(-1, Math.min(1, cosF));
+  const rankTier = isBoss ? 3 : isUnderboss ? 2 : isCaptain ? 1 : 0;
 
   ctx.save();
   ctx.translate(x, y);
@@ -267,6 +972,9 @@ export function drawCharacter(x, y, config) {
   ctx.fillStyle = '#09090b';
   ctx.fillRect(-5.5 + legSwing, -10 - liftL, 4.5, 11);
   ctx.fillRect(1 - legSwing, -10 - liftR, 4.5, 11);
+
+  // Rank silhouette sits behind the coat so bosses read as a larger shape.
+  drawRankMantle(rankTier, hitFlash, accentColor);
 
   // Suit coat torso
   ctx.fillStyle = hitFlash ? '#ffffff' : coatColor;
@@ -314,8 +1022,14 @@ export function drawCharacter(x, y, config) {
     ctx.stroke();
   }
 
+  // Faction collar, chest prop and rank insignia sit on the torso before the head.
+  drawFactionCollar(style, hitFlash, accentColor);
+  drawFactionChestProp(style, hitFlash, accentColor, facingUp);
+  drawRankInsignia(rankTier, hitFlash, accentColor);
+  drawFactionHoodBack(style, hitFlash);
+
   // Head
-  ctx.fillStyle = hitFlash ? '#ffffff' : '#f1c29b';
+  ctx.fillStyle = hitFlash ? '#ffffff' : skinColor;
   ctx.beginPath();
   ctx.arc(0, -31.5, 6.8, 0, Math.PI * 2);
   ctx.fill();
@@ -347,19 +1061,12 @@ export function drawCharacter(x, y, config) {
     ctx.fill();
   }
 
-  // Fedora Hat (Bosses, Underbosses & Captains)
-  if (!isCop && (isBoss || isUnderboss || isCaptain)) {
-    ctx.fillStyle = isBoss ? '#09090b' : '#18181b';
-    ctx.beginPath();
-    ctx.ellipse(0, -36.5, isBoss ? 11.5 : 10, 3.6, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.roundRect(isBoss ? -6.5 : -5.5, -42.5, isBoss ? 13 : 11, 6.5, 2.5);
-    ctx.fill();
-
-    ctx.fillStyle = accentColor;
-    ctx.fillRect(isBoss ? -6.5 : -5.5, -38.2, isBoss ? 13 : 11, 1.8);
+  // Fedora / faction headwear (officers and soldiers may wear different shapes)
+  const isOfficer = isBoss || isUnderboss || isCaptain;
+  if (!isCop && !isSpecialForce) {
+    drawFactionFace(style, hitFlash, facingUp);
+    drawRankHatAccent(rankTier, style, isOfficer, hitFlash, accentColor);
+    drawFactionHeadwear(style, isOfficer, isBoss, hitFlash, accentColor, horizShift);
   }
 
   // Police cap: black crown with minimal white trim and badge.
@@ -387,6 +1094,8 @@ export function drawCharacter(x, y, config) {
     ctx.fillRect(-7.4, -28.4, 1.6, 3.2);
     ctx.fillRect(5.8, -28.4, 1.6, 3.2);
   }
+
+  drawFactionMouthProp(style, hitFlash, horizShift, facingUp);
 
   // Active hand weapon. Guns belong to bosses, underbosses, cops and special forces.
   const gunRank = isBoss || isUnderboss || isCop || isSpecialForce;
@@ -428,7 +1137,7 @@ export function drawCharacter(x, y, config) {
     ctx.translate(handX, handY);
     ctx.rotate(swingAngle);
     drawKnifeSprite(knifeLength);
-    drawWeaponHand();
+    drawWeaponHand(skinColor);
     ctx.restore();
   } else {
     // Idle ready pose: weapon hand at the character's right side.
@@ -445,7 +1154,7 @@ export function drawCharacter(x, y, config) {
       ctx.translate(mainWeapon === 'mp9' ? -9 : -6, 0);
       drawGunSprite(mainWeapon, isShooting);
     }
-    drawWeaponHand();
+    drawWeaponHand(skinColor);
     ctx.restore();
   }
 

@@ -439,6 +439,7 @@ export function createGuestController(deps) {
           const dead = state.npcs[i];
           spawnBloodSplash(dead.x, dead.y, 1, true, dead.facing);
           onUnitDied({
+            unit: dead,
             faction: dead.faction,
             rank: dead.rank,
             x: dead.x,

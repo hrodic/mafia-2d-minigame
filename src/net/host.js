@@ -225,7 +225,16 @@ export function createHostController(deps) {
     }
   }
 
-  function launchMatch({ gridSize, tickSeconds, incomeTier, factionCount, orgRoster, unitCaps, seedOverride = null }) {
+  function launchMatch({
+    gridSize,
+    tickSeconds,
+    incomeTier,
+    factionCount,
+    orgRoster,
+    paletteRoster,
+    unitCaps,
+    seedOverride = null,
+  }) {
     if (getMode() !== 'HOST' || !isRoomActive()) return;
     reassignHostSeats({
       peers,
@@ -240,7 +249,16 @@ export function createHostController(deps) {
     snapshotSeq = 0;
     snapshotTimer = 0;
 
-    initializeWorld({ gridSize, tickSeconds, incomeTier, factionCount, orgRoster, unitCaps, worldSeed });
+    initializeWorld({
+      gridSize,
+      tickSeconds,
+      incomeTier,
+      factionCount,
+      orgRoster,
+      paletteRoster,
+      unitCaps,
+      worldSeed,
+    });
     onMatchLaunched();
 
     // Guest command sequences restart at 1 for the new match.
@@ -272,6 +290,7 @@ export function createHostController(deps) {
             incomeTier,
             factionCount,
             orgRoster,
+            paletteRoster,
             unitCaps,
             worldSeed,
             assignments,

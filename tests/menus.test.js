@@ -7,6 +7,7 @@ import {
   showPoliceRaidAlert,
   hidePoliceRaidAlert,
   renderFactionSlotsUI,
+  setActiveFactionCount,
   updateMapSizePreview,
   resetMatchUI,
   showVictoryBanner,
@@ -298,6 +299,7 @@ test('menus: rematch config reuses the current seed and settings', () => {
     currentIncomeTier: state.currentIncomeTier,
     activeFactionCount: state.activeFactionCount,
     selectedFactionOrgs: state.selectedFactionOrgs,
+    selectedFactionPalettes: state.selectedFactionPalettes,
     matchUnitCaps: state.matchUnitCaps,
     spectatorMode: state.spectatorMode,
   };
@@ -308,6 +310,7 @@ test('menus: rematch config reuses the current seed and settings', () => {
     state.currentIncomeTier = 'LOW';
     state.activeFactionCount = 3;
     state.selectedFactionOrgs = ['BRATVA', 'CARTEL', 'TRIADS', 'YAKUZA'];
+    state.selectedFactionPalettes = ['SKY', 'TEAL', 'VIOLET', 'ROSE'];
     state.matchUnitCaps = { maxSoldiers: 120, maxCaptains: 20, maxUnderbosses: 10 };
     state.spectatorMode = true;
 
@@ -318,6 +321,7 @@ test('menus: rematch config reuses the current seed and settings', () => {
     assertEqual(config.incomeTier, 'LOW');
     assertEqual(config.factionCount, 3);
     assertDeepEqual(config.orgRoster, ['BRATVA', 'CARTEL', 'TRIADS', 'YAKUZA']);
+    assertDeepEqual(config.paletteRoster, ['SKY', 'TEAL', 'VIOLET', 'ROSE']);
     assertDeepEqual(config.unitCaps, { maxSoldiers: 120, maxCaptains: 20, maxUnderbosses: 10 });
     assertEqual(config.spectatorMode, true);
   } finally {
@@ -422,6 +426,34 @@ test('menus: setup tabs toggle panels, CTA and the Play shortcut target', () => 
   }
 });
 
+test('menus: war summary follows the 2/3/4 syndicate buttons', () => {
+  const savedCount = state.activeFactionCount;
+  const savedCaps = state.matchUnitCaps;
+  try {
+    state.activeFactionCount = 4;
+    updateMatchImpactSummary();
+    const summary = document.getElementById('match-impact-summary');
+    assert(summary.textContent.includes('4 syndicates'), summary.textContent);
+
+    setActiveFactionCount(2);
+    assertEqual(state.activeFactionCount, 2);
+    assert(summary.textContent.includes('2 syndicates'), summary.textContent);
+    assert(!summary.textContent.includes('4 syndicates'), summary.textContent);
+
+    setActiveFactionCount(3);
+    assertEqual(state.activeFactionCount, 3);
+    assert(summary.textContent.includes('3 syndicates'), summary.textContent);
+
+    setActiveFactionCount(4);
+    assertEqual(state.activeFactionCount, 4);
+    assert(summary.textContent.includes('4 syndicates'), summary.textContent);
+  } finally {
+    state.activeFactionCount = savedCount;
+    state.matchUnitCaps = savedCaps;
+    updateMapSizePreview(15);
+  }
+});
+
 test('menus: match impact summary follows grid, tick and income choices', () => {
   const savedTier = state.currentIncomeTier;
   const savedCaps = state.matchUnitCaps;
@@ -431,11 +463,10 @@ test('menus: match impact summary follows grid, tick and income choices', () => 
     updateMapSizePreview(10);
     const summary = document.getElementById('match-impact-summary').textContent;
     assert(summary.includes('100 neighborhoods'), summary);
-    assert(summary.includes('85 Soldiers'), summary);
-    assert(summary.includes('24 Captains'), summary);
-    assert(summary.includes('12 Underbosses'), summary);
-    assert(summary.includes('121 crew'), summary);
+    assert(summary.includes('85 / 24 / 12'), summary);
+    assert(summary.includes('121 crew total'), summary);
     assert(summary.includes('10s ticks'), summary);
+    assert(summary.includes('turf income per tick'), summary);
     assert(summary.includes('$1,500'), summary);
 
     state.currentIncomeTier = 'LOW';
@@ -461,7 +492,7 @@ test('menus: crew limits follow the grid ceiling and can be lowered', () => {
     assertEqual(state.matchUnitCaps.maxSoldiers, 80);
     assertEqual(document.getElementById('setup-cap-soldier-value').textContent, '80');
     assertEqual(document.getElementById('setup-crew-total').textContent, '158');
-    assert(document.getElementById('match-impact-summary').textContent.includes('80 Soldiers'));
+    assert(document.getElementById('match-impact-summary').textContent.includes('80 / 52 / 26'));
 
     updateMapSizePreview(5);
     assertEqual(soldier.max, '22');
@@ -493,8 +524,8 @@ test('menus: presets apply grid, tick and income together', () => {
     assertDeepEqual(state.matchUnitCaps, { maxSoldiers: 85, maxCaptains: 24, maxUnderbosses: 12 });
     assertEqual(document.getElementById('setup-cap-soldier').value, '85');
     assert(document.getElementById('match-impact-summary').textContent.includes('100 neighborhoods'));
-    assert(document.getElementById('match-impact-summary').textContent.includes('85 Soldiers'));
-    assert(document.getElementById('match-impact-summary').textContent.includes('121 crew'));
+    assert(document.getElementById('match-impact-summary').textContent.includes('85 / 24 / 12'));
+    assert(document.getElementById('match-impact-summary').textContent.includes('121 crew total'));
     assert(document.getElementById('match-impact-summary').textContent.includes('10s ticks'));
     assert(document.getElementById('match-impact-summary').textContent.includes('$1,500'));
     assertEqual(
@@ -508,9 +539,8 @@ test('menus: presets apply grid, tick and income together', () => {
     assertEqual(state.currentIncomeTier, 'MID');
     assertDeepEqual(state.matchUnitCaps, { maxSoldiers: 183, maxCaptains: 52, maxUnderbosses: 26 });
     assert(document.getElementById('match-impact-summary').textContent.includes('225 neighborhoods'));
-    assert(document.getElementById('match-impact-summary').textContent.includes('183 Soldiers'));
-    assert(document.getElementById('match-impact-summary').textContent.includes('26 Underbosses'));
-    assert(document.getElementById('match-impact-summary').textContent.includes('261 crew'));
+    assert(document.getElementById('match-impact-summary').textContent.includes('183 / 52 / 26'));
+    assert(document.getElementById('match-impact-summary').textContent.includes('261 crew total'));
     assert(document.getElementById('match-impact-summary').textContent.includes('15s ticks'));
     assert(document.getElementById('match-impact-summary').textContent.includes('$1,000'));
 
@@ -520,8 +550,8 @@ test('menus: presets apply grid, tick and income together', () => {
     assertEqual(state.currentIncomeTier, 'MID');
     assertDeepEqual(state.matchUnitCaps, { maxSoldiers: 306, maxCaptains: 87, maxUnderbosses: 43 });
     assert(document.getElementById('match-impact-summary').textContent.includes('400 neighborhoods'));
-    assert(document.getElementById('match-impact-summary').textContent.includes('306 Soldiers'));
-    assert(document.getElementById('match-impact-summary').textContent.includes('436 crew'));
+    assert(document.getElementById('match-impact-summary').textContent.includes('306 / 87 / 43'));
+    assert(document.getElementById('match-impact-summary').textContent.includes('436 crew total'));
     assert(document.getElementById('match-impact-summary').textContent.includes('25s ticks'));
     assert(document.getElementById('match-impact-summary').textContent.includes('$500'));
     assertEqual(
@@ -557,27 +587,67 @@ test('menus: map size preview updates display and caps', () => {
   assertEqual(document.getElementById('map-size-display').textContent, '15×15 (Default)');
 });
 
-test('menus: faction slots render the active seats and selected organizations', () => {
+test('menus: faction slots render independent seat palettes without duplicates', () => {
   const savedCount = state.activeFactionCount;
   const savedOrgs = state.selectedFactionOrgs;
+  const savedPalettes = state.selectedFactionPalettes;
   const savedNet = state.net;
   try {
     state.activeFactionCount = 2;
     state.selectedFactionOrgs = ['BRATVA', 'CARTEL', 'TRIADS', 'YAKUZA'];
+    state.selectedFactionPalettes = ['SKY', 'TEAL', 'VIOLET', 'ROSE'];
+    state.net = null;
+    renderFactionSlotsUI();
+
+    const strips = document.querySelectorAll('#faction-slots-container .faction-palette-strip');
+    assertEqual(strips.length, 2);
+    assertEqual(strips[0].querySelectorAll('.faction-palette-btn').length, 6);
+    assertEqual(
+      document.querySelectorAll('#faction-slots-container .faction-palette-btn.is-selected').length,
+      2
+    );
+    assert(document.querySelector('[data-palette="SKY"].is-selected'), 'seat 1 should start on Sky');
+    assert(document.querySelector('[data-palette="TEAL"].is-selected'), 'seat 2 should start on Teal');
+
+    // Clicking a palette already used by the other seat swaps them, never duplicates.
+    document.querySelector('[data-slot-idx="0"][data-palette="TEAL"]').click();
+    assertDeepEqual(state.selectedFactionPalettes, ['TEAL', 'SKY', 'VIOLET', 'ROSE']);
+    assertEqual(new Set(state.selectedFactionPalettes).size, 4);
+  } finally {
+    state.activeFactionCount = savedCount;
+    state.selectedFactionOrgs = savedOrgs;
+    state.selectedFactionPalettes = savedPalettes;
+    state.net = savedNet;
+    document.getElementById('faction-slots-container').innerHTML = '';
+  }
+});
+
+test('menus: faction slots render the active seats and selected organizations', () => {
+  const savedCount = state.activeFactionCount;
+  const savedOrgs = state.selectedFactionOrgs;
+  const savedPalettes = state.selectedFactionPalettes;
+  const savedNet = state.net;
+  try {
+    state.activeFactionCount = 2;
+    state.selectedFactionOrgs = ['BRATVA', 'CARTEL', 'TRIADS', 'YAKUZA'];
+    state.selectedFactionPalettes = ['SKY', 'TEAL', 'VIOLET', 'ROSE'];
     state.net = null;
     renderFactionSlotsUI();
     const selects = document.querySelectorAll('#faction-slots-container .faction-org-select');
     assertEqual(selects.length, 2);
     assertEqual(selects[0].value, 'BRATVA');
     assertEqual(selects[1].value, 'CARTEL');
-    assertEqual(selects[0].options.length, 6);
+    assertEqual(selects[0].options.length, 8);
     assert(selects[0].textContent.includes('Pakhan (Russian Bratva)'), 'org picker keeps syndicate titles');
+    assert(selects[0].textContent.includes('Axe Head (Nigerian Aye)'), 'new Aye syndicate is selectable');
+    assert(selects[0].textContent.includes('De Baas (Mocro Maffia)'), 'new Mocro syndicate is selectable');
     assertEqual(document.getElementById('setup-rank-soldier').textContent, 'Boyevik');
     assertEqual(document.getElementById('setup-rank-captain').textContent, 'Brigadier');
     assertEqual(document.getElementById('setup-rank-underboss').textContent, 'Avtoritet');
   } finally {
     state.activeFactionCount = savedCount;
     state.selectedFactionOrgs = savedOrgs;
+    state.selectedFactionPalettes = savedPalettes;
     state.net = savedNet;
     document.getElementById('faction-slots-container').innerHTML = '';
   }

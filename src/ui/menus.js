@@ -14,9 +14,13 @@ import {
   FACTION_META,
   ORGANIZATIONS,
   ALL_ORG_IDS,
+  ALL_PALETTE_IDS,
+  FACTION_PALETTES,
   DEFAULT_SINGLE_BOSS_NAME,
   RANK_LABELS,
+  defaultPalettesForOrgs,
   ensureUniqueOrgs,
+  ensureUniquePalettes,
   sanitizeBossName,
 } from '../config/organizations.js';
 import { state, getLocalFaction } from '../core/state.js';
@@ -143,25 +147,42 @@ function copySeed(value) {
 
 export function renderFactionSlotsUI() {
   state.selectedFactionOrgs = ensureUniqueOrgs(state.selectedFactionOrgs);
+  state.selectedFactionPalettes = ensureUniquePalettes(
+    state.selectedFactionPalettes ?? defaultPalettesForOrgs(state.selectedFactionOrgs)
+  );
   const container = document.getElementById('faction-slots-container');
   const seatLabels = ['Seat 1 (Host)', 'Seat 2', 'Seat 3', 'Seat 4'];
+  const syncHostLobby = () => {
+    if (state.net && state.net.mode === 'HOST') {
+      state.net.updateHostLobbyUI();
+      state.net.broadcastHostLobbyState();
+    }
+  };
   let html = '';
 
   for (let i = 0; i < state.activeFactionCount; i++) {
     const currentOrgId = state.selectedFactionOrgs[i];
     const org = ORGANIZATIONS[currentOrgId];
+    const currentPaletteId = state.selectedFactionPalettes[i];
+    const palette = FACTION_PALETTES[currentPaletteId] || FACTION_PALETTES.LIME;
     let optionsHtml = '';
     for (const id of ALL_ORG_IDS) {
       const o = ORGANIZATIONS[id];
       optionsHtml += `<option value="${id}" ${id === currentOrgId ? 'selected' : ''}>${o.ranks.BOSS} (${o.name})</option>`;
     }
+    const paletteButtons = ALL_PALETTE_IDS.map((id) => {
+      const p = FACTION_PALETTES[id];
+      const selected = id === currentPaletteId;
+      return `<button type="button" class="faction-palette-btn${selected ? ' is-selected' : ''}" data-slot-idx="${i}" data-palette="${id}" style="--swatch:${p.badge}" aria-label="${seatLabels[i]} colour: ${p.name}" aria-pressed="${selected ? 'true' : 'false'}" title="${p.name}"></button>`;
+    }).join('');
     html += `
-      <div class="flex items-center justify-between gap-2 bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5">
+      <div class="flex flex-wrap items-center gap-2 bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5">
         <div class="flex items-center gap-2 text-[11px]">
-          <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${org.badge}"></span>
-          <span class="font-bold text-zinc-300">${seatLabels[i]}</span>
+          <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${palette.badge}"></span>
+          <span class="font-bold text-zinc-300 whitespace-nowrap">${seatLabels[i]}</span>
         </div>
-        <select data-slot-idx="${i}" class="faction-org-select bg-zinc-950 border border-zinc-700 text-zinc-200 text-[11px] rounded px-2 py-1 focus:outline-none focus:border-amber-500">
+        <div class="faction-palette-strip" role="group" aria-label="${seatLabels[i]} colour">${paletteButtons}</div>
+        <select data-slot-idx="${i}" class="faction-org-select ml-auto bg-zinc-950 border border-zinc-700 text-zinc-200 text-[11px] rounded px-2 py-1 focus:outline-none focus:border-amber-500">
           ${optionsHtml}
         </select>
       </div>
@@ -180,10 +201,23 @@ export function renderFactionSlotsUI() {
       }
       state.selectedFactionOrgs[idx] = chosen;
       renderFactionSlotsUI();
-      if (state.net && state.net.mode === 'HOST') {
-        state.net.updateHostLobbyUI();
-        state.net.broadcastHostLobbyState();
+      syncHostLobby();
+    });
+  });
+  container.querySelectorAll('.faction-palette-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.getAttribute('data-slot-idx'));
+      const chosen = btn.getAttribute('data-palette');
+      const prev = state.selectedFactionPalettes[idx];
+      const conflictIdx = state.selectedFactionPalettes.findIndex(
+        (id, k) => k !== idx && id === chosen
+      );
+      if (conflictIdx !== -1) {
+        state.selectedFactionPalettes[conflictIdx] = prev;
       }
+      state.selectedFactionPalettes[idx] = chosen;
+      renderFactionSlotsUI();
+      syncHostLobby();
     });
   });
   renderSetupRankLabels();
@@ -323,14 +357,48 @@ export function updateMatchImpactSummary() {
   const tickSlider = document.getElementById('tick-speed-slider');
   const tick = Math.max(10, Math.min(30, Number(tickSlider ? tickSlider.value : 10) || 10));
   const income = INCOME_TIERS[state.currentIncomeTier] || INCOME_TIERS.HIGH;
-  const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+  const factions = Math.max(2, Math.min(4, Number(state.activeFactionCount) || 4));
   const textEl = document.getElementById('match-impact-text') || el;
-  textEl.textContent =
-    `${total} neighborhoods · ${plural(caps.maxSoldiers, 'Soldier', 'Soldiers')} · ` +
-    `${plural(caps.maxCaptains, 'Captain', 'Captains')} · ` +
-    `${plural(caps.maxUnderbosses, 'Underboss', 'Underbosses')} · ${crewTotal} crew at full map · ` +
-    `${tick}s ticks · $${income.min.toLocaleString()}–$${income.max.toLocaleString()}/tick`;
+  textEl.innerHTML = `
+    <div class="match-impact-stat">
+      <span class="match-impact-key">MAP</span>
+      <span class="match-impact-value">${n}×${n}</span>
+      <span class="match-impact-sub">${total.toLocaleString()} neighborhoods</span>
+    </div>
+    <div class="match-impact-stat">
+      <span class="match-impact-key">CREW CEILING</span>
+      <span class="match-impact-value">${caps.maxSoldiers} / ${caps.maxCaptains} / ${caps.maxUnderbosses}</span>
+      <span class="match-impact-sub">Soldiers / Captains / Underbosses · ${crewTotal.toLocaleString()} crew total</span>
+    </div>
+    <div class="match-impact-stat">
+      <span class="match-impact-key">TURF ECONOMY</span>
+      <span class="match-impact-value">$${income.min.toLocaleString()}–$${income.max.toLocaleString()}</span>
+      <span class="match-impact-sub">turf income per tick · ${tick}s ticks</span>
+    </div>
+    <div class="match-impact-stat">
+      <span class="match-impact-key">WAR</span>
+      <span class="match-impact-value">${factions} syndicates</span>
+      <span class="match-impact-sub">4 free Soldiers per syndicate</span>
+    </div>
+  `;
   syncPresetButtons();
+}
+
+/** Switch the 2/3/4 syndicate count and refresh every dependent setup preview. */
+export function setActiveFactionCount(count) {
+  state.activeFactionCount = Math.max(2, Math.min(4, Number(count) || 4));
+  document.querySelectorAll('.fcount-btn').forEach((b) => {
+    const active = Number(b.getAttribute('data-fcount')) === state.activeFactionCount;
+    b.className = active
+      ? 'fcount-btn bg-amber-500/20 border border-amber-500 text-amber-300 px-2.5 py-0.5 rounded text-[11px] font-mono font-bold transition'
+      : 'fcount-btn bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 px-2.5 py-0.5 rounded text-[11px] font-mono font-bold transition';
+  });
+  renderFactionSlotsUI();
+  updateMatchImpactSummary();
+  if (state.net && state.net.mode === 'HOST') {
+    state.net.updateHostLobbyUI();
+    state.net.broadcastHostLobbyState();
+  }
 }
 
 /** Top-level setup tabs: Field Manual, Single Player, Host and Join. */
@@ -623,6 +691,7 @@ export function getRematchConfig() {
     incomeTier: state.currentIncomeTier,
     factionCount: state.activeFactionCount,
     orgRoster: [...state.selectedFactionOrgs],
+    paletteRoster: [...state.selectedFactionPalettes],
     unitCaps: { ...state.matchUnitCaps },
     spectatorMode: Boolean(state.spectatorMode),
   };
@@ -650,7 +719,8 @@ export function startRematchSameSeed() {
     config.orgRoster,
     config.seed,
     config.unitCaps,
-    config.spectatorMode
+    config.spectatorMode,
+    config.paletteRoster
   );
   state.playerBossName = config.spectatorMode ? 'Spectator' : bossName;
   if (config.spectatorMode) showSpectatorBanner();
@@ -763,18 +833,7 @@ document.querySelectorAll('.match-preset').forEach((btn) => {
 
 document.querySelectorAll('.fcount-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
-    state.activeFactionCount = Number(btn.getAttribute('data-fcount')) || 4;
-    document.querySelectorAll('.fcount-btn').forEach((b) => {
-      const active = Number(b.getAttribute('data-fcount')) === state.activeFactionCount;
-      b.className = active
-        ? 'fcount-btn bg-amber-500/20 border border-amber-500 text-amber-300 px-2.5 py-0.5 rounded text-[11px] font-mono font-bold transition'
-        : 'fcount-btn bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 px-2.5 py-0.5 rounded text-[11px] font-mono font-bold transition';
-    });
-    renderFactionSlotsUI();
-    if (state.net && state.net.mode === 'HOST') {
-      state.net.updateHostLobbyUI();
-      state.net.broadcastHostLobbyState();
-    }
+    setActiveFactionCount(Number(btn.getAttribute('data-fcount')) || 4);
   });
 });
 
@@ -886,6 +945,7 @@ document.getElementById('btn-start-game').addEventListener('click', () => {
       state.currentIncomeTier,
       state.activeFactionCount,
       state.selectedFactionOrgs,
+      state.selectedFactionPalettes,
       unitCaps,
       requestedSeed
     );
@@ -908,7 +968,8 @@ document.getElementById('btn-start-game').addEventListener('click', () => {
     state.selectedFactionOrgs,
     worldSeed,
     unitCaps,
-    spectatorMode
+    spectatorMode,
+    state.selectedFactionPalettes
   );
   state.playerBossName = spectatorMode ? 'Spectator' : singleBossName;
   if (spectatorMode) showSpectatorBanner();

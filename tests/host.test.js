@@ -19,6 +19,7 @@ function makeHost(initialConfig = {}) {
     incomeTier: 'HIGH',
     factionCount: 4,
     orgRoster: ['COSA_NOSTRA', 'BRATVA', 'TRIADS', 'CARTEL'],
+    paletteRoster: ['LIME', 'SKY', 'AMBER', 'TEAL'],
     ...initialConfig,
   };
   let matchStarted = false;
@@ -93,14 +94,17 @@ test('host: launch forwards crew limits to the world and guests', () => {
       incomeTier: 'HIGH',
       factionCount: 2,
       orgRoster: ['COSA_NOSTRA', 'BRATVA'],
+      paletteRoster: ['ROSE', 'SKY'],
       unitCaps,
       seedOverride: 12345,
     });
 
     assertDeepEqual(calls.worlds[0].unitCaps, unitCaps);
+    assertDeepEqual(calls.worlds[0].paletteRoster, ['ROSE', 'SKY']);
     const init = calls.sent.find(([data]) => data.type === MSG.INIT_MATCH);
     assert(init, 'INIT_MATCH should be sent to the guest');
     assertDeepEqual(init[0].payload.unitCaps, unitCaps);
+    assertDeepEqual(init[0].payload.paletteRoster, ['ROSE', 'SKY']);
   } finally {
     state.world = savedWorld;
     state.player = savedPlayer;

@@ -5,6 +5,7 @@ import {
   ALL_ORG_IDS,
   FACTION_META,
   ORGANIZATIONS,
+  applyPalette,
 } from '../config/organizations.js';
 import { state, createGameState, getLocalBoss } from '../core/state.js';
 import { emit } from '../core/events.js';
@@ -22,7 +23,8 @@ export function initWorld(
   orgRoster = state.selectedFactionOrgs,
   seedOverride = null,
   unitCaps = state.matchUnitCaps,
-  spectatorMode = false
+  spectatorMode = false,
+  paletteRoster = null
 ) {
   Object.assign(
     state,
@@ -33,6 +35,7 @@ export function initWorld(
       incomeTier: selectedIncomeTier,
       factionCount,
       orgRoster,
+      paletteRoster,
       seed: seedOverride,
       unitCaps,
       spectatorMode,
@@ -43,7 +46,10 @@ export function initWorld(
 
   state.activeFactions.forEach((slot, idx) => {
     const orgId = state.selectedFactionOrgs[idx] || ALL_ORG_IDS[idx];
-    FACTION_META[slot] = { ...ORGANIZATIONS[orgId] };
+    FACTION_META[slot] = applyPalette(
+      ORGANIZATIONS[orgId] || ORGANIZATIONS.COSA_NOSTRA,
+      state.selectedFactionPalettes[idx]
+    );
   });
 
   state.world.generation = {

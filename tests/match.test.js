@@ -3,7 +3,7 @@ import { test, assert, assertEqual, assertDeepEqual } from './harness.js';
 import { Faction, UnitRank } from '../src/config/enums.js';
 import { INCOME_TIERS, LANDMARK_TUNING } from '../src/config/balance.js';
 import { TILE_SIZE } from '../src/config/constants.js';
-import { FACTION_META, ORGANIZATIONS } from '../src/config/organizations.js';
+import { FACTION_META, FACTION_PALETTES, ORGANIZATIONS } from '../src/config/organizations.js';
 import { state, getLocalBoss, isLocalBossAlive } from '../src/core/state.js';
 import { on } from '../src/core/events.js';
 import { resetEffects } from '../src/render/effects.js';
@@ -31,6 +31,7 @@ const STATE_KEYS = [
   'currentIncomeTier',
   'activeFactionCount',
   'selectedFactionOrgs',
+  'selectedFactionPalettes',
   'activeFactions',
   'treasuries',
   'factionAlive',
@@ -105,11 +106,35 @@ test('match: initWorld configures a 2-faction 5x5 match deterministically', () =
     assertEqual(FACTION_META[Faction.RIVAL_3].id, 'BRATVA');
     assertEqual(FACTION_META[Faction.PLAYER].name, ORGANIZATIONS.COSA_NOSTRA.name);
     assertEqual(FACTION_META[Faction.RIVAL_3].name, ORGANIZATIONS.BRATVA.name);
+    assertEqual(FACTION_META[Faction.PLAYER].paletteId, 'LIME');
+    assertEqual(FACTION_META[Faction.RIVAL_3].paletteId, 'SKY');
 
     const started = events.filter((entry) => entry.type === 'match:initialized');
     assertEqual(started.length, 1);
     assertEqual(started[0].payload.tickDuration, 12);
     assertEqual(started[0].payload.worldSeed, 12345);
+  });
+});
+
+test('match: the palette roster overrides organization colors per slot', () => {
+  withMatchState(() => {
+    initWorld(
+      5,
+      false,
+      10,
+      'HIGH',
+      2,
+      ['COSA_NOSTRA', 'BRATVA'],
+      12345,
+      undefined,
+      false,
+      ['ROSE', 'TEAL', 'LIME', 'SKY']
+    );
+    assertEqual(FACTION_META[Faction.PLAYER].paletteId, 'ROSE');
+    assertEqual(FACTION_META[Faction.RIVAL_3].paletteId, 'TEAL');
+    assertEqual(FACTION_META[Faction.PLAYER].badge, FACTION_PALETTES.ROSE.badge);
+    assertEqual(FACTION_META[Faction.RIVAL_3].coat, FACTION_PALETTES.TEAL.coat);
+    assertEqual(FACTION_META[Faction.PLAYER].id, 'COSA_NOSTRA');
   });
 });
 

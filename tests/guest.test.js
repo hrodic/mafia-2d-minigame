@@ -161,6 +161,7 @@ test('guest: initial match applies the seat, starts the world and marks the matc
     incomeTier: 'HIGH',
     factionCount: 2,
     orgRoster: ['COSA_NOSTRA', 'BRATVA'],
+    paletteRoster: ['ROSE', 'SKY'],
     worldSeed: 12345,
     unitCaps: { maxSoldiers: 80, maxCaptains: 16, maxUnderbosses: 8 },
   };

@@ -18,6 +18,7 @@ import { defaultAiBossName, defaultHumanBossName, getActiveFactionSlots } from '
  * @typedef {Object} LobbyConfig
  * @property {number} factionCount
  * @property {string[]} orgRoster
+ * @property {string[]} [paletteRoster]
  */
 
 /**
