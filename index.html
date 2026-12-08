@@ -409,7 +409,7 @@
     </div>
 
     <!-- Persistent Police Raid Tracker -->
-    <div id="police-alert" class="police-alert hud-interactive hidden fixed top-24 left-1/2 -translate-x-1/2 z-40" role="status" aria-live="polite">
+    <div id="police-alert" class="police-alert hud-interactive hidden absolute top-4 left-1/2 -translate-x-1/2 z-40" role="status" aria-live="polite">
       <div class="police-alert-header">
         <span class="police-alert-badge">POLICE</span>
         <span id="police-alert-text">Raid incoming</span>
@@ -931,14 +931,16 @@
                   <div class="manual-quick-title">Must-know controls</div>
                   <div class="manual-quick-keys">
                     <span><kbd class="manual-key">WASD</kbd> move</span>
-                    <span><kbd class="manual-key">LMB</kbd> attack</span>
+                    <span><kbd class="manual-key">LMB</kbd>/<kbd class="manual-key">Space</kbd> attack</span>
                     <span><kbd class="manual-key">RMB</kbd> move here</span>
                     <span><kbd class="manual-key">B</kbd> shop</span>
                     <span><kbd class="manual-key">C</kbd> safehouse</span>
                     <span><kbd class="manual-key">Q</kbd> armor</span>
+                    <span><kbd class="manual-key">T</kbd> ammo</span>
                     <span><kbd class="manual-key">R</kbd> reload</span>
                     <span><kbd class="manual-key">E</kbd> weapon</span>
                     <span><kbd class="manual-key">G</kbd>/<kbd class="manual-key">L</kbd> orders</span>
+                    <span><kbd class="manual-key">M</kbd> radar</span>
                     <span><kbd class="manual-key">Shift</kbd> sprint</span>
                   </div>
                 </article>
@@ -1017,6 +1019,11 @@
                       <th scope="row"><span class="manual-action">Move</span></th>
                       <td><span class="manual-key">WASD</span> <span class="manual-or">or</span> <span class="manual-key">Arrows</span></td>
                       <td>Move independently of facing. Strafing and backpedaling are 25% slower. Right-click a street or the City Radar to path there; left-click attacks with the active weapon.</td>
+                    </tr>
+                    <tr>
+                      <th scope="row"><span class="manual-action">Expand radar</span></th>
+                      <td><span class="manual-key">M</span></td>
+                      <td>Toggle the City Radar between the compact corner view and the large tactical map. The radar's expand button does the same.</td>
                     </tr>
                     <tr>
                       <th scope="row"><span class="manual-action">Aim</span></th>
@@ -1252,6 +1259,23 @@
             </div>
 
             <div class="manual-section">
+              <!-- City & Turf -->
+              <div class="manual-section-head">
+                <div class="manual-kicker">City & Turf</div>
+                <span class="manual-section-hint">BLOCKS · BUILDINGS · LANDMARKS</span>
+              </div>
+              <div class="manual-quick-card">
+                <ul class="manual-quick-list">
+                  <li><b>One turf, one block.</b> Every turf is a 21×21 tile city block ringed by a two-tile walkable promenade. One promenade edge has a seeded parking lane with 3–5 double bays and 1–3 cars. Turf is captured and defended per block.</li>
+                  <li><b>Buildings.</b> Each turf has 4–6 connected building footprints, 2–3-tile alleys and mixed open lots: paved plazas, grass parks with paths and trees, dirt/sand construction sites, and parking lots with painted stalls. Buildings have 2–7 floors — one floor never appears and two floors are rare. Units hidden behind a building roof reappear as they step into view.</li>
+                  <li><b>Landmarks.</b> The Bank, Casino, Armory and Precinct take the largest footprint in their turf. Bank and Casino rise 4–8 floors; Armory and Precinct stay at 3–6. Landmarks are never adjacent, and the same type stays at least three blocks away.</li>
+                  <li><b>City limit.</b> The four map edges use four different seeded themes drawn from highway, building block, river quay, open sea and rail yard. The belt is scenery; the playable grid edge is always impassable.</li>
+                  <li><b>Turf HUD.</b> Each block shows its hourly income at the centre with the owning faction name in parentheses. Captured ground keeps a light faction tint so the streets, parks and lots stay readable.</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="manual-section">
             <!-- Scannable rank table: cap, health, damage, hire and upkeep at a glance -->
             <div class="bg-zinc-900/70 border border-zinc-800/90 rounded-lg p-2.5 space-y-2">
               <div class="flex items-center justify-between gap-2">
@@ -1340,15 +1364,15 @@
               </div>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
-                Hire is one-time; upkeep is paid every hour. Rank is the shared structure; each syndicate uses its own title in-game (Boss, Pakhan, Sottocapo …). Crew support scales with controlled turf, not grid side: each neighborhood supports 0.6 crew plus a six-man family base. A full 5×5 town supports 21 crew, a full 15×15 city 141, and a full 25×25 metropolis 381 (the Cap column shows each rank's ratio of the supported total). The family opens at 1 Underboss / 1 Captain / 4 Soldiers; minimum targets are 1 / 1 / 4. Lower each rank's ceiling in Crew Limits, then set your own recruitment target in Crew Management. The three economy widgets show Treasury, Income and Expenses; the Income card also shows the crew support granted by your current turf. Crew and Safehouse upkeep are paid first. Turf administration follows a power curve: 55 × (owned / total)^1.6, so 10% of the map costs 1.4%, half the map 18%, and a full map 55%. Crew corruption then scales linearly from 0% at no crew to 50% of the full-map configured crew cap (half cap = 25%). A 30% citywide legal &amp; administration take is applied last, to the remaining profit. Expenses are crew upkeep + Safehouse upkeep + turf administration + crew corruption + legal &amp; administration, and Net is gross income minus all expenses; the Expenses card shows each line and the total, without a combined overhead row. Income rolls are center-weighted: 65% from proximity to the map center and 35% from the seeded PRNG, so downtown blocks pay more than corners inside the same Low/Mid/High tier; every block, including a starting HQ corner, uses the same generated roll. Owned landmarks add attention heat before the precinct multiplier: Casino +2, Bank +1.5, Armory +1, Precinct +0.5.
+                Hire is one-time; upkeep is paid every hour. Each syndicate uses its own titles for the shared ranks (Boss, Pakhan, Sottocapo…). Crew support grows with controlled turf: six family slots plus 0.6 per owned block — 21 crew on a full 5×5, 141 on 15×15 and 381 on 25×25 — split 1 Underboss / 1 Captain / 4 Soldiers at the opening and approaching 1 / 2 / 12 at scale. Lower each rank's ceiling in Crew Limits and set your own recruitment target in Crew Management. The economy widgets show Treasury, Income and Expenses. Income is center-weighted: downtown blocks pay more than corners inside the same Low/Mid/High tier, and every block including your starting HQ uses the same seeded roll. Each hour crew and Safehouse upkeep are paid first, then turf administration (light at first, up to 55% on a full map), crew corruption (0–50% as you fill the crew cap) and a 30% legal &amp; administration take on what remains. Owned landmarks add attention heat before the precinct shield: Casino +2, Bank +1.5, Armory +1, Precinct +0.5.
               </p>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
-                <b class="text-zinc-300">Reinforcements:</b> every faction starts with a free 1 Underboss / 1 Captain / 4 Soldiers family, clamped by the one-block turf support. Each hourly tick then spends up to clamp(round(sqrt(owned) × 1.65), 4, 36) recruits, picking the most under-filled rank. Recruits spawn only at active Safehouses, round-robin across the safehouse queue. Build a Safehouse by standing on a secure owned turf and pressing C or the Crew Management button: build cost 2x the turf's income, 3 ticks, upkeep 15% of the turf's income per tick, limit min(12, 1 + owned / 15); the starting HQ counts, one project is allowed at a time, Safehouse capture takes 4x normal time, and capturing the turf destroys the Safehouse. A Safehouse with a living enemy or active capture is skipped; a safe but crowded Safehouse may use a loose same-block spawn. If every Safehouse is contested or none exists, recruitment waits/refunds. One project is allowed at a time, under-construction Safehouses reserve a slot, and they cannot spawn until complete.
+                <b class="text-zinc-300">Reinforcements:</b> every faction starts with a free 1 Underboss / 1 Captain / 4 Soldiers family, clamped by its one-block turf support. Each hourly tick recruits 4–36 crew, spending more as you own more blocks and filling the most under-filled rank. Recruits spawn only at active Safehouses, round-robin across your safehouse queue. Build one with C on a secure owned turf: 2× the turf's income, 3 ticks, 15% of that income per tick in upkeep, limit one HQ plus one per 15 owned blocks (max 12). One project at a time; a Safehouse with enemies or an active capture is skipped, and capturing its turf destroys it. If every Safehouse is contested or none exists, recruitment waits.
               </p>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
-                <b class="text-zinc-300">Police heat:</b> each syndicate's heat is base turf share (owned / total × 100) plus map-scaled kill heat. Kill heat gain/decay use a tempo of sqrt(clamp(15 / grid side, 0.5, 3)): at 15×15 that is +0.1 per kill and −0.5 per hourly tick; 5×5 is +0.173 / −0.289 and 25×25 is +0.077 / −0.645. Kill heat is capped at +20 so killing police raises heat without an endless spiral. Precincts use the owned share of all precincts: owning every precinct is always 0.5625× heat, owning half is 0.75×, on every grid. Owning the whole map always forces 100% heat, precincts or not. Heat is clamped to 0–100, shown floored in the top-bar stats and faction leaderboard (29.9% displays 29%), and uses the displayed value for raid thresholds. At 30%+ heat the next hourly tick sends 2 cops per selected block; every +10% heat adds 2 more (40% → 4, 50% → 6, 60% → 8, 70% → 10, up to 16 at 100%). A raid hits ceil(grid side / 5) distinct owned turfs (1 at 5×5, 2 at 10×10, 3 at 15×15, 4 at 20×20, 5 at 25×25), each receiving the full cop count. Target blocks are weighted random: empty uncontested blocks are most likely, but defenders and enemies add weight, so no bait-block setup can guarantee every raid lands there. From 60% heat the raid also sends Special Force units (450 HP, 300 armor, MP9, speed 125, 0.8 capture, 4/s neutral regen): 1 total at 60%, then 2/3/4/5 per block at 70/80/90/100% — at 70% on 10×10 that is 4. Hordes then spawn every 2 × grid side ticks (5x5 → 10, 10x10 → 20, 15x15 → 30, 20x20 → 40, 25x25 → 50) and stack while heat stays at 30%+; existing cops do not block the next horde. The targeted human player sees a black-and-white POLICE alert for 10 seconds. There is no bribe. Cops have 450 HP, 100 armor, speed 130, a pistol with unlimited AI reloads, 0.5 capture and 2/s neutral regen; Special Force wears heavier black gear and a helmet. Neither uses a knife — they keep firing at any range. Both are hostile to every syndicate. Police capture flips turf to Neutral, then the squad prefers the faction whose heat spawned it and otherwise moves to the nearest living syndicate block. Losing a precinct at 30%+ heat sends one immediate reprisal raid; it consumes the normal cooldown and starts its own reprisal cooldown, so it cannot double-spawn, chain, or stack on a live squad. Losing one while below 30% sends no free horde. After all turf is Neutral, police hunt any surviving enemy unit; if the last syndicate unit dies while police survive, the match stops with “Police cleaned the city!”.
+                <b class="text-zinc-300">Police heat:</b> heat is your share of the map plus kill heat, clamped to 0–100. Kill heat is capped at +20; smaller maps heat up faster while larger maps cool faster. Owning every precinct multiplies heat by 0.5625×; owning the whole map always forces 100%. At 30%+ the next hourly tick sends a raid: 2 cops per selected block, +2 per extra 10% heat, hitting 1–5 owned turfs depending on map size. Target blocks are weighted random; defenders and enemies make a block more likely, so baiting every raid is not possible. At 60%+ Special Force units join (450 HP, 300 armor, MP9); hordes repeat every 2 × grid-side ticks while heat stays high. The targeted player sees a 10-second POLICE alert; there is no bribe. Cops and Special Force are hostile to every syndicate, never use knives, and capture turf to Neutral. Losing a precinct at 30%+ heat triggers one immediate reprisal raid that consumes the normal cooldown. If police wipe out every syndicate unit, they win.
               </p>
 
               <div class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2 border-t border-zinc-800/80">
@@ -1380,23 +1404,23 @@
             <div class="manual-section manual-changelog">
               <div class="manual-section-head">
                 <div class="manual-kicker">3 · Changelog</div>
-                <span class="manual-section-hint">LAST 5 IMPORTANT RELEASES</span>
+                <span class="manual-section-hint">LAST 10 IMPORTANT RELEASES</span>
               </div>
               <ol class="manual-changelog-list">
                 <li>
                   <span class="manual-changelog-date">2026-12-08</span>
                   <span class="manual-changelog-version">0.14</span>
-                  <span>Economy coherence: neighborhood income is center-weighted inside its tier, every block including the starting HQ uses the same generated roll, crew and Safehouse upkeep are paid before turf administration, crew corruption and a 30% citywide legal &amp; administration take, and owned landmarks add attention heat in bonus order (Casino &gt; Bank &gt; Armory &gt; Precinct) before the precinct shield. The Long game preset now uses Mid income so its larger map and slower tick are the only differences from Normal. Safehouse build cost is 2× the turf income, upkeep is 15% of that income per tick, and construction takes 3 ticks. Stale capture progress now clears when the last capturing unit dies or leaves, so a block can no longer stay stuck in “being captured”. Unit name/HP badges now stay above buildings, and the local Boss’s building roof fades by 10% (90% opacity) when it covers him; units beside or south of a building no longer fade it, and AI units cannot trigger the fade. A seed-shuffled city limit now frames the grid with four different themes chosen from highway, building block, river quay, open sea and rail yard. Every block is now 21×21 with a two-tile walkable promenade on all four sides, and one promenade edge is a seeded 3-5 bay parking lane (two tiles per bay) with 1-3 parked cars in varied real car colours. Connected building tiles now render as one footprint with a shared roof and style, 2-7 floors (2 is rare, 1 never appears), one south-face entrance, a shopfront on the other south tiles and one window band per upper floor; the whole footprint roof fades when the local Boss stands north of it. The border building block only shows doors/windows on its north side. Landmark chunks put the unique Bank, Casino, Armory or Precinct facade and sign on their largest footprint; Bank/Casino rise to 8 floors while Armory/Precinct stay at 3-7. Every turf's interior now uses layout v2: 3-5 footprints, a guaranteed 8-9 x 10-11 anchor, 2-tile alleys and a courtyard/parking lot, with flood-fill and door-reachability validation. Streets now add manholes, curb drains, pavement cracks, litter and deterministic sidewalk furniture without changing the existing pedestrian-walk stripes; those crossings now frame every intersection on both road axes. Every internal intersection has one semaphore facing northbound traffic, and all semaphores switch together on a 10 s green / 2 s amber / 10 s red cycle. Parking bays are two tiles long with larger, variably coloured cars, two headlights, two dim taillights, a wide windshield and a narrower rear window.</span>
+                  <span>21×21 blocks with promenades and parking, massed textured buildings, landmark facades, layered economy, Safehouse costs and a clearer turf HUD.</span>
                 </li>
                 <li>
                   <span class="manual-changelog-date">2026-12-08</span>
                   <span class="manual-changelog-version">0.13</span>
-                  <span>Territory-supported crew caps and layered economy overhead, plus Safehouse production: buildable spawn-only bases, 4× capture time, HUD/minimap/event-feed state and AI construction.</span>
+                  <span>Territory-supported crew caps, layered economy overhead and buildable Safehouse spawn points.</span>
                 </li>
                 <li>
                   <span class="manual-changelog-date">2026-12-06</span>
                   <span class="manual-changelog-version">0.12</span>
-                  <span>Boss survival pass: 20-guard cap, low-health recovery, escort cohesion and ranged hold bands. Police heat gets a grid-invariant precinct shield, +20 kill cap and weighted reprisal raids, plus AI, pathfinding and render optimizations.</span>
+                  <span>Boss survival, guard caps, police heat hardening and AI, pathfinding and render optimizations.</span>
                 </li>
                 <li>
                   <span class="manual-changelog-date">2026-12-05</span>
@@ -1406,7 +1430,32 @@
                 <li>
                   <span class="manual-changelog-date">2026-11-28</span>
                   <span class="manual-changelog-version">0.10.1</span>
-                  <span>AI-only spectator matches with free camera panning.</span>
+                  <span>AI-only spectator matches, free camera panning, soundtrack playlist and faction colours.</span>
+                </li>
+                <li>
+                  <span class="manual-changelog-date">2026-11-28</span>
+                  <span class="manual-changelog-version">0.9.0</span>
+                  <span>Anti-snowball pass: night/rain stealth, police heat and raids, boss combat posture and retreat.</span>
+                </li>
+                <li>
+                  <span class="manual-changelog-date">2026-11-28</span>
+                  <span class="manual-changelog-version">0.8.1</span>
+                  <span>Starting squads, knife/gun weapon control, camera look-ahead, armor, weather and economy tuning.</span>
+                </li>
+                <li>
+                  <span class="manual-changelog-date">2026-11-28</span>
+                  <span class="manual-changelog-version">0.8.0</span>
+                  <span>Boss survival, the Glock/MP9 shop and the global/local tactical command layer.</span>
+                </li>
+                <li>
+                  <span class="manual-changelog-date">2026-11-27</span>
+                  <span class="manual-changelog-version">0.7.1</span>
+                  <span>Manual pistol reload, health regeneration, unified boss markers and rebalanced speeds.</span>
+                </li>
+                <li>
+                  <span class="manual-changelog-date">2026-11-27</span>
+                  <span class="manual-changelog-version">0.7.0</span>
+                  <span>Critical hits, revised unit stats, richer blood and death effects, and slash/economy balance.</span>
                 </li>
               </ol>
             </div>

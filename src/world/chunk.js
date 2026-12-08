@@ -39,6 +39,7 @@ export class DistrictChunk {
     this.ground = Array.from({ length: CHUNK_SIZE }, () => Array(CHUNK_SIZE).fill(TileType.ASPHALT));
     this.elevation = Array.from({ length: CHUNK_SIZE }, () => Array(CHUNK_SIZE).fill(0));
     this.buildingStyle = Array.from({ length: CHUNK_SIZE }, () => Array(CHUNK_SIZE).fill(0));
+    this.groundMaterial = Array.from({ length: CHUNK_SIZE }, () => Array(CHUNK_SIZE).fill(null));
     this.props = Array.from({ length: CHUNK_SIZE }, () => Array(CHUNK_SIZE).fill(PropType.NONE));
     this.propRects = Array.from({ length: CHUNK_SIZE }, () => Array(CHUNK_SIZE).fill(null));
     this.propColors = Array.from({ length: CHUNK_SIZE }, () => Array(CHUNK_SIZE).fill('#18181b'));
@@ -93,19 +94,17 @@ export class DistrictChunk {
     this.incomeLabel = `$${this.income.toLocaleString()}/hr`;
     const footprint = this.landmarkFootprint();
     if (footprint) {
-      let floors;
-      if (type === LandmarkType.BANK || type === LandmarkType.CASINO) {
-        floors = 8;
-      } else {
-        floors =
-          3 +
-          (streetHash(
-            Number(this.generation.seed ?? 1) >>> 0,
-            this.cx * CHUNK_SIZE + footprint.minX,
-            this.cy * CHUNK_SIZE + footprint.minY,
-            171
-          ) % 5);
-      }
+      const floorRoll =
+        streetHash(
+          Number(this.generation.seed ?? 1) >>> 0,
+          this.cx * CHUNK_SIZE + footprint.minX,
+          this.cy * CHUNK_SIZE + footprint.minY,
+          171
+        ) % 5;
+      const floors =
+        type === LandmarkType.BANK || type === LandmarkType.CASINO
+          ? 4 + floorRoll
+          : 3 + (floorRoll % 4);
       this.setFootprintFloors(footprint, floors);
     }
     return true;
@@ -191,7 +190,7 @@ export class DistrictChunk {
         const cap = area <= 12 ? 4 : area <= 24 ? 6 : 7;
         if (floors > cap) floors = cap;
 
-        const styleCounts = [0, 0, 0];
+        const styleCounts = [0, 0, 0, 0];
         for (const { x, y } of tiles) {
           const style = this.buildingStyle[y][x];
           if (style >= 0 && style < styleCounts.length) styleCounts[style]++;
@@ -352,6 +351,7 @@ export class DistrictChunk {
   }
 
   drawGroundDirect(targetCtx, originX, originY, viewLeft, viewRight, viewTop, viewBottom, grainTile = null) {
+    const seed = Number(this.generation.seed ?? 1) >>> 0;
     const grainPattern = grainTile && targetCtx.createPattern
       ? targetCtx.createPattern(grainTile, 'repeat')
       : null;
@@ -410,23 +410,173 @@ export class DistrictChunk {
             targetCtx.fillRect(rect.x + 2, rect.y + 3, rect.w, rect.h);
           }
         } else {
-          const curbLift = 4;
-          targetCtx.fillStyle = '#3f3f46';
-          targetCtx.fillRect(wx, wy + TILE_SIZE - curbLift, TILE_SIZE, curbLift);
-
-          if (tile === TileType.SIDEWALK || tile === TileType.BUILDING) {
-            targetCtx.fillStyle = '#64748b';
-          } else if (tile === TileType.PLAZA) {
-            targetCtx.fillStyle = '#78716c';
+          const material =
+            (this.groundMaterial && this.groundMaterial[ly][lx]) ||
+            (tile === TileType.PLAZA
+              ? 'pavers'
+              : tile === TileType.ALLEY
+                ? 'alley'
+                : 'concrete');
+          if (material === 'grass' || material === 'dirt' || material === 'sand') {
+            this.paintFlatGround(targetCtx, material, wx, wy, lx, ly, seed);
           } else {
-            targetCtx.fillStyle = '#27272a';
+            const curbLift = 4;
+            targetCtx.fillStyle = '#3f3f46';
+            targetCtx.fillRect(wx, wy + TILE_SIZE - curbLift, TILE_SIZE, curbLift);
+
+            if (tile === TileType.SIDEWALK || tile === TileType.BUILDING) {
+              targetCtx.fillStyle = '#64748b';
+            } else if (tile === TileType.PLAZA) {
+              targetCtx.fillStyle = '#78716c';
+            } else {
+              targetCtx.fillStyle = '#27272a';
+            }
+            targetCtx.fillRect(wx, wy - curbLift, TILE_SIZE, TILE_SIZE);
+            if (tile !== TileType.BUILDING) {
+              this.paintPavedGround(
+                targetCtx,
+                material,
+                wx,
+                wy - curbLift,
+                lx,
+                ly,
+                seed
+              );
+            }
           }
-          targetCtx.fillRect(wx, wy - curbLift, TILE_SIZE, TILE_SIZE);
         }
       }
     }
+    this.drawParkingLots(targetCtx, originX, originY, minLx, maxLx, minLy, maxLy);
     this.drawParkingBays(targetCtx, originX, originY, minLx, maxLx, minLy, maxLy);
     this.drawStreetMarkings(targetCtx, originX, originY, minLx, maxLx, minLy, maxLy);
+  }
+
+  /** Flat natural ground: grass, dirt or sand with subtle per-tile noise. */
+  paintFlatGround(targetCtx, material, wx, wy, lx, ly, seed) {
+    const hash = streetHash(
+      seed,
+      this.cx * CHUNK_SIZE + lx,
+      this.cy * CHUNK_SIZE + ly,
+      400
+    );
+    targetCtx.fillStyle =
+      material === 'grass' ? '#3f5a3a' : material === 'sand' ? '#b59a6a' : '#8a7356';
+    targetCtx.fillRect(wx, wy, TILE_SIZE, TILE_SIZE);
+
+    if (material === 'grass') {
+      for (let i = 0; i < 8; i++) {
+        const h = (hash >>> (i * 3)) & 0xffff;
+        const x = wx + 3 + (h % (TILE_SIZE - 6));
+        const y = wy + 3 + ((h >>> 8) % (TILE_SIZE - 6));
+        targetCtx.fillStyle =
+          i % 3 === 0 ? 'rgba(47, 74, 44, 0.5)' : 'rgba(96, 130, 80, 0.45)';
+        targetCtx.fillRect(x, y, 1, 2 + (i % 2));
+      }
+      for (let i = 0; i < 3; i++) {
+        const x = wx + 8 + ((hash >>> (i * 5)) % (TILE_SIZE - 16));
+        const y = wy + 10 + ((hash >>> (i * 7)) % (TILE_SIZE - 20));
+        targetCtx.fillStyle = 'rgba(110, 145, 90, 0.4)';
+        targetCtx.fillRect(x, y, 1, 3);
+      }
+      return;
+    }
+
+    const dark = material === 'sand' ? 'rgba(235, 220, 180, 0.5)' : 'rgba(60, 45, 30, 0.45)';
+    const light = material === 'sand' ? 'rgba(255, 245, 210, 0.35)' : 'rgba(190, 160, 120, 0.35)';
+    for (let i = 0; i < 12; i++) {
+      const h = (hash >>> (i * 3)) & 0xffff;
+      const x = wx + 2 + (h % (TILE_SIZE - 4));
+      const y = wy + 2 + ((h >>> 8) % (TILE_SIZE - 4));
+      targetCtx.fillStyle = i % 3 === 0 ? light : dark;
+      targetCtx.fillRect(x, y, i % 4 === 0 ? 2 : 1, 1);
+    }
+  }
+
+  /** Paved ground: concrete slab joints, brick/cobble pavers or stained alley. */
+  paintPavedGround(targetCtx, material, wx, wy, lx, ly, seed) {
+    const hash = streetHash(
+      seed,
+      this.cx * CHUNK_SIZE + lx,
+      this.cy * CHUNK_SIZE + ly,
+      410
+    );
+    if (material === 'pavers') {
+      targetCtx.fillStyle = '#5f5a55';
+      targetCtx.fillRect(wx + 1, wy + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+      const rowH = 11;
+      let row = 0;
+      for (let y = 0; y < TILE_SIZE - 1; y += rowH, row++) {
+        const offset = row % 2 ? 10 : 0;
+        for (let col = -10; col < TILE_SIZE; col += 20) {
+          const bx = col + offset;
+          const x0 = Math.max(1, bx + 1);
+          const x1 = Math.min(TILE_SIZE - 2, bx + 19);
+          if (x1 <= x0) continue;
+          targetCtx.fillStyle =
+            (row + Math.floor((col + 30) / 20)) % 2 === 0 ? '#7c746b' : '#857d74';
+          targetCtx.fillRect(wx + x0, wy + y + 1, x1 - x0, rowH - 2);
+        }
+      }
+      targetCtx.fillStyle = 'rgba(15, 23, 42, 0.05)';
+      targetCtx.fillRect(wx + 4 + (hash % 40), wy + 4 + ((hash >>> 8) % 40), 12, 3);
+      return;
+    }
+    if (material === 'alley') {
+      targetCtx.fillStyle = 'rgba(255, 255, 255, 0.035)';
+      for (let i = 0; i < 5; i++) {
+        const x = wx + 4 + ((hash >>> (i * 5)) % (TILE_SIZE - 12));
+        const y = wy + 4 + ((hash >>> (i * 7 + 3)) % (TILE_SIZE - 12));
+        targetCtx.fillRect(x, y, 2, 1);
+      }
+      targetCtx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+      targetCtx.fillRect(wx + 4 + (hash % 34), wy + 8 + ((hash >>> 8) % 34), 18, 6);
+      return;
+    }
+
+    targetCtx.fillStyle = 'rgba(15, 23, 42, 0.16)';
+    targetCtx.fillRect(wx, wy + TILE_SIZE - 1, TILE_SIZE, 1);
+    targetCtx.fillRect(wx + TILE_SIZE - 1, wy, 1, TILE_SIZE);
+    targetCtx.fillStyle = 'rgba(255, 255, 255, 0.035)';
+    for (let i = 0; i < 4; i++) {
+      const x = wx + 3 + ((hash >>> (i * 5)) % (TILE_SIZE - 10));
+      const y = wy + 3 + ((hash >>> (i * 7 + 4)) % (TILE_SIZE - 10));
+      targetCtx.fillRect(x, y, 1 + (i % 2) * 2, 1);
+    }
+    targetCtx.fillStyle = 'rgba(15, 23, 42, 0.05)';
+    targetCtx.fillRect(wx + 6 + (hash % 30), wy + 10 + ((hash >>> 8) % 30), 10, 2);
+  }
+
+  /** Painted stalls for open parking lots, with dividers every two tiles. */
+  drawParkingLots(targetCtx, originX, originY, minLx, maxLx, minLy, maxLy) {
+    if (!this.parkingLots || this.parkingLots.length === 0) return;
+    targetCtx.strokeStyle = 'rgba(244, 244, 245, 0.28)';
+    targetCtx.lineWidth = 1.5;
+    for (const lot of this.parkingLots) {
+      if (lot.x1 < minLx || lot.x0 > maxLx || lot.y1 < minLy || lot.y0 > maxLy) continue;
+      const wx = originX + lot.x0 * TILE_SIZE;
+      const wy = originY + lot.y0 * TILE_SIZE;
+      const w = (lot.x1 - lot.x0 + 1) * TILE_SIZE;
+      const h = (lot.y1 - lot.y0 + 1) * TILE_SIZE;
+      targetCtx.strokeRect(wx + 4.5, wy + 4.5, w - 9, h - 9);
+      if (w >= h) {
+        for (let x = lot.x0 + 2; x <= lot.x1; x += 2) {
+          const px = originX + x * TILE_SIZE;
+          targetCtx.beginPath();
+          targetCtx.moveTo(px, wy + 4.5);
+          targetCtx.lineTo(px, wy + h - 4.5);
+          targetCtx.stroke();
+        }
+      } else {
+        for (let y = lot.y0 + 2; y <= lot.y1; y += 2) {
+          const py = originY + y * TILE_SIZE;
+          targetCtx.beginPath();
+          targetCtx.moveTo(wx + 4.5, py);
+          targetCtx.lineTo(wx + w - 4.5, py);
+          targetCtx.stroke();
+        }
+      }
+    }
   }
 
   /** Painted two-tile parking bays, open toward the road they serve. */
@@ -490,6 +640,9 @@ export class DistrictChunk {
           continue;
         }
         if (this.parkingSpaces && this.parkingSpaces.has(`${lx},${ly}`)) continue;
+        if (this.parkingLotTiles && this.parkingLotTiles.has(`${lx},${ly}`)) continue;
+        const material = this.groundMaterial && this.groundMaterial[ly][lx];
+        if (material === 'grass' || material === 'dirt' || material === 'sand') continue;
         const wx = originX + lx * TILE_SIZE;
         const wy = originY + ly * TILE_SIZE;
         const hash = streetHash(
@@ -553,6 +706,8 @@ export class DistrictChunk {
         const tile = this.ground[ly][lx];
         if (tile !== TileType.SIDEWALK && tile !== TileType.PLAZA) continue;
         if (this.props[ly][lx] !== PropType.NONE) continue;
+        const material = this.groundMaterial[ly][lx];
+        if (material === 'grass' || material === 'dirt' || material === 'sand') continue;
         const hash = streetHash(
           seed,
           this.cx * CHUNK_SIZE + lx,
@@ -573,6 +728,9 @@ export class DistrictChunk {
         });
         count++;
       }
+    }
+    for (const detail of this.parkDetails || []) {
+      this.streetDetailList.push(detail);
     }
   }
 
@@ -600,7 +758,7 @@ export class DistrictChunk {
    * is never a wall, and cars never touch a building.
    */
   generateParkingStrip() {
-    this.parkingSpaces = new Set();
+    this.parkingSpaces = this.parkingSpaces || new Set();
     this.parkingBays = [];
     const LAST = CHUNK_SIZE - 1;
     const seed = Number(this.generation.seed ?? 1) >>> 0;
@@ -645,6 +803,39 @@ export class DistrictChunk {
     }
   }
 
+  /** Place 1-3 cars inside an open parking lot. Stall lines are drawn later. */
+  fillParkingLot(lot, salt) {
+    const w = lot.x1 - lot.x0 + 1;
+    const h = lot.y1 - lot.y0 + 1;
+    const horizontal = w >= h;
+    const stalls = Math.floor((horizontal ? w : h) / 2);
+    if (stalls <= 0) return;
+    const seed = Number(this.generation.seed ?? 1) >>> 0;
+    const count = Math.min(
+      1 + (streetHash(seed, this.cx, this.cy, 200 + salt) % 3),
+      stalls
+    );
+    const used = new Set();
+    for (let c = 0; c < count; c++) {
+      let stall = streetHash(seed, this.cx, this.cy, 210 + salt * 7 + c) % stalls;
+      while (used.has(stall)) stall = (stall + 1) % stalls;
+      used.add(stall);
+      const x = horizontal
+        ? lot.x0 + stall * 2
+        : lot.x0 + (streetHash(seed, this.cx, this.cy, 220 + salt * 7 + c) % w);
+      const y = horizontal
+        ? lot.y0 + (streetHash(seed, this.cx, this.cy, 230 + salt * 7 + c) % h)
+        : lot.y0 + stall * 2;
+      this.props[y][x] = PropType.CAR;
+      this.propColors[y][x] =
+        CAR_PALETTE[
+          streetHash(seed, this.cx, this.cy, 240 + salt * 7 + c) % CAR_PALETTE.length
+        ];
+      this.propVertical[y][x] = !horizontal;
+      this.propCurbSide[y][x] = horizontal ? 'S' : 'W';
+    }
+  }
+
   generateUrbanBlock(rng) {
     const LAST = CHUNK_SIZE - 1;
     const INNER = 2;
@@ -682,14 +873,29 @@ export class DistrictChunk {
     };
     const carvePlazaRect = (x0, y0, x1, y1) => carveGroundRect(x0, y0, x1, y1, TileType.PLAZA);
     const carveAlleyRect = (x0, y0, x1, y1) => carveGroundRect(x0, y0, x1, y1, TileType.ALLEY);
+    const setMaterial = (x, y, material) => {
+      this.groundMaterial[y + OFFSET][x + OFFSET] = material;
+    };
+    const setMaterialRect = (x0, y0, x1, y1, material) => {
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) setMaterial(x, y, material);
+      }
+    };
 
-    // Hierarchical parcels: one guaranteed 8-9 x 10-11 anchor, a 4-5 wide
-    // side strip (2-3 lots) and a 3-tile end strip. Two-tile alleys separate
-    // every parcel and all of them connect back to the promenade.
+    this.parkingSpaces = new Set();
+    this.parkingLotTiles = new Set();
+    this.parkingLots = [];
+    this.parkDetails = [];
+
+    // Hierarchical parcels: one guaranteed 7-8 x 9-10 anchor, a 3-lot side
+    // strip, and one or two end lots. Main alleys are 2-3 tiles wide; side/end
+    // lot gaps stay 2 tiles. 0-2 lots become plazas or parking lots, leaving
+    // 4-6 building footprints per turf.
     const h = streetHash(seed, this.cx, this.cy, 91);
     const corner = h % 4;
-    const anchorW = 8 + ((h >>> 2) & 1);
-    const anchorH = 10 + ((h >>> 3) & 1);
+    const anchorW = 7 + ((h >>> 2) & 1);
+    const anchorH = 9 + ((h >>> 3) & 1);
+    const alleyWidth = 2 + ((h >>> 4) & 1);
     const anchorX = corner === 1 || corner === 3 ? INTERIOR - anchorW : 0;
     const anchorY = corner >= 2 ? INTERIOR - anchorH : 0;
     placeBuildingRect(
@@ -697,41 +903,150 @@ export class DistrictChunk {
       anchorY,
       anchorX + anchorW - 1,
       anchorY + anchorH - 1,
-      streetHash(seed, this.cx, this.cy, 120) % 3
+      streetHash(seed, this.cx, this.cy, 120) % 4
     );
 
     const sideIsWest = anchorX > 0;
-    const sideX0 = sideIsWest ? 0 : anchorX + anchorW + 2;
-    const sideX1 = sideIsWest ? anchorX - 3 : INTERIOR - 1;
-    const gapX0 = sideIsWest ? anchorX - 2 : anchorX + anchorW;
-    const gapX1 = gapX0 + 1;
-    carveAlleyRect(gapX0, 0, gapX1, INTERIOR - 1);
+    const sideX0 = sideIsWest ? 0 : anchorX + anchorW + alleyWidth;
+    const sideX1 = sideIsWest ? anchorX - alleyWidth - 1 : INTERIOR - 1;
+    const gapX0 = sideIsWest ? anchorX - alleyWidth : anchorX + anchorW;
+    carveAlleyRect(gapX0, 0, gapX0 + alleyWidth - 1, INTERIOR - 1);
 
     const endIsNorth = anchorY > 0;
-    const endY0 = endIsNorth ? 0 : anchorY + anchorH + 2;
-    const endY1 = endIsNorth ? anchorY - 3 : INTERIOR - 1;
+    const endY0 = endIsNorth ? 0 : anchorY + anchorH + alleyWidth;
+    const endY1 = endIsNorth ? anchorY - alleyWidth - 1 : INTERIOR - 1;
     const endH = endY1 - endY0 + 1;
-    const gapY0 = endIsNorth ? anchorY - 2 : anchorY + anchorH;
-    const gapY1 = gapY0 + 1;
-    carveAlleyRect(anchorX, gapY0, anchorX + anchorW - 1, gapY1);
+    const gapY0 = endIsNorth ? anchorY - alleyWidth : anchorY + anchorH;
+    carveAlleyRect(anchorX, gapY0, anchorX + anchorW - 1, gapY0 + alleyWidth - 1);
 
-    const sidePattern = (h >>> 4) & 1;
-    const lots = sidePattern === 0
-      ? [[0, 6], [9, 14]]
-      : [[0, 3], [6, 9], [12, 14]];
-    const lotGaps = sidePattern === 0 ? [[7, 8]] : [[4, 5], [10, 11]];
-    for (const [g0, g1] of lotGaps) {
-      carveAlleyRect(sideX0, g0, sideX1, g1);
+    const sideLots = [[0, 3], [6, 9], [12, 14]];
+    carveAlleyRect(sideX0, 4, sideX1, 5);
+    carveAlleyRect(sideX0, 10, sideX1, 11);
+
+    const endLots = [];
+    if (endH >= 3) {
+      const endWidths = anchorW === 7 ? [3, 2] : [3, 3];
+      let cursor = anchorX;
+      for (const w of endWidths) {
+        endLots.push([cursor, cursor + w - 1]);
+        cursor += w + 2;
+      }
+      carveAlleyRect(endLots[0][1] + 1, endY0, endLots[1][0] - 1, endY1);
     }
 
-    let courtyardLot = -1;
-    if (sidePattern === 1 && (h >>> 5) % 3 === 0) {
-      courtyardLot = (h >>> 6) % lots.length;
-    }
-    for (let i = 0; i < lots.length; i++) {
-      const [ly0, ly1] = lots[i];
-      if (i === courtyardLot) {
-        carvePlazaRect(sideX0, ly0, sideX1, ly1);
+    const canOpen = endH >= 3;
+    const openCount = canOpen ? h % 3 : 0;
+    const openSide = (h >>> 8) % 3;
+    const openEnd = (h >>> 10) & 1;
+    const isOpen = (kind, index) =>
+      (openCount > 0 && kind === 'side' && index === openSide) ||
+      (openCount > 1 && kind === 'end' && index === openEnd);
+
+    const addOpenLot = (x0, y0, x1, y1, salt) => {
+      const kind = streetHash(seed, this.cx, this.cy, 300 + salt) % 4;
+      if (kind === 0) {
+        carveGroundRect(x0, y0, x1, y1, TileType.ASPHALT);
+        const lot = {
+          x0: x0 + OFFSET,
+          y0: y0 + OFFSET,
+          x1: x1 + OFFSET,
+          y1: y1 + OFFSET,
+        };
+        this.parkingLots.push(lot);
+        for (let ly = lot.y0; ly <= lot.y1; ly++) {
+          for (let lx = lot.x0; lx <= lot.x1; lx++) {
+            this.parkingLotTiles.add(`${lx},${ly}`);
+          }
+        }
+        this.fillParkingLot(lot, salt);
+        return;
+      }
+
+      carvePlazaRect(x0, y0, x1, y1);
+      if (kind === 3) {
+        setMaterialRect(x0, y0, x1, y1, 'pavers');
+        return;
+      }
+      if (kind === 2) {
+        for (let y = y0; y <= y1; y++) {
+          for (let x = x0; x <= x1; x++) {
+            const gx = this.cx * CHUNK_SIZE + x;
+            const gy = this.cy * CHUNK_SIZE + y;
+            const material =
+              streetHash(seed, gx, gy, 320 + salt) % 7 === 0 ? 'sand' : 'dirt';
+            setMaterial(x, y, material);
+          }
+        }
+        const dx = x0 + OFFSET;
+        const dy = y0 + OFFSET;
+        if (this.props[dy][dx] === PropType.NONE) {
+          this.props[dy][dx] = PropType.DUMPSTER;
+        }
+        return;
+      }
+
+      // Park: grass with a one-tile paved path and a couple of trees/benches.
+      setMaterialRect(x0, y0, x1, y1, 'grass');
+      const w = x1 - x0 + 1;
+      const h = y1 - y0 + 1;
+      const used = new Set();
+      const addTree = (x, y) => {
+        const px = x + OFFSET;
+        const py = y + OFFSET;
+        if (this.props[py][px] !== PropType.NONE) return false;
+        this.props[py][px] = PropType.TREE;
+        used.add(`${x},${y}`);
+        return true;
+      };
+      const addBench = (x, y) => {
+        if (used.has(`${x},${y}`)) return false;
+        const wx = this.cx * CHUNK_PX + (x + OFFSET) * TILE_SIZE;
+        const wy = this.cy * CHUNK_PX + (y + OFFSET) * TILE_SIZE;
+        this.parkDetails.push({
+          type: 'streetDetail',
+          kind: 'bench',
+          wx,
+          wy,
+          sortY: wy + TILE_SIZE * 0.7,
+          seed: streetHash(seed, this.cx * CHUNK_SIZE + x, this.cy * CHUNK_SIZE + y, 340 + salt),
+        });
+        used.add(`${x},${y}`);
+        return true;
+      };
+
+      if (w >= h) {
+        const py = y0 + Math.floor(h / 2);
+        for (let x = x0; x <= x1; x++) setMaterial(x, py, 'pavers');
+        const corners = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].filter(
+          ([, y]) => y !== py
+        );
+        for (let i = 0; i < Math.min(2, corners.length); i++) {
+          addTree(corners[i][0], corners[i][1]);
+        }
+        for (const [x, y] of corners) {
+          if (!addBench(x, y)) continue;
+          break;
+        }
+      } else {
+        const px = x0 + Math.floor(w / 2);
+        for (let y = y0; y <= y1; y++) setMaterial(px, y, 'pavers');
+        const corners = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].filter(
+          ([x]) => x !== px
+        );
+        for (let i = 0; i < Math.min(2, corners.length); i++) {
+          addTree(corners[i][0], corners[i][1]);
+        }
+        for (const [x, y] of corners) {
+          if (!addBench(x, y)) continue;
+          break;
+        }
+      }
+    };
+
+    for (let i = 0; i < sideLots.length; i++) {
+      const [ly0, ly1] = sideLots[i];
+      if (isOpen('side', i)) {
+        addOpenLot(sideX0, ly0, sideX1, ly1, 10 + i);
       } else {
         placeBuildingRect(
           sideX0,
@@ -743,27 +1058,33 @@ export class DistrictChunk {
             this.cx * CHUNK_SIZE + sideX0,
             this.cy * CHUNK_SIZE + ly0,
             140 + i
-          ) % 3
+          ) % 4
         );
       }
     }
 
-    const endCourtyard = endH < 3 || (h >>> 7) % 4 === 0;
-    if (endCourtyard) {
-      carvePlazaRect(anchorX, endY0, anchorX + anchorW - 1, endY1);
+    if (endH >= 3) {
+      for (let i = 0; i < endLots.length; i++) {
+        const [x0, x1] = endLots[i];
+        if (isOpen('end', i)) {
+          addOpenLot(x0, endY0, x1, endY1, 20 + i);
+        } else {
+          placeBuildingRect(
+            x0,
+            endY0,
+            x1,
+            endY1,
+            streetHash(
+              seed,
+              this.cx * CHUNK_SIZE + x0,
+              this.cy * CHUNK_SIZE + endY0,
+              160 + i
+            ) % 4
+          );
+        }
+      }
     } else {
-      placeBuildingRect(
-        anchorX,
-        endY0,
-        anchorX + anchorW - 1,
-        endY1,
-        streetHash(
-          seed,
-          this.cx * CHUNK_SIZE + anchorX,
-          this.cy * CHUNK_SIZE + endY0,
-          160
-        ) % 3
-      );
+      addOpenLot(anchorX, endY0, anchorX + anchorW - 1, endY1, 30);
     }
 
     this.generateParkingStrip();

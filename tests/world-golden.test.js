@@ -52,12 +52,12 @@ test('golden: seeded chunks keep their exact generated output', () => {
   // Updated for 17-tile blocks: a two-tile promenade on every side, 3-5 double-tile
   // parking bays and the center-weighted income gradient.
   const cases = [
-    [123456789, 0, 0, 'a62d3956'],
-    [123456789, 3, 7, 'e77298b5'],
-    [123456789, -2, 5, '187355fc'],
-    [42, 14, 14, '5e3d0261'],
-    [987654321, 7, 3, 'aedb725a'],
-    [1, 0, 0, 'cdddaa17'],
+    [123456789, 0, 0, 'bd60d530'],
+    [123456789, 3, 7, '0b50ddb0'],
+    [123456789, -2, 5, '31504a0c'],
+    [42, 14, 14, 'e3f18750'],
+    [987654321, 7, 3, 'ba5ae288'],
+    [1, 0, 0, 'ff373411'],
   ];
   for (const [seed, cx, cy, expected] of cases) {
     assertEqual(chunkHash(seed, cx, cy), expected, `seed ${seed} chunk ${cx},${cy}`);

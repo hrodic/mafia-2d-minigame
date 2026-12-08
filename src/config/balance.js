@@ -38,7 +38,8 @@ export function safehouseLimit(ownedBlocks) {
 
 // City landmarks: rare special blocks placed after normal chunk generation.
 export const LANDMARK_TUNING = Object.freeze({
-  minSameTypeDistance: 2,
+  minSameTypeDistance: 3,
+  minLandmarkDistance: 2,
   [LandmarkType.ARMORY]: Object.freeze({
     label: 'Armory',
     mapLabel: 'Armory',

@@ -9,7 +9,7 @@ import { ASPHALT_COLOR, DistrictChunk } from '../src/world/chunk.js';
 import { canvas, ctx, minimapCanvas } from '../src/render/canvas.js';
 import { resetEffects } from '../src/render/effects.js';
 import { resizeCanvas, render, formatBossLabel, getGroundCacheStats } from '../src/render/renderer.js';
-import { drawBuilding, drawProp, drawStreetlightGlows, isWindowLit, windowLightAlpha, buildingOccludesUnit, drawStreetDetail } from '../src/render/world.js';
+import { drawBuilding, drawProp, drawStreetlightGlows, isWindowLit, windowLightAlpha, buildingOccludesUnit, drawStreetDetail, buildingWallHeight } from '../src/render/world.js';
 import { updateAndDrawRain, lampIntensityAt, sunIntensityAt, drawAmbientLight } from '../src/render/weather.js';
 import {
   createWeatherState,
@@ -216,6 +216,12 @@ test('render: unit badges can be drawn as a separate above-world overlay', () =>
     isBoss: false,
     accentColor: '#60a5fa',
   });
+});
+
+test('render: ground floor is taller than the upper floors', () => {
+  assertEqual(buildingWallHeight(2), 42);
+  assertEqual(buildingWallHeight(3), 60);
+  assertEqual(buildingWallHeight(8), 150);
 });
 
 test('render: a building roof only occludes units north of its footprint', () => {
@@ -690,6 +696,14 @@ test('render: visible chunks draw their income labels', () => {
         texts.includes(chunk.incomeLabel),
         `expected ${chunk.incomeLabel} to be drawn; got ${texts.join(' | ')}`
       );
+      const factionSuffix =
+        chunk.faction === Faction.NEUTRAL ? '' : ` (${FACTION_META[chunk.faction].name})`;
+      if (factionSuffix) {
+        assert(
+          texts.includes(factionSuffix),
+          `expected faction suffix ${factionSuffix}; got ${texts.join(' | ')}`
+        );
+      }
     }
   );
 });
@@ -718,6 +732,14 @@ test('render: landmark income pills draw their type name', () => {
       }
       assert(texts.includes('Casino'), `expected Casino label; got ${texts.join(' | ')}`);
       assert(texts.includes(chunk.incomeLabel), 'landmark income label still drawn');
+      const factionSuffix =
+        chunk.faction === Faction.NEUTRAL ? '' : ` (${FACTION_META[chunk.faction].name})`;
+      if (factionSuffix) {
+        assert(
+          texts.includes(factionSuffix),
+          `expected landmark faction suffix ${factionSuffix}; got ${texts.join(' | ')}`
+        );
+      }
     }
   );
 });
@@ -748,6 +770,14 @@ test('render: safehouse labels append the property after income', () => {
         texts.includes(`${chunk.incomeLabel} · Safehouse`),
         `expected safehouse suffix; got ${texts.join(' | ')}`
       );
+      const factionSuffix =
+        chunk.faction === Faction.NEUTRAL ? '' : ` (${FACTION_META[chunk.faction].name})`;
+      if (factionSuffix) {
+        assert(
+          texts.includes(factionSuffix),
+          `expected safehouse faction suffix ${factionSuffix}; got ${texts.join(' | ')}`
+        );
+      }
     }
   );
 });

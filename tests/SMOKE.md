@@ -44,15 +44,24 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   the legend matches.
 - [ ] Landmark facades: the **largest footprint** in each landmark chunk carries a distinct
   south-facing frontage and sign — stone/gold Bank, neon Casino, shuttered Armory, blue
-  police Precinct. Banks/Casinos are 8 floors; Armory/Precinct are 3-7.
+  police Precinct. Banks/Casinos are 4-8 floors; Armory/Precinct are 3-6. Landmarks are
+  never adjacent, and same-type landmarks stay at least 3 chunks apart.
 - [ ] Traffic: each internal intersection has one semaphore facing northbound traffic.
   All semaphores switch together — 10 s green, 2 s amber, 10 s red — on host and guest.
 - [ ] Street detail: the existing white painted pedestrian walks are unchanged and now
   frame intersections on both road axes. Manholes, curb drains, pavement cracks and small
-  litter appear on streets/sidewalks; a few hydrants, benches, bins, meters, news boxes and
-  corner traffic lights add life without blocking movement. Parking bays are two tiles
+  litter appear on streets/sidewalks; a few hydrants, benches, bins, meters and news boxes
+  add life without blocking movement. Parking bays are two tiles
   long with clearly larger, variably coloured cars that have two headlights, two dim
   taillights, a wide windshield and a narrower rear window.
+- [ ] Ground textures: concrete sidewalks show thin slab joints and faint stains; plazas use
+  brick/cobble pavers; alleys are stained; parks are grass with a paved path, trees and a
+  bench; construction lots are dirt/sand with speckles; parking lots have painted stalls
+  and cars; flat roofs have subtle gravel, patches or tar seams. Trees are 50% taller.
+- [ ] Turf HUD: the income label sits at the centre of each turf and appends the faction
+  name in parentheses; conquered turf tint is 50% lighter so the ground textures stay
+  readable. The police raid tracker sits at the top of the playfield, aligned with the
+  faction leaderboard.
 - [ ] Armory: stand on your own Armory and buy Glock/MP9/ammo/armor for FREE; the armor cooldown
   still applies. Casino/Bank blocks pay 4×/2× income at the hourly tick.
 - [ ] Landmark heat: owning a Casino/Bank/Armory/Precinct adds +2/+1.5/+1/+0.5 attention heat
@@ -149,16 +158,18 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   edge is a seeded parking lane with 3–5 double-tile bays and 1–3 cars in varied colours,
   and bays never touch a building. The Boss cannot leave the grid.
 - [ ] Building art: each connected building footprint reads as one mass with a shared roof
-  and style, **one** south-face entrance, a ground-floor shopfront on the other south
-  tiles, and one window band per upper floor. Floors are 2-7: 2 is rare, 3-6 dominate,
-  and 1 never appears. Door colour/awning/window layout varies.
+  and style, **one** south-face entrance, a taller ground floor and one window band per
+  upper floor. Floors are 2-7: 2 is rare, 3-6 dominate, and 1 never appears. A 2-floor
+  building shows the door plus one window row; doors are 18 px (24 px on landmarks),
+  windows 13-15 x 8 px. Non-entrance ground tiles are shopfronts on commercial styles or
+  windows on the residential style. Door colour/awning/window layout varies.
   The north border building block shows doors/windows facing the map; east/west/south
   border blocks are roof-only.
 - [ ] Building occlusion: stand north of a tall building. Its **whole footprint** roof
   fades by 10% (90% opacity) with a bright perimeter outline, walls stay intact, and the
   name/HP badge stays above the
-  building. Standing beside or south of the building must not change its roof, and an AI
-  unit behind a building must not fade it while the player is elsewhere.
+  building. Standing beside or south of the building must not change its roof. Any visible
+  unit north of a footprint can fade it, not just the player's Boss.
 - [ ] Movement: mouse turns the boss while WASD moves independently; strafing/backpedaling is 25% slower.
 - [ ] Camera: aim lead scales to full at 500 px from center, eases toward the cursor, holds its last lead over HUD buttons, and clears on a centered cursor.
 - [ ] Boss sprint: 1.5× burst 4 s, cooldown 6 s, HUD bar reflects state; non-boss ranks

@@ -152,11 +152,15 @@ test('world: every chunk has a two-tile promenade and 3-5 double-tile parking ba
   for (let y = 0; y < CHUNK_SIZE; y++) {
     for (let x = 0; x < CHUNK_SIZE; x++) {
       if (chunk.props[y][x] !== PropType.CAR) continue;
-      cars++;
-      assert(chunk.parkingSpaces.has(`${x},${y}`), `car ${x},${y} must occupy a painted bay`);
+      const key = `${x},${y}`;
+      if (chunk.parkingSpaces.has(key)) {
+        cars++;
+      } else {
+        assert(chunk.parkingLotTiles.has(key), `car ${key} must sit in a bay or parking lot`);
+      }
     }
   }
-  assert(cars >= 1 && cars <= 3, `parked cars ${cars}`);
+  assert(cars >= 1 && cars <= 3, `promenade parked cars ${cars}`);
 });
 
 test('world: connected building tiles share one footprint, floor count and entrance', () => {
@@ -210,14 +214,14 @@ test('world: floor mix has no 1s, rare 2s and mostly 3-6s', () => {
   assert((counts[7] || 0) / total <= 0.15, '7 floors must stay rare');
 });
 
-test('world: layout v2 keeps 3-5 buildings, an 8x10 anchor and a connected graph', () => {
+test('world: layout v2 keeps 4-6 buildings, a 7x9 anchor and a connected graph', () => {
   const failures = [];
-  const counts = { 3: 0, 4: 0, 5: 0 };
+  const counts = { 4: 0, 5: 0, 6: 0 };
   for (let cy = 0; cy < 5; cy++) {
     for (let cx = 0; cx < 5; cx++) {
       const chunk = new DistrictChunk(cx, cy, { ...GENERATION, seed: 424242 });
       const buildings = chunk.footprints.length;
-      if (buildings < 3 || buildings > 5) {
+      if (buildings < 4 || buildings > 6) {
         failures.push(`count ${buildings} @${cx},${cy}`);
       } else {
         counts[buildings]++;
@@ -243,7 +247,7 @@ test('world: layout v2 keeps 3-5 buildings, an 8x10 anchor and a connected graph
       }
       const anchorW = anchor ? anchor.maxX - anchor.minX + 1 : 0;
       const anchorH = anchor ? anchor.maxY - anchor.minY + 1 : 0;
-      if (!anchor || anchor.area < 80 || anchorW < 8 || anchorH < 10) {
+      if (!anchor || anchor.area < 63 || anchorW < 7 || anchorH < 9) {
         failures.push(`anchor ${anchorW}x${anchorH} @${cx},${cy}`);
       }
 
@@ -272,7 +276,31 @@ test('world: layout v2 keeps 3-5 buildings, an 8x10 anchor and a connected graph
     }
   }
   assert(failures.length === 0, failures.slice(0, 8).join('; '));
-  assert(counts[3] > 0 && counts[4] > 0 && counts[5] > 0, 'layout should vary 3-5 buildings');
+  assert(counts[4] > 0 && counts[5] > 0 && counts[6] > 0, 'layout should vary 4-6 buildings');
+});
+
+test('world: open lots provide grass parks, dirt/sand sites and paved plazas', () => {
+  const materials = { grass: 0, dirt: 0, sand: 0, pavers: 0 };
+  let parkingLots = 0;
+  let parkBenches = 0;
+  for (let cy = 0; cy < 5; cy++) {
+    for (let cx = 0; cx < 5; cx++) {
+      const chunk = new DistrictChunk(cx, cy, { ...GENERATION, seed: 424242 });
+      for (let y = 0; y < CHUNK_SIZE; y++) {
+        for (let x = 0; x < CHUNK_SIZE; x++) {
+          const material = chunk.groundMaterial[y][x];
+          if (material) materials[material] = (materials[material] || 0) + 1;
+        }
+      }
+      parkingLots += chunk.parkingLots.length;
+      parkBenches += chunk.parkDetails.length;
+    }
+  }
+  assert(materials.grass > 0, 'expected at least one grass park');
+  assert(materials.dirt + materials.sand > 0, 'expected a dirt/sand construction lot');
+  assert(materials.pavers > 0, 'expected a paved plaza or park path');
+  assert(parkingLots > 0, 'expected at least one parking lot');
+  assert(parkBenches > 0, 'expected park benches');
 });
 
 test('world: starting corners are assigned to the right factions', () => {
@@ -546,6 +574,19 @@ test('world: landmarks exclude HQ corners and respect counts, spacing and income
     }
   }
 
+  const allLandmarks = [...map.chunks.values()].filter((chunk) => chunk.landmark);
+  for (let i = 0; i < allLandmarks.length; i++) {
+    for (let j = i + 1; j < allLandmarks.length; j++) {
+      const a = allLandmarks[i];
+      const b = allLandmarks[j];
+      const distance = Math.max(Math.abs(a.cx - b.cx), Math.abs(a.cy - b.cy));
+      assert(
+        distance >= LANDMARK_TUNING.minLandmarkDistance,
+        `landmarks ${a.cx},${a.cy} and ${b.cx},${b.cy} are adjacent`
+      );
+    }
+  }
+
   const last = gridSize - 1;
   for (const [cx, cy] of [[0, 0], [last, 0], [0, last], [last, last]]) {
     assertEqual(map.getChunk(cx, cy).landmark, null, `HQ corner ${cx},${cy} must stay clear`);
@@ -582,29 +623,38 @@ test('world: chunk.setLandmark applies the income multiplier from the base incom
   assertEqual(armory.setLandmark('NOPE'), false);
 });
 
-test('world: landmarks set 8 floors for banks/casinos and 3-7 for the rest', () => {
-  const bank = new DistrictChunk(2, 2, GENERATION);
-  bank.setLandmark(LandmarkType.BANK);
-  const bankFootprint = bank.landmarkFootprint();
-  assert(bankFootprint, 'bank needs a landmark footprint');
-  assertEqual(bankFootprint.floors, 8, 'bank floors');
-  for (const { x, y } of bankFootprint.tiles) {
-    assertEqual(bank.elevation[y][x], 8, `bank tile ${x},${y}`);
+test('world: landmark floors are 4-8 for banks/casinos and 3-6 for the rest', () => {
+  const bankFloors = new Set();
+  for (let cx = 0; cx < 8; cx++) {
+    const bank = new DistrictChunk(cx, 2, GENERATION);
+    bank.setLandmark(LandmarkType.BANK);
+    const footprint = bank.landmarkFootprint();
+    assert(footprint, 'bank needs a landmark footprint');
+    assert(
+      footprint.floors >= 4 && footprint.floors <= 8,
+      `bank floors ${footprint.floors}`
+    );
+    bankFloors.add(footprint.floors);
+    for (const { x, y } of footprint.tiles) {
+      assertEqual(bank.elevation[y][x], footprint.floors, `bank tile ${x},${y}`);
+    }
+    const items = bank.buildingRenderList.filter((item) => item.footprint === footprint);
+    assert(items.length > 0, 'bank anchor should have render items');
+    for (const item of items) assertEqual(item.elev, footprint.floors, 'bank item floors');
   }
-  const bankItems = bank.buildingRenderList.filter((item) => item.footprint === bankFootprint);
-  assert(bankItems.length > 0, 'bank anchor should have render items');
-  for (const item of bankItems) assertEqual(item.elev, 8, 'bank render item floors');
+  assert(bankFloors.size > 1, 'bank floors should vary between 4 and 8');
 
   const casino = new DistrictChunk(3, 2, GENERATION);
   casino.setLandmark(LandmarkType.CASINO);
-  assertEqual(casino.landmarkFootprint().floors, 8, 'casino floors');
+  const casinoFloors = casino.landmarkFootprint().floors;
+  assert(casinoFloors >= 4 && casinoFloors <= 8, `casino floors ${casinoFloors}`);
 
   for (const type of [LandmarkType.ARMORY, LandmarkType.PRECINCT]) {
     const chunk = new DistrictChunk(4, 2, GENERATION);
     chunk.setLandmark(type);
     const footprint = chunk.landmarkFootprint();
     assert(
-      footprint.floors >= 3 && footprint.floors <= 7,
+      footprint.floors >= 3 && footprint.floors <= 6,
       `${type} floors ${footprint.floors}`
     );
     for (const { x, y } of footprint.tiles) {

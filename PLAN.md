@@ -50,9 +50,9 @@ architecture description here.
   underlying turf income, upkeep is 15% of that income per tick, and construction takes 3
   ticks instead of 2, so Safehouses follow the Low/Mid/High economy instead of fixed dollars.
   Stale capture progress now clears when the last capturing unit dies or leaves, so a block
-  cannot remain stuck in “being captured”. Unit badges are drawn above buildings, and the
-  local Boss’s building roof fades by 10% (90% opacity) when it covers him; units beside
-  or south of a building no longer fade it, and AI units cannot trigger the fade. Every
+  cannot remain stuck in “being captured”. Unit badges are drawn above buildings, and any
+  visible unit north of a building fades that whole roof by 10% (90% opacity); units beside
+  or south of a building do not fade it. Every
   block is now 21×21 with a two-tile walkable promenade on all four sides, and one
   promenade edge is a seeded 3–5 bay parking lane (two tiles per bay) with 1–3 parked
   cars in real car colours. The four map sides get a seed-shuffled city limit: highway,
@@ -60,19 +60,25 @@ architecture description here.
   a theme and no touching water sides. Visible building walls get one ground-floor door
   and upper-floor windows; the border building block shows doors/windows only on the
   north side. The largest footprint in a landmark chunk carries a unique Bank, Casino,
-  Armory or Precinct facade and sign; Bank/Casino are 8 floors, Armory/Precinct 3-7.
+  Armory or Precinct facade and sign; Bank/Casino are 4–8 floors, Armory/Precinct 3–6.
+  Landmarks are never adjacent, and same-type landmarks stay at least 3 chunks apart.
   Street detail adds manholes, drains,
   pavement cracks, litter and deterministic sidewalk furniture while preserving the
   existing pedestrian-walk stripes; painted crossings now frame intersections on both
   road axes. Every internal intersection carries one semaphore facing northbound traffic,
   and all semaphores switch together on a 10 s green / 2 s amber / 10 s red cycle.
   Blocks are now 21×21 tiles; layout v2 fills the 15×15 interior with one guaranteed
-  8–9 × 10–11 anchor, a 4–5-wide side strip of 2–3 lots and one end lot, giving 3–5
-  footprints, 2-tile alleys and courtyards/parking. Flood-fill and door-reachability
+  7–8 × 9–10 anchor, a 3-lot side strip and 1–2 end lots, giving 4–6 footprints,
+  2-3-tile alleys and a mix of plazas, grass parks, dirt/sand construction lots and parking
+  lots. Concrete slabs, brick pavers, grass, dirt/sand, asphalt and roofs carry subtle
+  procedural texture. Flood-fill and door-reachability
   tests keep the whole walkable graph connected.
-  Connected building tiles now share one footprint: one roof and style, 2–7 floors (2 is
-  rare, 1 never appears), one south-face entrance and one window band per upper floor. The
-  whole footprint roof fades when the local Boss stands north of it.
+  Connected building tiles now share one footprint: one roof and style (four palettes),
+  2–7 floors (2 is
+  rare, 1 never appears), one south-face entrance and one window band per upper floor.
+  Ground floors are 24 px, upper floors 18 px; entrances are 18 px (24 px on landmarks)
+  and windows 13-15 x 8 px, with shopfronts on commercial styles and ground windows on
+  the residential style. The whole footprint roof fades when the local Boss stands north of it.
 - **`0.13.0` — DONE:** territory-supported crew cap (`6 + 0.6 × owned blocks`, max 400)
   replaces the grid-side quota; full-map caps are 21/141/381 at 5/15/25 with a 1/1/4 free
   opening family; setup sliders show the full-map supported ceiling and the HUD shows

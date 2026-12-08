@@ -283,12 +283,16 @@ What changed:
 - World/golden tests updated; sim and AI logic are untouched.
 
 Checkpoint state:
-- Layout v2 now fills the 15×15 interior with 3–5 buildings, a guaranteed 8×10 anchor,
-  2-tile alleys and courtyards/parking. A 25-chunk sample passed flood-fill, door,
-  no-sliver, count and anchor checks.
-- MP re-run after layout v2: 2 humans + 2 AI, guest moved **+112.7 px**, a guest
-  `MOVE_TO` was applied on the host, guest snapshot matched, and neither tab logged an
-  error.
+- Layout v2 now fills the 15×15 interior with 4–6 buildings, a guaranteed 7×9 anchor,
+  2–3-tile alleys and a mix of plazas and parking lots. Landmarks are never adjacent,
+  same-type landmarks are at least 3 chunks apart, and heights are 4–8 for Bank/Casino
+  and 3–6 for Armory/Precinct.
+- A 25-chunk sample passed flood-fill, door, no-sliver, count and anchor checks.
+- MP re-run after the tuning: 2 humans + 2 AI, **18 identical landmark chunks/floors on
+  host and guest**, guest moved **+112.7 px**, a guest `MOVE_TO` was applied on the host,
+  guest snapshot matched, and neither tab logged an error.
+- 120 s long-sim, 10×10 Turbo, seed 4242, High income, 4 factions: **PASS**, 14,400 steps,
+  79 units, 0 invalid units, 0 overlap pairs, max overlap 0 px, 2,241 ms wall time.
 
 ## Targets (to be confirmed by measurements)
 

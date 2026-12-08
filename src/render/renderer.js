@@ -1,6 +1,6 @@
 // Frame renderer: viewport culling, depth sorting, world/character/effect layers.
 
-import { CHUNK_PX, CHUNK_SIZE, FLOOR_HEIGHT_PX, TILE_SIZE } from '../config/constants.js';
+import { CHUNK_PX, CHUNK_SIZE, TILE_SIZE } from '../config/constants.js';
 import { Faction, UnitRank, PropType } from '../config/enums.js';
 import { SLASH, LANDMARK_TUNING, SAFEHOUSE_TUNING } from '../config/balance.js';
 import {
@@ -25,7 +25,7 @@ import {
   shellCasings,
 } from './effects.js';
 import { canvas, ctx } from './canvas.js';
-import { drawBuilding, drawProp, drawStreetlightGlows, createAsphaltGrainTile, buildingOccludesUnit, drawStreetDetail } from './world.js';
+import { drawBuilding, drawProp, drawStreetlightGlows, createAsphaltGrainTile, buildingOccludesUnit, drawStreetDetail, buildingWallHeight } from './world.js';
 import { drawSemaphore, semaphorePhase } from './semaphore.js';
 import { drawCharacter, drawCharacterBadge, drawDeadBody } from './characters.js';
 import { drawCityBackdrop } from './backdrop.js';
@@ -237,8 +237,11 @@ export function render(dt = 1 / 60) {
 
       const meta = FACTION_META[chunk.faction] || FACTION_META[Faction.NEUTRAL];
       if (chunk.faction !== Faction.NEUTRAL) {
+        ctx.save();
+        ctx.globalAlpha = 0.5;
         ctx.fillStyle = meta.tint;
         ctx.fillRect(ox, oy, CHUNK_PX, CHUNK_PX);
+        ctx.restore();
       }
 
       // Capture progress bar in chunk center
@@ -254,7 +257,7 @@ export function render(dt = 1 / 60) {
 
       for (let i = 0; i < chunk.buildingRenderList.length; i++) {
         const b = chunk.buildingRenderList[i];
-        if (b.wx + TILE_SIZE >= camLeft && b.wx <= camRight && b.wy + TILE_SIZE >= camTop && b.wy - (b.elev * FLOOR_HEIGHT_PX + TILE_SIZE * 1.5) <= camBottom) {
+        if (b.wx + TILE_SIZE >= camLeft && b.wx <= camRight && b.wy + TILE_SIZE >= camTop && b.wy - (buildingWallHeight(b.elev) + TILE_SIZE * 1.5) <= camBottom) {
           renderables.push(b);
         }
       }
@@ -383,14 +386,14 @@ export function render(dt = 1 / 60) {
   perf.start('renderCollect');
   if (state.player.alive) {
     renderables.push({ type: 'player', sortY: state.player.y });
-    // Only the local Boss may cut a roof away. AI units keep their always-on-top
-    // badges, but cannot make distant buildings fade while the player is elsewhere.
     unitOccluders.push({ x: state.player.x, y: state.player.y });
   }
   for (let i = 0; i < state.npcs.length; i++) {
     const u = state.npcs[i];
     if (u.x < camLeft - 60 || u.x > camRight + 60 || u.y < camTop - 60 || u.y > camBottom + 60) continue;
     renderables.push({ type: 'npc', sortY: u.y, unit: u });
+    // Any visible unit behind a footprint can cut its roof away.
+    unitOccluders.push({ x: u.x, y: u.y });
   }
   perf.end('renderCollect');
 
@@ -509,16 +512,25 @@ export function render(dt = 1 / 60) {
       const safehouseSuffix = chunk.safehouse
         ? ` · ${SAFEHOUSE_TUNING.label}${chunk.safehouse.status === 'building' ? ' (building)' : ''}`
         : '';
+      const factionSuffix =
+        chunk.faction === Faction.NEUTRAL ? '' : ` (${meta.name})`;
       const centerX = cx * CHUNK_PX + CHUNK_PX / 2;
-      const labelY = cy * CHUNK_PX + 29;
+      const labelY = cy * CHUNK_PX + CHUNK_PX / 2;
       const pillH = 16;
 
+      ctx.font = 'bold 10px Inter, sans-serif';
+      ctx.textAlign = 'center';
       if (!landmark) {
-        const fullLabel = `${label}${safehouseSuffix}`;
-        const halfWidth = ctx.measureText(fullLabel).width / 2;
-        const pillW = halfWidth * 2 + 12;
+        const baseLabel = `${label}${safehouseSuffix}`;
+        const gap = 4;
+        const baseWidth = ctx.measureText(baseLabel).width;
+        ctx.font = 'bold 9px Inter, sans-serif';
+        const factionWidth = factionSuffix ? ctx.measureText(factionSuffix).width : 0;
+        const contentW = baseWidth + (factionSuffix ? gap + factionWidth : 0);
+        const pillW = contentW + 12;
+        const left = centerX - pillW / 2;
         ctx.beginPath();
-        ctx.roundRect(centerX - pillW / 2, labelY - pillH / 2, pillW, pillH, 5);
+        ctx.roundRect(left, labelY - pillH / 2, pillW, pillH, 5);
         ctx.fillStyle = 'rgba(9, 9, 11, 0.82)';
         ctx.fill();
         ctx.strokeStyle = chunk.safehouse
@@ -526,18 +538,32 @@ export function render(dt = 1 / 60) {
           : 'rgba(251, 191, 36, 0.34)';
         ctx.lineWidth = 1;
         ctx.stroke();
+        ctx.font = 'bold 10px Inter, sans-serif';
+        ctx.textAlign = 'left';
         ctx.fillStyle = chunk.faction === Faction.NEUTRAL ? '#d4d4d8' : meta.accent;
-        ctx.fillText(fullLabel, centerX, labelY);
+        ctx.fillText(baseLabel, left + 6, labelY);
+        if (factionSuffix) {
+          ctx.font = 'bold 9px Inter, sans-serif';
+          ctx.fillStyle = chunk.faction === Faction.NEUTRAL ? '#d4d4d8' : meta.accent;
+          ctx.fillText(factionSuffix, left + 6 + baseWidth + gap, labelY + 0.5);
+        }
+        ctx.textAlign = 'center';
       } else {
         const mapLabel = landmark.mapLabel || landmark.label;
         const gap = 6;
         ctx.font = 'bold 9px Inter, sans-serif';
         const mapLabelW = ctx.measureText(mapLabel).width;
         const suffixW = safehouseSuffix ? ctx.measureText(safehouseSuffix).width : 0;
+        const factionW = factionSuffix ? ctx.measureText(factionSuffix).width : 0;
         ctx.font = 'bold 10px Inter, sans-serif';
         const incomeW = ctx.measureText(label).width;
         const pillW =
-          mapLabelW + gap + incomeW + (safehouseSuffix ? gap + suffixW : 0) + 12;
+          mapLabelW +
+          gap +
+          incomeW +
+          (safehouseSuffix ? gap + suffixW : 0) +
+          (factionSuffix ? gap + factionW : 0) +
+          12;
         const left = centerX - pillW / 2;
         const markerColor = factionMarkerColor(chunk.faction);
         const markerOutline = factionMarkerOutline(chunk.faction);
@@ -572,6 +598,13 @@ export function render(dt = 1 / 60) {
           ctx.font = 'bold 9px Inter, sans-serif';
           ctx.fillStyle = SAFEHOUSE_TUNING.color;
           ctx.fillText(safehouseSuffix, incomeX + incomeW + gap, labelY + 0.5);
+        }
+        if (factionSuffix) {
+          const factionX =
+            incomeX + incomeW + gap + (safehouseSuffix ? suffixW + gap : 0);
+          ctx.font = 'bold 9px Inter, sans-serif';
+          ctx.fillStyle = chunk.faction === Faction.NEUTRAL ? '#d4d4d8' : meta.accent;
+          ctx.fillText(factionSuffix, factionX, labelY + 0.5);
         }
         ctx.textAlign = 'center';
       }

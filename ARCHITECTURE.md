@@ -232,9 +232,10 @@ spectating. Elimination of the player-slot faction emits `faction:eliminated` (n
 ## World
 
 - **DistrictChunk** (`world/chunk.js`) generates a 21×21 block with layout v2: a 15×15
-  buildable interior holding one guaranteed 8–9 × 10–11 anchor, a 4–5-wide side strip of
-  2–3 lots and one end lot, separated by 2-tile alleys. Each turf gets 3–5 building
-  footprints, a courtyard/parking area and at least one 8×10 anchor, with every door on a
+  buildable interior holding one guaranteed 7–8 × 9–10 anchor, a 3-lot side strip and
+  1–2 end lots, separated by 2–3-tile alleys. Each turf gets 4–6 building footprints,
+  a mix of plazas, grass parks, dirt/sand construction lots and parking lots, and four
+  facade/roof palettes. Every door sits on a
   reachable sidewalk or alley. Generation is
   deterministic from
   a world seed + chunk coordinates via an explicit `createMulberry32(hashChunkSeed(...))`
@@ -596,22 +597,26 @@ and characters into a depth-sorted list, and draws layers: a subtle world-space 
 backdrop (outside the playable chunks), a themed city-limit belt whose four sides are
 seed-shuffled among highway, solid building block, river quay, open sea and rail yard
 (with a hazard barrier, fence, quay or compound wall at the playable edge), ground +
-faction tint, capture bars, turf income labels, blood decals/corpses, waypoint and
+faction tint (drawn at half alpha), capture bars, turf income labels at the turf centre with the faction name in parentheses, blood decals/corpses, waypoint and
 muzzle-accurate aim/reticle UI, characters, then effects (slash arcs, muzzle flashes,
 tracers, blood, sparks, casings, floating text). Every block has a two-tile promenade, and
 one promenade edge is a painted parking lane of two-tile bays on a seeded side; river/sea
 never occupy touching sides. Each building footprint is drawn as one mass: a shared roof
 plane, one style, one south-face entrance and one upper-floor window band per storey
-(2-7 floors; 2 is rare, 3-6 dominate, 1 is never generated). Non-entrance south tiles get
-a ground-floor shopfront instead of extra doors. The border building block shows doors
+(2-7 floors; 2 is rare, 3-6 dominate, 1 is never generated). The ground floor is 24 px
+tall and upper floors are 18 px; entrances are 18 px wide (24 px on landmarks) and upper
+windows are 13-15 x 8 px, two per tile. Non-entrance ground tiles get a shopfront on
+commercial styles or ground-floor windows on the residential style instead of extra
+doors. The border building block shows doors
 and windows only on the north side, while its other orientations are roof-only because
-the camera never sees those walls. The local Boss north of a footprint fades that whole
+the camera never sees those walls. Any visible unit north of a footprint fades that whole
 roof together, not one tile. The largest footprint in a landmark chunk carries a unique
-Bank, Casino, Armory or Precinct facade, sign and street-level trim; Bank/Casino rise to
-8 floors, Armory/Precinct to 3-7. Ground passes add manholes,
+Bank, Casino, Armory or Precinct facade, sign and street-level trim; Bank/Casino are
+4-8 floors, Armory/Precinct 3-6. Ground passes add manholes,
 curb drains, pavement cracks and litter without touching the existing painted
 pedestrian-walk stripes, and those crossings now frame every intersection on both road
-axes; deterministic sidewalk furniture (hydrants, benches, bins, meters,
+axes; concrete slabs, brick/cobble pavers, stained alleys, grass, dirt/sand, asphalt and
+flat roofs carry subtle procedural texture. Deterministic sidewalk furniture (hydrants, benches, bins, meters,
 news boxes) is depth-sorted with the world and never blocks movement. Ground is cached in
 7×7-tile patches with an 8 px top/left bleed and a 48-entry LRU, so larger chunks do not
 need a full-chunk canvas and curb edges stay seamless at patch boundaries. Every internal
@@ -619,7 +624,7 @@ intersection carries one semaphore facing south-to-north traffic; all of them sh
 replicated clock (10 s green, 2 s amber, 10 s red) so they switch together on host and
 guests.
 Character HP/armor bars and rank/boss labels are drawn as a separate final overlay, so they
-stay visible above buildings. Only the local Boss can trigger the roof fade: when its body
+stay visible above buildings. Any visible unit can trigger the roof fade: when its body
 is north of a building footprint and overlaps the roof, the renderer draws a cached
 roof-fade sprite (10% fade, 90% opacity, bright outline, walls intact) instead of making the
 whole city transparent. Units beside or south of a building do not trigger the fade. Blood droplets are reduced per hit, while larger and

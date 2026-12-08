@@ -3,7 +3,8 @@
 
 import { LandmarkType, TileType } from '../config/enums.js';
 import { LANDMARK_TUNING } from '../config/balance.js';
-import { CHUNK_PX, CHUNK_SIZE, FLOOR_HEIGHT_PX, TILE_SIZE } from '../config/constants.js';
+import { CHUNK_PX, CHUNK_SIZE, TILE_SIZE } from '../config/constants.js';
+import { buildingWallHeight } from './world.js';
 import { state } from '../core/state.js';
 import { ctx } from './canvas.js';
 
@@ -144,7 +145,7 @@ function facadeMetrics(wallTop, wallHeight, compact) {
   const signY = wallTop + (compact ? 1 : 9);
   const doorH = compact
     ? Math.max(5, Math.min(12, wallHeight - signH - 3))
-    : 18;
+    : 22;
   return { base, signH, signY, doorH, doorY: base - doorH };
 }
 
@@ -165,15 +166,21 @@ function drawBank(item, wallTop, wallHeight, center, compact) {
   }
   if (center) {
     drawSign('BANK', x + 5, m.signY, 56, '#fbbf24', '#fef3c7', m.signH, compact ? 6 : 7);
+    const doorW = compact ? 14 : 24;
+    const doorX = x + (TILE_SIZE - doorW) / 2;
     ctx.fillStyle = '#1c1917';
-    ctx.fillRect(x + 26, m.doorY, 14, m.doorH);
+    ctx.fillRect(doorX, m.doorY, doorW, m.doorH);
     ctx.fillStyle = '#d4a017';
-    ctx.fillRect(x + 37, m.doorY + m.doorH / 2, 2, 2);
+    ctx.fillRect(doorX + doorW - 6, m.doorY + m.doorH / 2, 2, 2);
   } else if (!compact) {
     ctx.fillStyle = 'rgba(28, 25, 23, 0.7)';
     ctx.fillRect(x + 22, wallTop + 14, 22, wallHeight - 24);
     ctx.fillStyle = 'rgba(245, 245, 244, 0.12)';
     ctx.fillRect(x + 23, wallTop + 15, 20, 2);
+    for (let ly = wallTop + 24; ly < m.base - 24; ly += 18) {
+      ctx.fillStyle = 'rgba(245, 245, 244, 0.08)';
+      ctx.fillRect(x + 22, ly, 22, 1);
+    }
   } else {
     ctx.fillStyle = 'rgba(28, 25, 23, 0.65)';
     ctx.fillRect(x + 24, m.signY + m.signH + 2, 18, 7);
@@ -206,6 +213,12 @@ function drawCasino(item, wallTop, wallHeight, center, compact) {
     ctx.fill();
   }
   if (center) {
+    const doorW = compact ? 14 : 24;
+    const doorX = x + (TILE_SIZE - doorW) / 2;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.fillRect(doorX, m.doorY, doorW, m.doorH);
+    ctx.fillStyle = 'rgba(240, 171, 252, 0.25)';
+    ctx.fillRect(doorX + 1, m.doorY + 2, doorW - 2, 2);
     if (!compact) {
       ctx.fillStyle = '#7f1d1d';
       ctx.fillRect(x + 20, m.base, 26, 6);
@@ -219,6 +232,10 @@ function drawCasino(item, wallTop, wallHeight, center, compact) {
   } else {
     ctx.fillStyle = 'rgba(240, 171, 252, 0.18)';
     ctx.fillRect(x + 16, m.signY + m.signH + 8, 34, Math.max(0, wallHeight - m.signH - 14));
+    for (let ly = wallTop + 24; ly < m.base - 24; ly += 18) {
+      ctx.fillStyle = 'rgba(240, 171, 252, 0.08)';
+      ctx.fillRect(x + 16, ly, 34, 1);
+    }
   }
 }
 
@@ -262,11 +279,16 @@ function drawPrecinct(item, wallTop, wallHeight, center, compact) {
       ctx.fillStyle = '#3b82f6';
       ctx.fillRect(x + 37, wallTop + 4, 16, 3);
     }
+    const doorW = compact ? 16 : 24;
     ctx.fillStyle = '#0f172a';
-    ctx.fillRect(x + 25, m.doorY, 16, m.doorH);
+    ctx.fillRect(x + (TILE_SIZE - doorW) / 2, m.doorY, doorW, m.doorH);
   } else {
     ctx.fillStyle = 'rgba(219, 234, 254, 0.18)';
     ctx.fillRect(x + 22, m.signY + m.signH + 4, 22, Math.max(0, wallHeight - m.signH - 10));
+    for (let ly = wallTop + 24; ly < m.base - 24; ly += 18) {
+      ctx.fillStyle = 'rgba(219, 234, 254, 0.08)';
+      ctx.fillRect(x + 22, ly, 22, 1);
+    }
   }
   for (let bx = x + 4; bx < x + TILE_SIZE - 6; bx += 12) {
     ctx.fillStyle = Math.floor((bx - x) / 12) % 2 === 0 ? '#f4f4f5' : '#1e3a8a';
@@ -286,7 +308,7 @@ export function drawLandmarkFacade(item) {
   if (!info || !info.tiles.has(item)) return;
   const tuning = LANDMARK_TUNING[chunk.landmark];
   if (!tuning) return;
-  const wallHeight = Math.max(0, item.elev * FLOOR_HEIGHT_PX);
+  const wallHeight = Math.max(0, buildingWallHeight(item.elev));
   if (wallHeight <= 0) return;
   const wallTop = item.wy + TILE_SIZE - wallHeight;
   const center = item === info.centerTile;

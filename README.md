@@ -15,8 +15,11 @@ source module with esbuild (no bundling).
   Every block is 21×21 tiles with a two-tile promenade; one promenade edge is a seeded
   3–5 bay parking lane (two tiles per bay) with 1–3 parked cars in real car colours.
   Internal intersections carry synchronized semaphores (10 s green, 2 s amber, 10 s red).
-  Layout v2 fills each 15×15 interior with 3–5 buildings, a guaranteed 8×10 anchor and
-  2-tile alleys. Connected building tiles render as one footprint with 2–7 floors and one
+  Layout v2 fills each 15×15 interior with 4–6 buildings, a guaranteed 7×9 anchor,
+  2-3-tile alleys and a mix of plazas, grass parks, dirt/sand construction lots and parking
+  lots. Concrete, pavers, grass, dirt, asphalt and roofs carry subtle procedural texture.
+  Connected building tiles render as
+  one footprint with 2–7 floors and one
   entrance each.
 - 6 syndicate organizations, 2-4 per match, 4-rank hierarchy (Boss / Underboss /
   Captain / Soldier) with per-syndicate titles (Boss, Pakhan, Sottocapo …) and per-rank
@@ -163,6 +166,7 @@ log: [`PERFORMANCE.md`](PERFORMANCE.md).
 | L (local orders) | Local order: 1 Guard · 2 Attack (default Attack) |
 | Q or B → 1 | Quick-buy kevlar armor |
 | T or B → 2 | Quick-buy 20 rounds of 9mm ammo for the active gun (best owned gun with the knife out) |
+| M or radar button | Expand / collapse the City Radar |
 | Crew Management panel | Recruit toggles/caps, Treasury / Income / Expenses summary |
 | Single-player setup | Boss name defaults to `Player`; label reads `Boss <Name> (Syndicate)` |
 | Spectator match | Single-player setup → **Spectate an AI-only match**; all 2–4 factions run AI and WASD/arrows pan the camera |
