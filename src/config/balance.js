@@ -181,6 +181,10 @@ export const RANK_STATS = {
   },
 };
 
+// A flat gross-income administration tax is taken before every other deduction:
+// bribes, legal cover and citywide protection. 30% of gross at every empire size.
+export const ADMIN_TAX_PERCENT = 30;
+
 // Crew corruption scales linearly with hired crew against the match crew cap.
 // 0 crew = 0%, full crew cap = 50%.
 export const CREW_CORRUPTION_MAX_PERCENT = 50;
@@ -191,14 +195,19 @@ export const TURF_ADMIN_MAX_PERCENT = 55;
 export const TURF_ADMIN_EXPONENT = 1.6;
 
 /**
- * Effective overhead when crew corruption is taken from gross income and turf
- * administration is taken from the income that remains. The combined percentage
- * can approach 100% but can never exceed it.
+ * Effective overhead as three layers: gross admin tax, then crew corruption on
+ * the remainder, then turf administration on what is left. The combined
+ * percentage can approach 100% but can never exceed it.
  */
-export function combinedOverheadPercent(crewCorruptionPercent, turfAdminPercent) {
+export function combinedOverheadPercent(
+  crewCorruptionPercent,
+  turfAdminPercent,
+  adminTaxPercent = 0
+) {
+  const tax = Math.max(0, Math.min(100, Number(adminTaxPercent) || 0));
   const crew = Math.max(0, Math.min(100, Number(crewCorruptionPercent) || 0));
   const admin = Math.max(0, Math.min(100, Number(turfAdminPercent) || 0));
-  return 100 * (1 - (1 - crew / 100) * (1 - admin / 100));
+  return 100 * (1 - (1 - tax / 100) * (1 - crew / 100) * (1 - admin / 100));
 }
 
 // Ranged aggro stealth: only ranged shooters use these multipliers.

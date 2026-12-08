@@ -16,9 +16,9 @@ source module with esbuild (no bundling).
   Captain / Soldier) with per-syndicate titles (Boss, Pakhan, Sottocapo …) and per-rank
   costs, upkeep, caps and weapons. A non-playable Police faction adds pistol-armed cops and
   MP9-armed Special Force units.
-- Hourly economy: neighborhood income, crew upkeep, linear crew corruption and a
-  power-curve turf administration layered on the post-corruption remainder (effective
-  overhead capped at 77.5%), negative cash, auto-recruitment and treasury.
+- Hourly economy: neighborhood income, crew upkeep, a 30% gross admin tax, linear crew
+  corruption and a power-curve turf administration layered in that order (effective
+  overhead capped at 84.25%), negative cash, auto-recruitment and treasury.
 - Reinforcements start with a free 1 Underboss / 1 Captain / 4 Soldiers family, then
   spend `clamp(round(sqrt(owned) * 1.65), 4, 36)` recruits per tick.
 - Safehouses are the only recruitment spawn points. Build one with **C** while the Boss

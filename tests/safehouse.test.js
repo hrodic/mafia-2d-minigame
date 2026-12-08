@@ -328,7 +328,11 @@ test('safehouse: active upkeep is charged in the hourly economy summary', () => 
     assertEqual(row.safehouseUpkeep, 100);
     assertEqual(
       row.totalExpenses,
-      row.upkeep + row.safehouseUpkeep + row.crewCorruptionCost + row.turfAdminCost
+      row.upkeep +
+        row.safehouseUpkeep +
+        row.adminTaxCost +
+        row.crewCorruptionCost +
+        row.turfAdminCost
     );
   });
 });

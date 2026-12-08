@@ -251,6 +251,7 @@ const hudEls = {
   totalNet: document.getElementById('mgmt-total-net'),
   expensesCrew: document.getElementById('mgmt-expenses-crew'),
   totalUpkeep: document.getElementById('mgmt-total-upkeep'),
+  adminTax: document.getElementById('mgmt-admin-tax'),
   crewCorruption: document.getElementById('mgmt-crew-corruption'),
   turfAdmin: document.getElementById('mgmt-turf-admin'),
   effectiveOverhead: document.getElementById('mgmt-effective-overhead'),
@@ -549,6 +550,8 @@ export function updateHUD() {
     turfCount: 0,
     crewCount: 0,
     supportedCrew: 0,
+    adminTaxPercent: 0,
+    adminTaxCost: 0,
     crewCorruptionPercent: 0,
     crewCorruptionCost: 0,
     turfAdminPercent: 0,
@@ -590,6 +593,15 @@ export function updateHUD() {
       ? `-$${myEconomy.safehouseUpkeep.toLocaleString()}/hr (${myEconomy.activeSafehouseCount})`
       : '$0/hr';
   }
+  if (hudEls.adminTax) {
+    hudEls.adminTax.textContent = formatPenalty(
+      myEconomy.adminTaxCost,
+      myEconomy.adminTaxPercent
+    );
+    hudEls.adminTax.title =
+      `Citywide administration takes ${formatPercent(myEconomy.adminTaxPercent)}% ` +
+      'of gross income before corruption and turf administration';
+  }
   if (hudEls.crewCorruption) {
     hudEls.crewCorruption.textContent = formatPenalty(
       myEconomy.crewCorruptionCost,
@@ -603,7 +615,7 @@ export function updateHUD() {
     );
     hudEls.turfAdmin.title =
       `Turf administration takes ${formatPercent(myEconomy.turfAdminPercent)}% ` +
-      'of the income remaining after crew corruption';
+      'of the income remaining after the gross admin tax and crew corruption';
   }
   if (hudEls.effectiveOverhead) {
     hudEls.effectiveOverhead.textContent = formatPenalty(

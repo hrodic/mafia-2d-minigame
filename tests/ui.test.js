@@ -374,6 +374,7 @@ test('ui: crew totals, collapsible leaderboard and expandable radar', async () =
     'mgmt-total-net',
     'mgmt-expenses-crew',
     'mgmt-total-upkeep',
+    'mgmt-admin-tax',
     'mgmt-crew-corruption',
     'mgmt-turf-admin',
     'mgmt-effective-overhead',

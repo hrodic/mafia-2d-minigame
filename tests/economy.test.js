@@ -340,19 +340,21 @@ test('economy: summary charges upkeep, crew corruption and turf administration',
       assertEqual(summary.crewCap, 13);
       assertEqual(summary.totalTurf, 10);
       assertEqual(player.crewCount, 13, 'the boss is not part of hired crew');
+      assertEqual(player.adminTaxPercent, 30);
+      assertEqual(player.adminTaxCost, 300);
       assertEqual(player.crewCorruptionPercent, 50);
       assertEqual(player.turfAdminPercent, 55);
       assertEqual(player.grossIncome, 1000);
       assertEqual(player.upkeep, UPKEEP_SOLDIER * 13);
-      assertEqual(player.crewCorruptionCost, 500);
-      assertEqual(player.turfAdminCost, 275);
-      assertEqual(player.effectiveOverheadPercent, 77.5);
-      assertEqual(player.overheadCost, 775);
-      assertEqual(player.totalExpenses, 1295);
-      assertEqual(player.net, -295);
+      assertEqual(player.crewCorruptionCost, 350);
+      assertEqual(player.turfAdminCost, 193);
+      assertEqual(player.effectiveOverheadPercent, 84.25);
+      assertEqual(player.overheadCost, 843);
+      assertEqual(player.totalExpenses, 1363);
+      assertEqual(player.net, -363);
 
       processHourlyTick();
-      assertEqual(state.treasuries[Faction.PLAYER], 5000 - 295);
+      assertEqual(state.treasuries[Faction.PLAYER], 5000 - 363);
     }
   );
 });
@@ -459,6 +461,8 @@ test('economy: the hourly tick advances the clock and pays net income', () => {
       assertEqual(ticks.length, 1);
       assertEqual(ticks[0].payload.hour, 13);
       assertEqual(ticks[0].payload.grossIncome[Faction.PLAYER], 1000);
+      assertEqual(ticks[0].payload.adminTax[Faction.PLAYER].percent, 30);
+      assertEqual(ticks[0].payload.adminTax[Faction.PLAYER].cost, 300);
       assertEqual(ticks[0].payload.upkeep[Faction.PLAYER], UPKEEP_SOLDIER);
       assertEqual(ticks[0].payload.upkeep[Faction.RIVAL_1], UPKEEP_CAPTAIN);
       assertEqual(ticks[0].payload.crewCorruption[Faction.PLAYER].percent, 50 / 13);
@@ -512,7 +516,7 @@ test('economy: auto-recruit hires with tick income until funds run out', () => {
       prepareMap: (map) => {
         withSafehouseChunk(map, 0, 0, Faction.PLAYER, 1000);
       },
-      treasuries: { [Faction.PLAYER]: 900 },
+      treasuries: { [Faction.PLAYER]: 1000 },
       autoSoldier: true,
     },
     ({ events }) => {
@@ -520,7 +524,7 @@ test('economy: auto-recruit hires with tick income until funds run out', () => {
       processHourlyTick();
       assertEqual(state.npcs.length, 3);
       assertEqual(state.npcs[0].rank, UnitRank.SOLDIER);
-      assertEqual(state.treasuries[Faction.PLAYER], 900 + before.net - COST_SOLDIER * 3);
+      assertEqual(state.treasuries[Faction.PLAYER], 1000 + before.net - COST_SOLDIER * 3);
       assertEqual(state.floatingTexts.length, 3);
       assertEqual(eventsOf(events, 'hour:tick').length, 1);
     }

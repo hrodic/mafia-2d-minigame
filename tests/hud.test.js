@@ -144,13 +144,14 @@ test('hud: updateHUD writes HP, armor, cash, clock and territory stats', () => {
       assertEqual(document.getElementById('mgmt-income-turf').textContent, '1 turf');
       assertEqual(document.getElementById('mgmt-crew-support').textContent, '6 crew');
       assertEqual(document.getElementById('mgmt-total-gross').textContent, '+$1,000/hr');
-      assertEqual(document.getElementById('mgmt-total-net').textContent, '+$759/hr');
+      assertEqual(document.getElementById('mgmt-total-net').textContent, '+$519/hr');
       assertEqual(document.getElementById('mgmt-expenses-crew').textContent, '1/6 crew');
       assertEqual(document.getElementById('mgmt-total-upkeep').textContent, '-$40/hr');
-      assertEqual(document.getElementById('mgmt-crew-corruption').textContent, '-$24 (2.4%)');
-      assertEqual(document.getElementById('mgmt-turf-admin').textContent, '-$177 (18.1%)');
-      assertEqual(document.getElementById('mgmt-effective-overhead').textContent, '-$201 (20.1%)');
-      assertEqual(document.getElementById('mgmt-total-expenses').textContent, '-$241/hr');
+      assertEqual(document.getElementById('mgmt-admin-tax').textContent, '-$300 (30%)');
+      assertEqual(document.getElementById('mgmt-crew-corruption').textContent, '-$17 (2.4%)');
+      assertEqual(document.getElementById('mgmt-turf-admin').textContent, '-$124 (18.1%)');
+      assertEqual(document.getElementById('mgmt-effective-overhead').textContent, '-$441 (44.1%)');
+      assertEqual(document.getElementById('mgmt-total-expenses').textContent, '-$481/hr');
       const board = document.getElementById('faction-board').textContent;
       assert(board.includes('American Mafia'), board);
       assert(board.includes('(You)'), board);
@@ -431,11 +432,12 @@ test('hud: expenses split upkeep, crew corruption and turf administration', () =
       assertEqual(document.getElementById('mgmt-expenses-crew').textContent, '24/12 crew');
       assertEqual(document.getElementById('mgmt-total-gross').textContent, '+$1,000/hr');
       assertEqual(document.getElementById('mgmt-total-upkeep').textContent, '-$960/hr');
-      assertEqual(document.getElementById('mgmt-crew-corruption').textContent, '-$500 (50%)');
-      assertEqual(document.getElementById('mgmt-turf-admin').textContent, '-$275 (55%)');
-      assertEqual(document.getElementById('mgmt-effective-overhead').textContent, '-$775 (77.5%)');
-      assertEqual(document.getElementById('mgmt-total-expenses').textContent, '-$1,735/hr');
-      assertEqual(document.getElementById('mgmt-total-net').textContent, '-$735/hr');
+      assertEqual(document.getElementById('mgmt-admin-tax').textContent, '-$300 (30%)');
+      assertEqual(document.getElementById('mgmt-crew-corruption').textContent, '-$350 (50%)');
+      assertEqual(document.getElementById('mgmt-turf-admin').textContent, '-$193 (55%)');
+      assertEqual(document.getElementById('mgmt-effective-overhead').textContent, '-$843 (84.3%)');
+      assertEqual(document.getElementById('mgmt-total-expenses').textContent, '-$1,803/hr');
+      assertEqual(document.getElementById('mgmt-total-net').textContent, '-$803/hr');
     }
   );
 });

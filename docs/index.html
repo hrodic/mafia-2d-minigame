@@ -254,6 +254,10 @@
               <span id="mgmt-safehouse-upkeep" class="hud-num">$0/hr</span>
             </div>
             <div class="mgmt-kv">
+              <span>Gross admin tax</span>
+              <span id="mgmt-admin-tax" class="hud-num">-$0 (0%)</span>
+            </div>
+            <div class="mgmt-kv">
               <span>Crew corruption</span>
               <span id="mgmt-crew-corruption" class="hud-num">-$0 (0%)</span>
             </div>
@@ -963,7 +967,7 @@
                   <div class="manual-quick-title">Money & heat</div>
                   <ul class="manual-quick-list">
                     <li>Blocks near the map center pay more than corners inside the same Low/Mid/High income band; starting HQ corners are lifted to at least the band midpoint.</li>
-                    <li>Owned turf pays every hour; crew upkeep, Safehouse upkeep, corruption and turf admin eat into it.</li>
+                    <li>Owned turf pays every hour; a 30% gross admin tax is taken first, then crew upkeep, Safehouse upkeep, corruption and turf admin eat into the rest.</li>
                     <li>Owned landmarks add attention heat: Casino +2, Bank +1.5, Armory +1, Precinct +0.5.</li>
                     <li>30%+ heat triggers police raids on weighted-random owned blocks; owning the whole city forces 100%.</li>
                     <li>Losing a precinct immediately triggers a reprisal raid.</li>
@@ -1339,7 +1343,7 @@
               </div>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
-                Hire is one-time; upkeep is paid every hour. Rank is the shared structure; each syndicate uses its own title in-game (Boss, Pakhan, Sottocapo …). Crew support scales with controlled turf, not grid side: each neighborhood supports 0.6 crew plus a six-man family base. A full 5×5 town supports 21 crew, a full 15×15 city 141, and a full 25×25 metropolis 381 (the Cap column shows each rank's ratio of the supported total). The family opens at 1 Underboss / 1 Captain / 4 Soldiers; minimum targets are 1 / 1 / 4. Lower each rank's ceiling in Crew Limits, then set your own recruitment target in Crew Management. The three economy widgets show Treasury, Income and Expenses; the Income card also shows the crew support granted by your current turf. Crew corruption scales linearly from 0% at no crew to 50% of the full-map configured crew cap (half cap = 25%). Turf administration follows a power curve: 55 × (owned / total)^1.6, so 10% of the map costs 1.4%, half the map 18%, and a full map 55%. Administration is charged on the income remaining after crew corruption, so the combined effective overhead caps at 77.5% instead of exceeding 100%. Expenses are crew upkeep + Safehouse upkeep + crew corruption + turf administration, and Net is gross income minus all expenses; the Expenses card shows the effective combined overhead and the Safehouses card shows the current cap, cost and construction state. Income rolls are center-weighted: 65% from proximity to the map center and 35% from the seeded PRNG, so downtown blocks pay more than corners inside the same Low/Mid/High tier; starting HQ corners are lifted to at least the tier midpoint. Owned landmarks add attention heat before the precinct multiplier: Casino +2, Bank +1.5, Armory +1, Precinct +0.5.
+                Hire is one-time; upkeep is paid every hour. Rank is the shared structure; each syndicate uses its own title in-game (Boss, Pakhan, Sottocapo …). Crew support scales with controlled turf, not grid side: each neighborhood supports 0.6 crew plus a six-man family base. A full 5×5 town supports 21 crew, a full 15×15 city 141, and a full 25×25 metropolis 381 (the Cap column shows each rank's ratio of the supported total). The family opens at 1 Underboss / 1 Captain / 4 Soldiers; minimum targets are 1 / 1 / 4. Lower each rank's ceiling in Crew Limits, then set your own recruitment target in Crew Management. The three economy widgets show Treasury, Income and Expenses; the Income card also shows the crew support granted by your current turf. A 30% gross admin tax is taken from all turf income first. Crew corruption then scales linearly from 0% at no crew to 50% of the full-map configured crew cap (half cap = 25%). Turf administration follows a power curve: 55 × (owned / total)^1.6, so 10% of the map costs 1.4%, half the map 18%, and a full map 55%. Administration is charged on the income remaining after the gross tax and crew corruption, so the combined effective overhead caps at 84.25% instead of exceeding 100%. Expenses are crew upkeep + Safehouse upkeep + gross admin tax + crew corruption + turf administration, and Net is gross income minus all expenses; the Expenses card shows the effective combined overhead and the Safehouses card shows the current cap, cost and construction state. Income rolls are center-weighted: 65% from proximity to the map center and 35% from the seeded PRNG, so downtown blocks pay more than corners inside the same Low/Mid/High tier; starting HQ corners are lifted to at least the tier midpoint. Owned landmarks add attention heat before the precinct multiplier: Casino +2, Bank +1.5, Armory +1, Precinct +0.5.
               </p>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
@@ -1385,7 +1389,7 @@
                 <li>
                   <span class="manual-changelog-date">2026-12-08</span>
                   <span class="manual-changelog-version">0.14</span>
-                  <span>Economy coherence: neighborhood income is center-weighted inside its tier, starting HQ corners get a midpoint floor, and owned landmarks add attention heat in bonus order (Casino &gt; Bank &gt; Armory &gt; Precinct) before the precinct shield. The Long game preset now uses Mid income so its larger map and slower tick are the only differences from Normal.</span>
+                  <span>Economy coherence: neighborhood income is center-weighted inside its tier, starting HQ corners get a midpoint floor, a 30% gross admin tax is taken before corruption and turf administration, and owned landmarks add attention heat in bonus order (Casino &gt; Bank &gt; Armory &gt; Precinct) before the precinct shield. The Long game preset now uses Mid income so its larger map and slower tick are the only differences from Normal.</span>
                 </li>
                 <li>
                   <span class="manual-changelog-date">2026-12-08</span>
