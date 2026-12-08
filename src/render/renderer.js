@@ -1,6 +1,6 @@
 // Frame renderer: viewport culling, depth sorting, world/character/effect layers.
 
-import { CHUNK_PX, TILE_SIZE } from '../config/constants.js';
+import { CHUNK_PX, CHUNK_SIZE, TILE_SIZE } from '../config/constants.js';
 import { Faction, UnitRank, PropType } from '../config/enums.js';
 import { SLASH, LANDMARK_TUNING, SAFEHOUSE_TUNING } from '../config/balance.js';
 import {
@@ -25,9 +25,12 @@ import {
   shellCasings,
 } from './effects.js';
 import { canvas, ctx } from './canvas.js';
-import { drawBuilding, drawProp, drawStreetlightGlows, createAsphaltGrainTile } from './world.js';
-import { drawCharacter, drawDeadBody } from './characters.js';
+import { drawBuilding, drawProp, drawStreetlightGlows, createAsphaltGrainTile, buildingOccludesUnit, drawStreetDetail, buildingWallHeight } from './world.js';
+import { drawSemaphore, semaphorePhase } from './semaphore.js';
+import { drawCharacter, drawCharacterBadge, drawDeadBody } from './characters.js';
 import { drawCityBackdrop } from './backdrop.js';
+import { drawCityEdge } from './cityEdge.js';
+import { drawLandmarkFacade } from './landmarkFacade.js';
 import { renderMinimap } from './minimap.js';
 import { updateAndDrawRain, drawAmbientLight } from './weather.js';
 import { isRaining } from '../core/weather.js';
@@ -84,8 +87,13 @@ window.addEventListener('resize', resizeCanvas);
 
 const renderables = [];
 const ambientLamps = [];
-const groundCacheQueue = [];
-const MAX_GROUND_CACHES = 16;
+const badgeDraws = [];
+const unitOccluders = [];
+const GROUND_PATCH_TILES = 7;
+const GROUND_PATCH_PX = GROUND_PATCH_TILES * TILE_SIZE;
+const GROUND_PATCH_BLEED = 8;
+const MAX_GROUND_PATCHES = 48;
+const groundPatches = new Map();
 let grainTile = null;
 let grainTileSeed = null;
 
@@ -98,23 +106,67 @@ function getGrainTile() {
   return grainTile;
 }
 
-/** Cache one visible chunk's ground as a single offscreen image, with an LRU cap. */
-function getChunkGroundCache(chunk) {
-  if (chunk.groundCache) return chunk.groundCache;
+/**
+ * Cache one 7x7-tile ground patch. The chunk ground used to be one
+ * CHUNK_PX canvas per chunk (16 caches); patches keep the same detail with a
+ * bounded ~41 MB worst case and are ready for the 21-tile chunk step.
+ */
+function getGroundPatch(chunk, px, py) {
   if (typeof document === 'undefined') return null;
-  const cache = document.createElement('canvas');
-  cache.width = CHUNK_PX;
-  cache.height = CHUNK_PX;
-  const g = cache.getContext('2d');
-  if (!g) return null;
-  chunk.drawGroundDirect(g, 0, 0, 0, CHUNK_PX, 0, CHUNK_PX, getGrainTile());
-  chunk.groundCache = cache;
-  groundCacheQueue.push(chunk);
-  if (groundCacheQueue.length > MAX_GROUND_CACHES) {
-    const oldest = groundCacheQueue.shift();
-    if (oldest && oldest !== chunk) oldest.groundCache = null;
+  const seed = state.currentWorldSeed ?? 0;
+  const key = `${seed}:${chunk.cx},${chunk.cy}:${px},${py}`;
+  const cached = groundPatches.get(key);
+  if (cached) {
+    groundPatches.delete(key);
+    groundPatches.set(key, cached);
+    return cached;
   }
-  return cache;
+  const startLx = px * GROUND_PATCH_TILES;
+  const startLy = py * GROUND_PATCH_TILES;
+  const tilesX = Math.min(GROUND_PATCH_TILES, CHUNK_SIZE - startLx);
+  const tilesY = Math.min(GROUND_PATCH_TILES, CHUNK_SIZE - startLy);
+  if (tilesX <= 0 || tilesY <= 0) return null;
+  // Sidewalk tiles paint 4 px above their row for the curb. A small bleed on
+  // the top/left edge lets the next patch cover that overhang instead of
+  // leaving a bright horizontal seam at the patch boundary.
+  const bleedX = startLx > 0 ? GROUND_PATCH_BLEED : 0;
+  const bleedY = startLy > 0 ? GROUND_PATCH_BLEED : 0;
+  const patch = document.createElement('canvas');
+  patch.width = tilesX * TILE_SIZE + bleedX;
+  patch.height = tilesY * TILE_SIZE + bleedY;
+  const g = patch.getContext('2d');
+  if (!g) return null;
+  const originX = -(startLx * TILE_SIZE - bleedX);
+  const originY = -(startLy * TILE_SIZE - bleedY);
+  chunk.drawGroundDirect(
+    g,
+    originX,
+    originY,
+    0,
+    patch.width - 0.001,
+    0,
+    patch.height - 0.001,
+    getGrainTile()
+  );
+  const entry = {
+    canvas: patch,
+    dx: startLx * TILE_SIZE - bleedX,
+    dy: startLy * TILE_SIZE - bleedY,
+  };
+  groundPatches.set(key, entry);
+  if (groundPatches.size > MAX_GROUND_PATCHES) {
+    groundPatches.delete(groundPatches.keys().next().value);
+  }
+  return entry;
+}
+
+/** Ground-cache diagnostics for tests and the performance log. */
+export function getGroundCacheStats() {
+  let bytes = 0;
+  for (const patch of groundPatches.values()) {
+    bytes += patch.canvas.width * patch.canvas.height * 4;
+  }
+  return { patches: groundPatches.size, max: MAX_GROUND_PATCHES, bytes };
 }
 
 export function render(dt = 1 / 60) {
@@ -135,6 +187,7 @@ export function render(dt = 1 / 60) {
 
   // Decorative city outside the generated/playable chunks.
   drawCityBackdrop(ctx, camLeft, camTop, viewW, viewH);
+  drawCityEdge(ctx, camLeft, camTop, viewW, viewH);
 
   const minCx = Math.floor(camLeft / CHUNK_PX) - 1;
   const maxCx = Math.floor(camRight / CHUNK_PX) + 1;
@@ -143,6 +196,8 @@ export function render(dt = 1 / 60) {
 
   renderables.length = 0;
   ambientLamps.length = 0;
+  badgeDraws.length = 0;
+  unitOccluders.length = 0;
 
   // 1. Ground tiles + Faction territory overlays & borders
   perf.start('renderWorld');
@@ -153,14 +208,40 @@ export function render(dt = 1 / 60) {
       const ox = cx * CHUNK_PX;
       const oy = cy * CHUNK_PX;
 
-      const groundCache = getChunkGroundCache(chunk);
-      if (groundCache) ctx.drawImage(groundCache, ox, oy);
-      else chunk.drawGroundDirect(ctx, ox, oy, camLeft, camRight, camTop, camBottom);
+      const localLeft = Math.max(0, camLeft - ox);
+      const localRight = Math.min(CHUNK_PX, camRight - ox);
+      const localTop = Math.max(0, camTop - oy);
+      const localBottom = Math.min(CHUNK_PX, camBottom - oy);
+      if (typeof document === 'undefined') {
+        chunk.drawGroundDirect(ctx, ox, oy, camLeft, camRight, camTop, camBottom);
+      } else if (localRight > localLeft && localBottom > localTop) {
+        const minPx = Math.max(0, Math.floor(localLeft / GROUND_PATCH_PX));
+        const maxPx = Math.min(
+          Math.ceil(CHUNK_SIZE / GROUND_PATCH_TILES) - 1,
+          Math.floor((localRight - 0.001) / GROUND_PATCH_PX)
+        );
+        const minPy = Math.max(0, Math.floor(localTop / GROUND_PATCH_PX));
+        const maxPy = Math.min(
+          Math.ceil(CHUNK_SIZE / GROUND_PATCH_TILES) - 1,
+          Math.floor((localBottom - 0.001) / GROUND_PATCH_PX)
+        );
+        for (let py = minPy; py <= maxPy; py++) {
+          for (let px = minPx; px <= maxPx; px++) {
+            const patch = getGroundPatch(chunk, px, py);
+            if (patch) {
+              ctx.drawImage(patch.canvas, ox + patch.dx, oy + patch.dy);
+            }
+          }
+        }
+      }
 
       const meta = FACTION_META[chunk.faction] || FACTION_META[Faction.NEUTRAL];
       if (chunk.faction !== Faction.NEUTRAL) {
+        ctx.save();
+        ctx.globalAlpha = 0.5;
         ctx.fillStyle = meta.tint;
         ctx.fillRect(ox, oy, CHUNK_PX, CHUNK_PX);
+        ctx.restore();
       }
 
       // Capture progress bar in chunk center
@@ -176,15 +257,30 @@ export function render(dt = 1 / 60) {
 
       for (let i = 0; i < chunk.buildingRenderList.length; i++) {
         const b = chunk.buildingRenderList[i];
-        if (b.wx + TILE_SIZE >= camLeft && b.wx <= camRight && b.wy + TILE_SIZE >= camTop && b.wy - TILE_SIZE * 1.5 <= camBottom) {
+        if (b.wx + TILE_SIZE >= camLeft && b.wx <= camRight && b.wy + TILE_SIZE >= camTop && b.wy - (buildingWallHeight(b.elev) + TILE_SIZE * 1.5) <= camBottom) {
           renderables.push(b);
         }
       }
       for (let i = 0; i < chunk.propRenderList.length; i++) {
         const p = chunk.propRenderList[i];
-        if (p.wx + TILE_SIZE >= camLeft && p.wx <= camRight && p.wy + TILE_SIZE >= camTop && p.wy - TILE_SIZE <= camBottom) {
+        // Cars span two tiles, so keep a wider margin on both axes when culling.
+        if (p.wx + TILE_SIZE * 2 >= camLeft && p.wx - TILE_SIZE <= camRight && p.wy + TILE_SIZE * 2 >= camTop && p.wy - TILE_SIZE * 2 <= camBottom) {
           if (p.prop === PropType.STREETLIGHT) ambientLamps.push(p);
           renderables.push(p);
+        }
+      }
+      const streetDetails = chunk.streetDetailList || [];
+      for (let i = 0; i < streetDetails.length; i++) {
+        const d = streetDetails[i];
+        if (d.wx + TILE_SIZE >= camLeft && d.wx <= camRight && d.wy + TILE_SIZE >= camTop && d.wy - TILE_SIZE <= camBottom) {
+          renderables.push(d);
+        }
+      }
+      const semaphores = chunk.semaphoreList || [];
+      for (let i = 0; i < semaphores.length; i++) {
+        const s = semaphores[i];
+        if (s.wx + TILE_SIZE * 2 >= camLeft && s.wx - TILE_SIZE <= camRight && s.wy + TILE_SIZE * 2 >= camTop && s.wy - TILE_SIZE * 2 <= camBottom) {
+          renderables.push(s);
         }
       }
     }
@@ -290,29 +386,54 @@ export function render(dt = 1 / 60) {
   perf.start('renderCollect');
   if (state.player.alive) {
     renderables.push({ type: 'player', sortY: state.player.y });
+    unitOccluders.push({ x: state.player.x, y: state.player.y });
   }
   for (let i = 0; i < state.npcs.length; i++) {
     const u = state.npcs[i];
     if (u.x < camLeft - 60 || u.x > camRight + 60 || u.y < camTop - 60 || u.y > camBottom + 60) continue;
     renderables.push({ type: 'npc', sortY: u.y, unit: u });
+    // Any visible unit behind a footprint can cut its roof away.
+    unitOccluders.push({ x: u.x, y: u.y });
   }
   perf.end('renderCollect');
 
   perf.start('renderSort');
+  const occludingBuildings = new Set();
+  const occludingFootprints = new Set();
+  for (let i = 0; i < renderables.length; i++) {
+    const item = renderables[i];
+    if (item.type !== 'building') continue;
+    for (let u = 0; u < unitOccluders.length; u++) {
+      const unit = unitOccluders[u];
+      if (buildingOccludesUnit(item, unit.x, unit.y)) {
+        occludingBuildings.add(item);
+        if (item.footprint) occludingFootprints.add(item.footprint);
+        break;
+      }
+    }
+  }
   renderables.sort((a, b) => a.sortY - b.sortY);
   perf.end('renderSort');
 
   perf.start('renderObjects');
+  const semPhase = semaphorePhase();
   for (let i = 0; i < renderables.length; i++) {
     const item = renderables[i];
     if (item.type === 'building') {
-      drawBuilding(item);
+      const cutaway = occludingBuildings.has(item)
+        || Boolean(item.footprint && occludingFootprints.has(item.footprint));
+      drawBuilding(item, cutaway);
+      drawLandmarkFacade(item);
     } else if (item.type === 'prop') {
       drawProp(item);
+    } else if (item.type === 'streetDetail') {
+      drawStreetDetail(item);
+    } else if (item.type === 'semaphore') {
+      drawSemaphore(item, semPhase);
     } else if (item.type === 'player') {
       const localFaction = getLocalFaction();
       const pMeta = FACTION_META[localFaction];
-      drawCharacter(state.player.x, state.player.y, {
+      const config = {
         coatColor: pMeta.coat,
         accentColor: pMeta.accent,
         label: formatBossLabel(pMeta.ranks.BOSS, localPlayerName(localFaction), pMeta.name),
@@ -330,7 +451,9 @@ export function render(dt = 1 / 60) {
         isMoving: state.player.isMoving,
         walkPhase: state.player.walkPhase || 0,
         weapon: state.player.weapon,
-      });
+      };
+      drawCharacter(state.player.x, state.player.y, config);
+      badgeDraws.push({ x: state.player.x, y: state.player.y, config });
     } else if (item.type === 'npc') {
       const u = item.unit;
       const meta = FACTION_META[u.faction] || FACTION_META[Faction.NEUTRAL];
@@ -344,7 +467,7 @@ export function render(dt = 1 / 60) {
         ? formatBossLabel(rankName, npcBossName(u.faction), meta.name)
         : rankName;
 
-      drawCharacter(u.x, u.y, {
+      const config = {
         coatColor: isSpecialForce ? '#000000' : meta.coat,
         accentColor: meta.accent,
         label,
@@ -366,7 +489,9 @@ export function render(dt = 1 / 60) {
         isMoving: u.isMoving,
         walkPhase: u.walkPhase || 0,
         weapon: u.weapon,
-      });
+      };
+      drawCharacter(u.x, u.y, config);
+      badgeDraws.push({ x: u.x, y: u.y, config });
     }
   }
   perf.end('renderObjects');
@@ -387,16 +512,25 @@ export function render(dt = 1 / 60) {
       const safehouseSuffix = chunk.safehouse
         ? ` · ${SAFEHOUSE_TUNING.label}${chunk.safehouse.status === 'building' ? ' (building)' : ''}`
         : '';
+      const factionSuffix =
+        chunk.faction === Faction.NEUTRAL ? '' : ` (${meta.name})`;
       const centerX = cx * CHUNK_PX + CHUNK_PX / 2;
-      const labelY = cy * CHUNK_PX + 29;
+      const labelY = cy * CHUNK_PX + CHUNK_PX / 2;
       const pillH = 16;
 
+      ctx.font = 'bold 10px Inter, sans-serif';
+      ctx.textAlign = 'center';
       if (!landmark) {
-        const fullLabel = `${label}${safehouseSuffix}`;
-        const halfWidth = ctx.measureText(fullLabel).width / 2;
-        const pillW = halfWidth * 2 + 12;
+        const baseLabel = `${label}${safehouseSuffix}`;
+        const gap = 4;
+        const baseWidth = ctx.measureText(baseLabel).width;
+        ctx.font = 'bold 9px Inter, sans-serif';
+        const factionWidth = factionSuffix ? ctx.measureText(factionSuffix).width : 0;
+        const contentW = baseWidth + (factionSuffix ? gap + factionWidth : 0);
+        const pillW = contentW + 12;
+        const left = centerX - pillW / 2;
         ctx.beginPath();
-        ctx.roundRect(centerX - pillW / 2, labelY - pillH / 2, pillW, pillH, 5);
+        ctx.roundRect(left, labelY - pillH / 2, pillW, pillH, 5);
         ctx.fillStyle = 'rgba(9, 9, 11, 0.82)';
         ctx.fill();
         ctx.strokeStyle = chunk.safehouse
@@ -404,18 +538,32 @@ export function render(dt = 1 / 60) {
           : 'rgba(251, 191, 36, 0.34)';
         ctx.lineWidth = 1;
         ctx.stroke();
+        ctx.font = 'bold 10px Inter, sans-serif';
+        ctx.textAlign = 'left';
         ctx.fillStyle = chunk.faction === Faction.NEUTRAL ? '#d4d4d8' : meta.accent;
-        ctx.fillText(fullLabel, centerX, labelY);
+        ctx.fillText(baseLabel, left + 6, labelY);
+        if (factionSuffix) {
+          ctx.font = 'bold 9px Inter, sans-serif';
+          ctx.fillStyle = chunk.faction === Faction.NEUTRAL ? '#d4d4d8' : meta.accent;
+          ctx.fillText(factionSuffix, left + 6 + baseWidth + gap, labelY + 0.5);
+        }
+        ctx.textAlign = 'center';
       } else {
         const mapLabel = landmark.mapLabel || landmark.label;
         const gap = 6;
         ctx.font = 'bold 9px Inter, sans-serif';
         const mapLabelW = ctx.measureText(mapLabel).width;
         const suffixW = safehouseSuffix ? ctx.measureText(safehouseSuffix).width : 0;
+        const factionW = factionSuffix ? ctx.measureText(factionSuffix).width : 0;
         ctx.font = 'bold 10px Inter, sans-serif';
         const incomeW = ctx.measureText(label).width;
         const pillW =
-          mapLabelW + gap + incomeW + (safehouseSuffix ? gap + suffixW : 0) + 12;
+          mapLabelW +
+          gap +
+          incomeW +
+          (safehouseSuffix ? gap + suffixW : 0) +
+          (factionSuffix ? gap + factionW : 0) +
+          12;
         const left = centerX - pillW / 2;
         const markerColor = factionMarkerColor(chunk.faction);
         const markerOutline = factionMarkerOutline(chunk.faction);
@@ -450,6 +598,13 @@ export function render(dt = 1 / 60) {
           ctx.font = 'bold 9px Inter, sans-serif';
           ctx.fillStyle = SAFEHOUSE_TUNING.color;
           ctx.fillText(safehouseSuffix, incomeX + incomeW + gap, labelY + 0.5);
+        }
+        if (factionSuffix) {
+          const factionX =
+            incomeX + incomeW + gap + (safehouseSuffix ? suffixW + gap : 0);
+          ctx.font = 'bold 9px Inter, sans-serif';
+          ctx.fillStyle = chunk.faction === Faction.NEUTRAL ? '#d4d4d8' : meta.accent;
+          ctx.fillText(factionSuffix, factionX, labelY + 0.5);
         }
         ctx.textAlign = 'center';
       }
@@ -565,6 +720,17 @@ export function render(dt = 1 / 60) {
   drawAmbientLight(ctx, viewW, viewH, atmosphereHour);
   updateAndDrawRain(ctx, viewW, viewH, dt, isRaining(state.weather));
   perf.end('renderAtmosphere');
+
+  // Unit badges are a deliberate HUD-like overlay: above buildings, labels and weather.
+  perf.start('renderBadges');
+  ctx.save();
+  ctx.translate(-camLeft, -camTop);
+  for (let i = 0; i < badgeDraws.length; i++) {
+    const badge = badgeDraws[i];
+    drawCharacterBadge(badge.x, badge.y, badge.config);
+  }
+  ctx.restore();
+  perf.end('renderBadges');
 
   perf.start('renderMinimap');
   renderMinimap(dt);

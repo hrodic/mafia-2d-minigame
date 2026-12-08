@@ -195,6 +195,7 @@ window.addEventListener('keydown', (e) => {
   if (k === 'r' && !wasDown) requestReload();
   if (k === 'e' && !wasDown) requestSwitchWeapon();
   if (k === 'c' && !wasDown) requestBuildSafehouse();
+  if (k === 'm' && !wasDown) toggleRadarPanel();
   if (k === 'b' && !wasDown) {
     toggleBuyMenu();
   } else if (k === 'g' && !wasDown) {
@@ -445,14 +446,22 @@ document.getElementById('event-feed')?.addEventListener('click', (e) => {
   state.camera.y = y;
 });
 
-document.getElementById('btn-radar-expand')?.addEventListener('click', (e) => {
+function toggleRadarPanel() {
   const expanded = toggleMinimapExpanded();
   const panel = document.getElementById('radar-panel');
   if (panel) panel.classList.toggle('is-expanded', expanded);
-  e.currentTarget.textContent = expanded ? '⤡' : '⤢';
-  e.currentTarget.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-  e.currentTarget.setAttribute('aria-label', expanded ? 'Shrink radar' : 'Expand radar');
-  e.currentTarget.title = expanded ? 'Shrink radar' : 'Expand radar';
+  const btn = document.getElementById('btn-radar-expand');
+  if (btn) {
+    btn.textContent = expanded ? '⤡' : '⤢';
+    btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    btn.setAttribute('aria-label', expanded ? 'Shrink radar' : 'Expand radar');
+    btn.title = expanded ? 'Shrink radar' : 'Expand radar';
+  }
+  return expanded;
+}
+
+document.getElementById('btn-radar-expand')?.addEventListener('click', () => {
+  toggleRadarPanel();
 });
 document.getElementById('btn-toggle-soldier').addEventListener('click', () => {
   state.autoRecruitSoldier = !state.autoRecruitSoldier;

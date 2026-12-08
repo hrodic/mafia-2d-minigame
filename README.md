@@ -12,17 +12,27 @@ source module with esbuild (no bundling).
 ## Features
 
 - Procedural city of 5×5–25×25 district blocks (seeded, so multiplayer peers match).
+  Every block is 21×21 tiles with a two-tile promenade; one promenade edge is a seeded
+  3–5 bay parking lane (two tiles per bay) with 1–3 parked cars in real car colours.
+  Internal intersections carry synchronized semaphores (10 s green, 2 s amber, 10 s red).
+  Layout v2 fills each 15×15 interior with 4–6 buildings, a guaranteed 7×9 anchor,
+  2-3-tile alleys and a mix of plazas, grass parks, dirt/sand construction lots and parking
+  lots. Concrete, pavers, grass, dirt, asphalt and roofs carry subtle procedural texture.
+  Connected building tiles render as
+  one footprint with 2–7 floors and one
+  entrance each.
 - 6 syndicate organizations, 2-4 per match, 4-rank hierarchy (Boss / Underboss /
   Captain / Soldier) with per-syndicate titles (Boss, Pakhan, Sottocapo …) and per-rank
   costs, upkeep, caps and weapons. A non-playable Police faction adds pistol-armed cops and
   MP9-armed Special Force units.
-- Hourly economy: neighborhood income, crew upkeep, linear crew corruption and a
-  power-curve turf administration layered on the post-corruption remainder (effective
-  overhead capped at 77.5%), negative cash, auto-recruitment and treasury.
-- Reinforcements start with a free 1 Underboss / 1 Captain / 4 Soldiers family, then
-  spend `clamp(round(sqrt(owned) * 1.65), 4, 36)` recruits per tick.
+- Hourly economy: neighborhood income; crew and Safehouse upkeep are paid first, then
+  turf administration, linear crew corruption and a 30% citywide legal/administration take
+  from the remaining profit. Negative cash, auto-recruitment and treasury.
+- Reinforcements start with four free Soldiers, then each tick can add up to
+  **1 Underboss / 2 Captains / 7 Soldiers per active Safehouse**.
 - Safehouses are the only recruitment spawn points. Build one with **C** while the Boss
-  stands on a secure owned turf: $3,000, 2 ticks, $100/tick upkeep. The cap is
+  stands on a secure owned turf: **2× the turf's income**, 3 ticks, **15% of the turf's
+  income per tick** upkeep. The cap is
   `min(12, 1 + floor(owned blocks / 15))`; the starting HQ counts. One project at a time;
   capturing the turf destroys the Safehouse, and Safehouse capture takes 4× normal time.
   Active Safehouses spawn recruits round-robin;
@@ -30,10 +40,11 @@ source module with esbuild (no bundling).
   Safehouses are skipped. No arbitrary-turf fallback. The HUD warns when recruitment is
   halted by missing/contested Safehouses, and the event feed reports construction,
   completion and loss.
-- Crew support scales with controlled turf, not grid side: `6 + 0.6 × owned blocks`
-  (maximum 400). A full 5×5 town supports 21 crew, a 15×15 city 141, and a 25×25
-  metropolis 381. The opening family needs one block; the full-map setup ceilings are
-  16/3/2, 112/19/10 and 304/51/26 (Soldiers/Captains/Underbosses). Crew corruption is
+- Crew support comes from territory and Safehouses: **1 crew per owned turf + 3 per active
+  Safehouse**. A full 5×5 town supports 31 crew, a 10×10 121, a 15×15 261 and a 25×25
+  metropolis 661. The split is **1 Underboss / 2 Captains / 7 Soldiers per 10 crew**, so
+  the opening four crew are Soldiers. The full-map setup ceilings are 22/6/3, 85/24/12,
+  183/52/26, 306/87/43 and 463/132/66 (Soldiers/Captains/Underbosses). Crew corruption is
   still measured against that full-map configured cap.
 - Friendly pushing separates units without slowing the mover; friendly units can push the
   boss too, but his 1.25 mass makes each shove slower.
@@ -47,9 +58,10 @@ source module with esbuild (no bundling).
   while left mouse is held, 700px reach (30% hit in the last 100px), same damage.
 - Buy menu (**B**): $2,000 armor (+600, 3-tick cooldown), $20 for 20 rounds of
   active-weapon ammo, $1,000 Glock 19 (one loaded magazine) and $4,000 MP9 (one loaded
-  magazine). Boss-only shop, friendly turf only; purchases keep the menu open. Buying a
-  gun equips it immediately. Finite boss magazine reserves (20 pistol / 10 MP9);
-  **E** cycles knife → Glock → MP9 → knife using only owned weapons.
+  magazine). Boss-only shop, only at your own active Safehouse, Armory or Precinct;
+  Armory purchases are free, Casinos/Banks/plain turf are locked. Purchases keep the menu
+  open. Buying a gun equips it immediately. Finite boss magazine reserves (20 pistol / 10
+  MP9); **E** cycles knife → Glock → MP9 → knife using only owned weapons.
 - Friendly-turf HP regeneration (Boss 5, Underboss 4, Captain 2, Soldier 1 per second)
   while not taking damage.
 - Boss-only sprint (1.5× for 4 s, 6 s cooldown).
@@ -63,10 +75,12 @@ source module with esbuild (no bundling).
 - **Spectator controls:** click a faction leaderboard row to follow that Boss; `WASD`/arrows
   or right-click releases the lock. Single-player spectating supports **1× / 2× / 4×** speed.
 - **City landmarks:** deterministic Armory, Police Precinct, Casino and Bank blocks.
-  Owned Armories make Boss gear free; Precincts use the owned share of all precincts for a
+  Each landmark chunk gets a distinctive south-facing frontage and sign. Owned Armories
+  make Boss gear free; Precincts use the owned share of all precincts for a
   grid-invariant heat shield (all precincts = 0.5625× heat), and losing one at 30%+ heat
   triggers one cooldown-protected reprisal raid. Casinos pay 4× income and Banks 2×.
-  Same-type landmarks stay at least 2 blocks apart; HQ corners are excluded.
+  Landmarks also add attention heat in bonus order: **Casino +2, Bank +1.5, Armory +1,
+  Precinct +0.5** each. Same-type landmarks stay at least 2 blocks apart; HQ corners are excluded.
 - **Police tracker & live feed:** a persistent collapsible police card shows living cops,
   Special Force, police kills and targeted syndicates. The collapsible/scrolling live feed
   keeps the last 100 boss kills, eliminations, raids, cleared raids and turf/landmark flips.
@@ -81,6 +95,8 @@ source module with esbuild (no bundling).
 - **Capped guard ring:** Local Guard keeps at most **20 guards per Boss**
   (2 Underbosses / 4 Captains / 14 Soldiers); excess crew keep their global orders instead
   of clustering.
+- **Boss shopping:** AI bosses that need a gun, armor, ammo or the MP9 head for the
+  nearest owned Safehouse, Armory or Precinct; Casinos/Banks/plain turf are not shops.
 - **Boss survival:** solo/low-health Bosses enter recovery at 55% HP, seek safe friendly or
   owned turf (Armory preferred) and keep retreating until 68% HP instead of stopping near
   the threat; recovering Bosses stay ranged. A Boss with fewer than **3 nearby crew** is
@@ -95,7 +111,12 @@ source module with esbuild (no bundling).
   Boss draws it.
 - **Police anti-stack:** cops stop at their band edge and sidestep out of a cop’s firing
   lane instead of queueing up behind each other.
-- Police heat: every syndicate's turf share plus kill heat is shown in the HUD. Kill heat is
+- Neighborhood income is center-weighted inside its tier: 65% of the roll comes from
+  map-center proximity and 35% from the seeded PRNG, so downtown blocks pay more than
+  corners without leaving the selected Low/Mid/High band. Starting HQ corners use the same
+  generated roll as any other turf.
+- Police heat: every syndicate's turf share, owned-landmark attention heat and kill heat is
+  shown in the HUD. Kill heat is
   map-size scaled: at 15×15 it is **+0.1 per kill** and **−0.5 per hour**; smaller maps gain
   more and cool slower, larger maps gain less and cool faster. Kill heat is capped at **+20**
   so killing police raises heat without creating an endless spiral. Precincts use the owned
@@ -142,13 +163,14 @@ log: [`PERFORMANCE.md`](PERFORMANCE.md).
 | Shift or hold Sprint button | Sprint (boss only) |
 | LMB / Space or weapon button | Attack with the active weapon; hold LMB with the MP9 for automatic fire |
 | E | Cycle knife → Glock 19 → MP9 → knife (owned weapons only) |
-| C (on owned turf) | Build a Safehouse ($3,000, 2 ticks, $100/tick upkeep) |
-| B or Buy button | Open the shop (1 armor · 2 ammo · 3 Glock 19 · 4 MP9) |
+| C (on owned turf) | Build a Safehouse (2× turf income, 3 ticks, 15%/tick upkeep) |
+| B or Buy button | Open the shop at your Safehouse, Armory or Precinct (1 armor · 2 ammo · 3 Glock 19 · 4 MP9) |
 | 1 / 2 / 3 / 4 (shop open) | Buy armor / 20 rounds for the active gun / Glock 19 / MP9 |
 | G (global orders) | Global stance: 1 Defend · 2 Expand (default Expand) |
 | L (local orders) | Local order: 1 Guard · 2 Attack (default Attack) |
 | Q or B → 1 | Quick-buy kevlar armor |
 | T or B → 2 | Quick-buy 20 rounds of 9mm ammo for the active gun (best owned gun with the knife out) |
+| M or radar button | Expand / collapse the City Radar |
 | Crew Management panel | Recruit toggles/caps, Treasury / Income / Expenses summary |
 | Single-player setup | Boss name defaults to `Player`; label reads `Boss <Name> (Syndicate)` |
 | Spectator match | Single-player setup → **Spectate an AI-only match**; all 2–4 factions run AI and WASD/arrows pan the camera |

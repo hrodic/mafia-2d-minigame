@@ -33,6 +33,19 @@ function tooCloseToSameType(chunk, placed) {
   return false;
 }
 
+function tooCloseToAny(chunk, placed) {
+  const minDistance = LANDMARK_TUNING.minLandmarkDistance ?? 2;
+  for (const other of placed) {
+    if (
+      Math.max(Math.abs(other.cx - chunk.cx), Math.abs(other.cy - chunk.cy)) <
+      minDistance
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Greedily assign ARMORY, PRECINCT, CASINO and BANK blocks.
  * Uses its own seeded PRNG so normal chunk generation is unchanged.
@@ -67,6 +80,7 @@ export function assignCityLandmarks(world, seed, gridSize) {
     for (const chunk of candidates) {
       if (placedOfType.length >= wanted) break;
       if (chunk.landmark) continue;
+      if (tooCloseToAny(chunk, placed)) continue;
       if (tooCloseToSameType(chunk, placedOfType)) continue;
       if (chunk.setLandmark(type)) {
         placedOfType.push(chunk);

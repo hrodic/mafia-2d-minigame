@@ -5,11 +5,11 @@ import { ALL_FACTION_SLOTS, FACTION_META } from '../src/config/organizations.js'
 import { TILE_SIZE, CHUNK_PX } from '../src/config/constants.js';
 import { state } from '../src/core/state.js';
 import { CityMap } from '../src/world/city.js';
-import { ASPHALT_COLOR } from '../src/world/chunk.js';
+import { ASPHALT_COLOR, DistrictChunk } from '../src/world/chunk.js';
 import { canvas, ctx, minimapCanvas } from '../src/render/canvas.js';
 import { resetEffects } from '../src/render/effects.js';
-import { resizeCanvas, render, formatBossLabel } from '../src/render/renderer.js';
-import { drawBuilding, drawProp, drawStreetlightGlows, isWindowLit, windowLightAlpha } from '../src/render/world.js';
+import { resizeCanvas, render, formatBossLabel, getGroundCacheStats } from '../src/render/renderer.js';
+import { drawBuilding, drawProp, drawStreetlightGlows, isWindowLit, windowLightAlpha, buildingOccludesUnit, drawStreetDetail, buildingWallHeight } from '../src/render/world.js';
 import { updateAndDrawRain, lampIntensityAt, sunIntensityAt, drawAmbientLight } from '../src/render/weather.js';
 import {
   createWeatherState,
@@ -18,8 +18,17 @@ import {
   isDayHour,
   rainChanceForHour,
 } from '../src/core/weather.js';
-import { drawCharacter, drawDeadBody } from '../src/render/characters.js';
+import { drawCharacter, drawCharacterBadge, drawDeadBody } from '../src/render/characters.js';
 import { renderMinimap, setMinimapExpanded } from '../src/render/minimap.js';
+import { drawCityEdge, edgeThemesForSeed } from '../src/render/cityEdge.js';
+import { drawLandmarkFacade, landmarkBuildingForChunk, landmarkFacadeInfo } from '../src/render/landmarkFacade.js';
+import {
+  drawSemaphore,
+  semaphorePhaseAt,
+  SEMAPHORE_GREEN_SECONDS,
+  SEMAPHORE_AMBER_SECONDS,
+  SEMAPHORE_RED_SECONDS,
+} from '../src/render/semaphore.js';
 
 const STATE_KEYS = [
   'world',
@@ -190,6 +199,244 @@ test('render: lamps turn off by day and ambient light turns sunny', () => {
   });
 });
 
+test('render: unit badges can be drawn as a separate above-world overlay', () => {
+  drawCharacterBadge(100, 100, {
+    label: 'Boss <Player> (American Mafia)',
+    hp: 420,
+    maxHp: 800,
+    armor: 120,
+    maxArmor: 600,
+    isBoss: true,
+    accentColor: '#a3e635',
+  });
+  drawCharacterBadge(140, 100, {
+    label: 'Soldier',
+    hp: 50,
+    maxHp: 350,
+    isBoss: false,
+    accentColor: '#60a5fa',
+  });
+});
+
+test('render: ground floor is taller than the upper floors', () => {
+  assertEqual(buildingWallHeight(2), 42);
+  assertEqual(buildingWallHeight(3), 60);
+  assertEqual(buildingWallHeight(8), 150);
+});
+
+test('render: a building roof only occludes units north of its footprint', () => {
+  const building = {
+    wx: 0,
+    wy: 0,
+    sortY: TILE_SIZE,
+    elev: 4,
+    style: 0,
+    seed: 1,
+    hasSouthBuilding: false,
+  };
+  assert(buildingOccludesUnit(building, 10, -10), 'unit behind the roof should be occluded');
+  assert(
+    !buildingOccludesUnit(building, -10, -10),
+    'a unit on the left sidewalk must not fade the roof'
+  );
+  assert(
+    !buildingOccludesUnit(building, 76, -10),
+    'a unit on the right sidewalk must not fade the roof'
+  );
+  assert(
+    !buildingOccludesUnit(building, 10, 10),
+    'a unit beside the building at its own row must not cut a tile away'
+  );
+  assert(!buildingOccludesUnit(building, 10, 200), 'south of the building is not occluded');
+  assert(!buildingOccludesUnit(building, 500, -10), 'far to the side is not occluded');
+  assert(
+    buildingOccludesUnit({ ...building, hasSouthBuilding: true }, 10, -10),
+    'a terraced building still has a roof that can cover a unit north of it'
+  );
+  assert(
+    !buildingOccludesUnit({ ...building, elev: 0 }, 10, -10),
+    'a flat building roof does not reach a unit north of it'
+  );
+});
+
+test('render: edge themes are seed-driven and use four different sides', () => {
+  const first = edgeThemesForSeed(1);
+  const values = new Set(Object.values(first));
+  assertEqual(values.size, 4, 'all four sides must use different themes');
+  assertEqual(JSON.stringify(edgeThemesForSeed(1)), JSON.stringify(first), 'same seed is stable');
+  const variants = new Set(
+    [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => JSON.stringify(edgeThemesForSeed(seed)))
+  );
+  assert(variants.size > 1, 'different seeds should rearrange the themes');
+  for (let seed = 1; seed <= 24; seed++) {
+    const t = edgeThemesForSeed(seed);
+    const sides = [t.top, t.right, t.bottom, t.left];
+    const water = (theme) => theme === 'river' || theme === 'sea';
+    for (let i = 0; i < 4; i++) {
+      const a = sides[i];
+      const b = sides[(i + 1) % 4];
+      assert(
+        !(water(a) && water(b)),
+        `seed ${seed} has touching water sides: ${a} / ${b}`
+      );
+    }
+  }
+});
+
+test('render: perimeter highway belt draws at the city edge', () => {
+  withRenderState({}, () => {
+    const originalFillRect = ctx.fillRect;
+    let fills = 0;
+    ctx.fillRect = function (...args) {
+      fills++;
+      return originalFillRect.apply(this, args);
+    };
+    try {
+      drawCityEdge(ctx, -200, -200, canvas.width, canvas.height);
+    } finally {
+      ctx.fillRect = originalFillRect;
+    }
+    assert(fills > 0, 'the perimeter belt should draw at least one segment');
+  });
+});
+
+test('render: landmark chunks select a south-facing building for a special facade', () => {
+  withRenderState(
+    {
+      prepareMap: (map) => {
+        map.generateChunk(0, 0);
+      },
+    },
+    ({ map }) => {
+      const chunk = map.getChunk(0, 0);
+      chunk.landmark = LandmarkType.BANK;
+      const info = landmarkFacadeInfo(chunk);
+      const largest = chunk.footprints.reduce(
+        (best, footprint) => (!best || footprint.area > best.area ? footprint : best),
+        null
+      );
+      assertEqual(info.footprint, largest, 'landmarks must use the largest footprint');
+      assertEqual(
+        info.centerTile.wx,
+        chunk.cx * CHUNK_PX + info.footprint.doorTile.x * TILE_SIZE,
+        'the sign must sit on the anchor door tile'
+      );
+      assertEqual(
+        info.centerTile.wy,
+        chunk.cy * CHUNK_PX + info.footprint.doorTile.y * TILE_SIZE,
+        'the sign must sit on the anchor door tile'
+      );
+      const building = landmarkBuildingForChunk(chunk);
+      assert(building, 'a bank chunk should select a facade building');
+      drawLandmarkFacade(building);
+      chunk.landmark = LandmarkType.CASINO;
+      drawLandmarkFacade(building);
+      chunk.landmark = LandmarkType.ARMORY;
+      drawLandmarkFacade(building);
+      chunk.landmark = LandmarkType.PRECINCT;
+      drawLandmarkFacade(building);
+    }
+  );
+});
+
+test('render: street detail furniture and markings draw on a generated chunk', () => {
+  withRenderState(
+    {
+      prepareMap: (map) => {
+        map.generateChunk(0, 0);
+      },
+    },
+    ({ map }) => {
+      const chunk = map.getChunk(0, 0);
+      assert(Array.isArray(chunk.streetDetailList), 'street detail list missing');
+      assert(chunk.streetDetailList.length > 0, 'street detail list should contain furniture');
+      assert(
+        !chunk.streetDetailList.some((item) => item.kind === 'trafficLight'),
+        'random corner traffic lights must not duplicate the intersection semaphore'
+      );
+      assert(
+        !chunk.streetDetailList.some(
+          (item) => item.wx === TILE_SIZE && item.wy === TILE_SIZE
+        ),
+        'street furniture must leave the semaphore corner free'
+      );
+      for (const item of chunk.streetDetailList) drawStreetDetail(item);
+      render();
+    }
+  );
+});
+
+test('render: semaphore cycle is 10s green, 2s amber and 10s red', () => {
+  assertEqual(semaphorePhaseAt(0), 'green');
+  assertEqual(semaphorePhaseAt(SEMAPHORE_GREEN_SECONDS - 0.01), 'green');
+  assertEqual(semaphorePhaseAt(SEMAPHORE_GREEN_SECONDS), 'amber');
+  assertEqual(
+    semaphorePhaseAt(SEMAPHORE_GREEN_SECONDS + SEMAPHORE_AMBER_SECONDS - 0.01),
+    'amber'
+  );
+  assertEqual(
+    semaphorePhaseAt(SEMAPHORE_GREEN_SECONDS + SEMAPHORE_AMBER_SECONDS),
+    'red'
+  );
+  assertEqual(
+    semaphorePhaseAt(
+      SEMAPHORE_GREEN_SECONDS + SEMAPHORE_AMBER_SECONDS + SEMAPHORE_RED_SECONDS - 0.01
+    ),
+    'red'
+  );
+  assertEqual(
+    semaphorePhaseAt(
+      SEMAPHORE_GREEN_SECONDS + SEMAPHORE_AMBER_SECONDS + SEMAPHORE_RED_SECONDS
+    ),
+    'green'
+  );
+  assertEqual(semaphorePhaseAt(-0.01), 'red', 'the cycle wraps safely');
+});
+
+test('render: internal intersections own one semaphore and map edges own none', () => {
+  const generation = {
+    seed: 7,
+    gridSize: 15,
+    incomeTier: 'HIGH',
+    activeFactions: ALL_FACTION_SLOTS,
+  };
+  const internal = new DistrictChunk(1, 1, generation);
+  assertEqual(internal.semaphoreList.length, 1, 'one semaphore per internal intersection');
+  const semaphore = internal.semaphoreList[0];
+  assertEqual(semaphore.type, 'semaphore');
+  assertEqual(semaphore.wx, CHUNK_PX + TILE_SIZE);
+  assertEqual(semaphore.wy, CHUNK_PX + TILE_SIZE);
+  assertEqual(new DistrictChunk(0, 1, generation).semaphoreList.length, 0);
+  assertEqual(new DistrictChunk(1, 0, generation).semaphoreList.length, 0);
+  assertEqual(new DistrictChunk(14, 14, generation).semaphoreList.length, 1);
+});
+
+test('render: semaphore heads draw in every phase', () => {
+  for (const phase of ['green', 'amber', 'red']) {
+    drawSemaphore({ wx: 0, wy: 0 }, phase);
+  }
+});
+
+test('render: ground cache uses bounded 7-tile patches', () => {
+  withRenderState(
+    {
+      prepareMap: (map) => {
+        map.generateChunk(0, 0);
+      },
+    },
+    () => {
+      render(0);
+      const stats = getGroundCacheStats();
+      assert(stats.patches > 0, 'render should cache ground patches');
+      assert(stats.patches <= stats.max, 'patch cache must stay bounded');
+      assert(
+        stats.bytes <= stats.max * 8 * 8 * TILE_SIZE * TILE_SIZE * 4,
+        'patch memory must stay under the cap'
+      );
+    }
+  );
+});
+
 test('render: chunk ground layers and building sprites are cached', () => {
   withRenderState(
     {
@@ -206,11 +453,22 @@ test('render: chunk ground layers and building sprites are cached', () => {
       drawBuilding(building);
       assertEqual(building.sprite, firstSprite, 'building sprite should be reused');
 
+      drawBuilding(building, true);
+      assert(building.cutawaySprite, 'cutaway sprite should be cached');
+      const firstCutaway = building.cutawaySprite;
+      drawBuilding(building, true);
+      assertEqual(building.cutawaySprite, firstCutaway, 'cutaway sprite should be reused');
+
       render();
-      assert(chunk.groundCache, 'ground cache should be built on first render');
-      const firstGround = chunk.groundCache;
+      const firstGround = getGroundCacheStats();
+      assert(firstGround.patches > 0, 'ground patches should be built on first render');
       render();
-      assertEqual(chunk.groundCache, firstGround, 'ground cache should be reused');
+      const secondGround = getGroundCacheStats();
+      assertEqual(
+        secondGround.patches,
+        firstGround.patches,
+        'ground patches should be reused'
+      );
     }
   );
 });
@@ -438,6 +696,14 @@ test('render: visible chunks draw their income labels', () => {
         texts.includes(chunk.incomeLabel),
         `expected ${chunk.incomeLabel} to be drawn; got ${texts.join(' | ')}`
       );
+      const factionSuffix =
+        chunk.faction === Faction.NEUTRAL ? '' : ` (${FACTION_META[chunk.faction].name})`;
+      if (factionSuffix) {
+        assert(
+          texts.includes(factionSuffix),
+          `expected faction suffix ${factionSuffix}; got ${texts.join(' | ')}`
+        );
+      }
     }
   );
 });
@@ -466,6 +732,14 @@ test('render: landmark income pills draw their type name', () => {
       }
       assert(texts.includes('Casino'), `expected Casino label; got ${texts.join(' | ')}`);
       assert(texts.includes(chunk.incomeLabel), 'landmark income label still drawn');
+      const factionSuffix =
+        chunk.faction === Faction.NEUTRAL ? '' : ` (${FACTION_META[chunk.faction].name})`;
+      if (factionSuffix) {
+        assert(
+          texts.includes(factionSuffix),
+          `expected landmark faction suffix ${factionSuffix}; got ${texts.join(' | ')}`
+        );
+      }
     }
   );
 });
@@ -496,6 +770,14 @@ test('render: safehouse labels append the property after income', () => {
         texts.includes(`${chunk.incomeLabel} · Safehouse`),
         `expected safehouse suffix; got ${texts.join(' | ')}`
       );
+      const factionSuffix =
+        chunk.faction === Faction.NEUTRAL ? '' : ` (${FACTION_META[chunk.faction].name})`;
+      if (factionSuffix) {
+        assert(
+          texts.includes(factionSuffix),
+          `expected safehouse faction suffix ${factionSuffix}; got ${texts.join(' | ')}`
+        );
+      }
     }
   );
 });

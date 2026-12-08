@@ -4,16 +4,21 @@
 import { PropType } from '../config/enums.js';
 import { TILE_SIZE } from '../config/constants.js';
 
-export const CAR_LENGTH = 68;
-export const CAR_WIDTH = 36;
+export const CAR_LENGTH = 104;
+export const CAR_WIDTH = 44;
 
-export function getCarFootprint(tileWx, tileWy, vertical = false, curbSide = 'N') {
+/**
+ * Car footprint. `spanTiles` lets a two-tile parking bay centre the car over
+ * both tiles; the default single-tile span keeps synthetic/test props simple.
+ */
+export function getCarFootprint(tileWx, tileWy, vertical = false, curbSide = 'N', spanTiles = 1) {
+  const span = Math.max(1, spanTiles) * TILE_SIZE;
   if (vertical) {
     const x = curbSide === 'W' ? tileWx + TILE_SIZE - CAR_WIDTH - 5 : tileWx + 5;
-    const y = tileWy + (TILE_SIZE - CAR_LENGTH) / 2;
+    const y = tileWy + (span - CAR_LENGTH) / 2;
     return { x, y, w: CAR_WIDTH, h: CAR_LENGTH };
   }
-  const x = tileWx + (TILE_SIZE - CAR_LENGTH) / 2;
+  const x = tileWx + (span - CAR_LENGTH) / 2;
   const y = curbSide === 'N' ? tileWy + TILE_SIZE - CAR_WIDTH - 5 : tileWy + 5;
   return { x, y, w: CAR_LENGTH, h: CAR_WIDTH };
 }
@@ -27,8 +32,8 @@ export function getDumpsterFootprint(tileWx, tileWy) {
   };
 }
 
-export function getPropFootprint(prop, tileWx, tileWy, vertical = false, curbSide = 'N') {
-  if (prop === PropType.CAR) return getCarFootprint(tileWx, tileWy, vertical, curbSide);
+export function getPropFootprint(prop, tileWx, tileWy, vertical = false, curbSide = 'N', spanTiles = 1) {
+  if (prop === PropType.CAR) return getCarFootprint(tileWx, tileWy, vertical, curbSide, spanTiles);
   if (prop === PropType.DUMPSTER) return getDumpsterFootprint(tileWx, tileWy);
   return null;
 }

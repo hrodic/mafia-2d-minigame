@@ -11,7 +11,7 @@ import {
   computeSteeringPath,
   separateStaleOverlaps,
 } from './movement.js';
-import { progressCapture, getCapturePerTick } from './territory.js';
+import { progressCapture, getCapturePerTick, cleanupStaleCaptures } from './territory.js';
 import { processHourlyTick } from './economy.js';
 import { updateNpcAi } from './ai.js';
 import { updateFactionTactics } from './tactics.js';
@@ -26,6 +26,11 @@ export function update(dt) {
   perf.start('simBuckets');
   syncAllUnitBuckets();
   perf.end('simBuckets');
+
+  // Drop capture progress whose unit died or left before this step's movement.
+  perf.start('simCleanup');
+  cleanupStaleCaptures(dt);
+  perf.end('simCleanup');
 
   perf.start('simTactics');
   updateFactionTactics(dt);

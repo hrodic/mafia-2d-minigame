@@ -10,6 +10,7 @@ import {
   choosePoliceRaidChunk,
   choosePoliceRaidChunks,
   factionHeat,
+  landmarkHeatForFaction,
   policeSquadAliveFor,
   precinctHeatMultiplier,
   processPoliceTick,
@@ -166,15 +167,38 @@ test('police: precinct heat shield scales with the owned share of all precincts'
     map.getChunk(1, 0).faction = Faction.NEUTRAL;
     map.getChunk(5, 0).faction = Faction.PLAYER;
     assertEqual(precinctHeatMultiplier(Faction.PLAYER), 0.75, 'half the precincts');
-    assertEqual(factionHeat(Faction.PLAYER), 37.5);
+    assertEqual(factionHeat(Faction.PLAYER), 37.875);
     map.getChunk(1, 0).faction = Faction.PLAYER;
     map.getChunk(4, 0).faction = Faction.NEUTRAL;
     assertEqual(precinctHeatMultiplier(Faction.PLAYER), 0.5625, 'all precincts');
-    assertEqual(factionHeat(Faction.PLAYER), 28.125);
+    assertEqual(factionHeat(Faction.PLAYER), 28.6875);
     map.getChunk(0, 0).landmark = null;
     map.getChunk(1, 0).landmark = null;
     assertEqual(factionHeat(Faction.PLAYER), 50);
   });
+});
+
+test('police: owned landmarks add attention heat in casino > bank > armory > precinct order', () => {
+  withPoliceState(
+    { map: new CityMap({ seed: 13, gridSize: 15, incomeTier: 'HIGH' }) },
+    ({ map }) => {
+      for (let i = 0; i < 10; i++) {
+        ownChunk(map, i === 0 ? Faction.PLAYER : Faction.NEUTRAL, i, 0);
+      }
+      const chunk = map.getChunk(0, 0);
+      const base = factionHeat(Faction.PLAYER);
+      chunk.landmark = LandmarkType.CASINO;
+      assertEqual(landmarkHeatForFaction(Faction.PLAYER), 2);
+      assertEqual(factionHeat(Faction.PLAYER), base + 2);
+      chunk.landmark = LandmarkType.BANK;
+      assertEqual(landmarkHeatForFaction(Faction.PLAYER), 1.5);
+      chunk.landmark = LandmarkType.ARMORY;
+      assertEqual(landmarkHeatForFaction(Faction.PLAYER), 1);
+      chunk.landmark = LandmarkType.PRECINCT;
+      assertEqual(landmarkHeatForFaction(Faction.PLAYER), 0.5);
+      assert(2 > 1.5 && 1.5 > 1 && 1 > 0.5, 'casino > bank > armory > precinct');
+    }
+  );
 });
 
 test('police: losing a precinct triggers an immediate reprisal raid only when hot', () => {

@@ -223,6 +223,7 @@ export function createGameState(config = {}) {
     minimapCacheTimer: 1.0,
     tacticsTimer: 0,
     depenetrationTimer: 0,
+    captureCleanupTimer: 0,
 
     // --- multiplayer bridge (assigned by main.js after mpNet init) ----------
     net: config.net ?? null,

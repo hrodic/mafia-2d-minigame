@@ -37,6 +37,53 @@ architecture description here.
   camera + 1×/2×/4× speed, persistent police tracker + 100-entry live feed, winner-first
   post-match summary with same-seed rematch, police-aware and city-free endings, and adaptive
   AI global/local orders with landmark patrol bias.
+- **`0.14.0` — DONE:** neighborhood income is center-weighted inside the selected
+  Low/Mid/High band (65% map-center proximity, 35% seeded roll); every block, including a
+  starting HQ corner, uses the same generated income. Operating costs are paid first, then
+  turf administration, crew corruption and a 30% citywide legal/administration take from
+  the remaining profit; the Expenses card shows each line instead of a combined overhead
+  row. Owned landmarks add attention heat in bonus order
+  (Casino +2, Bank +1.5, Armory +1, Precinct +0.5) before the precinct shield, so
+  high-value turf carries police risk without a second money cost. The Long game preset
+  now uses Mid income on 20×20, so the larger map and slower tick are the only differences
+  from Normal; Low stays a manual hard-mode choice. Safehouse build cost is now 2× the
+  underlying turf income, upkeep is 15% of that income per tick, and construction takes 3
+  ticks instead of 2, so Safehouses follow the Low/Mid/High economy instead of fixed dollars.
+  Stale capture progress now clears when the last capturing unit dies or leaves, so a block
+  cannot remain stuck in “being captured”. Unit badges are drawn above buildings, and any
+  visible unit north of a building fades that whole roof by 10% (90% opacity); units beside
+  or south of a building do not fade it. Every
+  block is now 21×21 with a two-tile walkable promenade on all four sides, and one
+  promenade edge is a seeded 3–5 bay parking lane (two tiles per bay) with 1–3 parked
+  cars in real car colours. The four map sides get a seed-shuffled city limit: highway,
+  solid building block, river quay, open sea or rail yard, with no adjacent sides sharing
+  a theme and no touching water sides. Visible building walls get one ground-floor door
+  and upper-floor windows; the border building block shows doors/windows only on the
+  north side. The largest footprint in a landmark chunk carries a unique Bank, Casino,
+  Armory or Precinct facade and sign; Bank/Casino are 4–8 floors, Armory/Precinct 3–6.
+  Landmarks are never adjacent, and same-type landmarks stay at least 3 chunks apart.
+  Street detail adds manholes, drains,
+  pavement cracks, litter and deterministic sidewalk furniture while preserving the
+  existing pedestrian-walk stripes; painted crossings now frame intersections on both
+  road axes. Every internal intersection carries one semaphore facing northbound traffic,
+  and all semaphores switch together on a 10 s green / 2 s amber / 10 s red cycle.
+  Blocks are now 21×21 tiles; layout v2 fills the 15×15 interior with one guaranteed
+  7–8 × 9–10 anchor, a 3-lot side strip and 1–2 end lots, giving 4–6 footprints,
+  2-3-tile alleys and a mix of plazas, grass parks, dirt/sand construction lots and parking
+  lots. Concrete slabs, brick pavers, grass, dirt/sand, asphalt and roofs carry subtle
+  procedural texture. Flood-fill and door-reachability
+  tests keep the whole walkable graph connected.
+  Connected building tiles now share one footprint: one roof and style (four palettes),
+  2–7 floors (2 is
+  rare, 1 never appears), one south-face entrance and one window band per upper floor.
+  Ground floors are 24 px, upper floors 18 px; entrances are 18 px (24 px on landmarks)
+  and windows 13-15 x 8 px, with shopfronts on commercial styles and ground windows on
+  the residential style. The whole footprint roof fades when the local Boss stands north of it.
+  Crew support is now **1 per owned turf + 3 per active Safehouse**, every faction opens
+  with four Soldiers, and each active Safehouse can recruit up to 1 Underboss / 2 Captains /
+  7 Soldiers per tick. Full-map ceilings are 31/121/261/436/661 at 5/10/15/20/25.
+  Equipment shops are limited to owned active Safehouses, Armories and Precincts; AI bosses
+  that need gear path to the nearest of those.
 - **`0.13.0` — DONE:** territory-supported crew cap (`6 + 0.6 × owned blocks`, max 400)
   replaces the grid-side quota; full-map caps are 21/141/381 at 5/15/25 with a 1/1/4 free
   opening family; setup sliders show the full-map supported ceiling and the HUD shows

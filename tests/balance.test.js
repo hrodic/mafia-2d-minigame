@@ -7,9 +7,9 @@ import {
   RANK_STATS,
   UNIT_CAPS,
   CREW_CORRUPTION_MAX_PERCENT,
+  LEGAL_ADMIN_PERCENT,
   TURF_ADMIN_MAX_PERCENT,
   TURF_ADMIN_EXPONENT,
-  combinedOverheadPercent,
   INCOME_TIERS,
   SLASH,
   PISTOL,
@@ -36,15 +36,13 @@ import {
   killHeatGainForGrid,
   killHeatDecayForGrid,
   STARTING_SQUAD,
-  FAMILY_BASE_CREW,
-  CREW_PER_BLOCK,
-  MAX_CREW,
+  CREW_PER_TURF,
+  CREW_PER_SAFEHOUSE,
   splitCrewSupport,
   getSupportedCrewTotal,
-  RECRUIT_MIN_PER_TICK,
-  RECRUIT_MAX_PER_TICK,
-  RECRUIT_SQRT_FACTOR,
-  recruitBudget,
+  RECRUIT_PER_SAFEHOUSE,
+  recruitBudgetForRank,
+  recruitBudgetTotal,
   AI_MP9_MIN_CREW,
   AI_MP9_MIN_TURFS,
   PISTOL_MAG_CAP,
@@ -179,89 +177,94 @@ test('balance: cost/upkeep/HP aliases derive from rank stats', () => {
   });
 });
 
-test('balance: crew support scales with controlled turf and rank minimums are locked', () => {
+test('balance: crew support comes from turf and Safehouses with a 1:2:7 rank split', () => {
   assertDeepEqual(UNIT_CAPS, {
-    minUnderbosses: 1,
-    minCaptains: 1,
-    minSoldiers: 4,
+    minUnderbosses: 0,
+    minCaptains: 0,
+    minSoldiers: 0,
     humanCapFraction: 1,
   });
-  assertEqual(FAMILY_BASE_CREW, 6);
-  assertEqual(CREW_PER_BLOCK, 0.6);
-  assertEqual(MAX_CREW, 400);
-  assertEqual(getSupportedCrewTotal(0), 6);
-  assertEqual(getSupportedCrewTotal(1), 6);
-  assertEqual(getSupportedCrewTotal(10), 12);
-  assertEqual(getSupportedCrewTotal(25), 21);
-  assertEqual(getSupportedCrewTotal(225), 141);
-  assertEqual(getSupportedCrewTotal(625), 381);
-  assertEqual(getSupportedCrewTotal(10000), 400);
-  assertDeepEqual(splitCrewSupport(6), {
-    maxUnderbosses: 1,
-    maxCaptains: 1,
+  assertEqual(CREW_PER_TURF, 1);
+  assertEqual(CREW_PER_SAFEHOUSE, 3);
+  assertEqual(getSupportedCrewTotal(0, 0), 0);
+  assertEqual(getSupportedCrewTotal(1, 1), 4);
+  assertEqual(getSupportedCrewTotal(2, 1), 5);
+  assertEqual(getSupportedCrewTotal(10, 1), 13);
+  assertEqual(getSupportedCrewTotal(25, 2), 31);
+  assertEqual(getSupportedCrewTotal(225, 12), 261);
+  assertEqual(getSupportedCrewTotal(625, 12), 661);
+  assertEqual(getSupportedCrewTotal(10000, 12), 10036);
+  assertDeepEqual(splitCrewSupport(4), {
+    maxUnderbosses: 0,
+    maxCaptains: 0,
     maxSoldiers: 4,
   });
-  assertDeepEqual(splitCrewSupport(21), {
-    maxUnderbosses: 2,
-    maxCaptains: 3,
-    maxSoldiers: 16,
+  assertDeepEqual(splitCrewSupport(10), {
+    maxUnderbosses: 1,
+    maxCaptains: 2,
+    maxSoldiers: 7,
   });
-  assertDeepEqual(splitCrewSupport(141), {
-    maxUnderbosses: 10,
-    maxCaptains: 19,
-    maxSoldiers: 112,
+  assertDeepEqual(splitCrewSupport(31), {
+    maxUnderbosses: 3,
+    maxCaptains: 6,
+    maxSoldiers: 22,
   });
-  assertDeepEqual(splitCrewSupport(381), {
+  assertDeepEqual(splitCrewSupport(261), {
     maxUnderbosses: 26,
-    maxCaptains: 51,
-    maxSoldiers: 304,
+    maxCaptains: 52,
+    maxSoldiers: 183,
+  });
+  assertDeepEqual(splitCrewSupport(661), {
+    maxUnderbosses: 66,
+    maxCaptains: 132,
+    maxSoldiers: 463,
   });
 
   assertDeepEqual(getGridUnitCaps(5), {
-    maxUnderbosses: 2,
-    maxCaptains: 3,
-    maxSoldiers: 16,
+    maxUnderbosses: 3,
+    maxCaptains: 6,
+    maxSoldiers: 22,
   });
   assertDeepEqual(getGridUnitCaps(10), {
-    maxUnderbosses: 5,
-    maxCaptains: 9,
-    maxSoldiers: 52,
+    maxUnderbosses: 12,
+    maxCaptains: 24,
+    maxSoldiers: 85,
   });
   assertDeepEqual(getGridUnitCaps(15), {
-    maxUnderbosses: 10,
-    maxCaptains: 19,
-    maxSoldiers: 112,
+    maxUnderbosses: 26,
+    maxCaptains: 52,
+    maxSoldiers: 183,
   });
   assertDeepEqual(getGridUnitCaps(25), {
-    maxUnderbosses: 26,
-    maxCaptains: 51,
-    maxSoldiers: 304,
+    maxUnderbosses: 66,
+    maxCaptains: 132,
+    maxSoldiers: 463,
   });
   assertDeepEqual(clampMatchUnitCaps(15, { maxSoldiers: 140 }), {
-    maxUnderbosses: 10,
-    maxCaptains: 19,
-    maxSoldiers: 112,
+    maxUnderbosses: 26,
+    maxCaptains: 52,
+    maxSoldiers: 140,
   });
   assertDeepEqual(
     clampMatchUnitCaps(15, { maxSoldiers: 999, maxCaptains: 1, maxUnderbosses: 0 }),
-    { maxUnderbosses: 1, maxCaptains: 1, maxSoldiers: 112 }
+    { maxUnderbosses: 0, maxCaptains: 1, maxSoldiers: 183 }
   );
   assertDeepEqual(defaultMatchUnitCaps(10), {
-    maxSoldiers: 52,
-    maxCaptains: 9,
-    maxUnderbosses: 5,
+    maxSoldiers: 85,
+    maxCaptains: 24,
+    maxUnderbosses: 12,
   });
   assertDeepEqual(defaultMatchUnitCaps(15), {
-    maxSoldiers: 112,
-    maxCaptains: 19,
-    maxUnderbosses: 10,
+    maxSoldiers: 183,
+    maxCaptains: 52,
+    maxUnderbosses: 26,
   });
   assertEqual(getGridTurfTotal(5), 25);
   assertEqual(getGridTurfTotal(15), 225);
   assertEqual(getGridTurfTotal(25), 625);
-  assertEqual(getGridCrewCap(5), 21);
-  assertEqual(getGridCrewCap(15), 141);
-  assertEqual(getGridCrewCap(25), 381);
+  assertEqual(getGridCrewCap(5), 31);
+  assertEqual(getGridCrewCap(15), 261);
+  assertEqual(getGridCrewCap(25), 661);
 });
 
 test('balance: non-boss AI ranks use their rank speed, bosses use 130 for sprint headroom', () => {
@@ -291,33 +294,26 @@ test('balance: income tiers and economy penalty ceilings are locked', () => {
   assertEqual(TURF_ADMIN_MAX_PERCENT, 55);
   assertEqual(TURF_ADMIN_EXPONENT, 1.6);
   assertDeepEqual(STARTING_SQUAD, {
-    [UnitRank.UNDERBOSS]: 1,
-    [UnitRank.CAPTAIN]: 1,
     [UnitRank.SOLDIER]: 4,
   });
-  assertEqual(RECRUIT_MIN_PER_TICK, 4);
-  assertEqual(RECRUIT_MAX_PER_TICK, 36);
-  assertEqual(RECRUIT_SQRT_FACTOR, 1.65);
-  assertEqual(recruitBudget(1), 4);
-  assertEqual(recruitBudget(6), 4);
-  assertEqual(recruitBudget(16), 7);
-  assertEqual(recruitBudget(40), 10);
-  assertEqual(recruitBudget(100), 17);
-  assertEqual(recruitBudget(131), 19);
-  assertEqual(recruitBudget(225), 25);
-  assertEqual(recruitBudget(400), 33);
-  assertEqual(recruitBudget(529), 36);
-  assertEqual(recruitBudget(625), 36);
+  assertDeepEqual(RECRUIT_PER_SAFEHOUSE, {
+    [UnitRank.UNDERBOSS]: 1,
+    [UnitRank.CAPTAIN]: 2,
+    [UnitRank.SOLDIER]: 7,
+  });
+  assertEqual(recruitBudgetForRank(UnitRank.UNDERBOSS, 1), 1);
+  assertEqual(recruitBudgetForRank(UnitRank.CAPTAIN, 1), 2);
+  assertEqual(recruitBudgetForRank(UnitRank.SOLDIER, 1), 7);
+  assertEqual(recruitBudgetForRank(UnitRank.UNDERBOSS, 4), 4);
+  assertEqual(recruitBudgetForRank(UnitRank.CAPTAIN, 4), 8);
+  assertEqual(recruitBudgetForRank(UnitRank.SOLDIER, 4), 28);
+  assertEqual(recruitBudgetTotal(0), 0);
+  assertEqual(recruitBudgetTotal(1), 10);
+  assertEqual(recruitBudgetTotal(12), 120);
 });
 
-test('balance: layered overhead combines corruption and administration below 100%', () => {
-  assertEqual(combinedOverheadPercent(0, 0), 0);
-  assertClose(combinedOverheadPercent(50, 0), 50, 1e-9);
-  assertClose(combinedOverheadPercent(0, 55), 55, 1e-9);
-  assertClose(combinedOverheadPercent(50, 55), 77.5, 1e-9);
-  assertClose(combinedOverheadPercent(100, 100), 100, 1e-9);
-  assertEqual(combinedOverheadPercent(-20, 0), 0);
-  assertEqual(combinedOverheadPercent(50, 120), 100);
+test('balance: citywide legal and administration takes 30% of the take', () => {
+  assertEqual(LEGAL_ADMIN_PERCENT, 30);
 });
 
 test('balance: knife rules tier reach, targets, arcs and cooldowns', () => {

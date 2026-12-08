@@ -20,6 +20,9 @@ import {
   hasFriendlyInShotPath,
   getWeaponStats,
   isActiveWeaponReloading,
+  isOnShopTurf,
+  isShopChunkForFaction,
+  bossNeedsShop,
   performBossKnifeSlash,
   performBossPistolShot,
   performSlash,
@@ -335,9 +338,30 @@ export function choosePatrolChunk(u, uCx, uCy) {
   return targetChunk;
 }
 
+/** Boss that needs gear but is not standing on an eligible shop chunk. */
+function bossWantsShop(u) {
+  return Boolean(u) && bossNeedsShop(u) && !isOnShopTurf(u);
+}
+
+/** Nearest owned Safehouse, Armory or Precinct for a boss that needs gear. */
+export function chooseBossShopChunk(u) {
+  if (!u || !state.world || !state.world.chunks) return null;
+  let best = null;
+  let bestDist = Infinity;
+  for (const chunk of state.world.chunks.values()) {
+    if (!isShopChunkForFaction(chunk, u.faction)) continue;
+    const d = chunkCenterDistance(u, chunk);
+    if (d < bestDist) {
+      bestDist = d;
+      best = chunk;
+    }
+  }
+  return best;
+}
+
 /**
  * Boss regroup patrol when the escort is below `bossEscortMin`. A safe boss
- * missing a gun or armor prefers an owned Armory; otherwise join friendly
+ * missing a gun or armor prefers the nearest owned shop; otherwise join friendly
  * troops, then hold own turf. It never falls back to solo expansion.
  */
 export function chooseBossPatrolChunk(u, uCx, uCy) {
@@ -347,17 +371,8 @@ export function chooseBossPatrolChunk(u, uCx, uCy) {
     !record.bossInDanger &&
     (!u.pistolOwned || (u.armor || 0) <= 0);
   if (needsArmory) {
-    let armory = null;
-    let armoryDist = Infinity;
-    for (const chunk of state.world.chunks.values()) {
-      if (chunk.faction !== u.faction || chunk.landmark !== LandmarkType.ARMORY) continue;
-      const d = chunkCenterDistance(u, chunk);
-      if (d < armoryDist) {
-        armoryDist = d;
-        armory = chunk;
-      }
-    }
-    if (armory) return armory;
+    const shop = chooseBossShopChunk(u);
+    if (shop) return shop;
   }
 
   const { friends } = countBossRetreatUnits(u);
@@ -1192,6 +1207,7 @@ export function updateNpcAi(u, dt) {
       u.safehouseTimer = 2;
       maybePlanAiSafehouse(u);
     }
+    u.bossShopping = bossWantsShop(u);
   }
 
   const scan = getAiScan(u, dt);
@@ -1554,14 +1570,21 @@ export function updateNpcAi(u, dt) {
   } else if (u.aiTimer <= 0) {
     u.aiTimer = 1.6 + Math.random() * 1.8;
     const defending = usesDefendStance(u);
-    const targetChunk =
-      u.faction === Faction.POLICE
-        ? choosePolicePatrolChunk(u)
-        : u.rank === UnitRank.BOSS && nearbyAllyCount < TACTICS.bossEscortMin
-          ? chooseBossPatrolChunk(u, uCx, uCy)
-          : defending
-            ? chooseDefendChunk(u)
-            : choosePatrolChunk(u, uCx, uCy);
+    const bossShopping = u.rank === UnitRank.BOSS && !bossInDanger && bossWantsShop(u);
+    if (u.rank === UnitRank.BOSS) u.bossShopping = bossShopping;
+    const shopChunk = bossShopping ? chooseBossShopChunk(u) : null;
+    let targetChunk = null;
+    if (u.faction === Faction.POLICE) {
+      targetChunk = choosePolicePatrolChunk(u);
+    } else if (shopChunk) {
+      targetChunk = shopChunk;
+    } else if (u.rank === UnitRank.BOSS && nearbyAllyCount < TACTICS.bossEscortMin) {
+      targetChunk = chooseBossPatrolChunk(u, uCx, uCy);
+    } else if (defending) {
+      targetChunk = chooseDefendChunk(u);
+    } else {
+      targetChunk = choosePatrolChunk(u, uCx, uCy);
+    }
     if (targetChunk) {
       const gx =
         targetChunk.cx * CHUNK_PX +
@@ -1598,6 +1621,7 @@ export function updateNpcAi(u, dt) {
     !retreating &&
     !recovering &&
     !bossInDanger &&
+    !u.bossShopping &&
     (!nearestEnemy || nearestEnemyDist > aggroRange) &&
     nearbyAllyCount >= TACTICS.bossEscortMin
   ) {

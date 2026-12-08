@@ -51,6 +51,10 @@ function makeWorld(options = {}) {
     income: 0,
     captureProgress: 0,
     capturingFaction: null,
+    safehouse:
+      options.safehouse === null
+        ? null
+        : options.safehouse || { status: 'active', readyTick: 0 },
     props,
     propVertical: Array.from({ length: CHUNK_SIZE }, () => Array(CHUNK_SIZE).fill(false)),
     propCurbSide: Array.from({ length: CHUNK_SIZE }, () => Array(CHUNK_SIZE).fill('N')),
@@ -445,10 +449,10 @@ test('commands: RECRUIT_PREF updates the player caps and remote faction prefs', 
     assertEqual(state.autoRecruitSoldier, false);
     assertEqual(state.autoRecruitCaptain, false);
     assertEqual(state.autoRecruitUnderboss, false);
-    // The test world has one chunk, so the 5x5 full-map ceiling applies: 16/3/2.
-    assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 16);
-    assertEqual(state.playerSpawnCaps[UnitRank.CAPTAIN], 3);
-    assertEqual(state.playerSpawnCaps[UnitRank.UNDERBOSS], 2);
+    // The test world has one chunk, so the 5x5 full-map ceiling applies: 22/6/3.
+    assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 22);
+    assertEqual(state.playerSpawnCaps[UnitRank.CAPTAIN], 6);
+    assertEqual(state.playerSpawnCaps[UnitRank.UNDERBOSS], 3);
 
     assertEqual(
       dispatchCommand(Faction.RIVAL_1, {
@@ -468,9 +472,9 @@ test('commands: RECRUIT_PREF updates the player caps and remote faction prefs', 
     assertEqual(prefs.autoSoldier, false);
     assertEqual(prefs.autoCaptain, true);
     assertEqual(prefs.autoUnderboss, false);
-    assertEqual(prefs.caps[UnitRank.SOLDIER], 16);
-    assertEqual(prefs.caps[UnitRank.CAPTAIN], 3);
-    assertEqual(prefs.caps[UnitRank.UNDERBOSS], 2);
+    assertEqual(prefs.caps[UnitRank.SOLDIER], 22);
+    assertEqual(prefs.caps[UnitRank.CAPTAIN], 6);
+    assertEqual(prefs.caps[UnitRank.UNDERBOSS], 3);
   });
 });
 

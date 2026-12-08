@@ -161,9 +161,32 @@ export function progressCapture(chunk, faction, dt, pointsPerTick) {
   return false;
 }
 
+const CAPTURE_CLEANUP_INTERVAL = 0.25;
+
+/**
+ * Clear capture progress whose capturer no longer has a living unit on the
+ * chunk. A unit dying or walking away would otherwise leave a stale capture
+ * bar and block Safehouse construction indefinitely.
+ */
+export function cleanupStaleCaptures(dt) {
+  state.captureCleanupTimer = (state.captureCleanupTimer || 0) + dt;
+  if (state.captureCleanupTimer < CAPTURE_CLEANUP_INTERVAL) return;
+  state.captureCleanupTimer -= CAPTURE_CLEANUP_INTERVAL;
+  if (state.captureCleanupTimer < 0) state.captureCleanupTimer = 0;
+  if (!state.world || !state.world.chunks || typeof state.world.chunks.values !== 'function') {
+    return;
+  }
+  for (const chunk of state.world.chunks.values()) {
+    if (!chunk.capturingFaction && !(chunk.captureProgress > 0)) continue;
+    const capturer = chunk.capturingFaction;
+    if (capturer && countLivingFactionUnitsOnChunk(chunk, capturer) > 0) continue;
+    chunk.captureProgress = 0;
+    chunk.capturingFaction = null;
+  }
+}
+
 /** Track landmark captures and the faction's peak territory after a flip. */
-function recordCaptureStats(chunk, faction) {
-  const stats = state.matchStats;
+function recordCaptureStats(chunk, faction) {  const stats = state.matchStats;
   if (!stats || faction === Faction.NEUTRAL) return;
   if (chunk.landmark) {
     stats.landmarksCaptured[faction] = (stats.landmarksCaptured[faction] || 0) + 1;

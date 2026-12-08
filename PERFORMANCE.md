@@ -256,6 +256,46 @@ labels 3.3 ms, atmosphere 1.2 ms, collect 1.1 ms, sort 0.3 ms. The render benchm
 noisier than the sim benchmark (one Step 8 outlier), so the radar layer comparison is the
 clearest signal; total render is treated as ~13% better in this session.
 
+## Step 10 - ground-cache patches (0.14.0, done)
+
+What changed:
+- The 16-entry full-chunk ground canvas cache was replaced by 7x7-tile patches with a
+  48-patch LRU and an 8 px top/left bleed. Patches are clipped by `drawGroundDirect`'s
+  view rect, so parking bays and street crossings that span a patch boundary are drawn
+  correctly, and the bleed stops the 4 px sidewalk curb from leaving a seam.
+- The cache key includes the world seed, so a new match cannot reuse stale ground.
+
+Measured on a 15x15 city, 1200x900 viewport, camera on an intersection:
+- **8 patches / 5.0 MB** active for that view.
+- **48-patch ceiling = ~42 MB**, versus the old **16 x 1122^2 x 4 = ~80.5 MB** ceiling.
+- A 21-tile chunk would have raised the old full-chunk cache to **~123 MB**; patches keep
+  the same ceiling because a 21-tile chunk is exactly 3x3 patches (plus bleed).
+
+Visual check: no seams at patch boundaries, and the existing render smoke tests pass.
+This is a render-memory step; sim wall/AI metrics are unchanged.
+
+## Step 11 - 21-tile blocks (0.14.0 Phase 3, checkpoint)
+
+What changed:
+- `CHUNK_SIZE` 17 -> 21; `CHUNK_PX` 1122 -> 1386; a 15x15 map is now **20,790 px** across.
+- A 21-tile chunk is exactly **3x3 ground patches**, so the patch ceiling stays ~42 MB.
+  A 1400x1000 view measured **9 patches / 7.9 MB**.
+- World/golden tests updated; sim and AI logic are untouched.
+
+Checkpoint state:
+- Layout v2 now fills the 15×15 interior with 4–6 buildings, a guaranteed 7×9 anchor,
+  2–3-tile alleys and a mix of plazas and parking lots. Landmarks are never adjacent,
+  same-type landmarks are at least 3 chunks apart, and heights are 4–8 for Bank/Casino
+  and 3–6 for Armory/Precinct.
+- A 25-chunk sample passed flood-fill, door, no-sliver, count and anchor checks.
+- MP re-run after the shop-gating pass: 2 humans + 2 AI, host and guest both opened at
+  **4/4 crew (cap 261)**, guest moved **+130.1 px**, guest snapshot matched the host, and
+  neither tab logged an error.
+- 120 s long-sim, 10×10 Turbo, seed 4242, High income, 4 factions: **PASS**, 14,400 steps,
+  89 units, 0 invalid units, 0 overlap pairs, max overlap 0 px, 2,267 ms wall time.
+- 120 s Big Turbo 25×25, same seed/tick/income/factions: **PASS**, 14,400 steps, 102 units,
+  0 invalid units, 0 overlap pairs, max overlap 0 px, 2,268 ms wall time.
+
 ## Targets (to be confirmed by measurements)
 
 - **AI:** reduce per-NPC decision work/cadence; target a measurable drop in `ms_simAi` and

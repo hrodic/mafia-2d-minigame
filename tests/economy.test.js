@@ -172,6 +172,26 @@ test('economy: summary exposes base, kill and total police heat per faction', ()
   );
 });
 
+test('economy: landmark attention heat is exposed separately from turf share', () => {
+  withEconomyState(
+    {
+      prepareMap: (map) => {
+        for (let i = 0; i < 10; i++) {
+          withChunk(map, i, 0, i < 3 ? Faction.PLAYER : Faction.NEUTRAL, 0);
+        }
+        map.getChunk(0, 0).landmark = LandmarkType.CASINO;
+        map.getChunk(1, 0).landmark = LandmarkType.BANK;
+      },
+    },
+    () => {
+      const row = calculateEconomySummary().factions[Faction.PLAYER];
+      assertEqual(row.baseHeat, 30);
+      assertEqual(row.landmarkHeat, 3.5);
+      assertEqual(row.totalHeat, 33.5);
+    }
+  );
+});
+
 test('economy: summary cache reuses until invalidated', () => {
   withEconomyState(
     {
@@ -211,9 +231,9 @@ test('economy: summary reports crew support from current turf', () => {
     () => {
       const summary = calculateEconomySummary();
       const row = summary.factions[Faction.PLAYER];
-      assertEqual(summary.crewCap, 21);
-      assertEqual(row.supportedCrew, 12);
-      assertEqual(row.supportedCaps.maxSoldiers, 9);
+      assertEqual(summary.crewCap, 31);
+      assertEqual(row.supportedCrew, 10);
+      assertEqual(row.supportedCaps.maxSoldiers, 7);
       assertEqual(row.supportedCaps.maxCaptains, 2);
       assertEqual(row.supportedCaps.maxUnderbosses, 1);
       assertEqual(row.crewCorruptionPercent, 0, 'corruption denominator is the configured cap');
@@ -320,19 +340,19 @@ test('economy: summary charges upkeep, crew corruption and turf administration',
       assertEqual(summary.crewCap, 13);
       assertEqual(summary.totalTurf, 10);
       assertEqual(player.crewCount, 13, 'the boss is not part of hired crew');
+      assertEqual(player.legalAdminPercent, 30);
+      assertEqual(player.legalAdminCost, 32);
       assertEqual(player.crewCorruptionPercent, 50);
       assertEqual(player.turfAdminPercent, 55);
       assertEqual(player.grossIncome, 1000);
       assertEqual(player.upkeep, UPKEEP_SOLDIER * 13);
-      assertEqual(player.crewCorruptionCost, 500);
-      assertEqual(player.turfAdminCost, 275);
-      assertEqual(player.effectiveOverheadPercent, 77.5);
-      assertEqual(player.overheadCost, 775);
-      assertEqual(player.totalExpenses, 1295);
-      assertEqual(player.net, -295);
+      assertEqual(player.crewCorruptionCost, 108);
+      assertEqual(player.turfAdminCost, 264);
+      assertEqual(player.totalExpenses, 924);
+      assertEqual(player.net, 76);
 
       processHourlyTick();
-      assertEqual(state.treasuries[Faction.PLAYER], 5000 - 295);
+      assertEqual(state.treasuries[Faction.PLAYER], 5000 + 76);
     }
   );
 });
@@ -439,18 +459,12 @@ test('economy: the hourly tick advances the clock and pays net income', () => {
       assertEqual(ticks.length, 1);
       assertEqual(ticks[0].payload.hour, 13);
       assertEqual(ticks[0].payload.grossIncome[Faction.PLAYER], 1000);
+      assertEqual(ticks[0].payload.legalAdmin[Faction.PLAYER].percent, 30);
+      assertEqual(ticks[0].payload.legalAdmin[Faction.PLAYER].cost, 227);
       assertEqual(ticks[0].payload.upkeep[Faction.PLAYER], UPKEEP_SOLDIER);
       assertEqual(ticks[0].payload.upkeep[Faction.RIVAL_1], UPKEEP_CAPTAIN);
       assertEqual(ticks[0].payload.crewCorruption[Faction.PLAYER].percent, 50 / 13);
       assertClose(ticks[0].payload.turfAdmin[Faction.PLAYER].percent, 18.14, 0.01);
-      assertEqual(
-        ticks[0].payload.effectiveOverhead[Faction.PLAYER].percent,
-        before[Faction.PLAYER].effectiveOverheadPercent
-      );
-      assertEqual(
-        ticks[0].payload.effectiveOverhead[Faction.PLAYER].cost,
-        before[Faction.PLAYER].overheadCost
-      );
       assertEqual(ticks[0].payload.totalExpenses[Faction.PLAYER], before[Faction.PLAYER].totalExpenses);
       assertEqual(ticks[0].payload.net[Faction.PLAYER], before[Faction.PLAYER].net);
       assertEqual(ticks[0].payload.treasuries[Faction.PLAYER], 400 + before[Faction.PLAYER].net);
@@ -492,7 +506,7 @@ test('economy: auto-recruit hires with tick income until funds run out', () => {
       prepareMap: (map) => {
         withSafehouseChunk(map, 0, 0, Faction.PLAYER, 1000);
       },
-      treasuries: { [Faction.PLAYER]: 900 },
+      treasuries: { [Faction.PLAYER]: 1200 },
       autoSoldier: true,
     },
     ({ events }) => {
@@ -500,21 +514,20 @@ test('economy: auto-recruit hires with tick income until funds run out', () => {
       processHourlyTick();
       assertEqual(state.npcs.length, 3);
       assertEqual(state.npcs[0].rank, UnitRank.SOLDIER);
-      assertEqual(state.treasuries[Faction.PLAYER], 900 + before.net - COST_SOLDIER * 3);
+      assertEqual(state.treasuries[Faction.PLAYER], 1200 + before.net - COST_SOLDIER * 3);
       assertEqual(state.floatingTexts.length, 3);
       assertEqual(eventsOf(events, 'hour:tick').length, 1);
     }
   );
 });
 
-test('economy: recruitment budget is sub-linear in owned turf, with a floor of four', () => {
+test('economy: recruitment is capped per Safehouse at 1 Underboss, 2 Captains and 7 Soldiers', () => {
   withEconomyState(
     {
-      matchUnitCaps: { maxSoldiers: 20, maxCaptains: 4, maxUnderbosses: 2 },
       prepareMap: (map) => {
-        for (let i = 0; i < 6; i++) {
-          if (i === 0) withSafehouseChunk(map, i, 0, Faction.PLAYER, 0);
-          else withChunk(map, i, 0, Faction.PLAYER, 0);
+        for (let i = 0; i < 20; i++) {
+          const chunk = withChunk(map, i % 10, Math.floor(i / 10), Faction.PLAYER, 0);
+          if (i < 2) chunk.safehouse = { status: 'active', readyTick: 0 };
         }
       },
       treasuries: { [Faction.PLAYER]: 100000 },
@@ -524,36 +537,21 @@ test('economy: recruitment budget is sub-linear in owned turf, with a floor of f
     },
     () => {
       processHourlyTick();
-      assertEqual(state.npcs.length, 4, 'six blocks round down to the four-unit floor');
+      assertEqual(state.npcs.length, 20, 'two Safehouses allow 2 UB + 4 Captains + 14 Soldiers');
       const ranks = state.npcs.map((unit) => unit.rank);
-      assertEqual(ranks.filter((rank) => rank === UnitRank.UNDERBOSS).length, 1);
-      assertEqual(ranks.filter((rank) => rank === UnitRank.CAPTAIN).length, 1);
-      assertEqual(ranks.filter((rank) => rank === UnitRank.SOLDIER).length, 2);
+      assertEqual(ranks.filter((rank) => rank === UnitRank.UNDERBOSS).length, 2);
+      assertEqual(ranks.filter((rank) => rank === UnitRank.CAPTAIN).length, 4);
+      assertEqual(ranks.filter((rank) => rank === UnitRank.SOLDIER).length, 14);
     }
   );
 
   withEconomyState(
     {
-      matchUnitCaps: { maxSoldiers: 20, maxCaptains: 4, maxUnderbosses: 2 },
-      prepareMap: (map) => withSafehouseChunk(map, 0, 0, Faction.PLAYER, 0),
-      treasuries: { [Faction.PLAYER]: 100000 },
-      autoSoldier: true,
-      autoCaptain: true,
-      autoUnderboss: true,
-    },
-    () => {
-      processHourlyTick();
-      assertEqual(state.npcs.length, 4, 'the four-unit floor applies on a single block');
-    }
-  );
-});
-
-test('economy: recruitment budget uses sqrt(owned) × 1.65, capped at 36', () => {
-  withEconomyState(
-    {
-      matchUnitCaps: { maxSoldiers: 40, maxCaptains: 8, maxUnderbosses: 4 },
       prepareMap: (map) => {
-        for (let i = 0; i < 40; i++) withSafehouseChunk(map, i, 0, Faction.PLAYER, 0);
+        for (let i = 0; i < 40; i++) {
+          const chunk = withChunk(map, i % 10, Math.floor(i / 10), Faction.PLAYER, 0);
+          if (i < 3) chunk.safehouse = { status: 'active', readyTick: 0 };
+        }
       },
       treasuries: { [Faction.PLAYER]: 100000 },
       autoSoldier: true,
@@ -562,14 +560,33 @@ test('economy: recruitment budget uses sqrt(owned) × 1.65, capped at 36', () =>
     },
     () => {
       processHourlyTick();
-      assertEqual(state.npcs.length, 10, 'forty owned blocks allow ten recruits');
+      assertEqual(state.npcs.length, 30, 'three Safehouses allow 3 UB + 6 Captains + 21 Soldiers');
+      const ranks = state.npcs.map((unit) => unit.rank);
+      assertEqual(ranks.filter((rank) => rank === UnitRank.UNDERBOSS).length, 3);
+      assertEqual(ranks.filter((rank) => rank === UnitRank.CAPTAIN).length, 6);
+      assertEqual(ranks.filter((rank) => rank === UnitRank.SOLDIER).length, 21);
       const spawnChunks = new Set(
         state.npcs.map((unit) => {
           const tile = state.world.worldToTile(unit.x, unit.y);
           return `${tile.cx},${tile.cy}`;
         })
       );
-      assertEqual(spawnChunks.size, 10, 'round-robin should spread ten recruits across ten candidates');
+      assertEqual(spawnChunks.size, 3, 'round-robin spreads recruits across the Safehouses');
+    }
+  );
+
+  withEconomyState(
+    {
+      prepareMap: (map) => withSafehouseChunk(map, 0, 0, Faction.PLAYER, 0),
+      treasuries: { [Faction.PLAYER]: 100000 },
+      autoSoldier: true,
+      autoCaptain: true,
+      autoUnderboss: true,
+    },
+    () => {
+      processHourlyTick();
+      assertEqual(state.npcs.length, 4, 'one Safehouse and one turf support four Soldiers');
+      assertEqual(state.npcs.every((unit) => unit.rank === UnitRank.SOLDIER), true);
     }
   );
 });

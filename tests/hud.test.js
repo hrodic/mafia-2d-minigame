@@ -138,19 +138,19 @@ test('hud: updateHUD writes HP, armor, cash, clock and territory stats', () => {
       assertEqual(document.getElementById('tick-bar-fill').style.width, '');
       const stats = document.getElementById('stats-badge').textContent;
       assert(stats.includes('Turf: 1/2'), stats);
-      assert(stats.includes('Crew: 1/6 (cap 21)'), stats);
+      assert(stats.includes('Crew: 1/1 (cap 31)'), stats);
       assert(stats.includes('Heat: 50%'), stats);
       assertEqual(document.getElementById('mgmt-total-cash').textContent, '$1,234');
       assertEqual(document.getElementById('mgmt-income-turf').textContent, '1 turf');
-      assertEqual(document.getElementById('mgmt-crew-support').textContent, '6 crew');
+      assertEqual(document.getElementById('mgmt-crew-support').textContent, '1 crew');
       assertEqual(document.getElementById('mgmt-total-gross').textContent, '+$1,000/hr');
-      assertEqual(document.getElementById('mgmt-total-net').textContent, '+$759/hr');
-      assertEqual(document.getElementById('mgmt-expenses-crew').textContent, '1/6 crew');
+      assertEqual(document.getElementById('mgmt-total-net').textContent, '+$541/hr');
+      assertEqual(document.getElementById('mgmt-expenses-crew').textContent, '1/1 crew');
       assertEqual(document.getElementById('mgmt-total-upkeep').textContent, '-$40/hr');
-      assertEqual(document.getElementById('mgmt-crew-corruption').textContent, '-$24 (2.4%)');
-      assertEqual(document.getElementById('mgmt-turf-admin').textContent, '-$177 (18.1%)');
-      assertEqual(document.getElementById('mgmt-effective-overhead').textContent, '-$201 (20.1%)');
-      assertEqual(document.getElementById('mgmt-total-expenses').textContent, '-$241/hr');
+      assertEqual(document.getElementById('mgmt-turf-admin').textContent, '-$174 (18.1%)');
+      assertEqual(document.getElementById('mgmt-crew-corruption').textContent, '-$13 (1.6%)');
+      assertEqual(document.getElementById('mgmt-legal-admin').textContent, '-$232 (30%)');
+      assertEqual(document.getElementById('mgmt-total-expenses').textContent, '-$459/hr');
       const board = document.getElementById('faction-board').textContent;
       assert(board.includes('American Mafia'), board);
       assert(board.includes('(You)'), board);
@@ -428,14 +428,14 @@ test('hud: expenses split upkeep, crew corruption and turf administration', () =
       updateHUD();
       assertEqual(document.getElementById('mgmt-total-cash').textContent, '$5,000');
       assertEqual(document.getElementById('mgmt-income-turf').textContent, '10 turf');
-      assertEqual(document.getElementById('mgmt-expenses-crew').textContent, '24/12 crew');
+      assertEqual(document.getElementById('mgmt-expenses-crew').textContent, '24/10 crew');
       assertEqual(document.getElementById('mgmt-total-gross').textContent, '+$1,000/hr');
       assertEqual(document.getElementById('mgmt-total-upkeep').textContent, '-$960/hr');
-      assertEqual(document.getElementById('mgmt-crew-corruption').textContent, '-$500 (50%)');
-      assertEqual(document.getElementById('mgmt-turf-admin').textContent, '-$275 (55%)');
-      assertEqual(document.getElementById('mgmt-effective-overhead').textContent, '-$775 (77.5%)');
-      assertEqual(document.getElementById('mgmt-total-expenses').textContent, '-$1,735/hr');
-      assertEqual(document.getElementById('mgmt-total-net').textContent, '-$735/hr');
+      assertEqual(document.getElementById('mgmt-turf-admin').textContent, '-$22 (55%)');
+      assertEqual(document.getElementById('mgmt-crew-corruption').textContent, '-$7 (38.7%)');
+      assertEqual(document.getElementById('mgmt-legal-admin').textContent, '-$3 (30%)');
+      assertEqual(document.getElementById('mgmt-total-expenses').textContent, '-$992/hr');
+      assertEqual(document.getElementById('mgmt-total-net').textContent, '+$8/hr');
     }
   );
 });
@@ -448,7 +448,11 @@ test('hud: safehouse panel shows cap, upkeep and build availability', () => {
     chunk.safehouse = { status: 'active', readyTick: 0 };
     updateHUD();
     assertEqual(document.getElementById('mgmt-safehouse-count').textContent, '1/1');
-    assertEqual(document.getElementById('mgmt-safehouse-upkeep').textContent, '-$100/hr (1)');
+    assertEqual(document.getElementById('mgmt-safehouse-upkeep').textContent, '-$150/hr (1)');
+    assertEqual(
+      document.getElementById('btn-build-safehouse').textContent,
+      'Build Safehouse · $2,000'
+    );
     assertEqual(document.getElementById('btn-build-safehouse').disabled, true);
     assert(
       document.getElementById('mgmt-safehouse-status').textContent.includes('already has a Safehouse'),
@@ -544,9 +548,9 @@ test('hud: recruit labels reflect toggles and caps', () => {
       assert(soldier.classList.contains('is-on'));
       assertEqual(document.getElementById('mgmt-rank-soldier').textContent, 'Soldato');
       assertEqual(document.getElementById('mgmt-auto-soldier').textContent, 'ON');
-      assertEqual(document.getElementById('cap-soldier-label').textContent, '11/112');
-      assertEqual(document.getElementById('cap-captain-label').textContent, '2/19');
-      assertEqual(document.getElementById('cap-underboss-label').textContent, '1/10');
+      assertEqual(document.getElementById('cap-soldier-label').textContent, '11/183');
+      assertEqual(document.getElementById('cap-captain-label').textContent, '2/52');
+      assertEqual(document.getElementById('cap-underboss-label').textContent, '1/26');
 
       state.autoRecruitSoldier = false;
       syncRecruitButtonLabels();
@@ -578,8 +582,8 @@ test('hud: recruit cap controls disable at limits and when unaffordable', () => 
       assertEqual(document.getElementById('btn-cap-captain-max').disabled, false);
       assertEqual(document.getElementById('btn-cap-underboss-inc').disabled, false);
       assertEqual(document.getElementById('btn-cap-underboss-max').disabled, false);
-      assertEqual(document.getElementById('btn-cap-underboss-dec').disabled, true);
-      assertEqual(document.getElementById('btn-cap-underboss-min').disabled, true);
+      assertEqual(document.getElementById('btn-cap-underboss-dec').disabled, false);
+      assertEqual(document.getElementById('btn-cap-underboss-min').disabled, false);
     }
   );
 
@@ -600,7 +604,7 @@ test('hud: recruit cap controls disable at limits and when unaffordable', () => 
       assertEqual(document.getElementById('btn-cap-underboss-inc').disabled, false);
       assertEqual(document.getElementById('btn-cap-captain-dec').disabled, false);
       assertEqual(document.getElementById('btn-cap-captain-min').disabled, false);
-      assertEqual(document.getElementById('btn-cap-underboss-dec').disabled, true);
+      assertEqual(document.getElementById('btn-cap-underboss-dec').disabled, false);
     }
   );
 });
@@ -638,12 +642,12 @@ test('hud: crew cap shortcuts jump to min and max in one action', () => {
     },
     () => {
       setRecruitCapMin(UnitRank.SOLDIER);
-      assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 4);
+      assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 0);
       assertEqual(document.getElementById('btn-cap-soldier-dec').disabled, true);
       assertEqual(document.getElementById('btn-cap-soldier-min').disabled, true);
 
       setRecruitCapMax(UnitRank.SOLDIER);
-      assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 112);
+      assertEqual(state.playerSpawnCaps[UnitRank.SOLDIER], 183);
       assertEqual(document.getElementById('btn-cap-soldier-inc').disabled, true);
       assertEqual(document.getElementById('btn-cap-soldier-max').disabled, true);
     }

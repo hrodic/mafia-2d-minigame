@@ -14,7 +14,9 @@ import {
   getFactionSafehouses,
   hasSafeSpawnPoint,
   processSafehouseConstruction,
+  safehouseBuildCostForChunk,
   safehouseBuildState,
+  safehouseUpkeepForChunk,
   safehouseUpkeepForFaction,
   tryStartSafehouseForBoss,
 } from '../src/sim/safehouse.js';
@@ -155,9 +157,9 @@ function withSafehouseState(fn, opts = {}) {
 }
 
 test('safehouse: tuning and cap formula are locked', () => {
-  assertEqual(SAFEHOUSE_TUNING.buildCost, 3000);
-  assertEqual(SAFEHOUSE_TUNING.buildTicks, 2);
-  assertEqual(SAFEHOUSE_TUNING.upkeepPerTick, 100);
+  assertEqual(SAFEHOUSE_TUNING.buildCostIncomeMultiplier, 2);
+  assertEqual(SAFEHOUSE_TUNING.buildTicks, 3);
+  assertEqual(SAFEHOUSE_TUNING.upkeepIncomePercent, 15);
   assertEqual(SAFEHOUSE_TUNING.captureTimeMultiplier, 4);
   assertEqual(SAFEHOUSE_TUNING.maxCount, 12);
   assertEqual(safehouseLimit(0), 1);
@@ -168,20 +170,37 @@ test('safehouse: tuning and cap formula are locked', () => {
   assertEqual(safehouseLimit(9999), 12);
 });
 
+test('safehouse: build cost and upkeep scale with the underlying turf income', () => {
+  withSafehouseState(({ map }) => {
+    const low = own(map, Faction.PLAYER, 0, 0);
+    const casino = own(map, Faction.PLAYER, 1, 0);
+    low.income = 500;
+    casino.income = 2500;
+    assertEqual(safehouseBuildCostForChunk(low), 1000);
+    assertEqual(safehouseBuildCostForChunk(casino), 5000);
+    assertEqual(safehouseUpkeepForChunk(low), 75);
+    assertEqual(safehouseUpkeepForChunk(casino), 375);
+  });
+});
+
 test('safehouse: build validation and construction lifecycle', () => {
   withSafehouseState(({ map }) => {
     const chunk = own(map, Faction.PLAYER, 0, 0);
     bossOn(chunk);
+    const cost = safehouseBuildCostForChunk(chunk);
+    const upkeep = safehouseUpkeepForChunk(chunk);
 
     const before = safehouseBuildState(Faction.PLAYER);
     assert(before.canBuild, before.message);
     assertEqual(before.count, 0);
     assertEqual(before.limit, 1);
+    assertEqual(before.cost, cost);
+    assertEqual(before.upkeep, upkeep);
 
     assertEqual(tryStartSafehouseForBoss(Faction.PLAYER), true);
-    assertEqual(state.treasuries[Faction.PLAYER], 7000);
+    assertEqual(state.treasuries[Faction.PLAYER], 10000 - cost);
     assertEqual(chunk.safehouse.status, 'building');
-    assertEqual(chunk.safehouse.readyTick, 2);
+    assertEqual(chunk.safehouse.readyTick, 3);
     assertEqual(countFactionSafehouses(Faction.PLAYER), 1);
     assertEqual(countActiveSafehouses(Faction.PLAYER), 0);
 
@@ -190,9 +209,12 @@ test('safehouse: build validation and construction lifecycle', () => {
     assertEqual(chunk.safehouse.status, 'building');
     state.matchStats.ticksElapsed = 2;
     processSafehouseConstruction();
+    assertEqual(chunk.safehouse.status, 'building');
+    state.matchStats.ticksElapsed = 3;
+    processSafehouseConstruction();
     assertEqual(chunk.safehouse.status, 'active');
     assertEqual(countActiveSafehouses(Faction.PLAYER), 1);
-    assertEqual(safehouseUpkeepForFaction(Faction.PLAYER), 100);
+    assertEqual(safehouseUpkeepForFaction(Faction.PLAYER), upkeep);
   });
 });
 
@@ -200,9 +222,10 @@ test('safehouse: BUILD_SAFEHOUSE command starts the project', () => {
   withSafehouseState(({ map }) => {
     const chunk = own(map, Faction.PLAYER, 0, 0);
     bossOn(chunk);
+    const cost = safehouseBuildCostForChunk(chunk);
     assertEqual(dispatchCommand(Faction.PLAYER, { cmd: 'BUILD_SAFEHOUSE' }), true);
     assertEqual(chunk.safehouse.status, 'building');
-    assertEqual(state.treasuries[Faction.PLAYER], 7000);
+    assertEqual(state.treasuries[Faction.PLAYER], 10000 - cost);
   });
 });
 
@@ -220,11 +243,11 @@ test('safehouse: one project at a time and the cap counts the HQ', () => {
     assertEqual(blocked.canBuild, false);
     assertEqual(blocked.reason, 'already-building');
 
-    state.matchStats.ticksElapsed = 2;
+    state.matchStats.ticksElapsed = 3;
     processSafehouseConstruction();
     assertEqual(tryStartSafehouseForBoss(Faction.PLAYER), true);
     assertEqual(countFactionSafehouses(Faction.PLAYER), 2);
-    state.matchStats.ticksElapsed = 4;
+    state.matchStats.ticksElapsed = 6;
     processSafehouseConstruction();
 
     bossOn(map.getChunk(2, 0));
@@ -315,7 +338,7 @@ test('safehouse: a contested active Safehouse is not a safe spawn point', () => 
 
 test('safehouse: active upkeep is charged in the hourly economy summary', () => {
   withSafehouseState(({ map }) => {
-    own(map, Faction.PLAYER, 0, 0, { status: 'active', readyTick: 0 });
+    const safehouse = own(map, Faction.PLAYER, 0, 0, { status: 'active', readyTick: 0 });
     for (let i = 1; i < 10; i++) {
       own(map, Faction.PLAYER, i % 5, Math.floor(i / 5));
     }
@@ -325,10 +348,14 @@ test('safehouse: active upkeep is charged in the hourly economy summary', () => 
     const row = summary.factions[Faction.PLAYER];
     assertEqual(row.safehouseCount, 1);
     assertEqual(row.activeSafehouseCount, 1);
-    assertEqual(row.safehouseUpkeep, 100);
+    assertEqual(row.safehouseUpkeep, safehouseUpkeepForChunk(safehouse));
     assertEqual(
       row.totalExpenses,
-      row.upkeep + row.safehouseUpkeep + row.crewCorruptionCost + row.turfAdminCost
+      row.upkeep +
+        row.safehouseUpkeep +
+        row.legalAdminCost +
+        row.crewCorruptionCost +
+        row.turfAdminCost
     );
   });
 });

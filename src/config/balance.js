@@ -12,14 +12,16 @@ export const INCOME_TIERS = {
 };
 
 // Safehouses are buildable turf properties, not landmarks. They enable spawning.
+// Their cost and upkeep scale with the underlying turf income so they follow the
+// selected Low/Mid/High economy instead of using a fixed dollar amount.
 export const SAFEHOUSE_TUNING = Object.freeze({
   label: 'Safehouse',
   mapLabel: 'Safehouse',
   glyph: '⌂',
   color: '#f8fafc',
-  buildCost: 3000,
-  buildTicks: 2,
-  upkeepPerTick: 100,
+  buildCostIncomeMultiplier: 2,
+  buildTicks: 3,
+  upkeepIncomePercent: 15,
   captureTimeMultiplier: 4,
   maxCount: 12,
   blocksPerExtra: 15,
@@ -36,7 +38,8 @@ export function safehouseLimit(ownedBlocks) {
 
 // City landmarks: rare special blocks placed after normal chunk generation.
 export const LANDMARK_TUNING = Object.freeze({
-  minSameTypeDistance: 2,
+  minSameTypeDistance: 3,
+  minLandmarkDistance: 2,
   [LandmarkType.ARMORY]: Object.freeze({
     label: 'Armory',
     mapLabel: 'Armory',
@@ -46,6 +49,7 @@ export const LANDMARK_TUNING = Object.freeze({
     ratio: 0.01,
     incomeMultiplier: 1,
     heatGrowthReduction: 0,
+    heatContribution: 1,
     color: '#f59e0b',
   }),
   [LandmarkType.PRECINCT]: Object.freeze({
@@ -57,6 +61,7 @@ export const LANDMARK_TUNING = Object.freeze({
     ratio: 0.01,
     incomeMultiplier: 1,
     heatGrowthReduction: 0.25,
+    heatContribution: 0.5,
     color: '#60a5fa',
   }),
   [LandmarkType.CASINO]: Object.freeze({
@@ -68,6 +73,7 @@ export const LANDMARK_TUNING = Object.freeze({
     ratio: 0.02,
     incomeMultiplier: 4,
     heatGrowthReduction: 0,
+    heatContribution: 2,
     color: '#a855f7',
   }),
   [LandmarkType.BANK]: Object.freeze({
@@ -79,6 +85,7 @@ export const LANDMARK_TUNING = Object.freeze({
     ratio: 0.04,
     incomeMultiplier: 2,
     heatGrowthReduction: 0,
+    heatContribution: 1.5,
     color: '#22c55e',
   }),
 });
@@ -177,6 +184,11 @@ export const RANK_STATS = {
   },
 };
 
+// Citywide legal and administration costs: lawyers, bribes, permits and city
+// protection. Taken last, from the take that remains after operating costs,
+// turf administration and crew corruption. 30% of the take at every empire size.
+export const LEGAL_ADMIN_PERCENT = 30;
+
 // Crew corruption scales linearly with hired crew against the match crew cap.
 // 0 crew = 0%, full crew cap = 50%.
 export const CREW_CORRUPTION_MAX_PERCENT = 50;
@@ -185,17 +197,6 @@ export const CREW_CORRUPTION_MAX_PERCENT = 50;
 // 0 owned = 0%, 50% map ≈ 18%, 75% map ≈ 35%, full map = 55%.
 export const TURF_ADMIN_MAX_PERCENT = 55;
 export const TURF_ADMIN_EXPONENT = 1.6;
-
-/**
- * Effective overhead when crew corruption is taken from gross income and turf
- * administration is taken from the income that remains. The combined percentage
- * can approach 100% but can never exceed it.
- */
-export function combinedOverheadPercent(crewCorruptionPercent, turfAdminPercent) {
-  const crew = Math.max(0, Math.min(100, Number(crewCorruptionPercent) || 0));
-  const admin = Math.max(0, Math.min(100, Number(turfAdminPercent) || 0));
-  return 100 * (1 - (1 - crew / 100) * (1 - admin / 100));
-}
 
 // Ranged aggro stealth: only ranged shooters use these multipliers.
 export const RANGED_AGGRO_STEALTH = {
@@ -334,87 +335,70 @@ export function getPushMass(rank) {
 }
 
 export const STARTING_SQUAD = Object.freeze({
-  [UnitRank.UNDERBOSS]: 1,
-  [UnitRank.CAPTAIN]: 1,
   [UnitRank.SOLDIER]: 4,
 });
 
-/** Per-tick recruitment floors and ceilings. */
-export const RECRUIT_MIN_PER_TICK = 4;
-export const RECRUIT_MAX_PER_TICK = 36;
-// 1.4 × 1.5: a 50% larger sub-linear production curve than the previous pass.
-export const RECRUIT_SQRT_FACTOR = 1.65;
+/** Per-safehouse recruitment caps for one hourly tick. */
+export const RECRUIT_PER_SAFEHOUSE = Object.freeze({
+  [UnitRank.UNDERBOSS]: 1,
+  [UnitRank.CAPTAIN]: 2,
+  [UnitRank.SOLDIER]: 7,
+});
 
-/** Per-tick recruitment budget: sub-linear in owned blocks, clamped to 4..36. */
-export function recruitBudget(ownedBlocks) {
-  const owned = Math.max(0, Number(ownedBlocks) || 0);
-  return Math.min(
-    RECRUIT_MAX_PER_TICK,
-    Math.max(RECRUIT_MIN_PER_TICK, Math.round(Math.sqrt(owned) * RECRUIT_SQRT_FACTOR))
-  );
+/** Most units of one rank a faction can recruit in a tick. */
+export function recruitBudgetForRank(rank, activeSafehouses) {
+  const safehouses = Math.max(0, Number(activeSafehouses) || 0);
+  return safehouses * (RECRUIT_PER_SAFEHOUSE[rank] || 0);
 }
 
-// A family always has a small officer core; controlled neighborhoods add the rest.
-// A one-neighborhood family supports exactly the 1 Underboss / 1 Captain / 4 Soldiers
-// opening, while a full city approaches the familiar 1 / 2 / 12 command ratio.
-export const FAMILY_BASE_CREW = 6;
-export const CREW_PER_BLOCK = 0.6;
-export const MAX_CREW = 400;
+/** Total recruitment budget for one hourly tick across every rank. */
+export function recruitBudgetTotal(activeSafehouses) {
+  const safehouses = Math.max(0, Number(activeSafehouses) || 0);
+  return safehouses * 10;
+}
+
+// Turf is the family's territory; each Safehouse adds a fixed crew allowance.
+export const CREW_PER_TURF = 1;
+export const CREW_PER_SAFEHOUSE = 3;
 
 /**
  * Split a supported crew total into rank limits.
  *
- * The base family is 1 Underboss, 1 Captain and 2 Soldiers. Extra slots follow the
- * 1 : 2 : 12 ratio, so the opening is 1/1/4 and a large organization approaches
- * 1/2/12. The returned counts always sum to the requested total.
+ * Every 10 crew supports 1 Underboss, 2 Captains and 7 Soldiers, so the opening
+ * 4 crew are four Soldiers and the command ratio stays 1 : 2 : 7 at scale.
  */
 export function splitCrewSupport(totalCrew) {
   const total = Math.max(0, Math.floor(Number(totalCrew) || 0));
-  if (total <= 0) {
-    return { maxUnderbosses: 0, maxCaptains: 0, maxSoldiers: 0 };
-  }
-  const baseUnderbosses = 1;
-  const baseCaptains = total >= 2 ? 1 : 0;
-  const baseSoldiers = Math.max(
-    0,
-    Math.min(total - baseUnderbosses - baseCaptains, 2)
-  );
-  const baseTotal = baseUnderbosses + baseCaptains + baseSoldiers;
-  const extra = Math.max(0, total - baseTotal);
-  const extraUnderbosses = Math.floor(extra / 15);
-  const extraCaptains = Math.floor((extra * 2) / 15);
-  const maxSoldiers = Math.max(
-    0,
-    total - baseUnderbosses - baseCaptains - extraUnderbosses - extraCaptains
-  );
-  return {
-    maxUnderbosses: baseUnderbosses + extraUnderbosses,
-    maxCaptains: baseCaptains + extraCaptains,
-    maxSoldiers,
-  };
+  const maxUnderbosses = Math.floor(total / 10);
+  const maxCaptains = Math.floor((total * 2) / 10);
+  const maxSoldiers = Math.max(0, total - maxUnderbosses - maxCaptains);
+  return { maxUnderbosses, maxCaptains, maxSoldiers };
 }
 
 export const UNIT_CAPS = {
-  minUnderbosses: 1,
-  minCaptains: 1,
-  minSoldiers: 4,
+  minUnderbosses: 0,
+  minCaptains: 0,
+  minSoldiers: 0,
   // Humans and AI both start at the full ceiling; lowering a slider is opt-in.
   humanCapFraction: 1,
 };
 
-/** Crew supported by a faction at a given number of owned neighborhoods. */
-export function getSupportedCrewTotal(ownedBlocks) {
+/** Crew supported by a faction at a given number of owned neighborhoods and Safehouses. */
+export function getSupportedCrewTotal(ownedBlocks, activeSafehouses = 0) {
   const owned = Math.max(0, Number(ownedBlocks) || 0);
-  return Math.min(MAX_CREW, FAMILY_BASE_CREW + Math.floor(owned * CREW_PER_BLOCK));
+  const safehouses = Math.max(0, Number(activeSafehouses) || 0);
+  return owned * CREW_PER_TURF + safehouses * CREW_PER_SAFEHOUSE;
 }
 
 /**
- * Full-map ceilings for a square city grid. The setup sliders use these values:
- * 21 at 5×5, 141 at 15×15 and 381 at 25×25.
+ * Full-map ceilings for a square city grid. A full map also allows the maximum
+ * number of Safehouses for that grid, so the setup sliders show the true ceiling.
+ * 5×5: 31, 10×10: 121, 15×15: 261, 25×25: 661.
  */
 export function getGridUnitCaps(gridSize) {
   const side = Math.max(5, Math.min(25, Math.floor(Number(gridSize) || 5)));
-  return splitCrewSupport(getSupportedCrewTotal(side * side));
+  const turfs = side * side;
+  return splitCrewSupport(getSupportedCrewTotal(turfs, safehouseLimit(turfs)));
 }
 
 /** Total neighborhoods on a square grid (side × side, 5..25). */

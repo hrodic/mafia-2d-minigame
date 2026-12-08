@@ -180,7 +180,7 @@ test('ai: patrol slightly prefers unowned landmark blocks', () => {
   );
 });
 
-test('ai: a safe boss missing a gun or armor prefers an owned Armory', () => {
+test('ai: a safe boss missing gear chooses the nearest owned shop', () => {
   const boss = npc({
     rank: UnitRank.BOSS,
     faction: Faction.RIVAL_1,
@@ -195,7 +195,10 @@ test('ai: a safe boss missing a gun or armor prefers an owned Armory', () => {
   const chunks = [
     { cx: 0, cy: 0, faction: Faction.RIVAL_1 },
     { cx: 1, cy: 0, faction: Faction.RIVAL_1 },
-    { cx: 0, cy: 2, faction: Faction.RIVAL_1, landmark: LandmarkType.ARMORY },
+    { cx: 0, cy: 1, faction: Faction.RIVAL_1, landmark: LandmarkType.CASINO },
+    { cx: 1, cy: 1, faction: Faction.RIVAL_1, landmark: LandmarkType.PRECINCT },
+    { cx: 0, cy: 2, faction: Faction.RIVAL_1, safehouse: { status: 'active' } },
+    { cx: 0, cy: 3, faction: Faction.RIVAL_1, landmark: LandmarkType.ARMORY },
   ];
   const map = new Map(chunks.map((c) => [`${c.cx},${c.cy}`, c]));
   withAiState(
@@ -210,7 +213,52 @@ test('ai: a safe boss missing a gun or armor prefers an owned Armory', () => {
       state.factionTactics[Faction.RIVAL_1].bossInDanger = false;
       const target = chooseBossPatrolChunk(boss, 0, 0);
       assert(target);
-      assertEqual(target.landmark, LandmarkType.ARMORY);
+      assertEqual(target.landmark, LandmarkType.PRECINCT, 'Casino is ignored and Precinct is closest');
+      assertEqual(target.cx, 1);
+      assertEqual(target.cy, 1);
+    }
+  );
+});
+
+test('ai: a boss that needs gear targets the nearest owned shop', () => {
+  const boss = madeBoss({
+    x: 0,
+    y: 0,
+    pistolOwned: false,
+    armor: 0,
+    aiTimer: 0,
+    shopTimer: 10,
+  });
+  const chunks = [
+    { cx: 0, cy: 0, faction: Faction.RIVAL_1 },
+    { cx: 2, cy: 0, faction: Faction.RIVAL_1, safehouse: { status: 'active' } },
+    { cx: 0, cy: 2, faction: Faction.RIVAL_1, landmark: LandmarkType.PRECINCT },
+    { cx: 1, cy: 1, faction: Faction.RIVAL_1, landmark: LandmarkType.CASINO },
+  ];
+  const map = new Map(chunks.map((c) => [`${c.cx},${c.cy}`, c]));
+  const world = {
+    chunks: map,
+    getChunk: (cx, cy) => map.get(`${cx},${cy}`) || null,
+    worldToTile: (x, y) => ({
+      cx: Math.floor(x / CHUNK_PX),
+      cy: Math.floor(y / CHUNK_PX),
+    }),
+    findNearestWalkablePoint: (x, y) => ({ x, y }),
+    isWalkable: () => true,
+    isTileNavigable: () => true,
+    canMoveTo: () => true,
+  };
+  withAiState(
+    {
+      world,
+      player: { id: 0, faction: Faction.PLAYER, alive: true, x: 5000, y: 5000, hp: 400, maxHp: 400 },
+      npcs: [boss],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss]]]),
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assertEqual(Math.floor(boss.goalX / CHUNK_PX), 2, 'goal should enter the Safehouse chunk');
+      assertEqual(Math.floor(boss.goalY / CHUNK_PX), 0);
     }
   );
 });
@@ -1165,9 +1213,12 @@ test('ai: critical bosses keep retreating while the danger persists', () => {
 
 test('ai: armored critical bosses still retreat instead of fighting', () => {
   const boss = madeBoss({ hp: 100, armor: 0, armorCooldown: 0 });
+  const world = pistolTestWorld(Faction.RIVAL_1);
+  const baseGetChunk = world.getChunk;
+  world.getChunk = () => ({ ...baseGetChunk(), safehouse: { status: 'active' } });
   withAiState(
     {
-      world: pistolTestWorld(Faction.RIVAL_1),
+      world,
       player: pistolTestPlayer({ x: 600, y: 500 }),
       npcs: [boss],
       spatialBuckets: new Map([[packChunkKey(0, 0), [boss]]]),

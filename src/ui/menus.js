@@ -217,7 +217,7 @@ const CAP_RANKS = [
 const MATCH_PRESETS = {
   turbo: { gridSize: 10, tickSeconds: 10, incomeTier: 'HIGH' },
   normal: { gridSize: 15, tickSeconds: 15, incomeTier: 'MID' },
-  long: { gridSize: 20, tickSeconds: 25, incomeTier: 'LOW' },
+  long: { gridSize: 20, tickSeconds: 25, incomeTier: 'MID' },
 };
 
 function tickSpeedLabel(seconds) {

@@ -191,7 +191,7 @@
   </main>
 
   <script type="module">
-    import { Faction, UnitRank } from '../src/config/enums.js';
+    import { Faction, LandmarkType, UnitRank } from '../src/config/enums.js';
     import { SIM_DT, CHUNK_PX } from '../src/config/constants.js';
     import { GLOBAL_STANCE, LOCAL_ORDER } from '../src/config/tactics.js';
     import { perf } from '../src/core/perf.js';
@@ -293,8 +293,56 @@
       }
     }
 
+    function nearestOwnedShop(player) {
+      let best = null;
+      let bestDist = Infinity;
+      for (const chunk of state.world.chunks.values()) {
+        if (chunk.faction !== player.faction) continue;
+        const isShop =
+          chunk.safehouse?.status === 'active' ||
+          chunk.landmark === LandmarkType.ARMORY ||
+          chunk.landmark === LandmarkType.PRECINCT;
+        if (!isShop) continue;
+        const x = chunk.cx * CHUNK_PX + CHUNK_PX / 2;
+        const y = chunk.cy * CHUNK_PX + CHUNK_PX / 2;
+        const d = Math.hypot(x - player.x, y - player.y);
+        if (d < bestDist) {
+          bestDist = d;
+          best = { x, y };
+        }
+      }
+      return best;
+    }
+
     function setPlayerPatrolTarget(step) {
       if (!state.player.alive) return;
+      const player = state.player;
+      const dry =
+        !(player.reloadTimer > 0) &&
+        (player.ammo || 0) <= 0 &&
+        (player.spareMags || 0) <= 0;
+      const wantsShop =
+        !player.pistolOwned ||
+        (player.armor || 0) < (player.maxArmor || 0) ||
+        dry ||
+        (!player.mp9Owned && step * SIM_DT >= MP9_BUY_AT_SECONDS);
+      if (wantsShop) {
+        const shop = nearestOwnedShop(player);
+        if (shop) {
+          const snapped = state.world.findNearestWalkablePoint(
+            shop.x,
+            shop.y,
+            player.bodyRadius
+          );
+          if (snapped) {
+            player.targetX = snapped.x;
+            player.targetY = snapped.y;
+            player.path = null;
+            player.pathTimer = 0;
+            return;
+          }
+        }
+      }
       const chunks = [...state.world.chunks.values()];
       if (chunks.length === 0) return;
       const chunk = chunks[(Math.floor(step / PATROL_EVERY) * 7) % chunks.length];

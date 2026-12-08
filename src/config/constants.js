@@ -1,9 +1,13 @@
 // World geometry, map defaults and global movement tuning.
 // Pure constants: no imports, no side effects.
 
-export const CHUNK_SIZE = 15;
+export const CHUNK_SIZE = 21;
 export const TILE_SIZE = 66;
 export const CHUNK_PX = CHUNK_SIZE * TILE_SIZE;
+// Visual storey heights. Footprints store floors in `elevation`.
+// Ground floors are taller so entrances read correctly on large buildings.
+export const GROUND_FLOOR_HEIGHT_PX = 24;
+export const FLOOR_HEIGHT_PX = 18;
 
 export const DEFAULT_GRID_SIZE = 15;
 export const DEFAULT_TICK_DURATION = 10;

@@ -319,7 +319,8 @@ is no arbitrary-turf fallback. After spawning, the unit immediately follows the 
 independent patrol/engage directive.
 
 Safehouse build: Boss stands on a secure owned turf, presses **C** or the Crew Management
-button, pays **$3,000**, waits **2 ticks**, and pays **$100/tick** upkeep. The cap is
+button, pays **2× the turf's income**, waits **3 ticks**, and pays **15% of the turf's
+income per tick** as upkeep. The cap is
 `min(12, 1 + floor(owned / 15))`, the starting HQ counts, and one project is allowed at a
 time. Safehouse turf takes **4× normal capture time**. Capturing it destroys/disables the
 Safehouse; the new owner must rebuild.

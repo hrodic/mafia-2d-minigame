@@ -253,7 +253,7 @@ const hudEls = {
   totalUpkeep: document.getElementById('mgmt-total-upkeep'),
   crewCorruption: document.getElementById('mgmt-crew-corruption'),
   turfAdmin: document.getElementById('mgmt-turf-admin'),
-  effectiveOverhead: document.getElementById('mgmt-effective-overhead'),
+  legalAdmin: document.getElementById('mgmt-legal-admin'),
   safehouseUpkeep: document.getElementById('mgmt-safehouse-upkeep'),
   safehouseCount: document.getElementById('mgmt-safehouse-count'),
   safehouseStatus: document.getElementById('mgmt-safehouse-status'),
@@ -323,6 +323,10 @@ export function syncSafehousePanel() {
   if (hudEls.buildSafehouse) {
     hudEls.buildSafehouse.disabled = !info.canBuild;
     hudEls.buildSafehouse.setAttribute('aria-disabled', info.canBuild ? 'false' : 'true');
+    hudEls.buildSafehouse.textContent =
+      info.cost > 0
+        ? `Build Safehouse · $${info.cost.toLocaleString()}`
+        : 'Build Safehouse';
     hudEls.buildSafehouse.title = info.canBuild
       ? `Build a Safehouse here for $${info.cost.toLocaleString()} (C)`
       : info.message;
@@ -549,12 +553,12 @@ export function updateHUD() {
     turfCount: 0,
     crewCount: 0,
     supportedCrew: 0,
+    legalAdminPercent: 0,
+    legalAdminCost: 0,
     crewCorruptionPercent: 0,
     crewCorruptionCost: 0,
     turfAdminPercent: 0,
     turfAdminCost: 0,
-    effectiveOverheadPercent: 0,
-    overheadCost: 0,
     baseHeat: 0,
     killHeat: 0,
     totalHeat: 0,
@@ -590,12 +594,6 @@ export function updateHUD() {
       ? `-$${myEconomy.safehouseUpkeep.toLocaleString()}/hr (${myEconomy.activeSafehouseCount})`
       : '$0/hr';
   }
-  if (hudEls.crewCorruption) {
-    hudEls.crewCorruption.textContent = formatPenalty(
-      myEconomy.crewCorruptionCost,
-      myEconomy.crewCorruptionPercent
-    );
-  }
   if (hudEls.turfAdmin) {
     hudEls.turfAdmin.textContent = formatPenalty(
       myEconomy.turfAdminCost,
@@ -603,13 +601,22 @@ export function updateHUD() {
     );
     hudEls.turfAdmin.title =
       `Turf administration takes ${formatPercent(myEconomy.turfAdminPercent)}% ` +
-      'of the income remaining after crew corruption';
+      'of the income remaining after crew upkeep and Safehouse upkeep';
   }
-  if (hudEls.effectiveOverhead) {
-    hudEls.effectiveOverhead.textContent = formatPenalty(
-      myEconomy.overheadCost,
-      myEconomy.effectiveOverheadPercent
+  if (hudEls.crewCorruption) {
+    hudEls.crewCorruption.textContent = formatPenalty(
+      myEconomy.crewCorruptionCost,
+      myEconomy.crewCorruptionPercent
     );
+  }
+  if (hudEls.legalAdmin) {
+    hudEls.legalAdmin.textContent = formatPenalty(
+      myEconomy.legalAdminCost,
+      myEconomy.legalAdminPercent
+    );
+    hudEls.legalAdmin.title =
+      `Citywide legal and administration takes ${formatPercent(myEconomy.legalAdminPercent)}% ` +
+      'of the take remaining after turf administration and crew corruption';
   }
   if (hudEls.totalExpenses) {
     hudEls.totalExpenses.textContent = myEconomy.totalExpenses > 0

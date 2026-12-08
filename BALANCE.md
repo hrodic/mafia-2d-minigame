@@ -50,6 +50,8 @@ Derived notes:
   30 seconds.
 - Enemy turf cannot be captured while any living enemy unit stands on it; neutral turf
   (including a defeated faction's former turf) never resists.
+- Capture progress belongs to the capturing faction. If its last living unit dies or leaves
+  the block, the progress and capture bar clear instead of staying stuck.
 - Cops and Special Force are non-playable police units: they never appear in recruitment,
   cost no upkeep and are hostile to every syndicate. They never use a knife; they keep
   firing their pistol/MP9. Cops regenerate **2/s** and Special Force **4/s** on neutral turf.
@@ -123,10 +125,15 @@ HQ counts toward the limit.
 
 ```text
 limit       = min(12, 1 + floor(owned blocks / 15))
-build cost  = $3,000
-build time  = 2 hourly ticks
-upkeep      = $100/tick per active Safehouse
+build cost  = 2 × the underlying turf's income
+build time  = 3 hourly ticks
+upkeep      = 15% of the underlying turf's income per active tick (rounded)
 ```
+
+For example, a Casino turf paying $2,500/hr costs **$5,000** to build and **$375/tick**
+upkeep. A plain $500 turf costs $1,000 and $75/tick. Cost and upkeep therefore follow the
+selected Low/Mid/High economy and the center-weighted turf income instead of using a fixed
+dollar amount.
 
 - The Boss must stand on a secure owned turf to start construction.
 - Secure: no living enemy on the block and no active capture progress. Enemy-adjacent
@@ -136,7 +143,8 @@ upkeep      = $100/tick per active Safehouse
 - Capturing a Safehouse turf takes **4× normal capture time** (capture progress is quartered).
 - If the turf is captured during construction, the project is cancelled with no refund.
 - Capturing an active Safehouse destroys/disables it; the new owner must rebuild.
-- Safehouses provide spawn only: no extra income, defense, healing or heat reduction.
+- Safehouses provide spawn only: no separate income, defense, healing or heat reduction.
+  Their build cost and upkeep are derived from the turf's normal income.
 - Construction is visible as a dashed minimap border and `Safehouse (building)` label.
 
 ## Combat
@@ -384,9 +392,25 @@ lane, then fire as soon as it is clear.
 | Mid | $500-$1,000 |
 | High | $1,000-$1,500 |
 
-Income is paid every tick/hour. Upkeep, crew corruption and turf administration are
-charged at the same time. Net can push the treasury **negative**. Negative cash does not
-block movement, but all purchases and auto-recruitment require enough cash for their cost.
+Rolls are **center-weighted**: 65% of the roll comes from how close the block is to
+the map center and 35% from the seeded PRNG. Downtown blocks sit near the top of their
+tier and fringe blocks near the bottom, so location matters without leaving the band:
+
+```text
+center bias = 1 − distance to center / distance to corner
+roll        = 0.65 × center bias + 0.35 × rng()
+income      = min + floor(roll × (max − min + 1))
+```
+
+On a 15×15 Mid map that is roughly **$825–$1,000 downtown**, **$660–$840 mid-ring** and
+**$500–$675 at the corners**. Every block, including a starting HQ corner, uses this same
+generated roll; there is no special income floor. Landmarks multiply that location-adjusted
+base, so a downtown Casino is worth more than a fringe Casino without using a fixed value.
+
+Income is paid every tick/hour. Crew and Safehouse upkeep are paid first, then turf
+administration, crew corruption and citywide legal/administration are charged on the
+remaining profit. Net can push the treasury **negative**. Negative cash does not block
+movement, but all purchases and auto-recruitment require enough cash for their cost.
 
 ### Income and expenses
 
@@ -396,25 +420,29 @@ The economy summary is three widgets in Crew Management:
 |---|---|
 | **Treasury** | Current cash in hand |
 | **Income** | Owned turf / map turf, gross income, net income |
-| **Expenses** | Living crew / current turf support, configured full-map cap, crew upkeep, Safehouse upkeep, crew corruption %, turf administration % (layered), effective overhead %, total |
+| **Expenses** | Living crew / current turf support, configured full-map cap, crew upkeep, Safehouse upkeep, turf administration %, crew corruption %, legal & administration %, total |
 
 ```text
-gross income      = sum of owned neighborhood income
-crew upkeep       = Σ hired crew upkeep
-safehouse upkeep  = active Safehouses × $100
-crew corruption % = 50 × living crew / configured full-map cap (0% → 50%)
-turf admin %      = 55 × (owned turf / total map turf)^1.6 (0% → 55%)
-crew corruption $ = round(gross × crew corruption % / 100)
-remaining         = gross − crew corruption $
-turf admin $      = round(remaining × turf admin % / 100)
-effective overhead % = 100 × (1 − (1 − corruption%/100) × (1 − admin%/100))
-total expenses    = crew upkeep + safehouse upkeep + crew corruption $ + turf admin $
-net               = gross income − total expenses
+gross income        = sum of owned neighborhood income
+crew upkeep         = Σ hired crew upkeep
+safehouse upkeep    = Σ active Safehouse turf upkeep
+operating costs     = crew upkeep + safehouse upkeep
+operating income    = max(0, gross income − operating costs)
+turf admin %        = 55 × (owned turf / total map turf)^1.6 (0% → 55%)
+turf admin $        = round(operating income × turf admin % / 100)
+after turf admin    = operating income − turf admin $
+crew corruption %   = 50 × living crew / configured full-map cap (0% → 50%)
+crew corruption $   = round(after turf admin × crew corruption % / 100)
+after corruption    = after turf admin − crew corruption $
+legal/admin $       = round(after corruption × 30%)
+total expenses      = operating costs + turf admin $ + crew corruption $ + legal/admin $
+net                 = gross income − total expenses
 ```
 
-The two deductions are layered: administration is charged on the income left after
-corruption, not on the original gross. At the 50% / 55% maxima the effective overhead is
-**77.5%**, never above 100%.
+The layers are charged in this order: **crew and Safehouse upkeep**, then **turf
+administration**, then **crew corruption**, then **legal & administration**. Percentage
+layers apply to the profit that is left, not to gross revenue, so the Expenses card
+shows each line and the total instead of a single combined overhead row.
 
 Crew means hired Soldiers, Captains and Underbosses; the Boss is not counted and is not
 part of the crew cap. Crew corruption is linear; turf administration is a power curve:
@@ -427,11 +455,12 @@ Examples on the default 15×15 map (225 turf, 141 crew at the full turf support)
 - full map → **55%** turf admin
 - half the full-map cap → **25%** crew corruption
 - full configured cap → **50%** crew corruption
-- full map + full crew cap → layered **77.5%** effective overhead before upkeep
-- 15×15 LOW full map + full crew → $84,375 gross, $65,391 overhead, $10,330 crew upkeep, **+$8,654 net** before Safehouse upkeep
+- 15×15 LOW full map + full crew + 12 Safehouses → about $83,200 gross, $11,100 operating
+  costs, $39,700 turf admin, $16,200 crew corruption, $4,900 legal/admin and
+  **+$11,300 net**
 
 On a 25×25 map the full ceilings are **625 turf** and **381 crew**; the same
-50% corruption / 55% administration limits apply.
+30% tax / 50% corruption / 55% administration limits apply.
 
 ### Police heat & raids
 
@@ -441,10 +470,12 @@ player's top-bar stats.
 ```text
 heat tempo        = sqrt(clamp(15 / grid side, 0.5, 3))
 base heat         = owned turf / total map turf × 100
+landmark heat     = Σ owned landmark heatContribution
+                    (Casino +2, Bank +1.5, Armory +1, Precinct +0.5)
 kill heat         = +0.1 × tempo per enemy or police kill, −0.5 / tempo per hour (floor 0)
 kill heat cap     = +20 heat maximum
 precinct multiplier = 0.75 ^ (ownedPrecincts / totalPrecincts × 2)
-total heat        = clamp((base heat + kill heat) × precinct multiplier, 0, 100)
+total heat        = clamp((base heat + landmark heat + kill heat) × precinct multiplier, 0, 100)
 full-map control  = 100 heat, ignoring precincts
 ```
 
@@ -461,6 +492,12 @@ heat uses the tempo so the steady-state contribution stays roughly map-neutral: 
 produce fewer kills but each kill matters more; larger maps produce more kills but each kill
 matters less and cools faster. Kill heat from rivals **and police** is capped at **+20**, so a
 long defensive fight can raise heat but cannot spiral into permanent 100%.
+
+Owned landmarks add a small amount of **attention heat** on top of the turf share, in bonus
+order: **Casino +2, Bank +1.5, Armory +1, Precinct +0.5** each. This makes high-value turf
+risky without adding a second money cost — the existing crew corruption and turf
+administration already tax landmark revenue. Landmark heat is added before the precinct
+multiplier, so owning Precincts still helps suppress it.
 
 Precincts use the **owned share of all precincts**, not the raw count. Owning every precinct
 on any grid is always `0.75² = 0.5625×` heat (43.75% reduction); owning half is always
@@ -523,15 +560,17 @@ Landmarks are assigned after normal chunk generation with a dedicated seeded PRN
 (`hashChunkSeed(seed, 999, 999)`). HQ corners are excluded, one landmark per block, and
 same-type landmarks keep Chebyshev distance **≥ 2**. Placement is deterministic per seed.
 
-| Landmark | Ratio | Income | Effect |
-|---|---:|---:|---|
-| Armory | 1% | 1× | Boss gear is free on a friendly owned Armory |
-| Police Precinct | 1% | 1× | Grid-invariant heat shield: owning all precincts is always 0.5625×; losing one while at ≥30% heat triggers one reprisal raid (cooldown-protected) |
-| Casino | 2% | 4× | 4× neighborhood income |
-| Bank | 4% | 2× | 2× neighborhood income |
+| Landmark | Ratio | Income | Heat | Effect |
+|---|---:|---:|---:|---|
+| Armory | 1% | 1× | +1 | Boss gear is free on a friendly owned Armory |
+| Police Precinct | 1% | 1× | +0.5 | Grid-invariant heat shield: owning all precincts is always 0.5625×; losing one while at ≥30% heat triggers one reprisal raid (cooldown-protected) |
+| Casino | 2% | 4× | +2 | 4× neighborhood income |
+| Bank | 4% | 2× | +1.5 | 2× neighborhood income |
 
 `chunk.baseIncome` keeps the generated tier value; `chunk.setLandmark(type)` applies the
-multiplier to `chunk.income`. A 15×15 city gets 2 Armories, 2 Precincts, 5 Casinos and 9 Banks.
+multiplier to `chunk.income`. Landmark heat is summed from owned landmark blocks and added
+to the turf-share heat before the precinct multiplier. A 15×15 city gets 2 Armories,
+2 Precincts, 5 Casinos and 9 Banks.
 
 ### AI order switching
 
@@ -608,7 +647,11 @@ instead of orbiting the Boss.
 |---|---|---|---|
 | Turbo | 10×10 | 10 s | High |
 | Normal | 15×15 | 15 s | Mid |
-| Long game | 20×20 | 25 s | Low |
+| Long game | 20×20 | 25 s | Mid |
+
+Presets are pacing choices, not hidden difficulty tiers. **Long game** uses Mid income so
+the larger map and slower tick are the only differences from Normal; Low remains available
+as a manual hard-mode setting.
 
 ## Weather & time
 

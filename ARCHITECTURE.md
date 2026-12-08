@@ -39,7 +39,7 @@ src/
     spatial.js             chunk buckets for perception + 64 px collision grid for movement
     perf.js                optional zero-cost-when-disabled performance counters
   world/
-    chunk.js               DistrictChunk: seeded 15×15 blocks, solid mask + car rect cache
+    chunk.js               DistrictChunk: seeded 21×21 blocks, solid mask + car rect cache
     city.js                CityMap: chunk store, tile queries, collision, ring expansion
     landmarks.js           deterministic post-gen Armory/Precinct/Casino/Bank placement
     geometry.js            prop footprints (collision + raycast + drawing source)
@@ -231,16 +231,26 @@ spectating. Elimination of the player-slot faction emits `faction:eliminated` (n
 
 ## World
 
-- **DistrictChunk** (`world/chunk.js`) generates a 15×15 block from six archetypes with
-  buildings, alleys, plazas, cars, dumpsters, streetlights and trees. Generation is
-  deterministic from a world seed + chunk coordinates via an explicit
-  `createMulberry32(hashChunkSeed(...))` stream (no global `Math.random` mutation), so host
-  and guests build identical cities. Chunks precompute a solid mask and static render lists.
+- **DistrictChunk** (`world/chunk.js`) generates a 21×21 block with layout v2: a 15×15
+  buildable interior holding one guaranteed 7–8 × 9–10 anchor, a 3-lot side strip and
+  1–2 end lots, separated by 2–3-tile alleys. Each turf gets 4–6 building footprints,
+  a mix of plazas, grass parks, dirt/sand construction lots and parking lots, and four
+  facade/roof palettes. Every door sits on a
+  reachable sidewalk or alley. Generation is
+  deterministic from
+  a world seed + chunk coordinates via an explicit `createMulberry32(hashChunkSeed(...))`
+  stream (no global `Math.random` mutation), so host and guests build identical cities.
+  Connected building
+  tiles are grouped into footprints after generation. Each footprint
+  gets one shared style and storey count, one south-face entrance and one continuous roof;
+  floors are 2-7 (2 floors are rare, 3-6 dominate, no single-floor buildings). Chunks
+  precompute a solid mask and static render lists.
 - **CityMap** (`world/city.js`) stores chunks, answers tile queries
   (`worldToTile`, `isWalkable`, `isTileNavigable`), does radius collision
   (`canMoveTo`), snaps to nearest walkable points, and expands perimeter rings.
   Each `DistrictChunk` precomputes its static car collision rectangles; `canMoveTo`
-  uses them and still falls back to `getPropFootprint` for synthetic/test chunks.
+  scans two tiles around a unit so a two-tile car rect is always found, and still falls
+  back to `getPropFootprint` for synthetic/test chunks.
   `moveUnit` gathers the 3×3 neighbourhood once per step and reuses it for friendly
   push detection and both axis-collision checks. Facing is independent from movement:
   the player Boss faces the mouse, while AI units face their current target even while
@@ -342,7 +352,9 @@ target per step for spacing, knife fallback and firing.
 Boss adds danger at 2+ threats outnumbering support. When unsupported, target selection stays
 inside 320 px and prefers the weak target over a distant Boss/ranged squad.
 a one-second boss equipment shop (Glock first with its loaded magazine, armor before ammo/MP9
-when threatened, then MP9 once the syndicate has 5 living units and 3 blocks), boss armor purchase,
+when threatened, then MP9 once the syndicate has 5 living units and 3 blocks). Equipment is
+only sold on an owned active Safehouse, Armory or Precinct; an AI boss that needs gear paths
+to the nearest of those while safe. Boss armor purchase,
 melee for every rank and
 weapon fire for bosses/underbosses/cops from their rank firing band (Boss **180–420 px**,
 Underboss **170–380 px**, Cop **160–360 px**, Special Force **200–440 px**) when the bullet
@@ -376,14 +388,14 @@ orchestration loop; presentation is separate.
 ## Systems
 
 ### Units and recruitment
-`sim/units.js` owns crew support scaled by controlled turf: `6 + 0.6 × owned blocks`
-(max 400), split into ranks from a 1/1/2 family base plus a 1:2:12 extra-slot ratio.
-A one-block family supports 1 Underboss / 1 Captain / 4 Soldiers; full-map ceilings are
-21 crew at 5×5, 141 at 15×15 and 381 at 25×25. `getFactionSupportedCaps()` is the live
-limit; `getFactionRankLimit()` takes the minimum of that support and the configured
+`sim/units.js` owns crew support from territory and Safehouses: `1 × owned turf + 3 ×
+active Safehouse`, split into ranks at 1 Underboss / 2 Captains / 7 Soldiers per 10 crew.
+A one-block family with its HQ supports 4 crew, all Soldiers; full-map ceilings are 31
+crew at 5×5, 121 at 10×10, 261 at 15×15 and 661 at 25×25. `getFactionSupportedCaps()` is
+the live limit; `getFactionRankLimit()` takes the minimum of that support and the configured
 `state.matchUnitCaps` targets. Setup sliders show the full-map ceiling, and the HUD shows
 current turf support beside the target caps. Crew corruption still uses the configured
-full-map cap as its denominator. Selectable minimums are 1/2/4. Unit stat tables
+full-map cap as its denominator. Selectable minimums are 0/0/0. Unit stat tables
 (inline ternaries today), spawn placement, and recruitment (cost, caps, treasury, cached
 counts) stay here. `state.matchUnitCaps` carries the player's ceiling choice into the match
 and multiplayer host/guest init. It emits `unit:recruited`; `render/recruitFx.js` draws the
@@ -398,13 +410,13 @@ included); other factions always collide.
 top-left start point, and every active rival gets one Boss on its corner: `RIVAL_1`
 top-right, `RIVAL_2` bottom-left, `RIVAL_3` bottom-right. The 2-faction preset keeps
 `PLAYER` + `RIVAL_3`, 3 factions use `PLAYER` + `RIVAL_1` + `RIVAL_2`, and 4 factions use
-all slots. Every faction then receives a free opening family: **1 Underboss, 1 Captain,
-4 Soldiers**, clamped by the one-block turf support. The family costs $4,850 to replace,
-roughly the $5,000 opening treasury.
+all slots. Every faction then receives a free opening squad of **four Soldiers**, clamped
+by the one-block turf support. The squad costs $1,600 to replace.
 
-**Hourly recruitment:** after income/expenses are applied, the per-tick budget is
-`clamp(round(sqrt(owned blocks) × 1.65), 4, 36)`. Each pick is the rank with the lowest
-`current / effective cap`, skipping blocked ranks, so the army stays near the cap ratio
+**Hourly recruitment:** after income/expenses are applied, each active Safehouse allows up
+to **1 Underboss, 2 Captains and 7 Soldiers** per tick. Each pick is the rank with the lowest
+`current / effective cap`, skipping ranks whose per-tick budget is spent or whose spawn is
+blocked, so the army stays near the cap ratio
 instead of filling one rank first. Player and remote humans follow their toggles; AI
 factions always want all ranks. Success is charged only when a unit actually spawns;
 failure refunds the cost.
@@ -417,8 +429,11 @@ contested or none exists, recruitment fails/refunds. There is no arbitrary-turf 
 
 **Safehouses:** `sim/safehouse.js` owns the buildable turf property. Every faction starts
 with its corner turf active. The Boss must stand on a secure owned turf and press **C** or
-the Crew Management button: $3,000, 2 ticks, $100/tick upkeep, one project per faction,
-limit `min(12, 1 + floor(owned / 15))`. The HQ counts, and under-construction projects
+the Crew Management button: **2× the turf's income**, **3 ticks**, and **15% of the turf's
+income per tick** upkeep, one project per faction,
+limit `min(12, 1 + floor(owned / 15))`. Build cost and upkeep are derived from
+`chunk.income`, so they follow the selected economy tier and the center-weighted income
+gradient rather than fixed dollars. The HQ counts, and under-construction projects
 reserve a slot. Safehouse capture progress is quartered, so taking one takes 4× normal
 time. Capturing the turf destroys/disables the Safehouse before the flip; the new owner
 must rebuild. Construction continues if the Boss leaves, but the project is cancelled with
@@ -457,22 +472,26 @@ plays the combat SFX. The host's `shot:fired` subscriber broadcasts ephemeral tr
 guests.
 
 ### Economy
-`sim/economy.js`: income totals from owned chunks, upkeep per hired unit, linear crew
-corruption (0–50% of gross against the configured full-map crew cap), power-curve turf
-administration (`55 × (owned / total)^1.6`, 0–55% of the post-corruption remainder) and
-police heat (turf share + capped kill heat, scaled by a grid-invariant precinct shield;
-full-map control forces 100%). The two deductions are layered, so the effective overhead
-is `1 − (1 − corruption) × (1 − administration)` and caps at 77.5%, never above 100%. The
-hourly tick pays `gross - upkeep - safehouse upkeep - layered overhead`, runs police raids
-and auto-recruits underbosses/captains/soldiers within Safehouse spawn capacity. Dead
-factions are skipped.
+`sim/economy.js`: income totals from owned chunks, operating costs (crew upkeep and
+Safehouse upkeep) paid first, then power-curve turf administration
+(`55 × (owned / total)^1.6`, 0–55% of operating income), linear crew corruption (0–50% of
+the post-turf-admin remainder against the configured full-map crew cap) and a 30%
+citywide legal/administration take from what remains. Percentage layers apply to profit,
+so the HUD shows each line and the total instead of a combined overhead row.
+Neighborhood income is center-weighted inside its tier: 65% of the roll
+comes from map-center proximity and 35% from the seeded PRNG. Police heat uses turf share +
+landmark attention heat + capped kill heat, scaled by a grid-invariant precinct shield;
+full-map control forces 100%. Owned landmarks add attention heat in bonus order
+(Casino +2, Bank +1.5, Armory +1, Precinct +0.5). The hourly tick pays operating costs and
+the percentage layers, runs police raids and auto-recruits
+underbosses/captains/soldiers within Safehouse spawn capacity. Dead factions are skipped.
 `calculateEconomySummary()` is the single snapshot used by the tick and the HUD. It computes
 income, upkeep and faction counts in one chunk pass and one unit pass, then caches until
 invalidated; `main.js` invalidates on unit death/recruit, capture, elimination, hourly tick
 and match initialization, while `processHourlyTick` forces a fresh snapshot. It emits
 `hour:tick` with `{ hour, grossIncome, upkeep, safehouseUpkeep, safehouseCount,
-activeSafehouseCount, crewCorruption, turfAdmin, effectiveOverhead, heat, totalExpenses,
-net, treasuries }`.
+activeSafehouseCount, legalAdmin, crewCorruption, turfAdmin, heat, totalExpenses, net,
+treasuries }`.
 The HUD subscribes.
 `sim/police.js` owns raid thresholds (30% → 2 cops per block, scaling by +2 cops per 10%
 heat to 16 at 100%), multi-block targeting (`ceil(grid side / 5)` distinct blocks, weighted
@@ -491,9 +510,11 @@ syndicate turf is Neutral.
 (Boss/Underboss/Cop 1 → Captain .5 → Soldier .4, scaled by the configured tick length and
 stacked across units), blocks capture while living enemies stand on enemy turf, neutralizes
 a dead faction's turf, and emits `chunk:captured`, `faction:eliminated`, `match:victory` or
-`match:defeat`. Police capture takes a syndicate block to **Neutral** and never claims
-neutral ground. When the last syndicate unit dies while police survive,
-`checkPoliceVictoryCondition` stops the match on **match:police-victory**.
+`match:defeat`. Stale capture progress is cleared every 250 ms when the capturing faction
+no longer has a living unit on the chunk, so a unit that dies or walks away cannot leave a
+stuck capture bar or block Safehouse construction. Police capture takes a syndicate block
+to **Neutral** and never claims neutral ground. When the last syndicate unit dies while
+police survive, `checkPoliceVictoryCondition` stops the match on **match:police-victory**.
 `render/territoryFx.js` draws the turf label/radar refresh; HUD, banners, SFX and toasts
 subscribe in `main.js`.
 
@@ -575,10 +596,40 @@ per-snapshot unit index (O(n) lookups). Chunk deltas and NAT/TURN work are track
 
 `render/renderer.js` culls chunks/tiles to the viewport, collects ground/buildings/props
 and characters into a depth-sorted list, and draws layers: a subtle world-space city
-backdrop (outside the playable chunks), ground + faction tint, capture bars, turf income
-labels, blood decals/corpses, waypoint and muzzle-accurate aim/reticle UI, characters (with
-HP/armor bars and rank labels), then effects (slash arcs, muzzle flashes, tracers, blood,
-sparks, casings, floating text). Blood droplets are reduced per hit, while larger and
+backdrop (outside the playable chunks), a themed city-limit belt whose four sides are
+seed-shuffled among highway, solid building block, river quay, open sea and rail yard
+(with a hazard barrier, fence, quay or compound wall at the playable edge), ground +
+faction tint (drawn at half alpha), capture bars, turf income labels at the turf centre with the faction name in parentheses, blood decals/corpses, waypoint and
+muzzle-accurate aim/reticle UI, characters, then effects (slash arcs, muzzle flashes,
+tracers, blood, sparks, casings, floating text). Every block has a two-tile promenade, and
+one promenade edge is a painted parking lane of two-tile bays on a seeded side; river/sea
+never occupy touching sides. Each building footprint is drawn as one mass: a shared roof
+plane, one style, one south-face entrance and one upper-floor window band per storey
+(2-7 floors; 2 is rare, 3-6 dominate, 1 is never generated). The ground floor is 24 px
+tall and upper floors are 18 px; entrances are 18 px wide (24 px on landmarks) and upper
+windows are 13-15 x 8 px, two per tile. Non-entrance ground tiles get a shopfront on
+commercial styles or ground-floor windows on the residential style instead of extra
+doors. The border building block shows doors
+and windows only on the north side, while its other orientations are roof-only because
+the camera never sees those walls. Any visible unit north of a footprint fades that whole
+roof together, not one tile. The largest footprint in a landmark chunk carries a unique
+Bank, Casino, Armory or Precinct facade, sign and street-level trim; Bank/Casino are
+4-8 floors, Armory/Precinct 3-6. Ground passes add manholes,
+curb drains, pavement cracks and litter without touching the existing painted
+pedestrian-walk stripes, and those crossings now frame every intersection on both road
+axes; concrete slabs, brick/cobble pavers, stained alleys, grass, dirt/sand, asphalt and
+flat roofs carry subtle procedural texture. Deterministic sidewalk furniture (hydrants, benches, bins, meters,
+news boxes) is depth-sorted with the world and never blocks movement. Ground is cached in
+7×7-tile patches with an 8 px top/left bleed and a 48-entry LRU, so larger chunks do not
+need a full-chunk canvas and curb edges stay seamless at patch boundaries. Every internal
+intersection carries one semaphore facing south-to-north traffic; all of them share one
+replicated clock (10 s green, 2 s amber, 10 s red) so they switch together on host and
+guests.
+Character HP/armor bars and rank/boss labels are drawn as a separate final overlay, so they
+stay visible above buildings. Any visible unit can trigger the roof fade: when its body
+is north of a building footprint and overlaps the roof, the renderer draws a cached
+roof-fade sprite (10% fade, 90% opacity, bright outline, walls intact) instead of making the
+whole city transparent. Units beside or south of a building do not trigger the fade. Blood droplets are reduced per hit, while larger and
 longer-lived floor pools keep the scene readable; kill pools and corpses last twice as long
 as before. Character walk animation is distance-driven: `moveUnit`
 and guest interpolation advance `walkPhase`/`isMoving`, and `drawCharacter` uses one sine
@@ -634,9 +685,9 @@ distance from the camera.
   single weapon badge attacks with the active weapon, swaps knife/Glock/MP9 icons, shows
   rounds left and the spare-magazine count, and fills with the active gun reload (3 s
   Glock / 4 s MP9); ammo purchases fall back to the best owned gun while the knife is out.
-  The shop stays open across purchases and is
-  locked off friendly turf; sprint is boss-only, hold-to-run, and guest input includes the
-  held state and held-fire flag.
+  The shop stays open across purchases and is locked unless the Boss stands on an owned
+  active Safehouse, Armory or Precinct; sprint is boss-only, hold-to-run, and guest input
+  includes the held state and held-fire flag.
 - `ui/hudCadence.js`: 4 Hz HUD refresh from the main loop.
 - `ui/menus.js`: setup modal tabs (Field Manual first, then Single/Host/Join), grid-derived
   crew-limit sliders, lobby buttons, start-game flow, `openSetupMenu`, banners and

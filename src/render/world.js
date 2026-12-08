@@ -1,6 +1,6 @@
 // Static world drawing: buildings (pseudo-3D roofs/walls) and street props.
 
-import { TILE_SIZE } from '../config/constants.js';
+import { FLOOR_HEIGHT_PX, GROUND_FLOOR_HEIGHT_PX, TILE_SIZE } from '../config/constants.js';
 import { PropType } from '../config/enums.js';
 import { createMulberry32 } from '../core/rng.js';
 import { state } from '../core/state.js';
@@ -9,6 +9,44 @@ import { lampIntensityAt } from './weather.js';
 import { getPropFootprint } from '../world/geometry.js';
 
 const BUILDING_SPRITE_PAD = 12;
+const UNIT_OCCLUSION_HEIGHT = 54;
+const WALL_PALETTE = ['#1e293b', '#292524', '#1f2937', '#1e3a5f'];
+const ROOF_PALETTE = ['#334155', '#44403c', '#374151', '#334b63'];
+
+/** Wall height for a storey count: tall ground floor plus 18 px upper floors. */
+export function buildingWallHeight(floors) {
+  const count = Math.max(0, Math.floor(Number(floors) || 0));
+  if (count === 0) return 0;
+  return GROUND_FLOOR_HEIGHT_PX + (count - 1) * FLOOR_HEIGHT_PX;
+}
+
+/** Roof rectangle for a building: the part that covers units standing north of it. */
+export function getBuildingRoofBounds(item) {
+  const wallHeight = Math.max(0, buildingWallHeight(item.elev));
+  return {
+    x: item.wx,
+    y: item.wy - wallHeight,
+    w: TILE_SIZE,
+    h: TILE_SIZE,
+    wallHeight,
+  };
+}
+
+/**
+ * True when a building's roof covers a unit standing north of its footprint.
+ * Units beside or south of the building are not treated as occluded, so a
+ * nearby unit cannot make an entire tile disappear.
+ */
+export function buildingOccludesUnit(building, unitX, unitY) {
+  if (!building) return false;
+  if (unitY > building.wy) return false;
+  // Only a unit directly north of the tile may fade its roof. A unit on the
+  // neighbouring sidewalk or beside the building must not trigger it.
+  if (unitX < building.wx + 2 || unitX > building.wx + TILE_SIZE - 2) return false;
+  const roof = getBuildingRoofBounds(building);
+  const uy = unitY - UNIT_OCCLUSION_HEIGHT;
+  return uy < roof.y + roof.h && uy + UNIT_OCCLUSION_HEIGHT > roof.y;
+}
 
 function currentHour() {
   return (state.gameHour || 0) + (state.tickTimer || 0) / (state.tickDuration || 15);
@@ -80,6 +118,30 @@ export function windowLightAlpha(hash, hour, tickTimer, tickDuration = 15) {
   return 0.35 + flicker * 0.45;
 }
 
+/** Upper-floor window layout; one band per storey above the tall ground floor. */
+function windowLayout(item, wallHeight) {
+  const seed = ((item.seed ?? 0)
+    ^ Math.imul(item.wx + 512, 374761393)
+    ^ Math.imul(item.wy + 512, 668265263)) >>> 0;
+  const floors = Math.max(1, Math.round(Number(item.elev) || 1));
+  const rows = [];
+  for (let floor = 1; floor < floors; floor++) {
+    const y = wallHeight - GROUND_FLOOR_HEIGHT_PX - floor * FLOOR_HEIGHT_PX + 5;
+    if (y >= 0) rows.push(y);
+  }
+  return {
+    rows,
+    columns: [9 + (seed % 2), 43 + (seed % 2)],
+    width: 13 + (seed % 3),
+    height: 8,
+  };
+}
+
+function doorLayout(wallHeight, width = 18) {
+  const height = Math.min(20, GROUND_FLOOR_HEIGHT_PX - 4);
+  return { x: (TILE_SIZE - width) / 2, y: wallHeight - height, w: width, h: height };
+}
+
 export function createAsphaltGrainTile(seed = 1) {
   if (typeof document === 'undefined') return null;
   const size = 64;
@@ -104,6 +166,26 @@ function paintRoofDetails(g, item) {
     ^ Math.imul(item.wx + 512, 374761393)
     ^ Math.imul(item.wy + 512, 668265263)) >>> 0;
   const rng = createMulberry32(seed);
+  // Subtle gravel/asphalt grain, patched stains and an occasional tar seam.
+  for (let i = 0; i < 8; i++) {
+    const x = Math.floor(rng() * TILE_SIZE);
+    const y = Math.floor(rng() * TILE_SIZE);
+    g.fillStyle = i % 3 === 0 ? 'rgba(255, 255, 255, 0.025)' : 'rgba(0, 0, 0, 0.035)';
+    g.fillRect(x, y, 1 + (i % 2), 1);
+  }
+  if (rng() < 0.28) {
+    const x = 4 + Math.floor(rng() * (TILE_SIZE - 24));
+    const y = 4 + Math.floor(rng() * (TILE_SIZE - 18));
+    g.fillStyle = 'rgba(15, 23, 42, 0.07)';
+    g.fillRect(x, y, 14, 7);
+    g.fillStyle = 'rgba(255, 255, 255, 0.025)';
+    g.fillRect(x + 1, y + 1, 12, 1);
+  }
+  if (rng() < 0.18) {
+    const y = 6 + Math.floor(rng() * (TILE_SIZE - 12));
+    g.fillStyle = 'rgba(9, 9, 11, 0.18)';
+    g.fillRect(2, y, TILE_SIZE - 4, 1);
+  }
   const roll = rng();
   if (roll > 0.62) return;
   const count = roll < 0.16 ? 2 : 1;
@@ -139,24 +221,86 @@ function paintRoofDetails(g, item) {
   }
 }
 
-function paintBuildingSprite(g, item, wallHeight) {
-  const { style, hasSouthBuilding, hasEastBuilding, hasWestBuilding } = item;
+function paintBuildingSprite(g, item, wallHeight, cutaway = false) {
+  const { style, hasNorthBuilding, hasSouthBuilding, hasEastBuilding, hasWestBuilding } = item;
   const wallY = TILE_SIZE;
+  const showDoor = item.isDoorTile !== false;
+  const door = doorLayout(wallHeight, 18);
+  const groundTop = wallHeight - GROUND_FLOOR_HEIGHT_PX;
 
   g.fillStyle = 'rgba(0, 0, 0, 0.3)';
   g.fillRect(4, wallY + wallHeight - 1, TILE_SIZE + 2, 5);
 
   if (!hasSouthBuilding) {
-    g.fillStyle = style === 0 ? '#1e293b' : style === 1 ? '#292524' : '#1f2937';
+    g.fillStyle = WALL_PALETTE[style] || WALL_PALETTE[0];
     g.fillRect(0, wallY, TILE_SIZE, wallHeight);
 
     g.fillStyle = 'rgba(251, 191, 36, 0.06)';
     g.fillRect(3, wallY + 2, TILE_SIZE - 6, Math.max(0, wallHeight - 4));
 
-    g.fillStyle = 'rgba(15, 23, 42, 0.62)';
-    for (let wyOff = 8; wyOff < wallHeight - 5; wyOff += 15) {
-      g.fillRect(12, wallY + wyOff, 12, 7);
-      g.fillRect(39, wallY + wyOff, 12, 7);
+    const windows = windowLayout(item, wallHeight);
+    for (const y of windows.rows) {
+      for (const x of windows.columns) {
+        g.fillStyle = 'rgba(15, 23, 42, 0.62)';
+        g.fillRect(x, wallY + y, windows.width, windows.height);
+        g.strokeStyle = 'rgba(15, 23, 42, 0.5)';
+        g.lineWidth = 1;
+        g.strokeRect(x + 0.5, wallY + y + 0.5, windows.width - 1, windows.height - 1);
+        g.fillStyle = 'rgba(255, 255, 255, 0.07)';
+        g.fillRect(x + 1, wallY + y + 1, windows.width - 2, 1);
+      }
+    }
+
+    if (showDoor) {
+      const doorHash = hashWindow(item.seed ?? 0, item.wx, item.wy, 9, 9);
+      const doorColors = ['#3f2418', '#18181b', '#7f1d1d', '#1e3a5f'];
+      g.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      g.fillRect(door.x - 2, wallY + door.y - 2, door.w + 4, door.h + 2);
+      g.fillStyle = doorColors[doorHash % doorColors.length];
+      g.fillRect(door.x, wallY + door.y, door.w, door.h);
+      g.fillStyle = 'rgba(255, 255, 255, 0.1)';
+      g.fillRect(door.x + 1, wallY + door.y + 1, door.w - 2, 1);
+      g.fillStyle = '#d4a017';
+      g.fillRect(door.x + door.w - 4, wallY + door.y + door.h * 0.55, 1.5, 2);
+      g.fillStyle = 'rgba(148, 163, 184, 0.35)';
+      g.fillRect(door.x - 2, wallY + door.y + door.h - 1, door.w + 4, 2);
+      if (doorHash % 3 === 0) {
+        g.fillStyle = doorHash % 2 === 0 ? '#7f1d1d' : '#1e3a5f';
+        g.fillRect(door.x - 4, wallY + door.y - 8, door.w + 8, 4);
+        g.fillStyle = 'rgba(255, 255, 255, 0.12)';
+        g.fillRect(door.x - 4, wallY + door.y - 8, door.w + 8, 1);
+      }
+    } else {
+      // Only one entrance per footprint. Other south tiles become a shopfront
+      // (commercial styles) or ground-floor windows (residential style).
+      if (style === 1) {
+        for (const x of windows.columns) {
+          g.fillStyle = 'rgba(15, 23, 42, 0.62)';
+          g.fillRect(x, wallY + groundTop + 8, windows.width, windows.height);
+          g.strokeStyle = 'rgba(15, 23, 42, 0.5)';
+          g.lineWidth = 1;
+          g.strokeRect(
+            x + 0.5,
+            wallY + groundTop + 8.5,
+            windows.width - 1,
+            windows.height - 1
+          );
+          g.fillStyle = 'rgba(255, 255, 255, 0.07)';
+          g.fillRect(x + 1, wallY + groundTop + 9, windows.width - 2, 1);
+        }
+      } else {
+        const shopY = wallY + wallHeight - 18;
+        g.fillStyle = 'rgba(15, 23, 42, 0.6)';
+        g.fillRect(5, shopY, TILE_SIZE - 10, 13);
+        g.fillStyle = 'rgba(125, 211, 252, 0.13)';
+        g.fillRect(6, shopY + 1, TILE_SIZE - 12, 2);
+        g.fillStyle = 'rgba(9, 9, 11, 0.45)';
+        for (let mx = 15; mx < TILE_SIZE - 10; mx += 12) {
+          g.fillRect(mx, shopY + 1, 1, 12);
+        }
+        g.fillStyle = 'rgba(212, 160, 23, 0.7)';
+        g.fillRect(5, shopY - 2, TILE_SIZE - 10, 2);
+      }
     }
 
     g.fillStyle = 'rgba(0, 0, 0, 0.22)';
@@ -165,12 +309,48 @@ function paintBuildingSprite(g, item, wallHeight) {
     g.fillRect(0, wallY, TILE_SIZE, 1);
   }
 
-  g.fillStyle = style === 0 ? '#334155' : style === 1 ? '#44403c' : '#374151';
+  if (cutaway) g.globalAlpha = 0.9;
+  g.fillStyle = ROOF_PALETTE[style] || ROOF_PALETTE[0];
   g.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
   paintRoofDetails(g, item);
+  if (cutaway) {
+    g.globalAlpha = 1;
+    g.strokeStyle = 'rgba(226, 232, 240, 0.3)';
+    g.lineWidth = 1;
+    if (!hasNorthBuilding) {
+      g.beginPath();
+      g.moveTo(0, 0.5);
+      g.lineTo(TILE_SIZE, 0.5);
+      g.stroke();
+    }
+    if (!hasSouthBuilding) {
+      g.beginPath();
+      g.moveTo(0, TILE_SIZE - 0.5);
+      g.lineTo(TILE_SIZE, TILE_SIZE - 0.5);
+      g.stroke();
+    }
+    if (!hasWestBuilding) {
+      g.beginPath();
+      g.moveTo(0.5, 0);
+      g.lineTo(0.5, TILE_SIZE);
+      g.stroke();
+    }
+    if (!hasEastBuilding) {
+      g.beginPath();
+      g.moveTo(TILE_SIZE - 0.5, 0);
+      g.lineTo(TILE_SIZE - 0.5, TILE_SIZE);
+      g.stroke();
+    }
+  }
 
   g.strokeStyle = 'rgba(15, 23, 42, 0.55)';
   g.lineWidth = 1.5;
+  if (!hasNorthBuilding) {
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(TILE_SIZE, 0);
+    g.stroke();
+  }
   if (!hasEastBuilding) {
     g.beginPath();
     g.moveTo(TILE_SIZE, 0);
@@ -185,22 +365,24 @@ function paintBuildingSprite(g, item, wallHeight) {
   }
 
   g.fillStyle = 'rgba(255, 255, 255, 0.1)';
-  g.fillRect(0, 0, TILE_SIZE, 1);
-  g.fillRect(0, 0, 1, TILE_SIZE);
+  if (!hasNorthBuilding) g.fillRect(0, 0, TILE_SIZE, 1);
+  if (!hasWestBuilding) g.fillRect(0, 0, 1, TILE_SIZE);
 }
 
-function getBuildingSprite(item) {
-  if (item.sprite) return item.sprite;
+function getBuildingSprite(item, cutaway = false) {
+  if (!cutaway && item.sprite) return item.sprite;
+  if (cutaway && item.cutawaySprite) return item.cutawaySprite;
   if (typeof document === 'undefined') return null;
-  const wallHeight = Math.max(0, item.elev * 15);
+  const wallHeight = Math.max(0, buildingWallHeight(item.elev));
   const sprite = document.createElement('canvas');
   sprite.width = TILE_SIZE + BUILDING_SPRITE_PAD * 2;
   sprite.height = TILE_SIZE + wallHeight + BUILDING_SPRITE_PAD * 2;
   const g = sprite.getContext('2d');
   if (!g) return null;
   g.translate(BUILDING_SPRITE_PAD, BUILDING_SPRITE_PAD);
-  paintBuildingSprite(g, item, wallHeight);
-  item.sprite = sprite;
+  paintBuildingSprite(g, item, wallHeight, cutaway);
+  if (cutaway) item.cutawaySprite = sprite;
+  else item.sprite = sprite;
   return sprite;
 }
 
@@ -208,21 +390,26 @@ function drawWindowLights(item, wallHeight) {
   const wallTop = item.wy + TILE_SIZE - wallHeight;
   const hour = state.gameHour || 0;
   const tickTimer = state.tickTimer || 0;
-  let row = 0;
-  for (let wyOff = 8; wyOff < wallHeight - 5; wyOff += 15, row++) {
-    for (let col = 0; col < 2; col++) {
+  const layout = windowLayout(item, wallHeight);
+  for (let row = 0; row < layout.rows.length; row++) {
+    for (let col = 0; col < layout.columns.length; col++) {
       const hash = hashWindow(item.seed ?? 0, item.wx, item.wy, row, col);
       if (!isWindowLit(item.seed ?? 0, item.wx, item.wy, row, col, hour)) continue;
       const alpha = windowLightAlpha(hash, hour, tickTimer, state.tickDuration || 15);
       ctx.fillStyle = `rgba(245, 194, 107, ${alpha.toFixed(2)})`;
-      ctx.fillRect(item.wx + (col === 0 ? 12 : 39), wallTop + wyOff, 12, 7);
+      ctx.fillRect(
+        item.wx + layout.columns[col],
+        wallTop + layout.rows[row],
+        layout.width,
+        layout.height
+      );
     }
   }
 }
 
-export function drawBuilding(item) {
-  const wallHeight = Math.max(0, item.elev * 15);
-  const sprite = getBuildingSprite(item);
+export function drawBuilding(item, cutaway = false) {
+  const wallHeight = Math.max(0, buildingWallHeight(item.elev));
+  const sprite = getBuildingSprite(item, cutaway);
   if (!sprite) return;
   ctx.drawImage(sprite, item.wx - BUILDING_SPRITE_PAD, item.wy - wallHeight - BUILDING_SPRITE_PAD);
   if (!item.hasSouthBuilding && wallHeight > 0) drawWindowLights(item, wallHeight);
@@ -230,7 +417,7 @@ export function drawBuilding(item) {
 
 export function drawProp(item) {
   const { wx, wy, prop, color, vertical, curbSide } = item;
-  const rect = getPropFootprint(prop, wx, wy, vertical, curbSide);
+  const rect = getPropFootprint(prop, wx, wy, vertical, curbSide, item.span || 1);
   if (prop === PropType.CAR && rect) {
     const { x: rx, y: ry, w: rw, h: rh } = rect;
     const horizontal = !vertical;
@@ -242,13 +429,13 @@ export function drawProp(item) {
 
     ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.roundRect(rx, ry, rw, rh, 7);
+    ctx.roundRect(rx, ry, rw, rh, 9);
     ctx.fill();
 
-    const cabinX = horizontal ? rx + rw * 0.28 : rx + 4;
-    const cabinY = horizontal ? ry + 4 : ry + rh * 0.28;
-    const cabinW = horizontal ? rw * 0.44 : rw - 8;
-    const cabinH = horizontal ? rh - 8 : rh * 0.44;
+    const cabinX = horizontal ? rx + rw * 0.28 : rx + 8;
+    const cabinY = horizontal ? ry + 8 : ry + rh * 0.28;
+    const cabinW = horizontal ? rw * 0.44 : rw - 16;
+    const cabinH = horizontal ? rh - 16 : rh * 0.44;
 
     ctx.fillStyle = 'rgba(15, 23, 42, 0.48)';
     ctx.beginPath();
@@ -257,11 +444,12 @@ export function drawProp(item) {
 
     ctx.fillStyle = 'rgba(125, 211, 252, 0.26)';
     if (horizontal) {
-      ctx.fillRect(cabinX + 2, ry + 6, 5, rh - 12);
-      ctx.fillRect(cabinX + cabinW - 7, ry + 6, 5, rh - 12);
+      // Rear glass then a wider windshield at the front of the cabin.
+      ctx.fillRect(cabinX + 2, cabinY + 3, 4, cabinH - 6);
+      ctx.fillRect(cabinX + cabinW - 8, cabinY + 3, 6, cabinH - 6);
     } else {
-      ctx.fillRect(rx + 6, cabinY + 2, rw - 12, 5);
-      ctx.fillRect(rx + 6, cabinY + cabinH - 7, rw - 12, 5);
+      ctx.fillRect(cabinX + 3, cabinY + 2, cabinW - 6, 4);
+      ctx.fillRect(cabinX + 3, cabinY + cabinH - 8, cabinW - 6, 6);
     }
 
     ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
@@ -280,12 +468,23 @@ export function drawProp(item) {
       ctx.fillRect(rx + rw - 2, ry + rh - 15, 3, 6);
     }
 
-    ctx.fillStyle = 'rgba(254, 240, 138, 0.9)';
-    if (horizontal) ctx.fillRect(rx + 1, ry + rh * 0.35, 2, 5);
-    else ctx.fillRect(rx + rw * 0.35, ry + 1, 5, 2);
-    ctx.fillStyle = 'rgba(248, 113, 113, 0.9)';
-    if (horizontal) ctx.fillRect(rx + rw - 3, ry + rh * 0.35, 2, 5);
-    else ctx.fillRect(rx + rw * 0.35, ry + rh - 3, 5, 2);
+    // Two warm headlights at the front and two dim red taillights at the rear.
+    ctx.fillStyle = 'rgba(255, 244, 214, 0.95)';
+    if (horizontal) {
+      ctx.fillRect(rx + rw - 3, ry + rh * 0.18, 2, 5);
+      ctx.fillRect(rx + rw - 3, ry + rh * 0.74, 2, 5);
+    } else {
+      ctx.fillRect(rx + rw * 0.18, ry + rh - 3, 5, 2);
+      ctx.fillRect(rx + rw * 0.74, ry + rh - 3, 5, 2);
+    }
+    ctx.fillStyle = 'rgba(220, 38, 38, 0.55)';
+    if (horizontal) {
+      ctx.fillRect(rx + 1, ry + rh * 0.18, 2, 5);
+      ctx.fillRect(rx + 1, ry + rh * 0.74, 2, 5);
+    } else {
+      ctx.fillRect(rx + rw * 0.18, ry + 1, 5, 2);
+      ctx.fillRect(rx + rw * 0.74, ry + 1, 5, 2);
+    }
   } else if (prop === PropType.DUMPSTER && rect) {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
     ctx.fillRect(rect.x + 1, rect.y + 2, rect.w, rect.h);
@@ -320,17 +519,83 @@ export function drawProp(item) {
     const cy = wy + TILE_SIZE * 0.62;
     ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
     ctx.beginPath();
-    ctx.ellipse(cx, cy + 6, 11, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy + 9, 16.5, 9, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#713f12';
-    ctx.fillRect(cx - 2, cy - 10, 4, 12);
+    ctx.fillRect(cx - 3, cy - 15, 6, 18);
     ctx.fillStyle = '#15803d';
     ctx.beginPath();
-    ctx.arc(cx, cy - 13, 11, 0, Math.PI * 2);
+    ctx.arc(cx, cy - 19.5, 16.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#166534';
     ctx.beginPath();
-    ctx.arc(cx - 3, cy - 15, 7, 0, Math.PI * 2);
+    ctx.arc(cx - 4.5, cy - 22.5, 10.5, 0, Math.PI * 2);
     ctx.fill();
+  }
+}
+
+/** Decorative sidewalk furniture; no collision or snapshot state. */
+export function drawStreetDetail(item) {
+  if (!item) return;
+  const cx = item.wx + TILE_SIZE / 2;
+  const cy = item.wy + TILE_SIZE * 0.7;
+  const { kind, seed = 0 } = item;
+
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+  ctx.beginPath();
+  ctx.ellipse(cx + 2, cy + 3, 10, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (kind === 'hydrant') {
+    ctx.fillStyle = seed % 2 === 0 ? '#b91c1c' : '#1d4ed8';
+    ctx.fillRect(cx - 4, cy - 14, 8, 14);
+    ctx.beginPath();
+    ctx.arc(cx, cy - 15, 4, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = '#f4f4f5';
+    ctx.fillRect(cx - 5, cy - 11, 10, 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.fillRect(cx - 3, cy - 13, 2, 8);
+  } else if (kind === 'bench') {
+    const horizontal = seed % 2 === 0;
+    ctx.fillStyle = '#713f12';
+    if (horizontal) {
+      ctx.fillRect(cx - 16, cy - 8, 32, 5);
+      ctx.fillRect(cx - 16, cy - 1, 32, 5);
+      ctx.fillStyle = '#3f3f46';
+      ctx.fillRect(cx - 13, cy + 4, 3, 6);
+      ctx.fillRect(cx + 10, cy + 4, 3, 6);
+    } else {
+      ctx.fillRect(cx - 8, cy - 16, 5, 32);
+      ctx.fillRect(cx - 1, cy - 16, 5, 32);
+      ctx.fillStyle = '#3f3f46';
+      ctx.fillRect(cx - 12, cy - 13, 6, 3);
+      ctx.fillRect(cx - 12, cy + 10, 6, 3);
+    }
+  } else if (kind === 'trash') {
+    ctx.fillStyle = seed % 2 === 0 ? '#18181b' : '#14532d';
+    ctx.beginPath();
+    ctx.roundRect(cx - 6, cy - 12, 12, 14, 3);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.fillRect(cx - 5, cy - 11, 10, 2);
+    ctx.fillStyle = '#3f3f46';
+    ctx.fillRect(cx - 7, cy - 14, 14, 3);
+  } else if (kind === 'meter') {
+    ctx.fillStyle = '#52525b';
+    ctx.fillRect(cx - 1.5, cy - 18, 3, 18);
+    ctx.fillStyle = '#a1a1aa';
+    ctx.beginPath();
+    ctx.roundRect(cx - 5, cy - 28, 10, 12, 3);
+    ctx.fill();
+    ctx.fillStyle = seed % 3 === 0 ? '#fbbf24' : '#3f3f46';
+    ctx.fillRect(cx - 3, cy - 25, 6, 5);
+  } else if (kind === 'newsbox') {
+    ctx.fillStyle = seed % 2 === 0 ? '#1e3a5f' : '#7f1d1d';
+    ctx.fillRect(cx - 7, cy - 16, 14, 17);
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.25)';
+    ctx.fillRect(cx - 4, cy - 13, 8, 7);
+    ctx.fillStyle = '#d4a017';
+    ctx.fillRect(cx - 2, cy - 4, 4, 2);
   }
 }

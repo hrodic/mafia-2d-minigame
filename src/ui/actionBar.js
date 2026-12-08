@@ -16,7 +16,7 @@ import {
 import { SPRINT_COOLDOWN_DURATION } from '../config/constants.js';
 import { GLOBAL_STANCE, GLOBAL_STANCE_LABELS, LOCAL_ORDER, LOCAL_ORDER_LABELS } from '../config/tactics.js';
 import { state, getLocalBoss, getLocalFaction, getHudFaction, isLocalBossAlive } from '../core/state.js';
-import { isOnFriendlyTurf, isOnOwnedArmory } from '../sim/combat.js';
+import { isOnShopTurf, isOnOwnedArmory } from '../sim/combat.js';
 
 const els = {
   weapon: document.getElementById('btn-weapon'),
@@ -123,8 +123,8 @@ export function updateActionBar() {
   const sprintCd = boss ? Math.max(0, boss.sprintCooldown || 0) : 0;
   const armorVal = boss ? Math.max(0, boss.armor || 0) : 0;
   const armorFull = armorVal >= MAX_BOSS_ARMOR;
-  const friendly = Boolean(boss) && isOnFriendlyTurf(boss);
-  const shopLocked = Boolean(alive && boss && !friendly);
+  const shopOpen = Boolean(boss) && isOnShopTurf(boss);
+  const shopLocked = Boolean(alive && boss && !shopOpen);
   const freeArmory = Boolean(boss) && isOnOwnedArmory(boss);
   const armorCost = freeArmory ? 0 : COST_BOSS_ARMOR;
   const ammoCost = freeArmory ? 0 : COST_BOSS_AMMO;
@@ -222,7 +222,7 @@ export function updateActionBar() {
     armorFull
       ? 'FULL'
       : shopLocked
-        ? 'OWN TURF'
+        ? 'NO SHOP'
         : freeArmory
           ? 'FREE'
           : `$${COST_BOSS_ARMOR.toLocaleString()}`
@@ -244,7 +244,7 @@ export function updateActionBar() {
     !rearmWeapon
       ? 'NO GUN'
       : shopLocked
-        ? 'OWN TURF'
+        ? 'NO SHOP'
         : !canBuyAmmo
           ? 'MAX'
           : freeArmory
@@ -266,7 +266,7 @@ export function updateActionBar() {
     pistolOwned
       ? 'OWNED'
       : shopLocked
-        ? 'OWN TURF'
+        ? 'NO SHOP'
         : freeArmory
           ? 'FREE'
           : `$${COST_BOSS_GLOCK.toLocaleString()}`
@@ -290,7 +290,7 @@ export function updateActionBar() {
       : !pistolOwned
         ? 'LOCKED'
         : shopLocked
-          ? 'OWN TURF'
+          ? 'NO SHOP'
           : freeArmory
             ? 'FREE'
             : `$${COST_BOSS_MP9.toLocaleString()}`

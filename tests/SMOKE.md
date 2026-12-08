@@ -25,11 +25,11 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 
 - [ ] `http://localhost:8123/` loads with no console errors; setup modal renders.
 - [ ] Launch single player (default 15×15). Check the setup preview: 225 neighborhoods,
-  112/19/10 full-map rank ceilings and a 141 crew cap.
-- [ ] Select 25×25: the preview and match summary show 625 neighborhoods, 304/51/26 caps
-  and a 381 crew cap; the HUD shows current turf support (`Crew: 6/6 (cap 381)` at one block)
-  and the crew panel shows `Turf support: 6 crew`.
-- [ ] Safehouses: the HQ shows an ivory radar border, a house glyph and a `$X/hr · Safehouse` label; Crew Management shows `1/1` and `$100/hr` upkeep. Capture a secure turf, stand the Boss there, press **C**: the button/status switch to `Safehouse (building)`, the dashed radar border appears, and after 2 ticks it becomes active. Only active Safehouses spawn recruits. Capturing a Safehouse block should take 4× as long as a normal block.
+  183/52/26 full-map rank ceilings and a 261 crew cap.
+- [ ] Select 25×25: the preview and match summary show 625 neighborhoods, 463/132/66 caps
+  and a 661 crew cap; the HUD shows current turf support (`Crew: 4/4 (cap 661)` at one block)
+  and the crew panel shows `Turf support: 4 crew`.
+- [ ] Safehouses: the HQ shows an ivory radar border, a house glyph and a `$X/hr · Safehouse` label; Crew Management shows `1/1` and the turf-scaled upkeep. Capture a secure turf, stand the Boss there, press **C**: the button shows `2×` that turf's income, the status switches to `Safehouse (building)`, the dashed radar border appears, and after 3 ticks it becomes active. Only active Safehouses spawn recruits. Capturing a Safehouse block should take 4× as long as a normal block.
 - [ ] Lose every active Safehouse: Crew Management warns `Recruitment halted`, the event feed reports the loss, and the local faction gets a toast. Existing units still follow Expand/Defend; no new recruits spawn.
 - [ ] Move: WASD + right-click-to-move + minimap right-click.
 - [ ] Single-player setup has a Boss Name defaulting to `Player`; the label reads `Boss <Player> (American Mafia)`.
@@ -42,8 +42,30 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Landmarks: at least one Armory, Precinct, Casino and Bank exist away from the four HQ
   corners; map pills read `Armory/Casino/Bank/Precinct $X/hr`, radar shows tinted glyphs, and
   the legend matches.
+- [ ] Landmark facades: the **largest footprint** in each landmark chunk carries a distinct
+  south-facing frontage and sign — stone/gold Bank, neon Casino, shuttered Armory, blue
+  police Precinct. Banks/Casinos are 4-8 floors; Armory/Precinct are 3-6. Landmarks are
+  never adjacent, and same-type landmarks stay at least 3 chunks apart.
+- [ ] Traffic: each internal intersection has one semaphore facing northbound traffic.
+  All semaphores switch together — 10 s green, 2 s amber, 10 s red — on host and guest.
+- [ ] Street detail: the existing white painted pedestrian walks are unchanged and now
+  frame intersections on both road axes. Manholes, curb drains, pavement cracks and small
+  litter appear on streets/sidewalks; a few hydrants, benches, bins, meters and news boxes
+  add life without blocking movement. Parking bays are two tiles
+  long with clearly larger, variably coloured cars that have two headlights, two dim
+  taillights, a wide windshield and a narrower rear window.
+- [ ] Ground textures: concrete sidewalks show thin slab joints and faint stains; plazas use
+  brick/cobble pavers; alleys are stained; parks are grass with a paved path, trees and a
+  bench; construction lots are dirt/sand with speckles; parking lots have painted stalls
+  and cars; flat roofs have subtle gravel, patches or tar seams. Trees are 50% taller.
+- [ ] Turf HUD: the income label sits at the centre of each turf and appends the faction
+  name in parentheses; conquered turf tint is 50% lighter so the ground textures stay
+  readable. The police raid tracker sits at the top of the playfield, aligned with the
+  faction leaderboard.
 - [ ] Armory: stand on your own Armory and buy Glock/MP9/ammo/armor for FREE; the armor cooldown
   still applies. Casino/Bank blocks pay 4×/2× income at the hourly tick.
+- [ ] Landmark heat: owning a Casino/Bank/Armory/Precinct adds +2/+1.5/+1/+0.5 attention heat
+  before the precinct multiplier; the HUD heat rises even with no kills.
 - [ ] While moving, right-click a new street point: the boss immediately switches to the new target.
 - [ ] Attack with LMB or Space; the knife and gun buttons are merged into one active-weapon button.
 - [ ] Left-click gun fires (tracer + accuracy label); R reloads early.
@@ -56,7 +78,7 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   magazine and one fewer spare when switched back.
 - [ ] Ammo: B → 2 fills the active gun (2 Glock mags or 1 MP9 mag); with the knife out it fills
   the best owned gun; caps 20/10 and no cash is spent when full.
-- [ ] Shop opens only on friendly turf; purchases keep it open, B or any other key closes.
+- [ ] Shop opens only at your own active Safehouse, Armory or Precinct; Casinos, Banks and plain owned turf stay locked. Purchases keep it open, B or any other key closes. An AI boss that needs gear walks to the nearest owned shop.
 - [ ] Capture one block (progress bar → tint change).
 - [ ] One economy tick fires (hour advances, gross income, upkeep, crew corruption and turf admin applied).
 - [ ] Heat is visible in the top-bar stats and faction leaderboard; raising it past 30% spawns
@@ -128,6 +150,26 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Boss HP/armor/cash/sprint/hour HUD values update correctly.
 - [ ] Movement: WASD, arrows, click street, minimap click; waypoint marker shows.
 - [ ] Collision: cannot walk through buildings/cars/dumpsters; doors/alley paths work.
+- [ ] Map edge: each side uses a different themed city limit (highway, solid building
+  block, river quay, open sea or rail yard), with a hazard barrier, fence, quay or compound
+  wall at the playable edge. Adjacent sides never share a theme, and river/sea never touch.
+  The arrangement changes with the world seed. Every block has a two-tile walkable
+  promenade on all four sides, so there is room to walk before the limit; one promenade
+  edge is a seeded parking lane with 3–5 double-tile bays and 1–3 cars in varied colours,
+  and bays never touch a building. The Boss cannot leave the grid.
+- [ ] Building art: each connected building footprint reads as one mass with a shared roof
+  and style, **one** south-face entrance, a taller ground floor and one window band per
+  upper floor. Floors are 2-7: 2 is rare, 3-6 dominate, and 1 never appears. A 2-floor
+  building shows the door plus one window row; doors are 18 px (24 px on landmarks),
+  windows 13-15 x 8 px. Non-entrance ground tiles are shopfronts on commercial styles or
+  windows on the residential style. Door colour/awning/window layout varies.
+  The north border building block shows doors/windows facing the map; east/west/south
+  border blocks are roof-only.
+- [ ] Building occlusion: stand north of a tall building. Its **whole footprint** roof
+  fades by 10% (90% opacity) with a bright perimeter outline, walls stay intact, and the
+  name/HP badge stays above the
+  building. Standing beside or south of the building must not change its roof. Any visible
+  unit north of a footprint can fade it, not just the player's Boss.
 - [ ] Movement: mouse turns the boss while WASD moves independently; strafing/backpedaling is 25% slower.
 - [ ] Camera: aim lead scales to full at 500 px from center, eases toward the cursor, holds its last lead over HUD buttons, and clears on a centered cursor.
 - [ ] Boss sprint: 1.5× burst 4 s, cooldown 6 s, HUD bar reflects state; non-boss ranks
@@ -165,11 +207,17 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Territory: capture bar fills (per tick), block tint updates, minimap updates.
 - [ ] Contested turf: no capture progress while an enemy unit stands on enemy turf; neutral
   turf captures freely.
-- [ ] Economy: hourly tick adds gross income minus crew upkeep, Safehouse upkeep, layered
-  crew corruption and turf admin; turf admin follows 55 × (owned / total)^1.6 (10% map ≈
-  1.4%, 50% ≈ 18%, full map 55%); treasury can go negative.
-- [ ] Opening: every faction starts with 1 Underboss / 1 Captain / 4 Soldiers, clamped by turf support.
-- [ ] Auto-recruit: toggles + caps work; each tick spends `clamp(round(sqrt(owned) × 1.65), 4, 36)`, keeps ranks balanced, and spreads recruits round-robin across active Safehouses.
+- [ ] Stale capture: start capturing a block, then move the last capturer off it or let it
+  die. Within ~250 ms the capture bar clears, the block can be captured again, and a
+  Safehouse can be built there if it is owned.
+- [ ] Economy: crew and Safehouse upkeep are paid first; turf admin then follows
+  55 × (owned / total)^1.6 (10% map ≈ 1.4%, 50% ≈ 18%, full map 55%); crew corruption is
+  charged on the remainder; a 30% citywide legal &amp; administration take is charged last.
+  Treasury can go negative.
+- [ ] Center-weighted income: a downtown block pays more than a corner block in the same tier,
+  and every label stays inside the selected Low/Mid/High band.
+- [ ] Opening: every faction starts with four Soldiers, clamped by turf support.
+- [ ] Auto-recruit: toggles + caps work; each tick allows up to 1 Underboss / 2 Captains / 7 Soldiers per active Safehouse, keeps ranks balanced, and spreads recruits round-robin across active Safehouses.
 - [ ] Crowded/hostile Safehouses: only active Safehouses spawn; contested ones are skipped;
   a safe crowded Safehouse uses a loose same-block spawn; no safehouse means wait/refund.
 - [ ] Frontier queues: Expand leads with neutral frontier, then enemy frontier, then safe support, then Boss turf; Defend leads with safe threatened frontier, then safe support, then other enemy frontier.

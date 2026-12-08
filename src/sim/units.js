@@ -50,14 +50,37 @@ export function getFactionOwnedBlockCount(faction) {
 }
 
 /**
- * Crew the faction's current turf can support, split by rank. `ownedBlocks` can be
- * supplied by callers that already counted turf to avoid another chunk pass.
+ * Active Safehouses owned by a faction. Kept local so `units.js` does not import
+ * `safehouse.js` (which reaches back through territory/police).
  */
-export function getFactionSupportedCaps(faction, ownedBlocks = null) {
+function countActiveSafehousesForFaction(faction) {
+  if (!state.world || !state.world.chunks || typeof state.world.chunks.values !== 'function') {
+    return 0;
+  }
+  let count = 0;
+  for (const chunk of state.world.chunks.values()) {
+    if (chunk.faction === faction && chunk.safehouse?.status === 'active') count++;
+  }
+  return count;
+}
+
+/**
+ * Crew the faction's current turf and Safehouses support, split by rank.
+ * `ownedBlocks` can be supplied by callers that already counted turf to avoid
+ * another chunk pass; the same applies to `activeSafehouses`.
+ */
+export function getFactionSupportedCaps(
+  faction,
+  ownedBlocks = null,
+  activeSafehouses = null
+) {
   const owned = ownedBlocks == null
     ? getFactionOwnedBlockCount(faction)
     : Math.max(0, Number(ownedBlocks) || 0);
-  return splitCrewSupport(getSupportedCrewTotal(owned));
+  const safehouses = activeSafehouses == null
+    ? countActiveSafehousesForFaction(faction)
+    : Math.max(0, Number(activeSafehouses) || 0);
+  return splitCrewSupport(getSupportedCrewTotal(owned, safehouses));
 }
 
 /** Total supported crew for a faction (soldiers + captains + underbosses). */
@@ -357,8 +380,8 @@ export function spawnUnitInChunk(faction, chunk, rank = UnitRank.SOLDIER, forced
 }
 
 /**
- * Free opening squad: 1 Underboss, 2 Captains, 12 Soldiers, clamped by each
- * faction's effective caps. Used once at match start; no cost is charged.
+ * Free opening squad: four Soldiers, clamped by each faction's effective caps.
+ * Used once at match start; no cost is charged.
  */
 export function spawnStartingSquad(faction) {
   const ownedChunks = getFactionOwnedChunks(faction);

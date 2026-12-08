@@ -152,11 +152,14 @@ test('ui: setup screen has a visible CTA, unified manual and live impact summary
   assertEqual(doc.getElementById('btn-manual-play').textContent.trim(), 'Play');
 
   assertEqual(doc.querySelectorAll('#setup-panel-manual .manual-tab').length, 0);
-  assertEqual(doc.querySelectorAll('#setup-panel-manual .manual-section').length, 4);
+  assertEqual(doc.querySelectorAll('#setup-panel-manual .manual-section').length, 5);
   const manualText = doc.getElementById('setup-panel-manual').textContent;
   assert(manualText.includes('Quick Summary'), 'quick summary section missing');
   assert(manualText.includes('Manual & Wiki'), 'manual/wiki section missing');
   assert(manualText.includes('Changelog'), 'changelog section missing');
+  assert(manualText.includes('City & Turf'), 'city/turf section missing');
+  assert(manualText.includes('Expand radar'), 'radar shortcut missing');
+  assertEqual(doc.querySelectorAll('.manual-changelog-list li').length, 10);
   const guide = doc.getElementById('multiplayer-guide');
   assert(guide, 'multiplayer guide missing');
   assert(doc.getElementById('mp-join-panel').contains(guide), 'multiplayer guide belongs in the Join tab');
@@ -218,7 +221,7 @@ test('ui: hierarchy manual is a scannable rank table', async () => {
   }
 
   const text = table.textContent;
-  for (const value of ['$2,000', '$1,250', '$400', '800', '600', '350', '5/s', '4/s', '2/s', '1/s', '1/15', '2/15', '12/15']) {
+  for (const value of ['$2,000', '$1,250', '$400', '800', '600', '350', '5/s', '4/s', '2/s', '1/s', '1/10', '2/10', '7/10']) {
     assert(text.includes(value), `rank table should show ${value}`);
   }
 
@@ -374,9 +377,9 @@ test('ui: crew totals, collapsible leaderboard and expandable radar', async () =
     'mgmt-total-net',
     'mgmt-expenses-crew',
     'mgmt-total-upkeep',
-    'mgmt-crew-corruption',
     'mgmt-turf-admin',
-    'mgmt-effective-overhead',
+    'mgmt-crew-corruption',
+    'mgmt-legal-admin',
     'mgmt-total-expenses',
   ]) {
     assert(totals.querySelector(`#${id}`), `${id} missing`);
