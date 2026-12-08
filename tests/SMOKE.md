@@ -167,6 +167,9 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Territory: capture bar fills (per tick), block tint updates, minimap updates.
 - [ ] Contested turf: no capture progress while an enemy unit stands on enemy turf; neutral
   turf captures freely.
+- [ ] Stale capture: start capturing a block, then move the last capturer off it or let it
+  die. Within ~250 ms the capture bar clears, the block can be captured again, and a
+  Safehouse can be built there if it is owned.
 - [ ] Economy: crew and Safehouse upkeep are paid first; turf admin then follows
   55 × (owned / total)^1.6 (10% map ≈ 1.4%, 50% ≈ 18%, full map 55%); crew corruption is
   charged on the remainder; a 30% citywide legal &amp; administration take is charged last.

@@ -50,6 +50,8 @@ Derived notes:
   30 seconds.
 - Enemy turf cannot be captured while any living enemy unit stands on it; neutral turf
   (including a defeated faction's former turf) never resists.
+- Capture progress belongs to the capturing faction. If its last living unit dies or leaves
+  the block, the progress and capture bar clear instead of staying stuck.
 - Cops and Special Force are non-playable police units: they never appear in recruitment,
   cost no upkeep and are hostile to every syndicate. They never use a knife; they keep
   firing their pistol/MP9. Cops regenerate **2/s** and Special Force **4/s** on neutral turf.

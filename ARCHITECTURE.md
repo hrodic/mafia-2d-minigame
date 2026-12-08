@@ -498,9 +498,11 @@ syndicate turf is Neutral.
 (Boss/Underboss/Cop 1 → Captain .5 → Soldier .4, scaled by the configured tick length and
 stacked across units), blocks capture while living enemies stand on enemy turf, neutralizes
 a dead faction's turf, and emits `chunk:captured`, `faction:eliminated`, `match:victory` or
-`match:defeat`. Police capture takes a syndicate block to **Neutral** and never claims
-neutral ground. When the last syndicate unit dies while police survive,
-`checkPoliceVictoryCondition` stops the match on **match:police-victory**.
+`match:defeat`. Stale capture progress is cleared every 250 ms when the capturing faction
+no longer has a living unit on the chunk, so a unit that dies or walks away cannot leave a
+stuck capture bar or block Safehouse construction. Police capture takes a syndicate block
+to **Neutral** and never claims neutral ground. When the last syndicate unit dies while
+police survive, `checkPoliceVictoryCondition` stops the match on **match:police-victory**.
 `render/territoryFx.js` draws the turf label/radar refresh; HUD, banners, SFX and toasts
 subscribe in `main.js`.
 

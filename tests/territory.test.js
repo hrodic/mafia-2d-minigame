@@ -9,6 +9,7 @@ import {
   CAPTURE_PER_TICK,
   getCapturePerTick,
   progressCapture,
+  cleanupStaleCaptures,
   checkVictoryCondition,
   checkPoliceVictoryCondition,
   anyPoliceUnitAlive,
@@ -31,6 +32,7 @@ const STATE_KEYS = [
   'net',
   'tickDuration',
   'spatialBuckets',
+  'captureCleanupTimer',
   'minimapCacheTimer',
   'floatingTexts',
   'matchStats',
@@ -82,6 +84,7 @@ function withTerritoryState(opts, fn) {
   state.net = opts.net || null;
   state.tickDuration = opts.tickDuration ?? 10;
   state.spatialBuckets = opts.spatialBuckets || null;
+  state.captureCleanupTimer = 0;
   state.minimapCacheTimer = 0;
   state.floatingTexts = [];
   state.matchStats = opts.matchStats || makeMatchStats();
@@ -235,6 +238,33 @@ test('territory: own chunks and dead factions cannot capture', () => {
     const neutral = makeChunk(1, 0, Faction.NEUTRAL);
     assertEqual(progressCapture(neutral, Faction.RIVAL_1, 5, 1), false);
     assertEqual(neutral.captureProgress, 0);
+  });
+});
+
+test('territory: stale capture progress clears when the capturer dies or leaves', () => {
+  const chunk = makeChunk(0, 0, Faction.PLAYER);
+  chunk.capturingFaction = Faction.RIVAL_1;
+  chunk.captureProgress = 0.6;
+  withTerritoryState({ world: makeWorld([chunk]), npcs: [] }, () => {
+    cleanupStaleCaptures(0.25);
+    assertEqual(chunk.captureProgress, 0);
+    assertEqual(chunk.capturingFaction, null);
+  });
+});
+
+test('territory: capture progress persists while the capturer is still on the chunk', () => {
+  const chunk = makeChunk(0, 0, Faction.PLAYER);
+  chunk.capturingFaction = Faction.RIVAL_1;
+  chunk.captureProgress = 0.6;
+  const unit = { id: 1, faction: Faction.RIVAL_1, rank: UnitRank.SOLDIER, hp: 100, x: 20, y: 20 };
+  withTerritoryState({ world: makeWorld([chunk]), npcs: [unit] }, () => {
+    cleanupStaleCaptures(0.25);
+    assertEqual(chunk.captureProgress, 0.6);
+    assertEqual(chunk.capturingFaction, Faction.RIVAL_1);
+    unit.hp = 0;
+    cleanupStaleCaptures(0.25);
+    assertEqual(chunk.captureProgress, 0);
+    assertEqual(chunk.capturingFaction, null);
   });
 });
 
