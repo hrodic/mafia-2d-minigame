@@ -606,8 +606,9 @@ plane, one style, one south-face entrance and one upper-floor window band per st
 a ground-floor shopfront instead of extra doors. The border building block shows doors
 and windows only on the north side, while its other orientations are roof-only because
 the camera never sees those walls. The local Boss north of a footprint fades that whole
-roof together, not one tile. Landmark chunks replace one south-facing building frontage with a unique Bank,
-Casino, Armory or Precinct facade, sign and street-level trim. Ground passes add manholes,
+roof together, not one tile. The largest footprint in a landmark chunk carries a unique
+Bank, Casino, Armory or Precinct facade, sign and street-level trim; Bank/Casino rise to
+8 floors, Armory/Precinct to 3-7. Ground passes add manholes,
 curb drains, pavement cracks and litter without touching the existing painted
 pedestrian-walk stripes, and those crossings now frame every intersection on both road
 axes; deterministic sidewalk furniture (hydrants, benches, bins, meters,

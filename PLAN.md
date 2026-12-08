@@ -59,8 +59,9 @@ architecture description here.
   solid building block, river quay, open sea or rail yard, with no adjacent sides sharing
   a theme and no touching water sides. Visible building walls get one ground-floor door
   and upper-floor windows; the border building block shows doors/windows only on the
-  north side. Landmark chunks replace one south-facing building with a unique Bank,
-  Casino, Armory or Precinct facade and sign. Street detail adds manholes, drains,
+  north side. The largest footprint in a landmark chunk carries a unique Bank, Casino,
+  Armory or Precinct facade and sign; Bank/Casino are 8 floors, Armory/Precinct 3-7.
+  Street detail adds manholes, drains,
   pavement cracks, litter and deterministic sidewalk furniture while preserving the
   existing pedestrian-walk stripes; painted crossings now frame intersections on both
   road axes. Every internal intersection carries one semaphore facing northbound traffic,

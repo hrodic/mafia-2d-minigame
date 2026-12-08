@@ -581,3 +581,34 @@ test('world: chunk.setLandmark applies the income multiplier from the base incom
   assertEqual(armory.income, armoryBase);
   assertEqual(armory.setLandmark('NOPE'), false);
 });
+
+test('world: landmarks set 8 floors for banks/casinos and 3-7 for the rest', () => {
+  const bank = new DistrictChunk(2, 2, GENERATION);
+  bank.setLandmark(LandmarkType.BANK);
+  const bankFootprint = bank.landmarkFootprint();
+  assert(bankFootprint, 'bank needs a landmark footprint');
+  assertEqual(bankFootprint.floors, 8, 'bank floors');
+  for (const { x, y } of bankFootprint.tiles) {
+    assertEqual(bank.elevation[y][x], 8, `bank tile ${x},${y}`);
+  }
+  const bankItems = bank.buildingRenderList.filter((item) => item.footprint === bankFootprint);
+  assert(bankItems.length > 0, 'bank anchor should have render items');
+  for (const item of bankItems) assertEqual(item.elev, 8, 'bank render item floors');
+
+  const casino = new DistrictChunk(3, 2, GENERATION);
+  casino.setLandmark(LandmarkType.CASINO);
+  assertEqual(casino.landmarkFootprint().floors, 8, 'casino floors');
+
+  for (const type of [LandmarkType.ARMORY, LandmarkType.PRECINCT]) {
+    const chunk = new DistrictChunk(4, 2, GENERATION);
+    chunk.setLandmark(type);
+    const footprint = chunk.landmarkFootprint();
+    assert(
+      footprint.floors >= 3 && footprint.floors <= 7,
+      `${type} floors ${footprint.floors}`
+    );
+    for (const { x, y } of footprint.tiles) {
+      assertEqual(chunk.elevation[y][x], footprint.floors, `${type} tile ${x},${y}`);
+    }
+  }
+});

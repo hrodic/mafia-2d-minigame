@@ -21,7 +21,7 @@ import {
 import { drawCharacter, drawCharacterBadge, drawDeadBody } from '../src/render/characters.js';
 import { renderMinimap, setMinimapExpanded } from '../src/render/minimap.js';
 import { drawCityEdge, edgeThemesForSeed } from '../src/render/cityEdge.js';
-import { drawLandmarkFacade, landmarkBuildingForChunk } from '../src/render/landmarkFacade.js';
+import { drawLandmarkFacade, landmarkBuildingForChunk, landmarkFacadeInfo } from '../src/render/landmarkFacade.js';
 import {
   drawSemaphore,
   semaphorePhaseAt,
@@ -304,6 +304,22 @@ test('render: landmark chunks select a south-facing building for a special facad
     ({ map }) => {
       const chunk = map.getChunk(0, 0);
       chunk.landmark = LandmarkType.BANK;
+      const info = landmarkFacadeInfo(chunk);
+      const largest = chunk.footprints.reduce(
+        (best, footprint) => (!best || footprint.area > best.area ? footprint : best),
+        null
+      );
+      assertEqual(info.footprint, largest, 'landmarks must use the largest footprint');
+      assertEqual(
+        info.centerTile.wx,
+        chunk.cx * CHUNK_PX + info.footprint.doorTile.x * TILE_SIZE,
+        'the sign must sit on the anchor door tile'
+      );
+      assertEqual(
+        info.centerTile.wy,
+        chunk.cy * CHUNK_PX + info.footprint.doorTile.y * TILE_SIZE,
+        'the sign must sit on the anchor door tile'
+      );
       const building = landmarkBuildingForChunk(chunk);
       assert(building, 'a bank chunk should select a facade building');
       drawLandmarkFacade(building);

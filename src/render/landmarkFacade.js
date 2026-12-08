@@ -16,8 +16,10 @@ function distanceToChunkCenter(item, chunk) {
 }
 
 /**
- * Select the building block closest to the chunk centre and return all of its
- * south-facing tiles plus the centre tile that carries the sign and entrance.
+ * Landmarks favour the largest footprint with a south face; the returned set
+ * covers that whole frontage and the centre tile carries the sign and entrance.
+ * Synthetic chunks without a footprint registry fall back to the old
+ * nearest-south-facing block search.
  */
 export function landmarkFacadeInfo(chunk) {
   if (!chunk) return null;
@@ -25,22 +27,9 @@ export function landmarkFacadeInfo(chunk) {
   if (cached !== undefined) return cached;
 
   const list = Array.isArray(chunk.buildingRenderList) ? chunk.buildingRenderList : [];
-  const candidates = list
-    .filter((item) => !item.hasSouthBuilding && item.elev > 0)
-    .sort(
-      (a, b) =>
-        distanceToChunkCenter(a, chunk) - distanceToChunkCenter(b, chunk) ||
-        a.wx - b.wx ||
-        a.wy - b.wy
-    );
-  const seedItem = candidates[0];
-  if (!seedItem || !chunk.ground) {
-    facadeByChunk.set(chunk, null);
-    return null;
-  }
-
   const originX = chunk.cx * CHUNK_PX;
   const originY = chunk.cy * CHUNK_PX;
+  const centerX = chunk.cx * CHUNK_PX + CHUNK_PX / 2;
   const byTile = new Map();
   for (const item of list) {
     const lx = Math.round((item.wx - originX) / TILE_SIZE);
@@ -48,38 +37,77 @@ export function landmarkFacadeInfo(chunk) {
     byTile.set(`${lx},${ly}`, item);
   }
 
-  const startX = Math.round((seedItem.wx - originX) / TILE_SIZE);
-  const startY = Math.round((seedItem.wy - originY) / TILE_SIZE);
-  const stack = [[startX, startY]];
-  const seen = new Set();
-  const footprint = [];
-  let minX = startX;
-  let maxX = startX;
-  while (stack.length > 0) {
-    const [x, y] = stack.pop();
-    if (x < 0 || y < 0 || x >= CHUNK_SIZE || y >= CHUNK_SIZE) continue;
-    const key = `${x},${y}`;
-    if (seen.has(key)) continue;
-    if (chunk.ground[y][x] !== TileType.BUILDING) continue;
-    seen.add(key);
-    minX = Math.min(minX, x);
-    maxX = Math.max(maxX, x);
-    const item = byTile.get(key);
-    if (item) footprint.push(item);
-    stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+  let selected = null;
+  let tiles = [];
+  let blockCenterX = centerX;
+  if (Array.isArray(chunk.footprints) && chunk.footprints.length > 0) {
+    for (const footprint of chunk.footprints) {
+      if (!footprint.doorTile || footprint.tiles.length === 0) continue;
+      if (!selected || footprint.area > selected.area) selected = footprint;
+    }
+    if (selected) {
+      tiles = selected.southFace
+        .map(({ x, y }) => byTile.get(`${x},${y}`))
+        .filter((item) => item && item.elev > 0);
+      blockCenterX =
+        originX + ((selected.minX + selected.maxX + 1) * TILE_SIZE) / 2;
+    }
   }
 
-  const southEdge = footprint.filter((item) => !item.hasSouthBuilding && item.elev > 0);
-  const tiles = southEdge.length > 0 ? southEdge : [seedItem];
-  const blockCenterX = originX + ((minX + maxX + 1) * TILE_SIZE) / 2;
-  const centerX = chunk.cx * CHUNK_PX + CHUNK_PX / 2;
+  if (tiles.length === 0 && chunk.ground) {
+    const candidates = list
+      .filter((item) => !item.hasSouthBuilding && item.elev > 0)
+      .sort(
+        (a, b) =>
+          distanceToChunkCenter(a, chunk) - distanceToChunkCenter(b, chunk) ||
+          a.wx - b.wx ||
+          a.wy - b.wy
+      );
+    const seedItem = candidates[0];
+    if (!seedItem) {
+      facadeByChunk.set(chunk, null);
+      return null;
+    }
+
+    const startX = Math.round((seedItem.wx - originX) / TILE_SIZE);
+    const startY = Math.round((seedItem.wy - originY) / TILE_SIZE);
+    const stack = [[startX, startY]];
+    const seen = new Set();
+    const footprintItems = [];
+    let minX = startX;
+    let maxX = startX;
+    while (stack.length > 0) {
+      const [x, y] = stack.pop();
+      if (x < 0 || y < 0 || x >= CHUNK_SIZE || y >= CHUNK_SIZE) continue;
+      const key = `${x},${y}`;
+      if (seen.has(key)) continue;
+      if (chunk.ground[y][x] !== TileType.BUILDING) continue;
+      seen.add(key);
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      const item = byTile.get(key);
+      if (item) footprintItems.push(item);
+      stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+    }
+
+    const southEdge = footprintItems.filter(
+      (item) => !item.hasSouthBuilding && item.elev > 0
+    );
+    tiles = southEdge.length > 0 ? southEdge : [seedItem];
+    blockCenterX = originX + ((minX + maxX + 1) * TILE_SIZE) / 2;
+  }
+
+  if (tiles.length === 0) {
+    facadeByChunk.set(chunk, null);
+    return null;
+  }
   tiles.sort(
     (a, b) =>
       Math.abs(a.wx + TILE_SIZE / 2 - blockCenterX) -
         Math.abs(b.wx + TILE_SIZE / 2 - blockCenterX) ||
       Math.abs(a.wx + TILE_SIZE / 2 - centerX) - Math.abs(b.wx + TILE_SIZE / 2 - centerX)
   );
-  const info = { tiles: new Set(tiles), centerTile: tiles[0] };
+  const info = { tiles: new Set(tiles), centerTile: tiles[0], footprint: selected };
   facadeByChunk.set(chunk, info);
   return info;
 }

@@ -1,7 +1,7 @@
 // District blocks: seeded 21x21 urban layouts with buildings, props and render lists.
 
 import { CHUNK_SIZE, TILE_SIZE, CHUNK_PX, DEFAULT_GRID_SIZE } from '../config/constants.js';
-import { TileType, PropType, Faction } from '../config/enums.js';
+import { TileType, PropType, Faction, LandmarkType } from '../config/enums.js';
 import { INCOME_TIERS, LANDMARK_TUNING } from '../config/balance.js';
 import { ALL_FACTION_SLOTS } from '../config/organizations.js';
 import { hashChunkSeed, createMulberry32 } from '../core/rng.js';
@@ -84,14 +84,56 @@ export class DistrictChunk {
     this.buildSemaphoreList();
   }
 
-  /** Assign a landmark after worldgen and apply its income multiplier. */
+  /** Assign a landmark after worldgen and apply its income multiplier and floors. */
   setLandmark(type) {
     const tuning = LANDMARK_TUNING[type];
     if (!tuning) return false;
     this.landmark = type;
     this.income = Math.round(this.baseIncome * (tuning.incomeMultiplier || 1));
     this.incomeLabel = `$${this.income.toLocaleString()}/hr`;
+    const footprint = this.landmarkFootprint();
+    if (footprint) {
+      let floors;
+      if (type === LandmarkType.BANK || type === LandmarkType.CASINO) {
+        floors = 8;
+      } else {
+        floors =
+          3 +
+          (streetHash(
+            Number(this.generation.seed ?? 1) >>> 0,
+            this.cx * CHUNK_SIZE + footprint.minX,
+            this.cy * CHUNK_SIZE + footprint.minY,
+            171
+          ) % 5);
+      }
+      this.setFootprintFloors(footprint, floors);
+    }
     return true;
+  }
+
+  /** Largest footprint with a south face; landmarks always use this anchor. */
+  landmarkFootprint() {
+    let best = null;
+    for (const footprint of this.footprints) {
+      if (!footprint.doorTile) continue;
+      if (!best || footprint.area > best.area) best = footprint;
+    }
+    return best;
+  }
+
+  /** Apply a storey count to every tile of one footprint and drop cached sprites. */
+  setFootprintFloors(footprint, floors) {
+    if (!footprint) return;
+    footprint.floors = floors;
+    for (const { x, y } of footprint.tiles) {
+      this.elevation[y][x] = floors;
+    }
+    for (const item of this.buildingRenderList) {
+      if (item.footprint !== footprint) continue;
+      item.elev = floors;
+      item.sprite = null;
+      item.cutawaySprite = null;
+    }
   }
 
   /**

@@ -42,8 +42,9 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Landmarks: at least one Armory, Precinct, Casino and Bank exist away from the four HQ
   corners; map pills read `Armory/Casino/Bank/Precinct $X/hr`, radar shows tinted glyphs, and
   the legend matches.
-- [ ] Landmark facades: each landmark chunk shows a distinct south-facing frontage and sign —
-  stone/gold Bank, neon Casino, shuttered Armory, blue police Precinct — on one building tile.
+- [ ] Landmark facades: the **largest footprint** in each landmark chunk carries a distinct
+  south-facing frontage and sign — stone/gold Bank, neon Casino, shuttered Armory, blue
+  police Precinct. Banks/Casinos are 8 floors; Armory/Precinct are 3-7.
 - [ ] Traffic: each internal intersection has one semaphore facing northbound traffic.
   All semaphores switch together — 10 s green, 2 s amber, 10 s red — on host and guest.
 - [ ] Street detail: the existing white painted pedestrian walks are unchanged and now
