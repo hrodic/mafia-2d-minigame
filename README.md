@@ -64,7 +64,8 @@ source module with esbuild (no bundling).
 - **Spectator controls:** click a faction leaderboard row to follow that Boss; `WASD`/arrows
   or right-click releases the lock. Single-player spectating supports **1× / 2× / 4×** speed.
 - **City landmarks:** deterministic Armory, Police Precinct, Casino and Bank blocks.
-  Owned Armories make Boss gear free; Precincts use the owned share of all precincts for a
+  Each landmark chunk gets a distinctive south-facing frontage and sign. Owned Armories
+  make Boss gear free; Precincts use the owned share of all precincts for a
   grid-invariant heat shield (all precincts = 0.5625× heat), and losing one at 30%+ heat
   triggers one cooldown-protected reprisal raid. Casinos pay 4× income and Banks 2×.
   Landmarks also add attention heat in bonus order: **Casino +2, Bank +1.5, Armory +1,

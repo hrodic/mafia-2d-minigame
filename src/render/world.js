@@ -420,3 +420,88 @@ export function drawProp(item) {
     ctx.fill();
   }
 }
+
+/** Decorative sidewalk furniture; no collision or snapshot state. */
+export function drawStreetDetail(item) {
+  if (!item) return;
+  const cx = item.wx + TILE_SIZE / 2;
+  const cy = item.wy + TILE_SIZE * 0.7;
+  const { kind, seed = 0 } = item;
+
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+  ctx.beginPath();
+  ctx.ellipse(cx + 2, cy + 3, 10, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (kind === 'hydrant') {
+    ctx.fillStyle = seed % 2 === 0 ? '#b91c1c' : '#1d4ed8';
+    ctx.fillRect(cx - 4, cy - 14, 8, 14);
+    ctx.beginPath();
+    ctx.arc(cx, cy - 15, 4, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = '#f4f4f5';
+    ctx.fillRect(cx - 5, cy - 11, 10, 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.fillRect(cx - 3, cy - 13, 2, 8);
+  } else if (kind === 'bench') {
+    const horizontal = seed % 2 === 0;
+    ctx.fillStyle = '#713f12';
+    if (horizontal) {
+      ctx.fillRect(cx - 16, cy - 8, 32, 5);
+      ctx.fillRect(cx - 16, cy - 1, 32, 5);
+      ctx.fillStyle = '#3f3f46';
+      ctx.fillRect(cx - 13, cy + 4, 3, 6);
+      ctx.fillRect(cx + 10, cy + 4, 3, 6);
+    } else {
+      ctx.fillRect(cx - 8, cy - 16, 5, 32);
+      ctx.fillRect(cx - 1, cy - 16, 5, 32);
+      ctx.fillStyle = '#3f3f46';
+      ctx.fillRect(cx - 12, cy - 13, 6, 3);
+      ctx.fillRect(cx - 12, cy + 10, 6, 3);
+    }
+  } else if (kind === 'trash') {
+    ctx.fillStyle = seed % 2 === 0 ? '#18181b' : '#14532d';
+    ctx.beginPath();
+    ctx.roundRect(cx - 6, cy - 12, 12, 14, 3);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.fillRect(cx - 5, cy - 11, 10, 2);
+    ctx.fillStyle = '#3f3f46';
+    ctx.fillRect(cx - 7, cy - 14, 14, 3);
+  } else if (kind === 'meter') {
+    ctx.fillStyle = '#52525b';
+    ctx.fillRect(cx - 1.5, cy - 18, 3, 18);
+    ctx.fillStyle = '#a1a1aa';
+    ctx.beginPath();
+    ctx.roundRect(cx - 5, cy - 28, 10, 12, 3);
+    ctx.fill();
+    ctx.fillStyle = seed % 3 === 0 ? '#fbbf24' : '#3f3f46';
+    ctx.fillRect(cx - 3, cy - 25, 6, 5);
+  } else if (kind === 'newsbox') {
+    ctx.fillStyle = seed % 2 === 0 ? '#1e3a5f' : '#7f1d1d';
+    ctx.fillRect(cx - 7, cy - 16, 14, 17);
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.25)';
+    ctx.fillRect(cx - 4, cy - 13, 8, 7);
+    ctx.fillStyle = '#d4a017';
+    ctx.fillRect(cx - 2, cy - 4, 4, 2);
+  } else if (kind === 'trafficLight') {
+    ctx.fillStyle = '#3f3f46';
+    ctx.fillRect(cx - 2, cy - 38, 4, 38);
+    ctx.fillStyle = '#18181b';
+    ctx.beginPath();
+    ctx.roundRect(cx - 6, cy - 52, 12, 20, 3);
+    ctx.fill();
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.arc(cx, cy - 48, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(cx, cy - 42, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#22c55e';
+    ctx.beginPath();
+    ctx.arc(cx, cy - 36, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}

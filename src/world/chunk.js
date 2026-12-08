@@ -10,6 +10,15 @@ import { getCarFootprint } from './geometry.js';
 const CAR_PALETTE = ['#18181b', '#27272a', '#e4e4e7', '#1e293b', '#3f3f46', '#7f1d1d'];
 export const ASPHALT_COLOR = '#111318';
 
+function streetHash(seed, gx, gy, salt = 0) {
+  let h = (seed
+    ^ Math.imul(gx + 512, 374761393)
+    ^ Math.imul(gy + 512, 668265263)
+    ^ Math.imul(salt + 1, 2246822519)) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
 
 export class DistrictChunk {
   constructor(cx, cy, generation = {}, forcedFaction = null) {
@@ -65,6 +74,7 @@ export class DistrictChunk {
     this.buildSolidMask();
     this.buildPropRects();
     this.buildStaticRenderLists();
+    this.buildStreetDetailList();
   }
 
   /** Assign a landmark after worldgen and apply its income multiplier. */
@@ -235,6 +245,109 @@ export class DistrictChunk {
           }
           targetCtx.fillRect(wx, wy - curbLift, TILE_SIZE, TILE_SIZE);
         }
+      }
+    }
+    this.drawStreetMarkings(targetCtx, originX, originY, minLx, maxLx, minLy, maxLy);
+  }
+
+  /** Flat street details that complement the existing painted pedestrian walks. */
+  drawStreetMarkings(targetCtx, originX, originY, minLx, maxLx, minLy, maxLy) {
+    const seed = Number(this.generation.seed ?? 1) >>> 0;
+
+    for (let ly = minLy; ly <= maxLy; ly++) {
+      for (let lx = minLx; lx <= maxLx; lx++) {
+        const tile = this.ground[ly][lx];
+        if (this.props[ly][lx] !== PropType.NONE) continue;
+        // The existing pedestrian walk stripes stay untouched.
+        if (
+          (lx === 0 || lx === CHUNK_SIZE - 1) &&
+          (ly === 1 || ly === CHUNK_SIZE - 2)
+        ) {
+          continue;
+        }
+        const wx = originX + lx * TILE_SIZE;
+        const wy = originY + ly * TILE_SIZE;
+        const hash = streetHash(
+          seed,
+          this.cx * CHUNK_SIZE + lx,
+          this.cy * CHUNK_SIZE + ly,
+          5
+        );
+
+        if (tile === TileType.ASPHALT && hash % 61 === 0) {
+          const cx = wx + TILE_SIZE * 0.5;
+          const cy = wy + TILE_SIZE * 0.55;
+          targetCtx.fillStyle = 'rgba(9, 9, 11, 0.72)';
+          targetCtx.beginPath();
+          targetCtx.arc(cx, cy, 6, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.strokeStyle = 'rgba(161, 161, 170, 0.3)';
+          targetCtx.lineWidth = 1;
+          targetCtx.beginPath();
+          targetCtx.arc(cx, cy, 4, 0, Math.PI * 2);
+          targetCtx.stroke();
+          targetCtx.fillStyle = 'rgba(9, 9, 11, 0.8)';
+          targetCtx.fillRect(cx - 3, cy - 0.5, 6, 1);
+          targetCtx.fillRect(cx - 0.5, cy - 3, 1, 6);
+        } else if (
+          (tile === TileType.SIDEWALK || tile === TileType.PLAZA) &&
+          (lx === 1 || lx === CHUNK_SIZE - 2 || ly === 1 || ly === CHUNK_SIZE - 2) &&
+          hash % 29 === 0
+        ) {
+          targetCtx.fillStyle = 'rgba(9, 9, 11, 0.6)';
+          targetCtx.fillRect(wx + 18, wy + TILE_SIZE - 14, 28, 7);
+          targetCtx.fillStyle = 'rgba(148, 163, 184, 0.25)';
+          for (let s = 20; s < 44; s += 5) targetCtx.fillRect(wx + s, wy + TILE_SIZE - 13, 1, 5);
+        } else if (tile === TileType.SIDEWALK && hash % 47 === 0) {
+          targetCtx.strokeStyle = 'rgba(15, 23, 42, 0.28)';
+          targetCtx.lineWidth = 1;
+          targetCtx.beginPath();
+          targetCtx.moveTo(wx + 8 + (hash % 12), wy + 10);
+          targetCtx.lineTo(wx + 22 + (hash % 18), wy + 28);
+          targetCtx.lineTo(wx + 16 + (hash % 22), wy + 44);
+          targetCtx.stroke();
+        } else if (tile === TileType.SIDEWALK && hash % 73 === 0) {
+          targetCtx.fillStyle = hash % 2 === 0 ? 'rgba(120, 113, 108, 0.5)' : 'rgba(63, 63, 70, 0.55)';
+          targetCtx.fillRect(wx + 26 + (hash % 10), wy + 30 + (hash % 14), 3, 2);
+          targetCtx.fillRect(wx + 34 + (hash % 8), wy + 38 + (hash % 10), 2, 2);
+        }
+      }
+    }
+  }
+
+  /** Static sidewalk furniture: hydrants, benches, bins, meters, news boxes, lights. */
+  buildStreetDetailList() {
+    this.streetDetailList = [];
+    const seed = Number(this.generation.seed ?? 1) >>> 0;
+    const kinds = ['hydrant', 'bench', 'trash', 'meter', 'newsbox', 'trafficLight'];
+    let count = 0;
+    for (let ly = 1; ly < CHUNK_SIZE - 1 && count < 7; ly++) {
+      for (let lx = 1; lx < CHUNK_SIZE - 1 && count < 7; lx++) {
+        const tile = this.ground[ly][lx];
+        if (tile !== TileType.SIDEWALK && tile !== TileType.PLAZA) continue;
+        if (this.props[ly][lx] !== PropType.NONE) continue;
+        const hash = streetHash(
+          seed,
+          this.cx * CHUNK_SIZE + lx,
+          this.cy * CHUNK_SIZE + ly,
+          9
+        );
+        if (hash % 13 !== 0) continue;
+        let kind = kinds[hash % kinds.length];
+        const corner =
+          (lx <= 1 || lx >= CHUNK_SIZE - 2) && (ly <= 1 || ly >= CHUNK_SIZE - 2);
+        if (kind === 'trafficLight' && !corner) kind = 'meter';
+        const wx = this.cx * CHUNK_PX + lx * TILE_SIZE;
+        const wy = this.cy * CHUNK_PX + ly * TILE_SIZE;
+        this.streetDetailList.push({
+          type: 'streetDetail',
+          kind,
+          wx,
+          wy,
+          sortY: wy + TILE_SIZE * 0.7,
+          seed: hash,
+        });
+        count++;
       }
     }
   }

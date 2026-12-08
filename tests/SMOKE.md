@@ -42,6 +42,12 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Landmarks: at least one Armory, Precinct, Casino and Bank exist away from the four HQ
   corners; map pills read `Armory/Casino/Bank/Precinct $X/hr`, radar shows tinted glyphs, and
   the legend matches.
+- [ ] Landmark facades: each landmark chunk shows a distinct south-facing frontage and sign —
+  stone/gold Bank, neon Casino, shuttered Armory, blue police Precinct — on one building tile.
+- [ ] Street detail: the existing white painted pedestrian walks are unchanged. Manholes,
+  curb drains, pavement cracks and small litter appear on streets/sidewalks; a few
+  hydrants, benches, bins, meters, news boxes and corner traffic lights add life without
+  blocking movement.
 - [ ] Armory: stand on your own Armory and buy Glock/MP9/ammo/armor for FREE; the armor cooldown
   still applies. Casino/Bank blocks pay 4×/2× income at the hourly tick.
 - [ ] Landmark heat: owning a Casino/Bank/Armory/Precinct adds +2/+1.5/+1/+0.5 attention heat

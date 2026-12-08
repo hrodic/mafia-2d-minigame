@@ -57,7 +57,10 @@ architecture description here.
   city limit: highway, solid building block, river quay, open sea or rail yard, with no
   adjacent sides sharing a theme and no touching water sides. Visible building walls get one
   ground-floor door and upper-floor windows; the border building block shows doors/windows
-  only on the north side.
+  only on the north side. Landmark chunks replace one south-facing building with a unique
+  Bank, Casino, Armory or Precinct facade and sign. Street detail adds manholes, drains,
+  pavement cracks, litter and deterministic sidewalk furniture while preserving the
+  existing pedestrian-walk stripes.
 - **`0.13.0` — DONE:** territory-supported crew cap (`6 + 0.6 × owned blocks`, max 400)
   replaces the grid-side quota; full-map caps are 21/141/381 at 5/15/25 with a 1/1/4 free
   opening family; setup sliders show the full-map supported ceiling and the HUD shows

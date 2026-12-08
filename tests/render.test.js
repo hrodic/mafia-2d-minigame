@@ -9,7 +9,7 @@ import { ASPHALT_COLOR } from '../src/world/chunk.js';
 import { canvas, ctx, minimapCanvas } from '../src/render/canvas.js';
 import { resetEffects } from '../src/render/effects.js';
 import { resizeCanvas, render, formatBossLabel } from '../src/render/renderer.js';
-import { drawBuilding, drawProp, drawStreetlightGlows, isWindowLit, windowLightAlpha, buildingOccludesUnit } from '../src/render/world.js';
+import { drawBuilding, drawProp, drawStreetlightGlows, isWindowLit, windowLightAlpha, buildingOccludesUnit, drawStreetDetail } from '../src/render/world.js';
 import { updateAndDrawRain, lampIntensityAt, sunIntensityAt, drawAmbientLight } from '../src/render/weather.js';
 import {
   createWeatherState,
@@ -21,6 +21,7 @@ import {
 import { drawCharacter, drawCharacterBadge, drawDeadBody } from '../src/render/characters.js';
 import { renderMinimap, setMinimapExpanded } from '../src/render/minimap.js';
 import { drawCityEdge, edgeThemesForSeed } from '../src/render/cityEdge.js';
+import { drawLandmarkFacade, landmarkBuildingForChunk } from '../src/render/landmarkFacade.js';
 
 const STATE_KEYS = [
   'world',
@@ -284,6 +285,46 @@ test('render: perimeter highway belt draws at the city edge', () => {
     }
     assert(fills > 0, 'the perimeter belt should draw at least one segment');
   });
+});
+
+test('render: landmark chunks select a south-facing building for a special facade', () => {
+  withRenderState(
+    {
+      prepareMap: (map) => {
+        map.generateChunk(0, 0);
+      },
+    },
+    ({ map }) => {
+      const chunk = map.getChunk(0, 0);
+      chunk.landmark = LandmarkType.BANK;
+      const building = landmarkBuildingForChunk(chunk);
+      assert(building, 'a bank chunk should select a facade building');
+      drawLandmarkFacade(building);
+      chunk.landmark = LandmarkType.CASINO;
+      drawLandmarkFacade(building);
+      chunk.landmark = LandmarkType.ARMORY;
+      drawLandmarkFacade(building);
+      chunk.landmark = LandmarkType.PRECINCT;
+      drawLandmarkFacade(building);
+    }
+  );
+});
+
+test('render: street detail furniture and markings draw on a generated chunk', () => {
+  withRenderState(
+    {
+      prepareMap: (map) => {
+        map.generateChunk(0, 0);
+      },
+    },
+    ({ map }) => {
+      const chunk = map.getChunk(0, 0);
+      assert(Array.isArray(chunk.streetDetailList), 'street detail list missing');
+      assert(chunk.streetDetailList.length > 0, 'street detail list should contain furniture');
+      for (const item of chunk.streetDetailList) drawStreetDetail(item);
+      render();
+    }
+  );
 });
 
 test('render: chunk ground layers and building sprites are cached', () => {

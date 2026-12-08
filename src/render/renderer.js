@@ -25,10 +25,11 @@ import {
   shellCasings,
 } from './effects.js';
 import { canvas, ctx } from './canvas.js';
-import { drawBuilding, drawProp, drawStreetlightGlows, createAsphaltGrainTile, buildingOccludesUnit } from './world.js';
+import { drawBuilding, drawProp, drawStreetlightGlows, createAsphaltGrainTile, buildingOccludesUnit, drawStreetDetail } from './world.js';
 import { drawCharacter, drawCharacterBadge, drawDeadBody } from './characters.js';
 import { drawCityBackdrop } from './backdrop.js';
 import { drawCityEdge } from './cityEdge.js';
+import { drawLandmarkFacade } from './landmarkFacade.js';
 import { renderMinimap } from './minimap.js';
 import { updateAndDrawRain, drawAmbientLight } from './weather.js';
 import { isRaining } from '../core/weather.js';
@@ -193,6 +194,13 @@ export function render(dt = 1 / 60) {
           renderables.push(p);
         }
       }
+      const streetDetails = chunk.streetDetailList || [];
+      for (let i = 0; i < streetDetails.length; i++) {
+        const d = streetDetails[i];
+        if (d.wx + TILE_SIZE >= camLeft && d.wx <= camRight && d.wy + TILE_SIZE >= camTop && d.wy - TILE_SIZE <= camBottom) {
+          renderables.push(d);
+        }
+      }
     }
   }
 
@@ -328,8 +336,11 @@ export function render(dt = 1 / 60) {
     const item = renderables[i];
     if (item.type === 'building') {
       drawBuilding(item, occludingBuildings.has(item));
+      drawLandmarkFacade(item);
     } else if (item.type === 'prop') {
       drawProp(item);
+    } else if (item.type === 'streetDetail') {
+      drawStreetDetail(item);
     } else if (item.type === 'player') {
       const localFaction = getLocalFaction();
       const pMeta = FACTION_META[localFaction];

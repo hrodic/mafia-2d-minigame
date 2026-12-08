@@ -593,7 +593,12 @@ tracers, blood, sparks, casings, floating text). Edge chunks reserve a two-tile 
 promenade before the belt, and river/sea never occupy touching sides. Visible south-facing
 building walls carry one ground-floor entrance door with upper-floor windows above it; the
 border building block shows doors and windows only on the north side, while its other
-orientations are roof-only because the camera never sees those walls.
+orientations are roof-only because the camera never sees those walls. Landmark chunks replace
+one south-facing building frontage with a unique Bank, Casino, Armory or Precinct facade,
+sign and street-level trim. Ground passes add manholes, curb drains, pavement cracks and
+litter without touching the existing painted pedestrian-walk stripes; deterministic
+sidewalk furniture (hydrants, benches, bins, meters, news boxes, corner traffic lights) is
+depth-sorted with the world and never blocks movement.
 Character HP/armor bars and rank/boss labels are drawn as a separate final overlay, so they
 stay visible above buildings. Only the local Boss can trigger the roof fade: when its body
 is north of a building footprint and overlaps the roof, the renderer draws a cached
