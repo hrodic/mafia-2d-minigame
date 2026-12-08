@@ -130,6 +130,10 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Boss HP/armor/cash/sprint/hour HUD values update correctly.
 - [ ] Movement: WASD, arrows, click street, minimap click; waypoint marker shows.
 - [ ] Collision: cannot walk through buildings/cars/dumpsters; doors/alley paths work.
+- [ ] Building occlusion: stand north of a tall building. Its roof fades by 10% (90%
+  opacity) with a bright outline, walls stay intact, and the name/HP badge stays above the
+  building. Standing beside or south of the building must not change its roof, and an AI
+  unit behind a building must not fade it while the player is elsewhere.
 - [ ] Movement: mouse turns the boss while WASD moves independently; strafing/backpedaling is 25% slower.
 - [ ] Camera: aim lead scales to full at 500 px from center, eases toward the cursor, holds its last lead over HUD buttons, and clears on a centered cursor.
 - [ ] Boss sprint: 1.5× burst 4 s, cooldown 6 s, HUD bar reflects state; non-boss ranks

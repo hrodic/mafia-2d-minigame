@@ -9,7 +9,7 @@ import { ASPHALT_COLOR } from '../src/world/chunk.js';
 import { canvas, ctx, minimapCanvas } from '../src/render/canvas.js';
 import { resetEffects } from '../src/render/effects.js';
 import { resizeCanvas, render, formatBossLabel } from '../src/render/renderer.js';
-import { drawBuilding, drawProp, drawStreetlightGlows, isWindowLit, windowLightAlpha } from '../src/render/world.js';
+import { drawBuilding, drawProp, drawStreetlightGlows, isWindowLit, windowLightAlpha, buildingOccludesUnit } from '../src/render/world.js';
 import { updateAndDrawRain, lampIntensityAt, sunIntensityAt, drawAmbientLight } from '../src/render/weather.js';
 import {
   createWeatherState,
@@ -18,7 +18,7 @@ import {
   isDayHour,
   rainChanceForHour,
 } from '../src/core/weather.js';
-import { drawCharacter, drawDeadBody } from '../src/render/characters.js';
+import { drawCharacter, drawCharacterBadge, drawDeadBody } from '../src/render/characters.js';
 import { renderMinimap, setMinimapExpanded } from '../src/render/minimap.js';
 
 const STATE_KEYS = [
@@ -190,6 +190,60 @@ test('render: lamps turn off by day and ambient light turns sunny', () => {
   });
 });
 
+test('render: unit badges can be drawn as a separate above-world overlay', () => {
+  drawCharacterBadge(100, 100, {
+    label: 'Boss <Player> (American Mafia)',
+    hp: 420,
+    maxHp: 800,
+    armor: 120,
+    maxArmor: 600,
+    isBoss: true,
+    accentColor: '#a3e635',
+  });
+  drawCharacterBadge(140, 100, {
+    label: 'Soldier',
+    hp: 50,
+    maxHp: 350,
+    isBoss: false,
+    accentColor: '#60a5fa',
+  });
+});
+
+test('render: a building roof only occludes units north of its footprint', () => {
+  const building = {
+    wx: 0,
+    wy: 0,
+    sortY: TILE_SIZE,
+    elev: 4,
+    style: 0,
+    seed: 1,
+    hasSouthBuilding: false,
+  };
+  assert(buildingOccludesUnit(building, 10, -10), 'unit behind the roof should be occluded');
+  assert(
+    !buildingOccludesUnit(building, -10, -10),
+    'a unit on the left sidewalk must not fade the roof'
+  );
+  assert(
+    !buildingOccludesUnit(building, 76, -10),
+    'a unit on the right sidewalk must not fade the roof'
+  );
+  assert(
+    !buildingOccludesUnit(building, 10, 10),
+    'a unit beside the building at its own row must not cut a tile away'
+  );
+  assert(!buildingOccludesUnit(building, 10, 200), 'south of the building is not occluded');
+  assert(!buildingOccludesUnit(building, 500, -10), 'far to the side is not occluded');
+  assert(
+    buildingOccludesUnit({ ...building, hasSouthBuilding: true }, 10, -10),
+    'a terraced building still has a roof that can cover a unit north of it'
+  );
+  assert(
+    !buildingOccludesUnit({ ...building, elev: 0 }, 10, -10),
+    'a flat building roof does not reach a unit north of it'
+  );
+});
+
 test('render: chunk ground layers and building sprites are cached', () => {
   withRenderState(
     {
@@ -205,6 +259,12 @@ test('render: chunk ground layers and building sprites are cached', () => {
       const firstSprite = building.sprite;
       drawBuilding(building);
       assertEqual(building.sprite, firstSprite, 'building sprite should be reused');
+
+      drawBuilding(building, true);
+      assert(building.cutawaySprite, 'cutaway sprite should be cached');
+      const firstCutaway = building.cutawaySprite;
+      drawBuilding(building, true);
+      assertEqual(building.cutawaySprite, firstCutaway, 'cutaway sprite should be reused');
 
       render();
       assert(chunk.groundCache, 'ground cache should be built on first render');

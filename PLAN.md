@@ -50,7 +50,9 @@ architecture description here.
   underlying turf income, upkeep is 15% of that income per tick, and construction takes 3
   ticks instead of 2, so Safehouses follow the Low/Mid/High economy instead of fixed dollars.
   Stale capture progress now clears when the last capturing unit dies or leaves, so a block
-  cannot remain stuck in “being captured”.
+  cannot remain stuck in “being captured”. Unit badges are drawn above buildings, and the
+  local Boss’s building roof fades by 10% (90% opacity) when it covers him; units beside
+  or south of a building no longer fade it, and AI units cannot trigger the fade.
 - **`0.13.0` — DONE:** territory-supported crew cap (`6 + 0.6 × owned blocks`, max 400)
   replaces the grid-side quota; full-map caps are 21/141/381 at 5/15/25 with a 1/1/4 free
   opening family; setup sliders show the full-map supported ceiling and the HUD shows

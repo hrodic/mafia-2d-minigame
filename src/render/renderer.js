@@ -25,8 +25,8 @@ import {
   shellCasings,
 } from './effects.js';
 import { canvas, ctx } from './canvas.js';
-import { drawBuilding, drawProp, drawStreetlightGlows, createAsphaltGrainTile } from './world.js';
-import { drawCharacter, drawDeadBody } from './characters.js';
+import { drawBuilding, drawProp, drawStreetlightGlows, createAsphaltGrainTile, buildingOccludesUnit } from './world.js';
+import { drawCharacter, drawCharacterBadge, drawDeadBody } from './characters.js';
 import { drawCityBackdrop } from './backdrop.js';
 import { renderMinimap } from './minimap.js';
 import { updateAndDrawRain, drawAmbientLight } from './weather.js';
@@ -84,6 +84,8 @@ window.addEventListener('resize', resizeCanvas);
 
 const renderables = [];
 const ambientLamps = [];
+const badgeDraws = [];
+const unitOccluders = [];
 const groundCacheQueue = [];
 const MAX_GROUND_CACHES = 16;
 let grainTile = null;
@@ -143,6 +145,8 @@ export function render(dt = 1 / 60) {
 
   renderables.length = 0;
   ambientLamps.length = 0;
+  badgeDraws.length = 0;
+  unitOccluders.length = 0;
 
   // 1. Ground tiles + Faction territory overlays & borders
   perf.start('renderWorld');
@@ -290,6 +294,9 @@ export function render(dt = 1 / 60) {
   perf.start('renderCollect');
   if (state.player.alive) {
     renderables.push({ type: 'player', sortY: state.player.y });
+    // Only the local Boss may cut a roof away. AI units keep their always-on-top
+    // badges, but cannot make distant buildings fade while the player is elsewhere.
+    unitOccluders.push({ x: state.player.x, y: state.player.y });
   }
   for (let i = 0; i < state.npcs.length; i++) {
     const u = state.npcs[i];
@@ -299,6 +306,18 @@ export function render(dt = 1 / 60) {
   perf.end('renderCollect');
 
   perf.start('renderSort');
+  const occludingBuildings = new Set();
+  for (let i = 0; i < renderables.length; i++) {
+    const item = renderables[i];
+    if (item.type !== 'building') continue;
+    for (let u = 0; u < unitOccluders.length; u++) {
+      const unit = unitOccluders[u];
+      if (buildingOccludesUnit(item, unit.x, unit.y)) {
+        occludingBuildings.add(item);
+        break;
+      }
+    }
+  }
   renderables.sort((a, b) => a.sortY - b.sortY);
   perf.end('renderSort');
 
@@ -306,13 +325,13 @@ export function render(dt = 1 / 60) {
   for (let i = 0; i < renderables.length; i++) {
     const item = renderables[i];
     if (item.type === 'building') {
-      drawBuilding(item);
+      drawBuilding(item, occludingBuildings.has(item));
     } else if (item.type === 'prop') {
       drawProp(item);
     } else if (item.type === 'player') {
       const localFaction = getLocalFaction();
       const pMeta = FACTION_META[localFaction];
-      drawCharacter(state.player.x, state.player.y, {
+      const config = {
         coatColor: pMeta.coat,
         accentColor: pMeta.accent,
         label: formatBossLabel(pMeta.ranks.BOSS, localPlayerName(localFaction), pMeta.name),
@@ -330,7 +349,9 @@ export function render(dt = 1 / 60) {
         isMoving: state.player.isMoving,
         walkPhase: state.player.walkPhase || 0,
         weapon: state.player.weapon,
-      });
+      };
+      drawCharacter(state.player.x, state.player.y, config);
+      badgeDraws.push({ x: state.player.x, y: state.player.y, config });
     } else if (item.type === 'npc') {
       const u = item.unit;
       const meta = FACTION_META[u.faction] || FACTION_META[Faction.NEUTRAL];
@@ -344,7 +365,7 @@ export function render(dt = 1 / 60) {
         ? formatBossLabel(rankName, npcBossName(u.faction), meta.name)
         : rankName;
 
-      drawCharacter(u.x, u.y, {
+      const config = {
         coatColor: isSpecialForce ? '#000000' : meta.coat,
         accentColor: meta.accent,
         label,
@@ -366,7 +387,9 @@ export function render(dt = 1 / 60) {
         isMoving: u.isMoving,
         walkPhase: u.walkPhase || 0,
         weapon: u.weapon,
-      });
+      };
+      drawCharacter(u.x, u.y, config);
+      badgeDraws.push({ x: u.x, y: u.y, config });
     }
   }
   perf.end('renderObjects');
@@ -565,6 +588,17 @@ export function render(dt = 1 / 60) {
   drawAmbientLight(ctx, viewW, viewH, atmosphereHour);
   updateAndDrawRain(ctx, viewW, viewH, dt, isRaining(state.weather));
   perf.end('renderAtmosphere');
+
+  // Unit badges are a deliberate HUD-like overlay: above buildings, labels and weather.
+  perf.start('renderBadges');
+  ctx.save();
+  ctx.translate(-camLeft, -camTop);
+  for (let i = 0; i < badgeDraws.length; i++) {
+    const badge = badgeDraws[i];
+    drawCharacterBadge(badge.x, badge.y, badge.config);
+  }
+  ctx.restore();
+  perf.end('renderBadges');
 
   perf.start('renderMinimap');
   renderMinimap(dt);

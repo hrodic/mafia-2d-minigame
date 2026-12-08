@@ -9,6 +9,35 @@ import { lampIntensityAt } from './weather.js';
 import { getPropFootprint } from '../world/geometry.js';
 
 const BUILDING_SPRITE_PAD = 12;
+const UNIT_OCCLUSION_HEIGHT = 54;
+
+/** Roof rectangle for a building: the part that covers units standing north of it. */
+export function getBuildingRoofBounds(item) {
+  const wallHeight = Math.max(0, item.elev * 15);
+  return {
+    x: item.wx,
+    y: item.wy - wallHeight,
+    w: TILE_SIZE,
+    h: TILE_SIZE,
+    wallHeight,
+  };
+}
+
+/**
+ * True when a building's roof covers a unit standing north of its footprint.
+ * Units beside or south of the building are not treated as occluded, so a
+ * nearby unit cannot make an entire tile disappear.
+ */
+export function buildingOccludesUnit(building, unitX, unitY) {
+  if (!building) return false;
+  if (unitY > building.wy) return false;
+  // Only a unit directly north of the tile may fade its roof. A unit on the
+  // neighbouring sidewalk or beside the building must not trigger it.
+  if (unitX < building.wx + 2 || unitX > building.wx + TILE_SIZE - 2) return false;
+  const roof = getBuildingRoofBounds(building);
+  const uy = unitY - UNIT_OCCLUSION_HEIGHT;
+  return uy < roof.y + roof.h && uy + UNIT_OCCLUSION_HEIGHT > roof.y;
+}
 
 function currentHour() {
   return (state.gameHour || 0) + (state.tickTimer || 0) / (state.tickDuration || 15);
@@ -139,7 +168,7 @@ function paintRoofDetails(g, item) {
   }
 }
 
-function paintBuildingSprite(g, item, wallHeight) {
+function paintBuildingSprite(g, item, wallHeight, cutaway = false) {
   const { style, hasSouthBuilding, hasEastBuilding, hasWestBuilding } = item;
   const wallY = TILE_SIZE;
 
@@ -165,9 +194,16 @@ function paintBuildingSprite(g, item, wallHeight) {
     g.fillRect(0, wallY, TILE_SIZE, 1);
   }
 
+  if (cutaway) g.globalAlpha = 0.9;
   g.fillStyle = style === 0 ? '#334155' : style === 1 ? '#44403c' : '#374151';
   g.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
   paintRoofDetails(g, item);
+  if (cutaway) {
+    g.globalAlpha = 1;
+    g.strokeStyle = 'rgba(226, 232, 240, 0.3)';
+    g.lineWidth = 1;
+    g.strokeRect(0.5, 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
+  }
 
   g.strokeStyle = 'rgba(15, 23, 42, 0.55)';
   g.lineWidth = 1.5;
@@ -189,8 +225,9 @@ function paintBuildingSprite(g, item, wallHeight) {
   g.fillRect(0, 0, 1, TILE_SIZE);
 }
 
-function getBuildingSprite(item) {
-  if (item.sprite) return item.sprite;
+function getBuildingSprite(item, cutaway = false) {
+  if (!cutaway && item.sprite) return item.sprite;
+  if (cutaway && item.cutawaySprite) return item.cutawaySprite;
   if (typeof document === 'undefined') return null;
   const wallHeight = Math.max(0, item.elev * 15);
   const sprite = document.createElement('canvas');
@@ -199,8 +236,9 @@ function getBuildingSprite(item) {
   const g = sprite.getContext('2d');
   if (!g) return null;
   g.translate(BUILDING_SPRITE_PAD, BUILDING_SPRITE_PAD);
-  paintBuildingSprite(g, item, wallHeight);
-  item.sprite = sprite;
+  paintBuildingSprite(g, item, wallHeight, cutaway);
+  if (cutaway) item.cutawaySprite = sprite;
+  else item.sprite = sprite;
   return sprite;
 }
 
@@ -220,9 +258,9 @@ function drawWindowLights(item, wallHeight) {
   }
 }
 
-export function drawBuilding(item) {
+export function drawBuilding(item, cutaway = false) {
   const wallHeight = Math.max(0, item.elev * 15);
-  const sprite = getBuildingSprite(item);
+  const sprite = getBuildingSprite(item, cutaway);
   if (!sprite) return;
   ctx.drawImage(sprite, item.wx - BUILDING_SPRITE_PAD, item.wy - wallHeight - BUILDING_SPRITE_PAD);
   if (!item.hasSouthBuilding && wallHeight > 0) drawWindowLights(item, wallHeight);

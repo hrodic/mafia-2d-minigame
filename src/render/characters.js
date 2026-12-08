@@ -451,8 +451,19 @@ export function drawCharacter(x, y, config) {
 
   ctx.restore();
   ctx.restore();
+}
 
-  // Overhead Rank/Boss Label, Armor Bar & HP Bar (anchored cleanly at state.world x, y)
+/** Always-on-top name, armor and HP badge for a unit. */
+export function drawCharacterBadge(x, y, config) {
+  const {
+    label,
+    hp,
+    maxHp,
+    armor = 0,
+    maxArmor = 0,
+    isBoss = false,
+    accentColor = '#f4f4f5',
+  } = config;
   const hasArmor = armor > 0 && maxArmor > 0;
   const barW = isBoss ? 36 : 28;
   const barH = 3.5;

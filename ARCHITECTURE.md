@@ -585,9 +585,13 @@ per-snapshot unit index (O(n) lookups). Chunk deltas and NAT/TURN work are track
 `render/renderer.js` culls chunks/tiles to the viewport, collects ground/buildings/props
 and characters into a depth-sorted list, and draws layers: a subtle world-space city
 backdrop (outside the playable chunks), ground + faction tint, capture bars, turf income
-labels, blood decals/corpses, waypoint and muzzle-accurate aim/reticle UI, characters (with
-HP/armor bars and rank labels), then effects (slash arcs, muzzle flashes, tracers, blood,
-sparks, casings, floating text). Blood droplets are reduced per hit, while larger and
+labels, blood decals/corpses, waypoint and muzzle-accurate aim/reticle UI, characters, then
+effects (slash arcs, muzzle flashes, tracers, blood, sparks, casings, floating text).
+Character HP/armor bars and rank/boss labels are drawn as a separate final overlay, so they
+stay visible above buildings. Only the local Boss can trigger the roof fade: when its body
+is north of a building footprint and overlaps the roof, the renderer draws a cached
+roof-fade sprite (10% fade, 90% opacity, bright outline, walls intact) instead of making the
+whole city transparent. Units beside or south of a building do not trigger the fade. Blood droplets are reduced per hit, while larger and
 longer-lived floor pools keep the scene readable; kill pools and corpses last twice as long
 as before. Character walk animation is distance-driven: `moveUnit`
 and guest interpolation advance `walkPhase`/`isMoving`, and `drawCharacter` uses one sine
