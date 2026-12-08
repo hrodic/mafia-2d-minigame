@@ -316,7 +316,7 @@ export function drawBuilding(item, cutaway = false) {
 
 export function drawProp(item) {
   const { wx, wy, prop, color, vertical, curbSide } = item;
-  const rect = getPropFootprint(prop, wx, wy, vertical, curbSide);
+  const rect = getPropFootprint(prop, wx, wy, vertical, curbSide, item.span || 1);
   if (prop === PropType.CAR && rect) {
     const { x: rx, y: ry, w: rw, h: rh } = rect;
     const horizontal = !vertical;
@@ -328,13 +328,13 @@ export function drawProp(item) {
 
     ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.roundRect(rx, ry, rw, rh, 7);
+    ctx.roundRect(rx, ry, rw, rh, 9);
     ctx.fill();
 
-    const cabinX = horizontal ? rx + rw * 0.28 : rx + 4;
-    const cabinY = horizontal ? ry + 4 : ry + rh * 0.28;
-    const cabinW = horizontal ? rw * 0.44 : rw - 8;
-    const cabinH = horizontal ? rh - 8 : rh * 0.44;
+    const cabinX = horizontal ? rx + rw * 0.28 : rx + 8;
+    const cabinY = horizontal ? ry + 8 : ry + rh * 0.28;
+    const cabinW = horizontal ? rw * 0.44 : rw - 16;
+    const cabinH = horizontal ? rh - 16 : rh * 0.44;
 
     ctx.fillStyle = 'rgba(15, 23, 42, 0.48)';
     ctx.beginPath();
@@ -343,11 +343,12 @@ export function drawProp(item) {
 
     ctx.fillStyle = 'rgba(125, 211, 252, 0.26)';
     if (horizontal) {
-      ctx.fillRect(cabinX + 2, ry + 6, 5, rh - 12);
-      ctx.fillRect(cabinX + cabinW - 7, ry + 6, 5, rh - 12);
+      // Rear glass then a wider windshield at the front of the cabin.
+      ctx.fillRect(cabinX + 2, cabinY + 3, 4, cabinH - 6);
+      ctx.fillRect(cabinX + cabinW - 8, cabinY + 3, 6, cabinH - 6);
     } else {
-      ctx.fillRect(rx + 6, cabinY + 2, rw - 12, 5);
-      ctx.fillRect(rx + 6, cabinY + cabinH - 7, rw - 12, 5);
+      ctx.fillRect(cabinX + 3, cabinY + 2, cabinW - 6, 4);
+      ctx.fillRect(cabinX + 3, cabinY + cabinH - 8, cabinW - 6, 6);
     }
 
     ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
@@ -366,12 +367,23 @@ export function drawProp(item) {
       ctx.fillRect(rx + rw - 2, ry + rh - 15, 3, 6);
     }
 
-    ctx.fillStyle = 'rgba(254, 240, 138, 0.9)';
-    if (horizontal) ctx.fillRect(rx + 1, ry + rh * 0.35, 2, 5);
-    else ctx.fillRect(rx + rw * 0.35, ry + 1, 5, 2);
-    ctx.fillStyle = 'rgba(248, 113, 113, 0.9)';
-    if (horizontal) ctx.fillRect(rx + rw - 3, ry + rh * 0.35, 2, 5);
-    else ctx.fillRect(rx + rw * 0.35, ry + rh - 3, 5, 2);
+    // Two warm headlights at the front and two dim red taillights at the rear.
+    ctx.fillStyle = 'rgba(255, 244, 214, 0.95)';
+    if (horizontal) {
+      ctx.fillRect(rx + rw - 3, ry + rh * 0.18, 2, 5);
+      ctx.fillRect(rx + rw - 3, ry + rh * 0.74, 2, 5);
+    } else {
+      ctx.fillRect(rx + rw * 0.18, ry + rh - 3, 5, 2);
+      ctx.fillRect(rx + rw * 0.74, ry + rh - 3, 5, 2);
+    }
+    ctx.fillStyle = 'rgba(220, 38, 38, 0.55)';
+    if (horizontal) {
+      ctx.fillRect(rx + 1, ry + rh * 0.18, 2, 5);
+      ctx.fillRect(rx + 1, ry + rh * 0.74, 2, 5);
+    } else {
+      ctx.fillRect(rx + rw * 0.18, ry + 1, 5, 2);
+      ctx.fillRect(rx + rw * 0.74, ry + 1, 5, 2);
+    }
   } else if (prop === PropType.DUMPSTER && rect) {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
     ctx.fillRect(rect.x + 1, rect.y + 2, rect.w, rect.h);

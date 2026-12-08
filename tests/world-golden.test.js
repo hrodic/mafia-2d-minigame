@@ -49,14 +49,15 @@ function chunkHash(seed, cx, cy) {
 
 test('golden: seeded chunks keep their exact generated output', () => {
   // [seed, cx, cy, expected FNV-1a hash of all tile/prop/income/faction data]
-  // Updated for the center-weighted income gradient and the edge promenade.
+  // Updated for 17-tile blocks: a two-tile promenade on every side, 3-5 double-tile
+  // parking bays and the center-weighted income gradient.
   const cases = [
-    [123456789, 0, 0, 'e6e785f7'],
-    [123456789, 3, 7, '5fd3b90a'],
-    [123456789, -2, 5, '0bec84a7'],
-    [42, 14, 14, '7868b31f'],
-    [987654321, 7, 3, '0058e16b'],
-    [1, 0, 0, '7128129c'],
+    [123456789, 0, 0, '75171c48'],
+    [123456789, 3, 7, '8ba0032d'],
+    [123456789, -2, 5, '0b23b621'],
+    [42, 14, 14, '10d6bfb8'],
+    [987654321, 7, 3, '27774df4'],
+    [1, 0, 0, 'b61f68a3'],
   ];
   for (const [seed, cx, cy, expected] of cases) {
     assertEqual(chunkHash(seed, cx, cy), expected, `seed ${seed} chunk ${cx},${cy}`);

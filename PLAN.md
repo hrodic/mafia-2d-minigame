@@ -52,15 +52,18 @@ architecture description here.
   Stale capture progress now clears when the last capturing unit dies or leaves, so a block
   cannot remain stuck in “being captured”. Unit badges are drawn above buildings, and the
   local Boss’s building roof fades by 10% (90% opacity) when it covers him; units beside
-  or south of a building no longer fade it, and AI units cannot trigger the fade. Edge
-  chunks reserve a two-tile walkable promenade, and the four map sides get a seed-shuffled
-  city limit: highway, solid building block, river quay, open sea or rail yard, with no
-  adjacent sides sharing a theme and no touching water sides. Visible building walls get one
-  ground-floor door and upper-floor windows; the border building block shows doors/windows
-  only on the north side. Landmark chunks replace one south-facing building with a unique
-  Bank, Casino, Armory or Precinct facade and sign. Street detail adds manholes, drains,
+  or south of a building no longer fade it, and AI units cannot trigger the fade. Every
+  block is now 17×17 with a two-tile walkable promenade on all four sides, and one
+  promenade edge is a seeded 3–5 bay parking lane (two tiles per bay) with 1–3 parked
+  cars in real car colours. The four map sides get a seed-shuffled city limit: highway,
+  solid building block, river quay, open sea or rail yard, with no adjacent sides sharing
+  a theme and no touching water sides. Visible building walls get one ground-floor door
+  and upper-floor windows; the border building block shows doors/windows only on the
+  north side. Landmark chunks replace one south-facing building with a unique Bank,
+  Casino, Armory or Precinct facade and sign. Street detail adds manholes, drains,
   pavement cracks, litter and deterministic sidewalk furniture while preserving the
-  existing pedestrian-walk stripes.
+  existing pedestrian-walk stripes; painted crossings now frame intersections on both
+  road axes.
 - **`0.13.0` — DONE:** territory-supported crew cap (`6 + 0.6 × owned blocks`, max 400)
   replaces the grid-side quota; full-map caps are 21/141/381 at 5/15/25 with a 1/1/4 free
   opening family; setup sliders show the full-map supported ceiling and the HUD shows

@@ -839,11 +839,20 @@ test('movement: generated chunks cache car collision rects', () => {
   assert(found, 'generated chunks should contain a car');
   const rect = found.chunk.propRects[found.ly][found.lx];
   assert(rect, 'car tile should have a cached collision rect');
-  assertEqual(
-    map.canMoveTo(rect.x + rect.w / 2, rect.y + rect.h / 2, 11),
-    false,
-    'the cached car rect should still block movement'
-  );
+  const samples = [
+    [rect.x + rect.w / 2, rect.y + rect.h / 2],
+    [rect.x + 2, rect.y + rect.h / 2],
+    [rect.x + rect.w - 2, rect.y + rect.h / 2],
+    [rect.x + rect.w / 2, rect.y + 2],
+    [rect.x + rect.w / 2, rect.y + rect.h - 2],
+  ];
+  for (const [x, y] of samples) {
+    assertEqual(
+      map.canMoveTo(x, y, 2),
+      false,
+      `the whole car body must block movement at ${x.toFixed(1)},${y.toFixed(1)}`
+    );
+  }
 });
 
 test('movement: moveUnit dodges perpendicular when blocked and dodge is enabled', () => {

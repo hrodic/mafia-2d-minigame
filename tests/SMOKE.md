@@ -44,10 +44,12 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   the legend matches.
 - [ ] Landmark facades: each landmark chunk shows a distinct south-facing frontage and sign —
   stone/gold Bank, neon Casino, shuttered Armory, blue police Precinct — on one building tile.
-- [ ] Street detail: the existing white painted pedestrian walks are unchanged. Manholes,
-  curb drains, pavement cracks and small litter appear on streets/sidewalks; a few
-  hydrants, benches, bins, meters, news boxes and corner traffic lights add life without
-  blocking movement.
+- [ ] Street detail: the existing white painted pedestrian walks are unchanged and now
+  frame intersections on both road axes. Manholes, curb drains, pavement cracks and small
+  litter appear on streets/sidewalks; a few hydrants, benches, bins, meters, news boxes and
+  corner traffic lights add life without blocking movement. Parking bays are two tiles
+  long with clearly larger, variably coloured cars that have two headlights, two dim
+  taillights, a wide windshield and a narrower rear window.
 - [ ] Armory: stand on your own Armory and buy Glock/MP9/ammo/armor for FREE; the armor cooldown
   still applies. Casino/Bank blocks pay 4×/2× income at the hourly tick.
 - [ ] Landmark heat: owning a Casino/Bank/Armory/Precinct adds +2/+1.5/+1/+0.5 attention heat
@@ -139,8 +141,10 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Map edge: each side uses a different themed city limit (highway, solid building
   block, river quay, open sea or rail yard), with a hazard barrier, fence, quay or compound
   wall at the playable edge. Adjacent sides never share a theme, and river/sea never touch.
-  The arrangement changes with the world seed. The outer two tiles of edge chunks are a walkable promenade, so
-  there is room to walk before the limit. The Boss cannot leave the grid.
+  The arrangement changes with the world seed. Every block has a two-tile walkable
+  promenade on all four sides, so there is room to walk before the limit; one promenade
+  edge is a seeded parking lane with 3–5 double-tile bays and 1–3 cars in varied colours,
+  and bays never touch a building. The Boss cannot leave the grid.
 - [ ] Building art: visible south walls have one ground-floor entrance door and upper-floor
   windows; windows never touch the floor, and door colour/awning/window layout varies.
   The north border building block shows doors/windows facing the map; east/west/south

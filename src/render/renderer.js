@@ -189,7 +189,8 @@ export function render(dt = 1 / 60) {
       }
       for (let i = 0; i < chunk.propRenderList.length; i++) {
         const p = chunk.propRenderList[i];
-        if (p.wx + TILE_SIZE >= camLeft && p.wx <= camRight && p.wy + TILE_SIZE >= camTop && p.wy - TILE_SIZE <= camBottom) {
+        // Cars span two tiles, so keep a wider margin on both axes when culling.
+        if (p.wx + TILE_SIZE * 2 >= camLeft && p.wx - TILE_SIZE <= camRight && p.wy + TILE_SIZE * 2 >= camTop && p.wy - TILE_SIZE * 2 <= camBottom) {
           if (p.prop === PropType.STREETLIGHT) ambientLamps.push(p);
           renderables.push(p);
         }

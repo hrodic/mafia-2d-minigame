@@ -12,10 +12,17 @@ import {
 } from '../src/world/geometry.js';
 
 test('geometry: car footprints follow orientation and curb side', () => {
-  assertDeepEqual(getCarFootprint(100, 200, false, 'N'), { x: 99, y: 225, w: 68, h: 36 });
-  assertDeepEqual(getCarFootprint(100, 200, false, 'S'), { x: 99, y: 205, w: 68, h: 36 });
-  assertDeepEqual(getCarFootprint(100, 200, true, 'W'), { x: 125, y: 199, w: 36, h: 68 });
-  assertDeepEqual(getCarFootprint(100, 200, true, 'E'), { x: 105, y: 199, w: 36, h: 68 });
+  assertDeepEqual(getCarFootprint(100, 200, false, 'N'), { x: 81, y: 217, w: 104, h: 44 });
+  assertDeepEqual(getCarFootprint(100, 200, false, 'S'), { x: 81, y: 205, w: 104, h: 44 });
+  assertDeepEqual(getCarFootprint(100, 200, true, 'W'), { x: 117, y: 181, w: 44, h: 104 });
+  assertDeepEqual(getCarFootprint(100, 200, true, 'E'), { x: 105, y: 181, w: 44, h: 104 });
+});
+
+test('geometry: a two-tile bay centres the car over both tiles', () => {
+  assertDeepEqual(getCarFootprint(100, 200, false, 'N', 2), { x: 114, y: 217, w: 104, h: 44 });
+  assertDeepEqual(getCarFootprint(100, 200, false, 'S', 2), { x: 114, y: 205, w: 104, h: 44 });
+  assertDeepEqual(getCarFootprint(100, 200, true, 'W', 2), { x: 117, y: 214, w: 44, h: 104 });
+  assertDeepEqual(getCarFootprint(100, 200, true, 'E', 2), { x: 105, y: 214, w: 44, h: 104 });
 });
 
 test('geometry: dumpster footprint is smaller and matches the drawn rect', () => {

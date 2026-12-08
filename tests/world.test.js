@@ -104,42 +104,59 @@ test('world: starting HQ corners use the normal generated income', () => {
   assert(hq.income < 1250, `corner income ${hq.income} should stay below the Mid hard floor`);
 });
 
-test('world: edge chunks reserve a walkable promenade strip', () => {
-  const northWest = new DistrictChunk(0, 0, GENERATION);
-  for (let y = 1; y < 14; y++) {
-    for (const x of [2, 3]) {
-      assert(
-        northWest.ground[y][x] !== TileType.BUILDING,
-        `west promenade tile ${x},${y} should be walkable`
-      );
+test('world: every chunk has a two-tile promenade and 3-5 double-tile parking bays', () => {
+  const chunk = new DistrictChunk(0, 0, GENERATION);
+  const last = CHUNK_SIZE - 1;
+  for (let i = 1; i < last; i++) {
+    for (let depth = 1; depth <= 2; depth++) {
+      assert(chunk.ground[depth][i] !== TileType.BUILDING, `north promenade ${i},${depth}`);
+      assert(chunk.ground[last - depth][i] !== TileType.BUILDING, `south promenade ${i},${last - depth}`);
+      assert(chunk.ground[i][depth] !== TileType.BUILDING, `west promenade ${depth},${i}`);
+      assert(chunk.ground[i][last - depth] !== TileType.BUILDING, `east promenade ${last - depth},${i}`);
     }
   }
-  for (let x = 1; x < 14; x++) {
-    for (const y of [2, 3]) {
+  for (let y = 0; y < CHUNK_SIZE; y++) {
+    for (let x = 0; x < CHUNK_SIZE; x++) {
+      if (chunk.ground[y][x] !== TileType.BUILDING) continue;
       assert(
-        northWest.ground[y][x] !== TileType.BUILDING,
-        `north promenade tile ${x},${y} should be walkable`
+        x >= 3 && x <= last - 3 && y >= 3 && y <= last - 3,
+        `building ${x},${y} must stay behind the promenade`
       );
     }
   }
 
-  const southEast = new DistrictChunk(14, 14, GENERATION);
-  for (let y = 1; y < 14; y++) {
-    for (const x of [11, 12]) {
-      assert(
-        southEast.ground[y][x] !== TileType.BUILDING,
-        `east promenade tile ${x},${y} should be walkable`
-      );
+  assert(
+    chunk.parkingBays.length >= 3 && chunk.parkingBays.length <= 5,
+    `parking bays ${chunk.parkingBays.length}`
+  );
+  assertEqual(
+    chunk.parkingSpaces.size,
+    chunk.parkingBays.length * 2,
+    'every bay must be exactly two tiles long'
+  );
+  const xs = new Set();
+  const ys = new Set();
+  for (const key of chunk.parkingSpaces) {
+    const [x, y] = key.split(',').map(Number);
+    xs.add(x);
+    ys.add(y);
+    assertEqual(chunk.ground[y][x], TileType.ASPHALT, `bay ${key} should be walkable asphalt`);
+    assert(
+      x === 1 || x === last - 1 || y === 1 || y === last - 1,
+      `bay ${key} must sit on the outer promenade row`
+    );
+  }
+  assert(xs.size === 1 || ys.size === 1, 'every bay must line a single block edge');
+
+  let cars = 0;
+  for (let y = 0; y < CHUNK_SIZE; y++) {
+    for (let x = 0; x < CHUNK_SIZE; x++) {
+      if (chunk.props[y][x] !== PropType.CAR) continue;
+      cars++;
+      assert(chunk.parkingSpaces.has(`${x},${y}`), `car ${x},${y} must occupy a painted bay`);
     }
   }
-  for (let x = 1; x < 14; x++) {
-    for (const y of [11, 12]) {
-      assert(
-        southEast.ground[y][x] !== TileType.BUILDING,
-        `south promenade tile ${x},${y} should be walkable`
-      );
-    }
-  }
+  assert(cars >= 1 && cars <= 3, `parked cars ${cars}`);
 });
 
 test('world: starting corners are assigned to the right factions', () => {
@@ -159,14 +176,22 @@ test('world: inactive rival slots do not own corners', () => {
   assertEqual(new DistrictChunk(last, last, generation).faction, Faction.RIVAL_3);
 });
 
-test('world: solid mask matches buildings and blocking props', () => {
+test('world: solid mask matches buildings and full parked-car bays', () => {
   const chunk = new DistrictChunk(4, 4, GENERATION);
+  const carSolid = new Set();
+  for (let ly = 0; ly < CHUNK_SIZE; ly++) {
+    for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+      if (chunk.props[ly][lx] !== PropType.CAR) continue;
+      carSolid.add(`${lx},${ly}`);
+      if (chunk.propVertical[ly][lx]) carSolid.add(`${lx},${ly + 1}`);
+      else carSolid.add(`${lx + 1},${ly}`);
+    }
+  }
   for (let ly = 0; ly < CHUNK_SIZE; ly++) {
     for (let lx = 0; lx < CHUNK_SIZE; lx++) {
       const ground = chunk.ground[ly][lx];
-      const prop = chunk.props[ly][lx];
       const expected =
-        ground === TileType.BUILDING || prop === PropType.CAR ? 1 : 0;
+        ground === TileType.BUILDING || carSolid.has(`${lx},${ly}`) ? 1 : 0;
       assertEqual(chunk.solidMask[ly * CHUNK_SIZE + lx], expected, `tile ${lx},${ly}`);
     }
   }

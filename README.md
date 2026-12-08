@@ -12,6 +12,8 @@ source module with esbuild (no bundling).
 ## Features
 
 - Procedural city of 5×5–25×25 district blocks (seeded, so multiplayer peers match).
+  Every block is 17×17 tiles with a two-tile promenade; one promenade edge is a seeded
+  3–5 bay parking lane (two tiles per bay) with 1–3 parked cars in real car colours.
 - 6 syndicate organizations, 2-4 per match, 4-rank hierarchy (Boss / Underboss /
   Captain / Soldier) with per-syndicate titles (Boss, Pakhan, Sottocapo …) and per-rank
   costs, upkeep, caps and weapons. A non-playable Police faction adds pistol-armed cops and

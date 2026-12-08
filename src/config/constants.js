@@ -1,7 +1,7 @@
 // World geometry, map defaults and global movement tuning.
 // Pure constants: no imports, no side effects.
 
-export const CHUNK_SIZE = 15;
+export const CHUNK_SIZE = 17;
 export const TILE_SIZE = 66;
 export const CHUNK_PX = CHUNK_SIZE * TILE_SIZE;
 

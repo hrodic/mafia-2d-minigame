@@ -39,7 +39,7 @@ src/
     spatial.js             chunk buckets for perception + 64 px collision grid for movement
     perf.js                optional zero-cost-when-disabled performance counters
   world/
-    chunk.js               DistrictChunk: seeded 15×15 blocks, solid mask + car rect cache
+    chunk.js               DistrictChunk: seeded 17×17 blocks, solid mask + car rect cache
     city.js                CityMap: chunk store, tile queries, collision, ring expansion
     landmarks.js           deterministic post-gen Armory/Precinct/Casino/Bank placement
     geometry.js            prop footprints (collision + raycast + drawing source)
@@ -231,16 +231,20 @@ spectating. Elimination of the player-slot faction emits `faction:eliminated` (n
 
 ## World
 
-- **DistrictChunk** (`world/chunk.js`) generates a 15×15 block from six archetypes with
-  buildings, alleys, plazas, cars, dumpsters, streetlights and trees. Generation is
-  deterministic from a world seed + chunk coordinates via an explicit
-  `createMulberry32(hashChunkSeed(...))` stream (no global `Math.random` mutation), so host
-  and guests build identical cities. Chunks precompute a solid mask and static render lists.
+- **DistrictChunk** (`world/chunk.js`) generates a 17×17 block from six archetypes with
+  buildings, alleys, plazas, cars, dumpsters, streetlights and trees. The road ring is the
+  outer tile; two promenade tiles line every block, and one promenade edge becomes a 3–5
+  bay parking lane (two tiles per bay) with 1–3 parked cars on a seeded side. Generation is
+  deterministic from
+  a world seed + chunk coordinates via an explicit `createMulberry32(hashChunkSeed(...))`
+  stream (no global `Math.random` mutation), so host and guests build identical cities.
+  Chunks precompute a solid mask and static render lists.
 - **CityMap** (`world/city.js`) stores chunks, answers tile queries
   (`worldToTile`, `isWalkable`, `isTileNavigable`), does radius collision
   (`canMoveTo`), snaps to nearest walkable points, and expands perimeter rings.
   Each `DistrictChunk` precomputes its static car collision rectangles; `canMoveTo`
-  uses them and still falls back to `getPropFootprint` for synthetic/test chunks.
+  scans two tiles around a unit so a two-tile car rect is always found, and still falls
+  back to `getPropFootprint` for synthetic/test chunks.
   `moveUnit` gathers the 3×3 neighbourhood once per step and reuses it for friendly
   push detection and both axis-collision checks. Facing is independent from movement:
   the player Boss faces the mouse, while AI units face their current target even while
@@ -589,16 +593,17 @@ seed-shuffled among highway, solid building block, river quay, open sea and rail
 (with a hazard barrier, fence, quay or compound wall at the playable edge), ground +
 faction tint, capture bars, turf income labels, blood decals/corpses, waypoint and
 muzzle-accurate aim/reticle UI, characters, then effects (slash arcs, muzzle flashes,
-tracers, blood, sparks, casings, floating text). Edge chunks reserve a two-tile walkable
-promenade before the belt, and river/sea never occupy touching sides. Visible south-facing
-building walls carry one ground-floor entrance door with upper-floor windows above it; the
-border building block shows doors and windows only on the north side, while its other
-orientations are roof-only because the camera never sees those walls. Landmark chunks replace
-one south-facing building frontage with a unique Bank, Casino, Armory or Precinct facade,
-sign and street-level trim. Ground passes add manholes, curb drains, pavement cracks and
-litter without touching the existing painted pedestrian-walk stripes; deterministic
-sidewalk furniture (hydrants, benches, bins, meters, news boxes, corner traffic lights) is
-depth-sorted with the world and never blocks movement.
+tracers, blood, sparks, casings, floating text). Every block has a two-tile promenade, and
+one promenade edge is a painted parking lane of two-tile bays on a seeded side; river/sea
+never occupy touching sides. Visible south-facing building walls carry one ground-floor entrance door
+with upper-floor windows above it; the border building block shows doors and windows only
+on the north side, while its other orientations are roof-only because the camera never sees
+those walls. Landmark chunks replace one south-facing building frontage with a unique Bank,
+Casino, Armory or Precinct facade, sign and street-level trim. Ground passes add manholes,
+curb drains, pavement cracks and litter without touching the existing painted
+pedestrian-walk stripes, and those crossings now frame every intersection on both road
+axes; deterministic sidewalk furniture (hydrants, benches, bins, meters,
+news boxes, corner traffic lights) is depth-sorted with the world and never blocks movement.
 Character HP/armor bars and rank/boss labels are drawn as a separate final overlay, so they
 stay visible above buildings. Only the local Boss can trigger the roof fade: when its body
 is north of a building footprint and overlaps the roof, the renderer draws a cached

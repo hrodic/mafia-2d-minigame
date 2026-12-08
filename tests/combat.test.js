@@ -539,7 +539,7 @@ test('combat: car footprints block bullet rays', () => {
   withCombatState({ world }, () => {
     const hit = traceBulletRay(0, 10, 0, MAX_PISTOL_RANGE);
     assertEqual(hit.blocked, true);
-    assert(hit.x >= 21 && hit.x <= 39, `car ray hit x=${hit.x}`);
+    assert(hit.x >= 17 && hit.x <= 25, `car ray hit x=${hit.x}`);
   });
 });
 

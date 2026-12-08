@@ -1,4 +1,4 @@
-// District blocks: seeded 15x15 urban layouts with buildings, props and render lists.
+// District blocks: seeded 17x17 urban layouts with buildings, props and render lists.
 
 import { CHUNK_SIZE, TILE_SIZE, CHUNK_PX, DEFAULT_GRID_SIZE } from '../config/constants.js';
 import { TileType, PropType, Faction } from '../config/enums.js';
@@ -7,7 +7,11 @@ import { ALL_FACTION_SLOTS } from '../config/organizations.js';
 import { hashChunkSeed, createMulberry32 } from '../core/rng.js';
 import { getCarFootprint } from './geometry.js';
 
-const CAR_PALETTE = ['#18181b', '#27272a', '#e4e4e7', '#1e293b', '#3f3f46', '#7f1d1d'];
+const CAR_PALETTE = [
+  '#0b0f14', '#1f2937', '#4b5563', '#9ca3af', '#e5e7eb', '#b91c1c',
+  '#7f1d1d', '#1d4ed8', '#1e3a8a', '#166534', '#0f766e', '#b45309',
+];
+const CAR_SPAN_TILES = 2;
 export const ASPHALT_COLOR = '#111318';
 
 function streetHash(seed, gx, gy, salt = 0) {
@@ -69,7 +73,6 @@ export class DistrictChunk {
     this.landmark = null;
     this.safehouse = null;
     this.generateUrbanBlock(rng);
-    this.reserveEdgePromenade(rng);
 
     this.buildSolidMask();
     this.buildPropRects();
@@ -122,7 +125,8 @@ export class DistrictChunk {
               wx,
               wy,
               this.propVertical[ly][lx],
-              this.propCurbSide[ly][lx]
+              this.propCurbSide[ly][lx],
+              CAR_SPAN_TILES
             );
             propSortY = carRect.y + carRect.h;
           } else if (prop === PropType.STREETLIGHT || prop === PropType.TREE) {
@@ -139,6 +143,7 @@ export class DistrictChunk {
             color: this.propColors[ly][lx],
             vertical: this.propVertical[ly][lx],
             curbSide: this.propCurbSide[ly][lx],
+            span: prop === PropType.CAR ? CAR_SPAN_TILES : 1,
           });
         }
       }
@@ -151,8 +156,19 @@ export class DistrictChunk {
         const idx = ly * CHUNK_SIZE + lx;
         const g = this.ground[ly][lx];
         const p = this.props[ly][lx];
-        this.solidMask[idx] =
-          g === TileType.BUILDING || p === PropType.CAR ? 1 : 0;
+        this.solidMask[idx] = g === TileType.BUILDING || p === PropType.CAR ? 1 : 0;
+      }
+    }
+    for (let ly = 0; ly < CHUNK_SIZE; ly++) {
+      for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+        if (this.props[ly][lx] !== PropType.CAR) continue;
+        // A parked car spans its two-tile bay, so both tiles are non-navigable.
+        const idx = ly * CHUNK_SIZE + lx;
+        if (this.propVertical[ly][lx]) {
+          if (ly + 1 < CHUNK_SIZE) this.solidMask[idx + CHUNK_SIZE] = 1;
+        } else if (lx + 1 < CHUNK_SIZE) {
+          this.solidMask[idx + 1] = 1;
+        }
       }
     }
   }
@@ -170,7 +186,8 @@ export class DistrictChunk {
           wx,
           wy,
           this.propVertical[ly][lx],
-          this.propCurbSide[ly][lx]
+          this.propCurbSide[ly][lx],
+          CAR_SPAN_TILES
         );
       }
     }
@@ -224,10 +241,22 @@ export class DistrictChunk {
               targetCtx.fillRect(wx + s, wy + 4, 4, TILE_SIZE - 8);
             }
           }
+          if ((ly === 0 || ly === CHUNK_SIZE - 1) && (lx === 1 || lx === CHUNK_SIZE - 2)) {
+            targetCtx.fillStyle = 'rgba(244, 244, 245, 0.32)';
+            for (let s = 4; s < TILE_SIZE - 4; s += 8) {
+              targetCtx.fillRect(wx + 4, wy + s, TILE_SIZE - 8, 4);
+            }
+          }
 
           if (this.props[ly][lx] === PropType.CAR) {
             const side = this.propCurbSide[ly][lx];
-            const rect = getCarFootprint(wx, wy, this.propVertical[ly][lx], side);
+            const rect = getCarFootprint(
+              wx,
+              wy,
+              this.propVertical[ly][lx],
+              side,
+              CAR_SPAN_TILES
+            );
             targetCtx.fillStyle = 'rgba(9, 9, 11, 0.45)';
             targetCtx.fillRect(rect.x + 2, rect.y + 3, rect.w, rect.h);
           }
@@ -247,7 +276,53 @@ export class DistrictChunk {
         }
       }
     }
+    this.drawParkingBays(targetCtx, originX, originY, minLx, maxLx, minLy, maxLy);
     this.drawStreetMarkings(targetCtx, originX, originY, minLx, maxLx, minLy, maxLy);
+  }
+
+  /** Painted two-tile parking bays, open toward the road they serve. */
+  drawParkingBays(targetCtx, originX, originY, minLx, maxLx, minLy, maxLy) {
+    if (!this.parkingBays) return;
+    targetCtx.strokeStyle = 'rgba(244, 244, 245, 0.3)';
+    targetCtx.lineWidth = 1.5;
+    const len = CAR_SPAN_TILES * TILE_SIZE;
+    for (const bay of this.parkingBays) {
+      if (bay.x < minLx - CAR_SPAN_TILES || bay.x > maxLx + 1) continue;
+      if (bay.y < minLy - CAR_SPAN_TILES || bay.y > maxLy + 1) continue;
+      const wx = originX + bay.x * TILE_SIZE;
+      const wy = originY + bay.y * TILE_SIZE;
+      const x0 = wx + 4.5;
+      const y0 = wy + 4.5;
+      const x1 = bay.vertical ? wx + TILE_SIZE - 4.5 : wx + len - 4.5;
+      const y1 = bay.vertical ? wy + len - 4.5 : wy + TILE_SIZE - 4.5;
+      targetCtx.beginPath();
+      if (bay.sideIndex === 0) {
+        // Road above: leave the top edge open.
+        targetCtx.moveTo(x0, y0);
+        targetCtx.lineTo(x0, y1);
+        targetCtx.lineTo(x1, y1);
+        targetCtx.lineTo(x1, y0);
+      } else if (bay.sideIndex === 1) {
+        // Road right: leave the right edge open.
+        targetCtx.moveTo(x1, y0);
+        targetCtx.lineTo(x0, y0);
+        targetCtx.lineTo(x0, y1);
+        targetCtx.lineTo(x1, y1);
+      } else if (bay.sideIndex === 2) {
+        // Road below: leave the bottom edge open.
+        targetCtx.moveTo(x0, y1);
+        targetCtx.lineTo(x0, y0);
+        targetCtx.lineTo(x1, y0);
+        targetCtx.lineTo(x1, y1);
+      } else {
+        // Road left: leave the left edge open.
+        targetCtx.moveTo(x0, y0);
+        targetCtx.lineTo(x1, y0);
+        targetCtx.lineTo(x1, y1);
+        targetCtx.lineTo(x0, y1);
+      }
+      targetCtx.stroke();
+    }
   }
 
   /** Flat street details that complement the existing painted pedestrian walks. */
@@ -265,6 +340,7 @@ export class DistrictChunk {
         ) {
           continue;
         }
+        if (this.parkingSpaces && this.parkingSpaces.has(`${lx},${ly}`)) continue;
         const wx = originX + lx * TILE_SIZE;
         const wy = originY + ly * TILE_SIZE;
         const hash = streetHash(
@@ -353,47 +429,62 @@ export class DistrictChunk {
   }
 
   /**
-   * Reserve a two-tile promenade along the map edge so the border has real
-   * walking room before the impassable city limit. Only edge chunks change;
-   * the buildings that remain face the promenade with clean walls.
+   * One promenade edge becomes a parking lane: 3-5 two-tile bays (6-10 tiles)
+   * and 1-3 deterministic parked cars. Bays stay walkable asphalt so the lane
+   * is never a wall, and cars never touch a building.
    */
-  reserveEdgePromenade(rng) {
-    const gridSize = Math.max(1, Number(this.generation.gridSize) || DEFAULT_GRID_SIZE);
-    const west = this.cx === 0;
-    const east = this.cx === gridSize - 1;
-    const north = this.cy === 0;
-    const south = this.cy === gridSize - 1;
-    if (!west && !east && !north && !south) return;
-
-    const depth = 2;
-    const clearProp = (x, y) => {
-      this.ground[y][x] = TileType.SIDEWALK;
-      this.elevation[y][x] = 1;
-      this.props[y][x] = PropType.NONE;
-      this.propColors[y][x] = '#18181b';
-      this.propVertical[y][x] = false;
-      this.propCurbSide[y][x] = 'N';
-    };
-    const decorate = (x, y) => {
-      if (rng() < 0.16) this.props[y][x] = PropType.TREE;
-    };
-
-    for (let y = 1; y < CHUNK_SIZE - 1; y++) {
-      for (let x = 1; x < CHUNK_SIZE - 1; x++) {
-        const onWest = west && x >= 2 && x < 2 + depth;
-        const onEast = east && x <= CHUNK_SIZE - 3 && x > CHUNK_SIZE - 3 - depth;
-        const onNorth = north && y >= 2 && y < 2 + depth;
-        const onSouth = south && y <= CHUNK_SIZE - 3 && y > CHUNK_SIZE - 3 - depth;
-        if (!onWest && !onEast && !onNorth && !onSouth) continue;
-        clearProp(x, y);
-        decorate(x, y);
+  generateParkingStrip() {
+    this.parkingSpaces = new Set();
+    this.parkingBays = [];
+    const LAST = CHUNK_SIZE - 1;
+    const seed = Number(this.generation.seed ?? 1) >>> 0;
+    const side = streetHash(seed, this.cx, this.cy, 21) % 4; // N/E/S/W
+    this.parkingSide = side;
+    const bays = 3 + (streetHash(seed, this.cx, this.cy, 22) % 3); // 3-5
+    const tiles = bays * CAR_SPAN_TILES;
+    const start = 4 + Math.floor((10 - tiles) / 2);
+    const vertical = side === 1 || side === 3;
+    for (let i = 0; i < bays; i++) {
+      const along = start + i * CAR_SPAN_TILES;
+      const x = vertical ? (side === 1 ? LAST - 1 : 1) : along;
+      const y = vertical ? along : side === 0 ? 1 : LAST - 1;
+      this.parkingBays.push({ x, y, vertical, sideIndex: side });
+      for (let s = 0; s < CAR_SPAN_TILES; s++) {
+        const tx = vertical ? x : x + s;
+        const ty = vertical ? y + s : y;
+        this.ground[ty][tx] = TileType.ASPHALT;
+        this.elevation[ty][tx] = 0;
+        this.props[ty][tx] = PropType.NONE;
+        this.parkingSpaces.add(`${tx},${ty}`);
       }
+    }
+
+    const carCount = 1 + (streetHash(seed, this.cx, this.cy, 23) % 3);
+    // Footprint helper hugs the opposite edge for a positive curb label.
+    const curbSide = side === 0 ? 'S' : side === 2 ? 'N' : side === 1 ? 'W' : 'E';
+    const usedBays = new Set();
+    const usedColors = new Set();
+    for (let c = 0; c < carCount; c++) {
+      let index = streetHash(seed, this.cx, this.cy, 30 + c) % bays;
+      while (usedBays.has(index)) index = (index + 1) % bays;
+      usedBays.add(index);
+      const bay = this.parkingBays[index];
+      this.props[bay.y][bay.x] = PropType.CAR;
+      let color = streetHash(seed, this.cx, this.cy, 40 + c) % CAR_PALETTE.length;
+      while (usedColors.has(color)) color = (color + 1) % CAR_PALETTE.length;
+      usedColors.add(color);
+      this.propColors[bay.y][bay.x] = CAR_PALETTE[color];
+      this.propVertical[bay.y][bay.x] = bay.vertical;
+      this.propCurbSide[bay.y][bay.x] = curbSide;
     }
   }
 
   generateUrbanBlock(rng) {
     const LAST = CHUNK_SIZE - 1;
-    const IN = CHUNK_SIZE - 2;
+    // The road ring stays at 0/LAST. Two promenade tiles (1..2) line every
+    // block, so the 11-tile archetype layout is offset one tile inward.
+    const INNER = 2;
+    const LAYOUT_OFFSET = 1;
 
     for (let ly = 0; ly < CHUNK_SIZE; ly++) {
       for (let lx = 0; lx < CHUNK_SIZE; lx++) {
@@ -408,8 +499,8 @@ export class DistrictChunk {
     const placeBuildingRect = (x0, y0, x1, y1, elevOverride = null, styleOverride = null) => {
       const elev = elevOverride !== null ? elevOverride : 2 + Math.floor(rng() * 3);
       const style = styleOverride !== null ? styleOverride : Math.floor(rng() * 3);
-      for (let y = y0; y <= y1; y++) {
-        for (let x = x0; x <= x1; x++) {
+      for (let y = y0 + LAYOUT_OFFSET; y <= y1 + LAYOUT_OFFSET; y++) {
+        for (let x = x0 + LAYOUT_OFFSET; x <= x1 + LAYOUT_OFFSET; x++) {
           this.ground[y][x] = TileType.BUILDING;
           this.elevation[y][x] = elev;
           this.buildingStyle[y][x] = style;
@@ -418,8 +509,8 @@ export class DistrictChunk {
     };
 
     const carvePlazaRect = (x0, y0, x1, y1) => {
-      for (let y = y0; y <= y1; y++) {
-        for (let x = x0; x <= x1; x++) {
+      for (let y = y0 + LAYOUT_OFFSET; y <= y1 + LAYOUT_OFFSET; y++) {
+        for (let x = x0 + LAYOUT_OFFSET; x <= x1 + LAYOUT_OFFSET; x++) {
           this.ground[y][x] = TileType.PLAZA;
           this.elevation[y][x] = 1;
         }
@@ -427,8 +518,8 @@ export class DistrictChunk {
     };
 
     const carveAlleyRect = (x0, y0, x1, y1) => {
-      for (let y = y0; y <= y1; y++) {
-        for (let x = x0; x <= x1; x++) {
+      for (let y = y0 + LAYOUT_OFFSET; y <= y1 + LAYOUT_OFFSET; y++) {
+        for (let x = x0 + LAYOUT_OFFSET; x <= x1 + LAYOUT_OFFSET; x++) {
           this.ground[y][x] = TileType.ALLEY;
           this.elevation[y][x] = 1;
         }
@@ -488,36 +579,14 @@ export class DistrictChunk {
       placeBuildingRect(10, 9, 12, 12, 2, 1);
     }
 
-    const parkingBays = [
-      { x: 4, y: 1, vert: false, side: 'N' },
-      { x: 10, y: 1, vert: false, side: 'N' },
-      { x: 4, y: IN, vert: false, side: 'S' },
-      { x: 10, y: IN, vert: false, side: 'S' },
-      { x: 1, y: 4, vert: true, side: 'W' },
-      { x: 1, y: 10, vert: true, side: 'W' },
-      { x: IN, y: 4, vert: true, side: 'E' },
-      { x: IN, y: 10, vert: true, side: 'E' },
-    ];
-    for (let i = parkingBays.length - 1; i > 0; i--) {
-      const j = Math.floor(rng() * (i + 1));
-      [parkingBays[i], parkingBays[j]] = [parkingBays[j], parkingBays[i]];
-    }
-    const targetCars = 2 + Math.floor(rng() * 2);
-    let placedCars = 0;
-    for (const bay of parkingBays) {
-      if (placedCars >= targetCars) break;
-      if (this.ground[bay.y][bay.x] === TileType.SIDEWALK && this.props[bay.y][bay.x] === PropType.NONE) {
-        this.ground[bay.y][bay.x] = TileType.ASPHALT;
-        this.elevation[bay.y][bay.x] = 0;
-        this.props[bay.y][bay.x] = PropType.CAR;
-        this.propColors[bay.y][bay.x] = CAR_PALETTE[Math.floor(rng() * CAR_PALETTE.length)];
-        this.propVertical[bay.y][bay.x] = bay.vert;
-        this.propCurbSide[bay.y][bay.x] = bay.side;
-        placedCars++;
-      }
-    }
+    this.generateParkingStrip();
 
-    const lampSpots = [[1, 1], [IN, 1], [1, IN], [IN, IN]];
+    const lampSpots = [
+      [INNER, INNER],
+      [CHUNK_SIZE - 3, INNER],
+      [INNER, CHUNK_SIZE - 3],
+      [CHUNK_SIZE - 3, CHUNK_SIZE - 3],
+    ];
     for (const [lx, ly] of lampSpots) {
       if (this.ground[ly][lx] === TileType.SIDEWALK && rng() < 0.78) {
         this.props[ly][lx] = PropType.STREETLIGHT;
@@ -531,15 +600,15 @@ export class DistrictChunk {
       || (y - 1 >= 0 && this.ground[y - 1][x] === TileType.BUILDING)
     );
 
-    for (let ly = 1; ly < LAST; ly++) {
-      for (let lx = 1; lx < LAST; lx++) {
+    for (let ly = INNER; ly <= CHUNK_SIZE - 3; ly++) {
+      for (let lx = INNER; lx <= CHUNK_SIZE - 3; lx++) {
         if (this.props[ly][lx] !== PropType.NONE) continue;
         const g = this.ground[ly][lx];
         if (g === TileType.ALLEY && nextToBuilding(lx, ly) && rng() < 0.07) {
           this.props[ly][lx] = PropType.DUMPSTER;
         } else if (
           (g === TileType.SIDEWALK || g === TileType.PLAZA) &&
-          (lx === 1 || lx === IN || ly === 1 || ly === IN) &&
+          (lx === INNER || lx === CHUNK_SIZE - 3 || ly === INNER || ly === CHUNK_SIZE - 3) &&
           rng() < 0.08
         ) {
           this.props[ly][lx] = PropType.TREE;

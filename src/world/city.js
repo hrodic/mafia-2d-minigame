@@ -117,10 +117,13 @@ export class CityMap {
       if (chunk.ground[ly][lx] === TileType.BUILDING) return false;
     }
 
-    const minGx = Math.floor((wx - radius - 8) / TILE_SIZE);
-    const maxGx = Math.floor((wx + radius + 8) / TILE_SIZE);
-    const minGy = Math.floor((wy - radius - 8) / TILE_SIZE);
-    const maxGy = Math.floor((wy + radius + 8) / TILE_SIZE);
+    // Props such as a two-tile parked car store their footprint on one tile, so
+    // scan far enough to find that tile from anywhere inside the body.
+    const propReach = radius + TILE_SIZE * 2;
+    const minGx = Math.floor((wx - propReach) / TILE_SIZE);
+    const maxGx = Math.floor((wx + propReach) / TILE_SIZE);
+    const minGy = Math.floor((wy - propReach) / TILE_SIZE);
+    const maxGy = Math.floor((wy + propReach) / TILE_SIZE);
 
     for (let gy = minGy; gy <= maxGy; gy++) {
       for (let gx = minGx; gx <= maxGx; gx++) {
