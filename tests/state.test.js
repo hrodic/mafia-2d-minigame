@@ -295,6 +295,7 @@ test('state factory: fresh default state matches the exported initial values', (
     Faction.RIVAL_3,
   ]);
   assertDeepEqual(fresh.selectedFactionOrgs, ['COSA_NOSTRA', 'BRATVA', 'TRIADS', 'CARTEL']);
+  assertDeepEqual(fresh.selectedFactionPalettes, ['LIME', 'SKY', 'AMBER', 'TEAL']);
   for (const faction of fresh.activeFactions) {
     assertEqual(fresh.factionTactics[faction].globalStance, GLOBAL_STANCE.EXPAND);
     assertEqual(fresh.factionTactics[faction].localOrder, LOCAL_ORDER.ATTACK);
@@ -405,8 +406,20 @@ test('state factory: applies and clamps match configuration', () => {
   assertEqual(fresh.activeFactionCount, 2);
   assertDeepEqual(fresh.activeFactions, [Faction.PLAYER, Faction.RIVAL_3]);
   assertDeepEqual(fresh.selectedFactionOrgs, ['BRATVA', 'COSA_NOSTRA', 'YAKUZA', 'CARTEL']);
+  assertDeepEqual(fresh.selectedFactionPalettes, ['SKY', 'LIME', 'ROSE', 'TEAL']);
   assertEqual(fresh.currentWorldSeed, 4242);
   assertEqual(fresh.gameStarted, true);
+});
+
+test('state factory: palette roster is unique and independent of organizations', () => {
+  const fresh = createGameState({
+    factionCount: 4,
+    orgRoster: ['COSA_NOSTRA', 'BRATVA', 'TRIADS', 'CARTEL'],
+    paletteRoster: ['ROSE', 'ROSE', 'NOPE', 'TEAL'],
+  });
+  assertDeepEqual(fresh.selectedFactionOrgs, ['COSA_NOSTRA', 'BRATVA', 'TRIADS', 'CARTEL']);
+  assertDeepEqual(fresh.selectedFactionPalettes, ['ROSE', 'LIME', 'SKY', 'TEAL']);
+  assertEqual(new Set(fresh.selectedFactionPalettes).size, 4);
 });
 
 test('state factory: active factions get cash and inactive slots are zeroed', () => {

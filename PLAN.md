@@ -84,6 +84,19 @@ architecture description here.
   7 Soldiers per tick. Full-map ceilings are 31/121/261/436/661 at 5/10/15/20/25.
   Equipment shops are limited to owned active Safehouses, Armories and Precincts; AI bosses
   that need gear path to the nearest of those.
+- **`0.15.0` — DONE:** two new organizations, **Nigerian Aye** (Axe Head / Chief Priest /
+  Chief Butcher / Axemen) and **Mocro Maffia** (De Baas / Rechterhand / Makelaar /
+  Uitvoerders); Yakuza renamed **Japanese Yakuza**. Colour is now a per-seat choice from six
+  curated palettes in single-player and the MP lobby, with organisations keeping only a
+  quick-play default; the host owns multiplayer choices and duplicate picks swap. All
+  organizations still carry a population-grounded skin-tone palette (American, Sicilian,
+  Slavic, Japanese, Chinese, Mexican, West African, North African and a multi-ethnic Police
+  set); each unit picks a stable tone from its faction palette, and corpses keep it. Units
+  also carry a faction-specific cosmetic silhouette independent of the selected palette:
+  officer/soldier headwear (fedora, ushanka, coppola, headwrap, hood and more), facial hair,
+  collar/lapel cut and one chest or mouth prop. The field manual now uses one combined
+  faction/rank table with a shared-stats footer and a reserved unique-feature column. Default
+  rosters, slot mapping and snapshot shape are unchanged.
 - **`0.13.0` — DONE:** territory-supported crew cap (`6 + 0.6 × owned blocks`, max 400)
   replaces the grid-side quota; full-map caps are 21/141/381 at 5/15/25 with a 1/1/4 free
   opening family; setup sliders show the full-map supported ceiling and the HUD shows
@@ -196,7 +209,7 @@ architecture description here.
     camera pans with WASD/arrows or minimap right-click. Gameplay controls are hidden and
     command dispatch is blocked; victory and police-victory notices name the winning faction.
   - **Faction palette:** every syndicate now has widely separated coat/accent/badge colors:
-    American Mafia lime-green, Russian Bratva ocean blue, Yakuza crimson, Chinese Triads
+    American Mafia lime-green, Russian Bratva ocean blue, Japanese Yakuza crimson, Chinese Triads
     gold, Sicilian Mafia violet, and Mexican Cartel turquoise. Turf tint, minimap swatches,
     lobby/HUD badges and sprite ties/hat bands all use the same faction colors, and armored
     syndicate units keep their coat visible under a translucent neutral vest.

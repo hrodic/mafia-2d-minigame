@@ -557,24 +557,23 @@
                 </label>
                 <span class="text-[10px] font-mono text-zinc-500">Single Player</span>
               </div>
-              <input
-                id="single-boss-name"
-                type="text"
-                maxlength="16"
-                value="Player"
-                placeholder="Player"
-                class="bg-zinc-900 border border-zinc-700 text-zinc-200 text-xs rounded-lg px-2.5 py-1.5 w-full focus:outline-none focus:border-emerald-500"
-              />
+              <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+                <input
+                  id="single-boss-name"
+                  type="text"
+                  maxlength="16"
+                  value="Player"
+                  placeholder="Player"
+                  class="flex-1 min-w-0 bg-zinc-900 border border-zinc-700 text-zinc-200 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-emerald-500"
+                />
+                <label class="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/60 px-2.5 py-1.5 cursor-pointer whitespace-nowrap">
+                  <input id="single-spectator" type="checkbox" class="accent-emerald-500" />
+                  <span class="text-[10px] leading-none text-zinc-300"><span class="font-bold text-zinc-100">Spectate</span> AI-only</span>
+                </label>
+              </div>
               <p class="text-[10px] text-zinc-500">
-                Shown as <span class="font-mono text-zinc-300">Boss &lt;Player&gt; (Syndicate)</span>.
+                Shown as <span class="font-mono text-zinc-300">Boss &lt;Player&gt; (Syndicate)</span>. Spectate runs all 2–4 factions under AI; you only watch and pan the camera.
               </p>
-              <label class="flex items-start gap-2 rounded-lg border border-zinc-800 bg-zinc-900/60 px-2.5 py-2 cursor-pointer">
-                <input id="single-spectator" type="checkbox" class="mt-0.5 accent-emerald-500" />
-                <span class="text-[10px] leading-relaxed text-zinc-400">
-                  <span class="font-bold text-zinc-200">Spectate an AI-only match</span><br />
-                  All 2–4 factions are controlled by AI. You only watch and pan the camera.
-                </span>
-              </label>
             </div>
 
             <!-- HOST MULTIPLAYER LOBBY PANEL -->
@@ -711,12 +710,35 @@
             <!-- Match Settings Wrapper (Hidden for Guest Joiners) -->
             <div id="match-settings-wrapper" class="grid grid-cols-1 xl:grid-cols-2 gap-3">
               <div id="match-impact-summary" class="match-impact hud-num xl:col-span-2">
-                <span class="match-impact-label">YOUR SETUP</span>
-                <span id="match-impact-text">225 neighborhoods · 183 Soldiers · 52 Captains · 26 Underbosses · 261 crew at full map · 15s ticks · $500–$1,000/tick</span>
-                <div class="match-presets" role="group" aria-label="Match presets">
-                  <button type="button" class="match-preset" data-preset="turbo" aria-pressed="false" title="10×10 · 10s tick · High income">Turbo</button>
-                  <button type="button" class="match-preset" data-preset="normal" aria-pressed="true" title="15×15 · 15s tick · Mid income">Normal</button>
-                  <button type="button" class="match-preset" data-preset="long" aria-pressed="false" title="20×20 · 25s tick · Mid income">Long game</button>
+                <div class="match-impact-head">
+                  <span class="match-impact-label">YOUR SETUP</span>
+                  <div class="match-presets" role="group" aria-label="Match presets">
+                    <button type="button" class="match-preset" data-preset="turbo" aria-pressed="false" title="10×10 · 10s tick · High income">Turbo</button>
+                    <button type="button" class="match-preset" data-preset="normal" aria-pressed="true" title="15×15 · 15s tick · Mid income">Normal</button>
+                    <button type="button" class="match-preset" data-preset="long" aria-pressed="false" title="20×20 · 25s tick · Mid income">Long game</button>
+                  </div>
+                </div>
+                <div id="match-impact-text" class="match-impact-grid">
+                  <div class="match-impact-stat">
+                    <span class="match-impact-key">MAP</span>
+                    <span class="match-impact-value">15×15</span>
+                    <span class="match-impact-sub">225 neighborhoods</span>
+                  </div>
+                  <div class="match-impact-stat">
+                    <span class="match-impact-key">CREW CEILING</span>
+                    <span class="match-impact-value">183 / 52 / 26</span>
+                    <span class="match-impact-sub">Soldiers / Captains / Underbosses · 261 crew total</span>
+                  </div>
+                  <div class="match-impact-stat">
+                    <span class="match-impact-key">TURF ECONOMY</span>
+                    <span class="match-impact-value">$500–$1,000</span>
+                    <span class="match-impact-sub">turf income per tick · 15s ticks</span>
+                  </div>
+                  <div class="match-impact-stat">
+                    <span class="match-impact-key">WAR</span>
+                    <span class="match-impact-value">4 syndicates</span>
+                    <span class="match-impact-sub">4 free Soldiers per syndicate</span>
+                  </div>
                 </div>
               </div>
 
@@ -993,7 +1015,7 @@
                   Combat, Crews, Turf & Police
                 </div>
               </div>
-              <span class="manual-section-hint">SHORTCUTS · WEAPONS · CREWS · POLICE</span>
+              <span class="manual-section-hint">SHORTCUTS · WEAPONS · SYNDICATES · CREWS · POLICE</span>
             </div>
             <div class="flex items-center justify-between border-b border-zinc-800 pb-1.5">
               <span class="text-[10px] font-mono text-zinc-500">DEEP REFERENCE</span>
@@ -1278,95 +1300,157 @@
             </div>
 
             <div class="manual-section">
-            <!-- Scannable rank table: cap, health, damage, hire and upkeep at a glance -->
-            <div class="bg-zinc-900/70 border border-zinc-800/90 rounded-lg p-2.5 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <div class="font-bold text-emerald-400 uppercase tracking-wider text-[10px]">
-                  Crime Family Ranks
-                </div>
-                <span class="text-[9px] font-mono text-zinc-500">HIRE · UPKEEP · REGEN · CAP</span>
+              <!-- Faction equivalence table: shared rank ladder + reserved future mechanics -->
+              <div class="manual-section-head">
+                <div class="manual-kicker">Faction Equivalents</div>
+                <span class="manual-section-hint">TITLES · SHARED RANKS · FUTURE MECHANICS</span>
               </div>
 
               <div class="manual-table-wrap">
-                <table class="manual-table manual-rank-table">
+                <table class="manual-table manual-table-compact manual-faction-table" aria-label="Faction rank equivalents and reserved unique feature slots">
+                  <colgroup>
+                    <col style="width: 17%" />
+                    <col style="width: 13%" />
+                    <col style="width: 15%" />
+                    <col style="width: 15%" />
+                    <col style="width: 13%" />
+                    <col style="width: 27%" />
+                  </colgroup>
                   <thead>
                     <tr>
-                      <th scope="col">Rank</th>
-                      <th scope="col" title="Health; armor absorbs damage first">HP</th>
-                      <th scope="col" title="Blade damage per hit">Dmg</th>
-                      <th scope="col" title="HP per second on friendly turf while not taking damage">Regen</th>
-                      <th scope="col" title="One-time recruitment cost">Hire</th>
-                      <th scope="col" title="Paid every hour">Upkeep</th>
-                      <th scope="col" title="Share of the full-map supported crew">Cap</th>
+                      <th scope="col">Faction</th>
+                      <th scope="col">Boss</th>
+                      <th scope="col">Underboss</th>
+                      <th scope="col">Captain</th>
+                      <th scope="col">Soldier</th>
+                      <th scope="col" title="Reserved for future faction-specific mechanics">Unique feature</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr class="tier-diamond">
-                      <th scope="row" class="rank-cell">
-                        <span class="rank-dot"></span>
-                        <span class="rank-names">
-                          <span class="rank-main">Boss</span>
-                          <span class="rank-alias">Boss · Pakhan · Oyabun · Shan Chu · Capofamiglia · Patrón</span>
-                        </span>
+                    <tr>
+                      <th scope="row" class="manual-faction-cell">
+                        <span class="manual-faction-name">American Mafia</span>
                       </th>
-                      <td class="stat-cell"><span class="stat-main">800</span><span class="stat-sub">+600 armor</span></td>
-                      <td class="stat-cell"><span class="stat-main">30–40</span><span class="stat-sub">blade</span></td>
-                      <td class="stat-cell"><span class="stat-main">5/s</span><span class="stat-sub">own turf</span></td>
-                      <td class="stat-cell"><span class="stat-main text-zinc-500">—</span><span class="stat-sub">armor $2,000 / 3 ticks</span></td>
-                      <td class="stat-cell"><span class="stat-main text-zinc-500">—</span></td>
-                      <td class="stat-cell"><span class="cap-pill">1</span></td>
+                      <td>Boss</td>
+                      <td>Sottocapo</td>
+                      <td>Caporegime</td>
+                      <td>Soldato</td>
+                      <td class="manual-feature-cell"><span class="manual-feature-empty" title="Reserved for future faction-specific mechanics">—</span></td>
                     </tr>
-                    <tr class="tier-gold">
-                      <th scope="row" class="rank-cell">
-                        <span class="rank-dot"></span>
-                        <span class="rank-names">
-                          <span class="rank-main">Underboss</span>
-                          <span class="rank-alias">Sottocapo · Avtoritet · Wakagashira · Fu Shan Chu · Contabile · Lugarteniente</span>
-                        </span>
+                    <tr>
+                      <th scope="row" class="manual-faction-cell">
+                        <span class="manual-faction-name">Russian Bratva</span>
                       </th>
-                      <td class="stat-cell"><span class="stat-main">800</span><span class="stat-sub">+200 armor</span></td>
-                      <td class="stat-cell"><span class="stat-main">25–35</span><span class="stat-sub">blade</span></td>
-                      <td class="stat-cell"><span class="stat-main">4/s</span><span class="stat-sub">own turf</span></td>
-                      <td class="stat-cell"><span class="stat-main money">$2,000</span></td>
-                      <td class="stat-cell"><span class="stat-main">$300</span><span class="stat-sub">/ hr</span></td>
-                      <td class="stat-cell"><span class="cap-pill" title="1 of every 10 supported crew slots">1/10</span></td>
+                      <td>Pakhan</td>
+                      <td>Avtoritet</td>
+                      <td>Brigadier</td>
+                      <td>Boyevik</td>
+                      <td class="manual-feature-cell"><span class="manual-feature-empty" title="Reserved for future faction-specific mechanics">—</span></td>
                     </tr>
-                    <tr class="tier-silver">
-                      <th scope="row" class="rank-cell">
-                        <span class="rank-dot"></span>
-                        <span class="rank-names">
-                          <span class="rank-main">Captain</span>
-                          <span class="rank-alias">Caporegime · Brigadier · Shateigashira · Hung Kwan · Caposocietà · Jefe de Plaza</span>
-                        </span>
+                    <tr>
+                      <th scope="row" class="manual-faction-cell">
+                        <span class="manual-faction-name">Japanese Yakuza</span>
                       </th>
-                      <td class="stat-cell"><span class="stat-main">600</span><span class="stat-sub">+100 armor</span></td>
-                      <td class="stat-cell"><span class="stat-main">20–30</span><span class="stat-sub">blade</span></td>
-                      <td class="stat-cell"><span class="stat-main">2/s</span><span class="stat-sub">own turf</span></td>
-                      <td class="stat-cell"><span class="stat-main money">$1,250</span></td>
-                      <td class="stat-cell"><span class="stat-main">$150</span><span class="stat-sub">/ hr</span></td>
-                      <td class="stat-cell"><span class="cap-pill" title="2 of every 10 supported crew slots">2/10</span></td>
+                      <td>Oyabun</td>
+                      <td>Wakagashira</td>
+                      <td>Shateigashira</td>
+                      <td>Kobun</td>
+                      <td class="manual-feature-cell"><span class="manual-feature-empty" title="Reserved for future faction-specific mechanics">—</span></td>
                     </tr>
-                    <tr class="tier-copper">
-                      <th scope="row" class="rank-cell">
-                        <span class="rank-dot"></span>
-                        <span class="rank-names">
-                          <span class="rank-main">Soldier</span>
-                          <span class="rank-alias">Soldato · Boyevik · Kobun · Sei Kau Tsai · Picciotto · Sicario</span>
-                        </span>
+                    <tr>
+                      <th scope="row" class="manual-faction-cell">
+                        <span class="manual-faction-name">Chinese Triads</span>
                       </th>
-                      <td class="stat-cell"><span class="stat-main">350</span></td>
-                      <td class="stat-cell"><span class="stat-main">15–25</span><span class="stat-sub">blade</span></td>
-                      <td class="stat-cell"><span class="stat-main">1/s</span><span class="stat-sub">own turf</span></td>
-                      <td class="stat-cell"><span class="stat-main money">$400</span></td>
-                      <td class="stat-cell"><span class="stat-main">$40</span><span class="stat-sub">/ hr</span></td>
-                      <td class="stat-cell"><span class="cap-pill" title="7 of every 10 supported crew slots">7/10</span></td>
+                      <td>Shan Chu</td>
+                      <td>Fu Shan Chu</td>
+                      <td>Hung Kwan</td>
+                      <td>Sei Kau Tsai</td>
+                      <td class="manual-feature-cell"><span class="manual-feature-empty" title="Reserved for future faction-specific mechanics">—</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row" class="manual-faction-cell">
+                        <span class="manual-faction-name">Sicilian Mafia</span>
+                      </th>
+                      <td>Capofamiglia</td>
+                      <td>Contabile</td>
+                      <td>Caposocietà</td>
+                      <td>Picciotto</td>
+                      <td class="manual-feature-cell"><span class="manual-feature-empty" title="Reserved for future faction-specific mechanics">—</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row" class="manual-faction-cell">
+                        <span class="manual-faction-name">Mexican Cartel</span>
+                      </th>
+                      <td>Patrón</td>
+                      <td>Lugarteniente</td>
+                      <td>Jefe de Plaza</td>
+                      <td>Sicario</td>
+                      <td class="manual-feature-cell"><span class="manual-feature-empty" title="Reserved for future faction-specific mechanics">—</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row" class="manual-faction-cell">
+                        <span class="manual-faction-name">Nigerian Aye</span>
+                      </th>
+                      <td>Axe Head</td>
+                      <td>Chief Priest</td>
+                      <td>Chief Butcher</td>
+                      <td>Axemen</td>
+                      <td class="manual-feature-cell"><span class="manual-feature-empty" title="Reserved for future faction-specific mechanics">—</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row" class="manual-faction-cell">
+                        <span class="manual-faction-name">Mocro Maffia</span>
+                      </th>
+                      <td>De Baas</td>
+                      <td>Rechterhand</td>
+                      <td>Makelaar</td>
+                      <td>Uitvoerders</td>
+                      <td class="manual-feature-cell"><span class="manual-feature-empty" title="Reserved for future faction-specific mechanics">—</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row" class="manual-faction-cell">
+                        <span class="manual-faction-name">Police<span class="manual-faction-tag">NPC</span></span>
+                      </th>
+                      <td>Commissioner</td>
+                      <td>Captain</td>
+                      <td>Sergeant</td>
+                      <td>Officer</td>
+                      <td class="manual-feature-cell"><span class="manual-feature-live">Non-playable · heat raids</span></td>
                     </tr>
                   </tbody>
+                  <tfoot>
+                    <tr class="manual-rank-stats-row">
+                      <th scope="row">Shared rank stats</th>
+                      <td>
+                        <span class="manual-rank-stat"><b>800 HP</b> · +600 armor<br>30–40 dmg · 5/s regen<br>+ armor $2,000 / 3 ticks · crew share 1</span>
+                      </td>
+                      <td>
+                        <span class="manual-rank-stat"><b>800 HP</b> · +200 armor<br>25–35 dmg · 4/s regen<br>$2,000 hire · $300/hr · crew share 1/10</span>
+                      </td>
+                      <td>
+                        <span class="manual-rank-stat"><b>600 HP</b> · +100 armor<br>20–30 dmg · 2/s regen<br>$1,250 hire · $150/hr · crew share 2/10</span>
+                      </td>
+                      <td>
+                        <span class="manual-rank-stat"><b>350 HP</b><br>15–25 dmg · 1/s regen<br>$400 hire · $40/hr · crew share 7/10</span>
+                      </td>
+                      <td class="manual-feature-cell"><span class="manual-feature-live">One reserved feature slot per faction</span></td>
+                    </tr>
+                  </tfoot>
                 </table>
               </div>
 
+              <p class="manual-note">
+                Every playable faction shares the same four-rank stat pipeline and combat/economy rules; only the titles differ today. The <b>Unique feature</b> column is reserved for future faction-specific mechanics. Police are non-playable and also field <b>Cop</b> and <b>Special Force</b> units outside the four-rank ladder.
+              </p>
+            </div>
+
+            <div class="manual-section">
+              <div class="manual-section-head">
+                <div class="manual-kicker">Crew, Economy & Police</div>
+                <span class="manual-section-hint">SUPPORT · UPKEEP · HEAT · TIMING</span>
+              </div>
               <p class="text-[10px] text-zinc-500 leading-relaxed">
-                Hire is one-time; upkeep is paid every hour. Each syndicate uses its own titles for the shared ranks (Boss, Pakhan, Sottocapo…). Crew support comes from territory and Safehouses: each owned turf supports 1 crew and each active Safehouse adds 3 — 31 crew on a full 5×5, 121 on 10×10, 261 on 15×15 and 661 on 25×25. The split is 1 Underboss / 2 Captains / 7 Soldiers per 10 crew, so the opening four crew are Soldiers. Lower each rank's ceiling in Crew Limits and set your own recruitment target in Crew Management. The economy widgets show Treasury, Income and Expenses. Income is center-weighted: downtown blocks pay more than corners inside the same Low/Mid/High tier, and every block including your starting HQ uses the same seeded roll. Each hour crew and Safehouse upkeep are paid first, then turf administration (light at first, up to 55% on a full map), crew corruption (0–50% as you fill the crew cap) and a 30% legal &amp; administration take on what remains. Owned landmarks add attention heat before the precinct shield: Casino +2, Bank +1.5, Armory +1, Precinct +0.5.
+                Hire is one-time; upkeep is paid every hour. Each of the eight playable syndicates uses its own titles for the shared ranks (Boss, Pakhan, Sottocapo…), while the stat pipeline is identical. Crew support comes from territory and Safehouses: each owned turf supports 1 crew and each active Safehouse adds 3 — 31 crew on a full 5×5, 121 on 10×10, 261 on 15×15 and 661 on 25×25. The split is 1 Underboss / 2 Captains / 7 Soldiers per 10 crew, so the opening four crew are Soldiers. Lower each rank's ceiling in Crew Limits and set your own recruitment target in Crew Management. The economy widgets show Treasury, Income and Expenses. Income is center-weighted: downtown blocks pay more than corners inside the same Low/Mid/High tier, and every block including your starting HQ uses the same seeded roll. Each hour crew and Safehouse upkeep are paid first, then turf administration (light at first, up to 55% on a full map), crew corruption (0–50% as you fill the crew cap) and a 30% legal &amp; administration take on what remains. Owned landmarks add attention heat before the precinct shield: Casino +2, Bank +1.5, Armory +1, Precinct +0.5.
               </p>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
@@ -1411,6 +1495,11 @@
               <ol class="manual-changelog-list">
                 <li>
                   <span class="manual-changelog-date">2026-12-08</span>
+                  <span class="manual-changelog-version">0.15</span>
+                  <span>Nigerian Aye and Mocro Maffia join the eight-syndicate roster with their own titles; new faction-equivalence table with a reserved unique-feature column.</span>
+                </li>
+                <li>
+                  <span class="manual-changelog-date">2026-12-08</span>
                   <span class="manual-changelog-version">0.14</span>
                   <span>21×21 blocks with promenades and parking, massed textured buildings, landmark facades, layered economy, turf and Safehouse crew support, four-Soldier opening, per-Safehouse recruitment, equipment shops only at Safehouse/Armory/Precinct with AI bosses pathing to them, and a clearer turf HUD.</span>
                 </li>
@@ -1453,11 +1542,6 @@
                   <span class="manual-changelog-date">2026-11-27</span>
                   <span class="manual-changelog-version">0.7.1</span>
                   <span>Manual pistol reload, health regeneration, unified boss markers and rebalanced speeds.</span>
-                </li>
-                <li>
-                  <span class="manual-changelog-date">2026-11-27</span>
-                  <span class="manual-changelog-version">0.7.0</span>
-                  <span>Critical hits, revised unit stats, richer blood and death effects, and slash/economy balance.</span>
                 </li>
               </ol>
             </div>

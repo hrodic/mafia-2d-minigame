@@ -9,6 +9,7 @@ import {
   defaultAiBossName,
   defaultHumanBossName,
   sanitizeBossName,
+  skinColorFor,
 } from '../config/organizations.js';
 import { state, getLocalFaction, getLocalBoss, isLocalBossAlive } from '../core/state.js';
 import { perf } from '../core/perf.js';
@@ -436,6 +437,8 @@ export function render(dt = 1 / 60) {
       const config = {
         coatColor: pMeta.coat,
         accentColor: pMeta.accent,
+        skinColor: skinColorFor(localFaction, state.player.id ?? 0),
+        style: pMeta.style,
         label: formatBossLabel(pMeta.ranks.BOSS, localPlayerName(localFaction), pMeta.name),
         hp: state.player.hp,
         maxHp: state.player.maxHp,
@@ -470,6 +473,8 @@ export function render(dt = 1 / 60) {
       const config = {
         coatColor: isSpecialForce ? '#000000' : meta.coat,
         accentColor: meta.accent,
+        skinColor: skinColorFor(u.faction, u.id),
+        style: meta.style,
         label,
         hp: u.hp,
         maxHp: u.maxHp,

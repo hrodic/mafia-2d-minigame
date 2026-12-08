@@ -28,7 +28,7 @@ src/
     enums.js               TileType, PropType, Faction, UnitRank
     balance.js             RANK_STATS, UNIT_CAPS, SLASH, PISTOL, MP9, income/cost + police tuning
     tactics.js             global stance / local order codes, aura radii, record factory
-    organizations.js       6 organizations, FACTION_META (incl. Police), slot helpers, ensureUniqueOrgs
+    organizations.js       8 organizations, FACTION_META (incl. Police), seat + skin palettes, slot helpers, ensureUniqueOrgs
   core/
     rng.js                 mulberry32, chunk seed hashing, explicit per-chunk RNG
     weather.js             pure day/night + rain schedule shared by sim and render
@@ -71,7 +71,7 @@ src/
     renderer.js            frame orchestration: culling, depth sort, layers, ground LRU cache
     world.js               cached building sprites, roof details, window lights, props
     weather.js             day/night lamps, ambient tint, capped noir rain
-    characters.js          characters + corpses
+    characters.js          characters + corpses with faction skin tones and cosmetic silhouettes
     effects.js             blood/decals/tracers/casings/sparks/floating text
     backdrop.js            subtle city pattern outside the playable chunks
     combatFx.js            event subscribers: combat facts -> visual effects

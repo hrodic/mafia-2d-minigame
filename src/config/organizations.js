@@ -16,9 +16,179 @@ export const RANK_LABELS = Object.freeze({
 // Keys/IDs are stable internal identifiers (also used in lobby/save state);
 // `name`/`short` are the full display names shown throughout the UI.
 //
-// Faction palette: six widely separated hues and values. `coat` colors the unit
-// sprite, `accent` the tie/hat band/label, and `badge` the turf, minimap and UI
-// swatches. Keep all three cohesive and mutually distinct across organizations.
+// Colour is a per-seat choice, not a permanent organization property. The six
+// curated palettes below are deliberately far apart in hue and luminance so a
+// 2-4 seat match can always use unique colours. `palette` on an organization is
+// only its quick-play default; the setup/lobby picker can override it.
+//
+// `skins` is the population-grounded skin-tone palette for the organization. The
+// first entry is the documented base tone; the rest are realistic variations
+// within the same population. Keep the palette on the organization rather than
+// on the unit so replicated state stays unchanged.
+const SKIN_PALETTES = Object.freeze({
+  // Documented bases: neutral-warm American peach, Mediterranean olive, Japanese
+  // ivory, Chinese golden, Mexican bronze and West African espresso. Slavic and
+  // North African sets are curated extensions; Police deliberately spans the
+  // city's population instead of representing one group.
+  AMERICAN: Object.freeze(['#DFAF92', '#D8B08C', '#C08A62', '#8A5A3C']),
+  SLAVIC: Object.freeze(['#E3BFA4', '#D6B094', '#C69C7E']),
+  JAPANESE: Object.freeze(['#EDD1B0', '#E3C39F', '#D8B58E']),
+  CHINESE: Object.freeze(['#E0B88A', '#D3A878', '#C49966']),
+  ITALIAN: Object.freeze(['#D8B08C', '#C99F78', '#B98D64']),
+  MEXICAN: Object.freeze(['#BA825A', '#A9714B', '#99633E']),
+  WEST_AFRICAN: Object.freeze(['#5C3824', '#4A2C1C', '#6B442E']),
+  NORTH_AFRICAN: Object.freeze(['#8F6B47', '#A17A53', '#7A5838']),
+  POLICE: Object.freeze(['#DFAF92', '#BA825A', '#8F6B47', '#5C3824']),
+  NEUTRAL: Object.freeze(['#C99B72']),
+});
+
+export const DEFAULT_SKIN_COLOR = SKIN_PALETTES.NEUTRAL[0];
+
+// Purely cosmetic unit profiles. These are deliberately independent of the
+// selected seat palette: hat shape, facial hair, collar cut and one small prop
+// carry the faction identity even after every colour is swapped. The renderer
+// reads these fields from FACTION_META; they never affect hitboxes or stats.
+const UNIT_STYLES = Object.freeze({
+  COSA_NOSTRA: Object.freeze({
+    hat: 'fedora',
+    soldierHat: 'none',
+    face: 'mustache',
+    collar: 'lapel',
+    prop: 'cigar',
+  }),
+  BRATVA: Object.freeze({
+    hat: 'ushanka',
+    soldierHat: 'flatcap',
+    face: 'beard',
+    collar: 'fur',
+    prop: 'chain',
+  }),
+  YAKUZA: Object.freeze({
+    hat: 'headband',
+    soldierHat: 'headband',
+    face: 'goatee',
+    collar: 'high',
+    prop: 'none',
+  }),
+  TRIADS: Object.freeze({
+    hat: 'roundcap',
+    soldierHat: 'none',
+    face: 'thinmustache',
+    collar: 'mandarin',
+    prop: 'jade',
+  }),
+  NDRANGHETA: Object.freeze({
+    hat: 'coppola',
+    soldierHat: 'coppola',
+    face: 'fullmustache',
+    collar: 'scarf',
+    prop: 'rosary',
+  }),
+  CARTEL: Object.freeze({
+    hat: 'vaquero',
+    soldierHat: 'bandana',
+    face: 'goatee',
+    collar: 'vest',
+    prop: 'bulletbelt',
+  }),
+  NIGERIAN_AYE: Object.freeze({
+    hat: 'headwrap',
+    soldierHat: 'none',
+    face: 'stubble',
+    collar: 'sash',
+    prop: 'axe',
+  }),
+  MOCRO_MAFFIA: Object.freeze({
+    hat: 'hood',
+    soldierHat: 'hood',
+    face: 'stubble',
+    collar: 'hood',
+    prop: 'keys',
+  }),
+});
+
+// Curated seat palettes. `coat` colors the unit sprite, `accent` the tie/hat band
+// and labels, and `badge` the turf, minimap and UI swatches. Keep all six
+// mutually distinct and readable on the dark city palette.
+export const FACTION_PALETTES = Object.freeze({
+  LIME: Object.freeze({
+    id: 'LIME',
+    name: 'Lime',
+    tint: 'rgba(132, 204, 22, 0.14)',
+    border: 'rgba(132, 204, 22, 0.85)',
+    badge: '#84cc16',
+    coat: '#3f6212',
+    accent: '#a3e635',
+  }),
+  SKY: Object.freeze({
+    id: 'SKY',
+    name: 'Sky',
+    tint: 'rgba(14, 165, 233, 0.14)',
+    border: 'rgba(14, 165, 233, 0.85)',
+    badge: '#0ea5e9',
+    coat: '#0369a1',
+    accent: '#60a5fa',
+  }),
+  ROSE: Object.freeze({
+    id: 'ROSE',
+    name: 'Rose',
+    tint: 'rgba(244, 63, 94, 0.14)',
+    border: 'rgba(244, 63, 94, 0.85)',
+    badge: '#f43f5e',
+    coat: '#7f1d1d',
+    accent: '#fda4af',
+  }),
+  AMBER: Object.freeze({
+    id: 'AMBER',
+    name: 'Amber',
+    tint: 'rgba(234, 179, 8, 0.14)',
+    border: 'rgba(234, 179, 8, 0.85)',
+    badge: '#eab308',
+    coat: '#a16207',
+    accent: '#fbbf24',
+  }),
+  VIOLET: Object.freeze({
+    id: 'VIOLET',
+    name: 'Violet',
+    tint: 'rgba(168, 85, 247, 0.14)',
+    border: 'rgba(168, 85, 247, 0.85)',
+    badge: '#a855f7',
+    coat: '#7e22ce',
+    accent: '#c084fc',
+  }),
+  TEAL: Object.freeze({
+    id: 'TEAL',
+    name: 'Teal',
+    tint: 'rgba(20, 184, 166, 0.14)',
+    border: 'rgba(20, 184, 166, 0.85)',
+    badge: '#14b8a6',
+    coat: '#0d9488',
+    accent: '#2dd4bf',
+  }),
+});
+
+export const ALL_PALETTE_IDS = Object.keys(FACTION_PALETTES);
+export const DEFAULT_PALETTE_ID = 'LIME';
+
+/** Merge an organization with one seat palette without changing its identity. */
+export function applyPalette(org, paletteId = null) {
+  const safeOrg = org || ORGANIZATIONS.COSA_NOSTRA;
+  const palette =
+    FACTION_PALETTES[paletteId] ||
+    FACTION_PALETTES[safeOrg.palette] ||
+    FACTION_PALETTES[DEFAULT_PALETTE_ID];
+  return {
+    ...safeOrg,
+    paletteId: palette.id,
+    paletteName: palette.name,
+    tint: palette.tint,
+    border: palette.border,
+    badge: palette.badge,
+    coat: palette.coat,
+    accent: palette.accent,
+  };
+}
+
 export const ORGANIZATIONS = {
   COSA_NOSTRA: {
     id: 'COSA_NOSTRA',
@@ -31,11 +201,9 @@ export const ORGANIZATIONS = {
       CAPTAIN: 'Caporegime',
       SOLDIER: 'Soldato',
     },
-    tint: 'rgba(132, 204, 22, 0.14)',
-    border: 'rgba(132, 204, 22, 0.85)',
-    badge: '#84cc16',
-    coat: '#3f6212',
-    accent: '#a3e635',
+    palette: 'LIME',
+    skins: SKIN_PALETTES.AMERICAN,
+    style: UNIT_STYLES.COSA_NOSTRA,
   },
   BRATVA: {
     id: 'BRATVA',
@@ -48,28 +216,24 @@ export const ORGANIZATIONS = {
       CAPTAIN: 'Brigadier',
       SOLDIER: 'Boyevik',
     },
-    tint: 'rgba(14, 165, 233, 0.14)',
-    border: 'rgba(14, 165, 233, 0.85)',
-    badge: '#0ea5e9',
-    coat: '#0369a1',
-    accent: '#60a5fa',
+    palette: 'SKY',
+    skins: SKIN_PALETTES.SLAVIC,
+    style: UNIT_STYLES.BRATVA,
   },
   YAKUZA: {
     id: 'YAKUZA',
-    name: 'Yakuza',
+    name: 'Japanese Yakuza',
     origin: 'Japan',
-    short: 'Yakuza',
+    short: 'Japanese Yakuza',
     ranks: {
       BOSS: 'Oyabun',
       UNDERBOSS: 'Wakagashira',
       CAPTAIN: 'Shateigashira',
       SOLDIER: 'Kobun',
     },
-    tint: 'rgba(244, 63, 94, 0.14)',
-    border: 'rgba(244, 63, 94, 0.85)',
-    badge: '#f43f5e',
-    coat: '#7f1d1d',
-    accent: '#fda4af',
+    palette: 'ROSE',
+    skins: SKIN_PALETTES.JAPANESE,
+    style: UNIT_STYLES.YAKUZA,
   },
   TRIADS: {
     id: 'TRIADS',
@@ -82,11 +246,9 @@ export const ORGANIZATIONS = {
       CAPTAIN: 'Hung Kwan',
       SOLDIER: 'Sei Kau Tsai',
     },
-    tint: 'rgba(234, 179, 8, 0.14)',
-    border: 'rgba(234, 179, 8, 0.85)',
-    badge: '#eab308',
-    coat: '#a16207',
-    accent: '#fbbf24',
+    palette: 'AMBER',
+    skins: SKIN_PALETTES.CHINESE,
+    style: UNIT_STYLES.TRIADS,
   },
   NDRANGHETA: {
     id: 'NDRANGHETA',
@@ -99,11 +261,9 @@ export const ORGANIZATIONS = {
       CAPTAIN: 'Caposocietà',
       SOLDIER: 'Picciotto',
     },
-    tint: 'rgba(168, 85, 247, 0.14)',
-    border: 'rgba(168, 85, 247, 0.85)',
-    badge: '#a855f7',
-    coat: '#7e22ce',
-    accent: '#c084fc',
+    palette: 'VIOLET',
+    skins: SKIN_PALETTES.ITALIAN,
+    style: UNIT_STYLES.NDRANGHETA,
   },
   CARTEL: {
     id: 'CARTEL',
@@ -116,11 +276,39 @@ export const ORGANIZATIONS = {
       CAPTAIN: 'Jefe de Plaza',
       SOLDIER: 'Sicario',
     },
-    tint: 'rgba(20, 184, 166, 0.14)',
-    border: 'rgba(20, 184, 166, 0.85)',
-    badge: '#14b8a6',
-    coat: '#0d9488',
-    accent: '#2dd4bf',
+    palette: 'TEAL',
+    skins: SKIN_PALETTES.MEXICAN,
+    style: UNIT_STYLES.CARTEL,
+  },
+  NIGERIAN_AYE: {
+    id: 'NIGERIAN_AYE',
+    name: 'Nigerian Aye',
+    origin: 'Nigeria',
+    short: 'Nigerian Aye',
+    ranks: {
+      BOSS: 'Axe Head',
+      UNDERBOSS: 'Chief Priest',
+      CAPTAIN: 'Chief Butcher',
+      SOLDIER: 'Axemen',
+    },
+    palette: 'LIME',
+    skins: SKIN_PALETTES.WEST_AFRICAN,
+    style: UNIT_STYLES.NIGERIAN_AYE,
+  },
+  MOCRO_MAFFIA: {
+    id: 'MOCRO_MAFFIA',
+    name: 'Mocro Maffia',
+    origin: 'Morocco / Netherlands',
+    short: 'Mocro Maffia',
+    ranks: {
+      BOSS: 'De Baas',
+      UNDERBOSS: 'Rechterhand',
+      CAPTAIN: 'Makelaar',
+      SOLDIER: 'Uitvoerders',
+    },
+    palette: 'AMBER',
+    skins: SKIN_PALETTES.NORTH_AFRICAN,
+    style: UNIT_STYLES.MOCRO_MAFFIA,
   },
 };
 
@@ -157,11 +345,12 @@ export const FACTION_META = {
     badge: '#52525b',
     coat: '#52525b',
     accent: '#a1a1aa',
+    skins: SKIN_PALETTES.NEUTRAL,
   },
-  [Faction.PLAYER]: { ...ORGANIZATIONS.COSA_NOSTRA },
-  [Faction.RIVAL_1]: { ...ORGANIZATIONS.BRATVA },
-  [Faction.RIVAL_2]: { ...ORGANIZATIONS.TRIADS },
-  [Faction.RIVAL_3]: { ...ORGANIZATIONS.CARTEL },
+  [Faction.PLAYER]: applyPalette(ORGANIZATIONS.COSA_NOSTRA),
+  [Faction.RIVAL_1]: applyPalette(ORGANIZATIONS.BRATVA),
+  [Faction.RIVAL_2]: applyPalette(ORGANIZATIONS.TRIADS),
+  [Faction.RIVAL_3]: applyPalette(ORGANIZATIONS.CARTEL),
   [Faction.POLICE]: {
     name: 'Police',
     short: 'Police',
@@ -178,8 +367,28 @@ export const FACTION_META = {
     badge: '#f4f4f5',
     coat: '#09090b',
     accent: '#f4f4f5',
+    skins: SKIN_PALETTES.POLICE,
   },
 };
+
+/**
+ * Pick a stable skin tone for a unit. The palette's first entry is the group's
+ * documented base tone; extra entries provide realistic variation within the
+ * population. Hashing the unit id keeps a unit's tone consistent across frames,
+ * snapshots and its corpse without adding a replicated unit field.
+ */
+export function skinColorFor(faction, seed = 0) {
+  // Accept a live faction slot (PLAYER/RIVAL_1/…) or a stable organization id
+  // (COSA_NOSTRA/…) so setup previews and corpse calls can share one helper.
+  const meta =
+    FACTION_META[faction] || ORGANIZATIONS[faction] || FACTION_META[Faction.NEUTRAL];
+  const palette =
+    Array.isArray(meta?.skins) && meta.skins.length > 0 ? meta.skins : [DEFAULT_SKIN_COLOR];
+  const value = Number(seed);
+  const safeSeed = Number.isFinite(value) ? Math.trunc(value) : 0;
+  const mixed = Math.imul(safeSeed + 1, 2654435761) >>> 0;
+  return palette[mixed % palette.length];
+}
 
 export const ALL_FACTION_SLOTS = [
   Faction.PLAYER,
@@ -220,4 +429,32 @@ export function ensureUniqueOrgs(list) {
     result.push(candidate);
   }
   return result;
+}
+
+/**
+ * Return exactly 4 unique palette ids. A 2-4 seat match can therefore always keep
+ * colours distinct; invalid or duplicate input falls back to the first unused
+ * palette. Used by setup, the lobby and `createGameState`.
+ */
+export function ensureUniquePalettes(list) {
+  const used = new Set();
+  const result = [];
+  for (let i = 0; i < 4; i++) {
+    let candidate = list?.[i];
+    if (!candidate || !FACTION_PALETTES[candidate] || used.has(candidate)) {
+      candidate = ALL_PALETTE_IDS.find((id) => !used.has(id)) || ALL_PALETTE_IDS[0];
+    }
+    used.add(candidate);
+    result.push(candidate);
+  }
+  return result;
+}
+
+/** Derive a seat palette roster from each organization's quick-play default. */
+export function defaultPalettesForOrgs(orgIds) {
+  const requested = [];
+  for (let i = 0; i < 4; i++) {
+    requested.push(ORGANIZATIONS[orgIds?.[i]]?.palette || DEFAULT_PALETTE_ID);
+  }
+  return ensureUniquePalettes(requested);
 }

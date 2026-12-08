@@ -4,7 +4,7 @@
 
 import { Faction } from '../config/enums.js';
 import { clampMatchUnitCaps } from '../config/balance.js';
-import { FACTION_META, defaultHumanBossName, ensureUniqueOrgs, sanitizeBossName } from '../config/organizations.js';
+import { FACTION_META, defaultHumanBossName, ensureUniqueOrgs, ensureUniquePalettes, sanitizeBossName } from '../config/organizations.js';
 import { state, getLocalBoss } from '../core/state.js';
 import { initWorld } from '../sim/match.js';
 import { showToast } from '../ui/menus.js';
@@ -45,6 +45,7 @@ export const mpNet = (() => {
       incomeTier: state.currentIncomeTier,
       factionCount: state.activeFactionCount,
       orgRoster: ensureUniqueOrgs(state.selectedFactionOrgs),
+      paletteRoster: ensureUniquePalettes(state.selectedFactionPalettes),
       unitCaps: clampMatchUnitCaps(gridSize, state.matchUnitCaps),
     };
   }
@@ -58,7 +59,9 @@ export const mpNet = (() => {
       payload.factionCount,
       payload.orgRoster,
       payload.worldSeed,
-      payload.unitCaps
+      payload.unitCaps,
+      false,
+      payload.paletteRoster
     );
   }
 
@@ -254,9 +257,27 @@ export const mpNet = (() => {
     }
   }
 
-  function launchMultiplayerMatch(gridSize, tickSeconds, incomeTier, factionCount, orgRoster, unitCaps, seedOverride = null) {
+  function launchMultiplayerMatch(
+    gridSize,
+    tickSeconds,
+    incomeTier,
+    factionCount,
+    orgRoster,
+    paletteRoster,
+    unitCaps,
+    seedOverride = null
+  ) {
     if (host) {
-      host.launchMatch({ gridSize, tickSeconds, incomeTier, factionCount, orgRoster, unitCaps, seedOverride });
+      host.launchMatch({
+        gridSize,
+        tickSeconds,
+        incomeTier,
+        factionCount,
+        orgRoster,
+        paletteRoster,
+        unitCaps,
+        seedOverride,
+      });
     }
   }
 

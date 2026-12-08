@@ -152,14 +152,16 @@ test('ui: setup screen has a visible CTA, unified manual and live impact summary
   assertEqual(doc.getElementById('btn-manual-play').textContent.trim(), 'Play');
 
   assertEqual(doc.querySelectorAll('#setup-panel-manual .manual-tab').length, 0);
-  assertEqual(doc.querySelectorAll('#setup-panel-manual .manual-section').length, 5);
+  assertEqual(doc.querySelectorAll('#setup-panel-manual .manual-section').length, 6);
   const manualText = doc.getElementById('setup-panel-manual').textContent;
   assert(manualText.includes('Quick Summary'), 'quick summary section missing');
   assert(manualText.includes('Manual & Wiki'), 'manual/wiki section missing');
   assert(manualText.includes('Changelog'), 'changelog section missing');
   assert(manualText.includes('City & Turf'), 'city/turf section missing');
+  assert(manualText.includes('Faction Equivalents'), 'faction equivalence section missing');
   assert(manualText.includes('Expand radar'), 'radar shortcut missing');
   assertEqual(doc.querySelectorAll('.manual-changelog-list li').length, 10);
+  assertEqual(doc.querySelector('.manual-changelog-version').textContent.trim(), '0.15');
   const guide = doc.getElementById('multiplayer-guide');
   assert(guide, 'multiplayer guide missing');
   assert(doc.getElementById('mp-join-panel').contains(guide), 'multiplayer guide belongs in the Join tab');
@@ -195,15 +197,32 @@ test('ui: single-player setup has a boss name defaulting to Player', async () =>
   assertEqual(input.getAttribute('maxlength'), '16');
 });
 
-test('ui: hierarchy manual is a scannable rank table', async () => {
+test('ui: hierarchy manual is one comprehensive faction/rank table', async () => {
   const html = await fetchIndexHtml();
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const panel = doc.getElementById('setup-panel-manual');
   assert(panel, 'field manual panel missing');
-  const table = panel.querySelector('table.manual-rank-table');
-  assert(table, 'hierarchy rank table missing');
-  assert(table.textContent.includes('Boss · Pakhan'), 'rank table should keep per-syndicate titles');
-  assert(table.textContent.includes('Sottocapo · Avtoritet'), 'underboss titles missing');
+  const table = panel.querySelector('table.manual-faction-table');
+  assert(table, 'combined faction/rank table missing');
+  assert(table.textContent.includes('Boss'), 'boss title missing');
+  assert(table.textContent.includes('Pakhan'), 'per-syndicate boss titles missing');
+  assert(table.textContent.includes('Sottocapo'), 'underboss titles missing');
+  assert(table.textContent.includes('Axe Head'), 'new Aye boss title missing');
+  assert(table.textContent.includes('De Baas'), 'new Mocro boss title missing');
+  assert(!panel.querySelector('table.manual-rank-table'), 'the old separate rank table should be gone');
+
+  const footer = table.querySelector('tfoot');
+  assert(footer, 'shared rank stats footer missing');
+  const statText = footer.textContent;
+  for (const value of [
+    '$2,000', '$1,250', '$400', '$300', '$150', '$40',
+    '800', '600', '350', '+600 armor', '+200 armor', '+100 armor',
+    '5/s', '4/s', '2/s', '1/s', '30–40', '25–35', '20–30', '15–25',
+    'crew share 1', 'crew share 1/10', 'crew share 2/10', 'crew share 7/10',
+  ]) {
+    assert(statText.includes(value), `combined rank stats should show ${value}`);
+  }
+
   assert(panel.textContent.includes('Critical hits'), 'critical-hit explanation missing');
   assert(panel.textContent.includes('20%'), 'back-hit critical chance missing');
   const glockIcon = panel.querySelector('.manual-card-gun .manual-card-icon-glock svg');
@@ -213,17 +232,6 @@ test('ui: hierarchy manual is a scannable rank table', async () => {
   const normalizeSvg = (el) => el.innerHTML.replace(/\s+/g, '');
   assertEqual(normalizeSvg(glockIcon), normalizeSvg(doc.getElementById('weapon-icon-pistol')));
   assertEqual(normalizeSvg(mp9Icon), normalizeSvg(doc.getElementById('weapon-icon-mp9')));
-  assertEqual(table.querySelectorAll('tbody tr').length, 4);
-
-  const headers = [...table.querySelectorAll('thead th')].map((th) => th.textContent.trim().toLowerCase());
-  for (const header of ['rank', 'hp', 'dmg', 'regen', 'hire', 'upkeep', 'cap']) {
-    assert(headers.includes(header), `missing "${header}" column`);
-  }
-
-  const text = table.textContent;
-  for (const value of ['$2,000', '$1,250', '$400', '800', '600', '350', '5/s', '4/s', '2/s', '1/s', '1/10', '2/10', '7/10']) {
-    assert(text.includes(value), `rank table should show ${value}`);
-  }
 
   const controls = panel.querySelector('table.manual-controls');
   assert(controls, 'field manual needs the controls shortcut table');
@@ -237,11 +245,65 @@ test('ui: hierarchy manual is a scannable rank table', async () => {
   assert(!panel.querySelector('.manual-shortcuts'), 'no duplicate shortcut strip above the table');
 
   const css = await (await fetch('../styles.css', { cache: 'no-store' })).text();
-  assert(/\.manual-table\s*\{[^}]*border-collapse/s.test(css), 'rank table styling missing');
-  assert(/\.manual-table-wrap\s*\{[^}]*overflow-x:\s*auto/s.test(css), 'rank table needs horizontal fallback');
+  assert(/\.manual-table\s*\{[^}]*border-collapse/s.test(css), 'manual table styling missing');
+  assert(/\.manual-table-wrap\s*\{[^}]*overflow-x:\s*auto/s.test(css), 'manual table needs horizontal fallback');
   for (const value of ['Mobility & Capture', 'Attack Timing', '1 capture point/tick', '0.8s cooldown', '1.5× for 4.0s', 'MP9 SMG', '0.1s automatic fire', '601–700']) {
     assert(panel.textContent.includes(value), `manual should expose ${value}`);
   }
+});
+
+test('ui: faction equivalents table keeps every rank title and a future feature slot', async () => {
+  const html = await fetchIndexHtml();
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const panel = doc.getElementById('setup-panel-manual');
+  const table = panel.querySelector('table.manual-faction-table');
+  assert(table, 'faction equivalence table missing');
+  assertEqual(
+    table.getAttribute('aria-label'),
+    'Faction rank equivalents and reserved unique feature slots'
+  );
+
+  const headers = [...table.querySelectorAll('thead th')].map((th) =>
+    th.textContent.trim().toLowerCase()
+  );
+  for (const header of ['faction', 'boss', 'underboss', 'captain', 'soldier', 'unique feature']) {
+    assert(headers.includes(header), `faction table missing "${header}" column`);
+  }
+
+  const rows = [...table.querySelectorAll('tbody tr')];
+  assertEqual(rows.length, 9, 'eight playable factions plus the Police reference row');
+  const text = table.textContent;
+  for (const value of [
+    'American Mafia', 'Russian Bratva', 'Japanese Yakuza', 'Chinese Triads', 'Sicilian Mafia',
+    'Mexican Cartel', 'Nigerian Aye', 'Mocro Maffia', 'Police',
+    'Axe Head', 'Chief Priest', 'Chief Butcher', 'Axemen',
+    'De Baas', 'Rechterhand', 'Makelaar', 'Uitvoerders',
+    'Commissioner', 'Sergeant', 'Officer',
+  ]) {
+    assert(text.includes(value), `faction table should expose ${value}`);
+  }
+
+  const featureCells = rows.map((row) => row.lastElementChild.textContent.trim());
+  assertEqual(
+    featureCells.filter((value) => value === '—').length,
+    8,
+    'each playable faction keeps an empty reserved feature slot'
+  );
+  assert(
+    featureCells.some((value) => value.includes('Non-playable')),
+    'Police row should explain that it is not playable'
+  );
+
+  const rankTable = table;
+  for (const alias of ['Axe Head', 'De Baas', 'Chief Priest', 'Rechterhand', 'Chief Butcher', 'Makelaar', 'Axemen', 'Uitvoerders']) {
+    assert(rankTable.textContent.includes(alias), `rank aliases should include ${alias}`);
+  }
+  assert(table.querySelector('.manual-rank-stats-row'), 'shared rank stats row missing');
+
+  const css = await (await fetch('../styles.css', { cache: 'no-store' })).text();
+  assert(/\.manual-faction-table\s*\{[^}]*min-width:\s*640px/s.test(css), 'faction table needs a scroll-safe width');
+  assert(/\.manual-feature-empty\s*\{/s.test(css), 'reserved feature slot styling missing');
+  assert(/\.manual-rank-stats-row\s+th/s.test(css), 'shared rank stats styling missing');
 });
 
 test('ui: setup modal is top-aligned with a stable height', async () => {
@@ -276,7 +338,7 @@ test('ui: setup modal is top-aligned with a stable height', async () => {
 test('ui: hierarchy tiers use the same metals as the crew panel', async () => {
   const html = await fetchIndexHtml();
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  const table = doc.querySelector('#setup-panel-manual table.manual-rank-table');
+  const table = doc.querySelector('#setup-panel-manual table.manual-weapon-table');
   const rows = [...table.querySelectorAll('tbody tr')];
   assertEqual(rows.length, 4);
   assert(rows[0].classList.contains('tier-diamond'), 'Boss should be diamond');

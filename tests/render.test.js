@@ -1,7 +1,7 @@
 // Render layer tests: canvas sizing, primitive drawing and full-frame smoke tests.
 import { test, assert, assertEqual } from './harness.js';
 import { Faction, LandmarkType, UnitRank } from '../src/config/enums.js';
-import { ALL_FACTION_SLOTS, FACTION_META } from '../src/config/organizations.js';
+import { ALL_FACTION_SLOTS, FACTION_META, ORGANIZATIONS } from '../src/config/organizations.js';
 import { TILE_SIZE, CHUNK_PX } from '../src/config/constants.js';
 import { state } from '../src/core/state.js';
 import { CityMap } from '../src/world/city.js';
@@ -617,6 +617,112 @@ test('render: characters draw in all visual states and corpses do not throw', ()
       maxLife: 14,
     });
     assert(true);
+  });
+});
+
+test('render: characters use the supplied skin tone on the head', () => {
+  withRenderState({}, () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawCharacter(100, 100, {
+      coatColor: '#166534',
+      accentColor: '#86efac',
+      skinColor: '#5C3824',
+      hp: 100,
+      maxHp: 100,
+      facing: 0,
+    });
+    const pixel = ctx.getImageData(100, 72, 1, 1).data;
+    assertEqual(
+      `${pixel[0]},${pixel[1]},${pixel[2]}`,
+      '92,56,36',
+      'the head should use the supplied skin tone, not the old hardcoded peach'
+    );
+  });
+});
+
+test('render: every faction cosmetic style draws in every facing and rank', () => {
+  withRenderState({}, () => {
+    const base = {
+      coatColor: '#065f46',
+      accentColor: '#34d399',
+      skinColor: '#BA825A',
+      hp: 400,
+      maxHp: 400,
+      armor: 0,
+      maxArmor: 300,
+      isAttacking: false,
+      slashProgress: 0,
+      isShooting: false,
+      hitFlash: false,
+      weapon: 'knife',
+    };
+    for (const id of Object.keys(ORGANIZATIONS)) {
+      const style = ORGANIZATIONS[id].style;
+      for (const facing of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+        drawCharacter(100, 100, {
+          ...base,
+          style,
+          facing,
+          isBoss: true,
+          isMoving: true,
+          walkPhase: 1,
+        });
+        drawCharacter(100, 100, {
+          ...base,
+          style,
+          facing,
+          isUnderboss: true,
+          isAttacking: true,
+          slashProgress: 0.5,
+        });
+        drawCharacter(100, 100, {
+          ...base,
+          style,
+          facing,
+          isCaptain: true,
+          weapon: 'pistol',
+          isShooting: true,
+        });
+        drawCharacter(100, 100, {
+          ...base,
+          style,
+          facing,
+          isBoss: false,
+          weapon: 'knife',
+          hitFlash: true,
+        });
+      }
+    }
+    assert(true);
+  });
+});
+
+test('render: every faction rank renders a distinct sprite', () => {
+  withRenderState({}, () => {
+    const base = {
+      coatColor: '#065f46',
+      accentColor: '#34d399',
+      skinColor: '#BA825A',
+      hp: 400,
+      maxHp: 400,
+      facing: 0,
+      weapon: 'pistol',
+    };
+    const ranks = [
+      {},
+      { isCaptain: true },
+      { isUnderboss: true },
+      { isBoss: true },
+    ];
+    for (const id of ['NDRANGHETA', 'YAKUZA', 'MOCRO_MAFFIA']) {
+      const style = ORGANIZATIONS[id].style;
+      const frames = ranks.map((flags) => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        drawCharacter(100, 100, { ...base, style, ...flags });
+        return ctx.getImageData(70, 40, 60, 70).data.join(',');
+      });
+      assertEqual(new Set(frames).size, 4, `${id} ranks should render differently`);
+    }
   });
 });
 

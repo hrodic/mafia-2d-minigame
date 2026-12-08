@@ -2,6 +2,7 @@
 // Wired once in main.js; the simulation only emits events (see EVENTS.md).
 
 import { UnitRank } from '../config/enums.js';
+import { skinColorFor } from '../config/organizations.js';
 import {
   addFloatingText,
   bulletTracers,
@@ -44,8 +45,8 @@ export function onArmorBroken({ unit, isPlayer }) {
   addFloatingText(unit.x, unit.y - (isPlayer ? 44 : 42), 'ARMOR BROKEN!', '#7dd3fc');
 }
 
-export function onUnitDied({ faction, rank, x, y, facing, fallAngle, isBoss, isPlayer }) {
-  spawnDeadBody(x, y, faction, rank, facing, fallAngle);
+export function onUnitDied({ unit, faction, rank, x, y, facing, fallAngle, isBoss, isPlayer }) {
+  spawnDeadBody(x, y, faction, rank, facing, fallAngle, skinColorFor(faction, unit?.id));
   if (!isPlayer) {
     addFloatingText(x, y - (isBoss ? 44 : 38), isBoss ? 'BOSS KILLED!' : 'ELIMINATED', '#f43f5e');
   }

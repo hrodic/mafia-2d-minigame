@@ -1,6 +1,7 @@
 // Visual effects tests: spawn counts, caps, lifetimes and reset behaviour.
 import { test, assert, assertEqual, assertClose } from './harness.js';
 import { Faction, UnitRank } from '../src/config/enums.js';
+import { FACTION_META } from '../src/config/organizations.js';
 import { state } from '../src/core/state.js';
 import {
   bloodParticles,
@@ -85,6 +86,14 @@ test('effects: dead bodies are capped', () => {
   const body = deadBodies[deadBodies.length - 1];
   assertEqual(body.life, 60);
   assert(body.maxPoolRadius > body.poolRadius);
+});
+
+test('effects: dead bodies keep the unit skin tone with a faction fallback', () => {
+  fresh();
+  spawnDeadBody(0, 0, Faction.PLAYER, UnitRank.SOLDIER, 0, 0, '#5C3824');
+  assertEqual(deadBodies[0].skinColor, '#5C3824');
+  spawnDeadBody(0, 0, Faction.RIVAL_1, UnitRank.SOLDIER, 0);
+  assertEqual(deadBodies[1].skinColor, FACTION_META[Faction.RIVAL_1].skins[0]);
 });
 
 test('effects: sparks, slash arcs and muzzle flashes spawn with lifetimes', () => {

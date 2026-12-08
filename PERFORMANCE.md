@@ -307,3 +307,19 @@ Checkpoint state:
 - **Net:** keep at least the current correctness while reducing snapshot bytes/rate, especially
   on 25×25.
 - **Wall time:** treat as secondary because it includes instrumentation overhead.
+
+## Renderer cosmetic pass — `0.15.0`
+
+Synthetic `drawCharacter` micro-benchmark (3×3,000 draws, median, same browser session):
+
+| Variant | Per character |
+|---|---:|
+| No faction style (rank layers + fallback officer hat) | 73.3 µs |
+| Full faction + rank cosmetics | 132.5 µs |
+| Incremental cosmetic cost | **~59 µs / visible unit / frame** |
+
+At 30 visible units that is roughly **1.8 ms/frame**; at 100 units roughly **5.9 ms/frame**.
+This is not part of the 120 s headless protocol (which measures simulation only). Ground and
+building caches still dominate render cost, so normal camera-visible unit counts are fine. If
+large late-game fights regress, the first options are caching the static body/head/hat layer per
+style+rank+facing, or reducing soldier-only props.

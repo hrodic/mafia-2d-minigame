@@ -21,10 +21,16 @@ source module with esbuild (no bundling).
   Connected building tiles render as
   one footprint with 2–7 floors and one
   entrance each.
-- 6 syndicate organizations, 2-4 per match, 4-rank hierarchy (Boss / Underboss /
-  Captain / Soldier) with per-syndicate titles (Boss, Pakhan, Sottocapo …) and per-rank
-  costs, upkeep, caps and weapons. A non-playable Police faction adds pistol-armed cops and
-  MP9-armed Special Force units.
+- 8 syndicate organizations, 2-4 per match, 4-rank hierarchy (Boss / Underboss /
+  Captain / Soldier) with per-syndicate titles (Boss, Pakhan, Sottocapo, De Baas …) and
+  per-rank costs, upkeep, caps and weapons. Each organization carries a population-grounded
+  skin-tone palette (American, Sicilian, Slavic, Japanese, Chinese, Mexican, West African,
+  North African and multi-ethnic Police), so units vary within their syndicate. Each seat
+  can also choose from six curated colour palettes in single-player and the MP lobby; the
+  host controls multiplayer choices and duplicate picks are swapped automatically. Units
+  keep a faction-specific cosmetic identity independent of colour: headwear, facial hair,
+  collar cut and one chest prop (fedora, ushanka, coppola, headwrap, hood and more). A
+  non-playable Police faction adds pistol-armed cops and MP9-armed Special Force units.
 - Hourly economy: neighborhood income; crew and Safehouse upkeep are paid first, then
   turf administration, linear crew corruption and a 30% citywide legal/administration take
   from the remaining profit. Negative cash, auto-recruitment and treasury.
