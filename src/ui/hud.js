@@ -324,6 +324,10 @@ export function syncSafehousePanel() {
   if (hudEls.buildSafehouse) {
     hudEls.buildSafehouse.disabled = !info.canBuild;
     hudEls.buildSafehouse.setAttribute('aria-disabled', info.canBuild ? 'false' : 'true');
+    hudEls.buildSafehouse.textContent =
+      info.cost > 0
+        ? `Build Safehouse · $${info.cost.toLocaleString()}`
+        : 'Build Safehouse';
     hudEls.buildSafehouse.title = info.canBuild
       ? `Build a Safehouse here for $${info.cost.toLocaleString()} (C)`
       : info.message;

@@ -29,7 +29,7 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Select 25×25: the preview and match summary show 625 neighborhoods, 304/51/26 caps
   and a 381 crew cap; the HUD shows current turf support (`Crew: 6/6 (cap 381)` at one block)
   and the crew panel shows `Turf support: 6 crew`.
-- [ ] Safehouses: the HQ shows an ivory radar border, a house glyph and a `$X/hr · Safehouse` label; Crew Management shows `1/1` and `$100/hr` upkeep. Capture a secure turf, stand the Boss there, press **C**: the button/status switch to `Safehouse (building)`, the dashed radar border appears, and after 2 ticks it becomes active. Only active Safehouses spawn recruits. Capturing a Safehouse block should take 4× as long as a normal block.
+- [ ] Safehouses: the HQ shows an ivory radar border, a house glyph and a `$X/hr · Safehouse` label; Crew Management shows `1/1` and the turf-scaled upkeep. Capture a secure turf, stand the Boss there, press **C**: the button shows `2×` that turf's income, the status switches to `Safehouse (building)`, the dashed radar border appears, and after 3 ticks it becomes active. Only active Safehouses spawn recruits. Capturing a Safehouse block should take 4× as long as a normal block.
 - [ ] Lose every active Safehouse: Crew Management warns `Recruitment halted`, the event feed reports the loss, and the local faction gets a toast. Existing units still follow Expand/Defend; no new recruits spawn.
 - [ ] Move: WASD + right-click-to-move + minimap right-click.
 - [ ] Single-player setup has a Boss Name defaulting to `Player`; the label reads `Boss <Player> (American Mafia)`.

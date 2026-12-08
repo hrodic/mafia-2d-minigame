@@ -210,7 +210,7 @@
           <button id="btn-build-safehouse" type="button"
                   class="mt-1.5 w-full bg-amber-500/15 hover:bg-amber-500/25 disabled:opacity-40 disabled:cursor-not-allowed border border-amber-500/40 text-amber-100 font-bold text-[10px] px-2 py-1 rounded transition"
                   title="Build a Safehouse on your current turf (C)">
-            Build Safehouse · $3,000
+            Build Safehouse
           </button>
           <div id="mgmt-safehouse-status" class="mt-1 text-[9px] leading-tight text-zinc-500">
             Stand on your own turf
@@ -959,7 +959,8 @@
                   <div class="manual-quick-title">Safehouses</div>
                   <ul class="manual-quick-list">
                     <li><b>⌂ Safehouse</b> — the only recruitment spawn point. Build with <kbd class="manual-key">C</kbd> on a secure owned turf.</li>
-                    <li>HQ starts active. Limit is 1 + one per 15 owned blocks (max 12); $3,000, 2 ticks, $100/tick upkeep.</li>
+                    <li>HQ starts active. Limit is 1 + one per 15 owned blocks (max 12); build cost is <b>2× the turf's income</b>, takes <b>3 ticks</b>, and upkeep is <b>15% of that income per tick</b>.</li>
+                    <li>A $2,500 Casino turf costs $5,000 to build and $375/tick in upkeep; a $500 turf costs $1,000 and $75/tick.</li>
                     <li>Capture takes <b>4×</b> normal time and destroys it. No active Safehouse means no recruits.</li>
                   </ul>
                 </article>
@@ -1059,7 +1060,7 @@
                     <tr>
                       <th scope="row"><span class="manual-action action-amber">Build Safehouse</span></th>
                       <td><span class="manual-key">C</span></td>
-                      <td>Stand on a secure owned turf, then press C or use Crew Management. $3,000, 2 ticks, $100/tick upkeep. Active Safehouses are the only spawn points; Safehouse capture takes 4× normal time and capturing the turf destroys the Safehouse.</td>
+                      <td>Stand on a secure owned turf, then press C or use Crew Management. Build cost is 2× the turf's income, construction takes 3 ticks, and upkeep is 15% of that income per tick. Active Safehouses are the only spawn points; Safehouse capture takes 4× normal time and capturing the turf destroys the Safehouse.</td>
                     </tr>
                     <tr>
                       <th scope="row"><span class="manual-action action-sky">Buy armor</span></th>
@@ -1347,7 +1348,7 @@
               </p>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
-                <b class="text-zinc-300">Reinforcements:</b> every faction starts with a free 1 Underboss / 1 Captain / 4 Soldiers family, clamped by the one-block turf support. Each hourly tick then spends up to clamp(round(sqrt(owned) × 1.65), 4, 36) recruits, picking the most under-filled rank. Recruits spawn only at active Safehouses, round-robin across the safehouse queue. Build a Safehouse by standing on a secure owned turf and pressing C or the Crew Management button: $3,000, 2 ticks, $100/tick upkeep, limit min(12, 1 + owned / 15); the starting HQ counts, one project is allowed at a time, Safehouse capture takes 4x normal time, and capturing the turf destroys the Safehouse. A Safehouse with a living enemy or active capture is skipped; a safe but crowded Safehouse may use a loose same-block spawn. If every Safehouse is contested or none exists, recruitment waits/refunds. One project is allowed at a time, under-construction Safehouses reserve a slot, and they cannot spawn until complete.
+                <b class="text-zinc-300">Reinforcements:</b> every faction starts with a free 1 Underboss / 1 Captain / 4 Soldiers family, clamped by the one-block turf support. Each hourly tick then spends up to clamp(round(sqrt(owned) × 1.65), 4, 36) recruits, picking the most under-filled rank. Recruits spawn only at active Safehouses, round-robin across the safehouse queue. Build a Safehouse by standing on a secure owned turf and pressing C or the Crew Management button: build cost 2x the turf's income, 3 ticks, upkeep 15% of the turf's income per tick, limit min(12, 1 + owned / 15); the starting HQ counts, one project is allowed at a time, Safehouse capture takes 4x normal time, and capturing the turf destroys the Safehouse. A Safehouse with a living enemy or active capture is skipped; a safe but crowded Safehouse may use a loose same-block spawn. If every Safehouse is contested or none exists, recruitment waits/refunds. One project is allowed at a time, under-construction Safehouses reserve a slot, and they cannot spawn until complete.
               </p>
 
               <p class="text-[10px] text-zinc-500 leading-relaxed">
@@ -1389,7 +1390,7 @@
                 <li>
                   <span class="manual-changelog-date">2026-12-08</span>
                   <span class="manual-changelog-version">0.14</span>
-                  <span>Economy coherence: neighborhood income is center-weighted inside its tier, starting HQ corners get a midpoint floor, a 30% gross admin tax is taken before corruption and turf administration, and owned landmarks add attention heat in bonus order (Casino &gt; Bank &gt; Armory &gt; Precinct) before the precinct shield. The Long game preset now uses Mid income so its larger map and slower tick are the only differences from Normal.</span>
+                  <span>Economy coherence: neighborhood income is center-weighted inside its tier, starting HQ corners get a midpoint floor, a 30% gross admin tax is taken before corruption and turf administration, and owned landmarks add attention heat in bonus order (Casino &gt; Bank &gt; Armory &gt; Precinct) before the precinct shield. The Long game preset now uses Mid income so its larger map and slower tick are the only differences from Normal. Safehouse build cost is 2× the turf income, upkeep is 15% of that income per tick, and construction takes 3 ticks.</span>
                 </li>
                 <li>
                   <span class="manual-changelog-date">2026-12-08</span>

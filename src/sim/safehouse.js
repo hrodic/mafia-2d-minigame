@@ -64,8 +64,25 @@ export function getFactionSafehouses(faction, activeOnly = false) {
   return out;
 }
 
+export function safehouseBuildCostForChunk(chunk) {
+  const income = Math.max(0, Number(chunk?.income) || 0);
+  return Math.max(1, Math.round(income * SAFEHOUSE_TUNING.buildCostIncomeMultiplier));
+}
+
+export function safehouseUpkeepForChunk(chunk) {
+  const income = Math.max(0, Number(chunk?.income) || 0);
+  return Math.max(
+    0,
+    Math.round((income * SAFEHOUSE_TUNING.upkeepIncomePercent) / 100)
+  );
+}
+
 export function safehouseUpkeepForFaction(faction) {
-  return countActiveSafehouses(faction) * SAFEHOUSE_TUNING.upkeepPerTick;
+  let total = 0;
+  for (const chunk of getFactionSafehouses(faction, true)) {
+    total += safehouseUpkeepForChunk(chunk);
+  }
+  return total;
 }
 
 /** Whether any active Safehouse can currently accept a spawn (not contested). */
@@ -99,8 +116,8 @@ export function safehouseBuildState(faction) {
     canBuild: false,
     reason: '',
     message: '',
-    cost: SAFEHOUSE_TUNING.buildCost,
-    upkeep: SAFEHOUSE_TUNING.upkeepPerTick,
+    cost: 0,
+    upkeep: 0,
     buildTicks: SAFEHOUSE_TUNING.buildTicks,
   };
 
@@ -109,15 +126,20 @@ export function safehouseBuildState(faction) {
     result.message = 'Your Boss must be alive to build a Safehouse.';
     return result;
   }
+
+  const tile = state.world?.worldToTile?.(boss.x, boss.y);
+  const chunk = tile ? state.world.getChunk(tile.cx, tile.cy) : null;
+  result.chunk = chunk || null;
+  if (chunk) {
+    result.cost = safehouseBuildCostForChunk(chunk);
+    result.upkeep = safehouseUpkeepForChunk(chunk);
+  }
+
   if (building) {
     result.reason = 'already-building';
     result.message = 'A Safehouse is already under construction.';
     return result;
   }
-
-  const tile = state.world?.worldToTile?.(boss.x, boss.y);
-  const chunk = tile ? state.world.getChunk(tile.cx, tile.cy) : null;
-  result.chunk = chunk || null;
   if (!chunk) {
     result.reason = 'no-turf';
     result.message = 'Stand on one of your own turfs.';
@@ -148,9 +170,9 @@ export function safehouseBuildState(faction) {
     result.message = `Safehouse limit reached (${count}/${limit}).`;
     return result;
   }
-  if ((state.treasuries[faction] || 0) < SAFEHOUSE_TUNING.buildCost) {
+  if ((state.treasuries[faction] || 0) < result.cost) {
     result.reason = 'cash';
-    result.message = `Need $${SAFEHOUSE_TUNING.buildCost.toLocaleString()} to build a Safehouse.`;
+    result.message = `Need $${result.cost.toLocaleString()} to build a Safehouse here.`;
     return result;
   }
 
@@ -169,7 +191,7 @@ export function tryStartSafehouseForBoss(faction) {
   const build = safehouseBuildState(faction);
   if (!build.canBuild || !build.chunk) return false;
 
-  state.treasuries[faction] -= SAFEHOUSE_TUNING.buildCost;
+  state.treasuries[faction] -= build.cost;
   const readyTick = currentTick() + SAFEHOUSE_TUNING.buildTicks;
   build.chunk.safehouse = {
     status: SAFEHOUSE_STATUS.BUILDING,
@@ -180,7 +202,7 @@ export function tryStartSafehouseForBoss(faction) {
   emit('safehouse:started', {
     chunk: build.chunk,
     faction,
-    cost: SAFEHOUSE_TUNING.buildCost,
+    cost: build.cost,
     readyTick,
   });
   return true;

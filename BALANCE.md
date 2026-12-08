@@ -123,10 +123,15 @@ HQ counts toward the limit.
 
 ```text
 limit       = min(12, 1 + floor(owned blocks / 15))
-build cost  = $3,000
-build time  = 2 hourly ticks
-upkeep      = $100/tick per active Safehouse
+build cost  = 2 × the underlying turf's income
+build time  = 3 hourly ticks
+upkeep      = 15% of the underlying turf's income per active tick (rounded)
 ```
+
+For example, a Casino turf paying $2,500/hr costs **$5,000** to build and **$375/tick**
+upkeep. A plain $500 turf costs $1,000 and $75/tick. Cost and upkeep therefore follow the
+selected Low/Mid/High economy and the center-weighted turf income instead of using a fixed
+dollar amount.
 
 - The Boss must stand on a secure owned turf to start construction.
 - Secure: no living enemy on the block and no active capture progress. Enemy-adjacent
@@ -136,7 +141,8 @@ upkeep      = $100/tick per active Safehouse
 - Capturing a Safehouse turf takes **4× normal capture time** (capture progress is quartered).
 - If the turf is captured during construction, the project is cancelled with no refund.
 - Capturing an active Safehouse destroys/disables it; the new owner must rebuild.
-- Safehouses provide spawn only: no extra income, defense, healing or heat reduction.
+- Safehouses provide spawn only: no separate income, defense, healing or heat reduction.
+  Their build cost and upkeep are derived from the turf's normal income.
 - Construction is visible as a dashed minimap border and `Safehouse (building)` label.
 
 ## Combat

@@ -417,8 +417,11 @@ contested or none exists, recruitment fails/refunds. There is no arbitrary-turf 
 
 **Safehouses:** `sim/safehouse.js` owns the buildable turf property. Every faction starts
 with its corner turf active. The Boss must stand on a secure owned turf and press **C** or
-the Crew Management button: $3,000, 2 ticks, $100/tick upkeep, one project per faction,
-limit `min(12, 1 + floor(owned / 15))`. The HQ counts, and under-construction projects
+the Crew Management button: **2× the turf's income**, **3 ticks**, and **15% of the turf's
+income per tick** upkeep, one project per faction,
+limit `min(12, 1 + floor(owned / 15))`. Build cost and upkeep are derived from
+`chunk.income`, so they follow the selected economy tier and the center-weighted income
+gradient rather than fixed dollars. The HQ counts, and under-construction projects
 reserve a slot. Safehouse capture progress is quartered, so taking one takes 4× normal
 time. Capturing the turf destroys/disables the Safehouse before the flip; the new owner
 must rebuild. Construction continues if the Boss leaves, but the project is cancelled with

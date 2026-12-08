@@ -10,7 +10,6 @@ import {
   TURF_ADMIN_EXPONENT,
   combinedOverheadPercent,
   ADMIN_TAX_PERCENT,
-  SAFEHOUSE_TUNING,
   totalHeat,
   killHeatDecayForGrid,
   POLICE_TUNING,
@@ -28,7 +27,7 @@ import {
   recruitUnit,
 } from './units.js';
 import { processPoliceTick, heatWithPrecincts, landmarkHeatForFaction } from './police.js';
-import { processSafehouseConstruction } from './safehouse.js';
+import { processSafehouseConstruction, safehouseUpkeepForChunk } from './safehouse.js';
 
 
 export function calculateFactionUpkeep() {
@@ -122,7 +121,7 @@ function calculateEconomyTotals() {
       safehouseCounts[chunk.faction]++;
       if (chunk.safehouse.status === 'active') {
         activeSafehouseCounts[chunk.faction]++;
-        safehouseUpkeepTotals[chunk.faction] += SAFEHOUSE_TUNING.upkeepPerTick;
+        safehouseUpkeepTotals[chunk.faction] += safehouseUpkeepForChunk(chunk);
       }
     }
   }

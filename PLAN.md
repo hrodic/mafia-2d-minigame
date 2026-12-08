@@ -45,7 +45,9 @@ architecture description here.
   (Casino +2, Bank +1.5, Armory +1, Precinct +0.5) before the precinct shield, so
   high-value turf carries police risk without a second money cost. The Long game preset
   now uses Mid income on 20×20, so the larger map and slower tick are the only differences
-  from Normal; Low stays a manual hard-mode choice.
+  from Normal; Low stays a manual hard-mode choice. Safehouse build cost is now 2× the
+  underlying turf income, upkeep is 15% of that income per tick, and construction takes 3
+  ticks instead of 2, so Safehouses follow the Low/Mid/High economy instead of fixed dollars.
 - **`0.13.0` — DONE:** territory-supported crew cap (`6 + 0.6 × owned blocks`, max 400)
   replaces the grid-side quota; full-map caps are 21/141/381 at 5/15/25 with a 1/1/4 free
   opening family; setup sliders show the full-map supported ceiling and the HUD shows

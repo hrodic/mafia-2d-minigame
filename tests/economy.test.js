@@ -516,7 +516,7 @@ test('economy: auto-recruit hires with tick income until funds run out', () => {
       prepareMap: (map) => {
         withSafehouseChunk(map, 0, 0, Faction.PLAYER, 1000);
       },
-      treasuries: { [Faction.PLAYER]: 1000 },
+      treasuries: { [Faction.PLAYER]: 1200 },
       autoSoldier: true,
     },
     ({ events }) => {
@@ -524,7 +524,7 @@ test('economy: auto-recruit hires with tick income until funds run out', () => {
       processHourlyTick();
       assertEqual(state.npcs.length, 3);
       assertEqual(state.npcs[0].rank, UnitRank.SOLDIER);
-      assertEqual(state.treasuries[Faction.PLAYER], 1000 + before.net - COST_SOLDIER * 3);
+      assertEqual(state.treasuries[Faction.PLAYER], 1200 + before.net - COST_SOLDIER * 3);
       assertEqual(state.floatingTexts.length, 3);
       assertEqual(eventsOf(events, 'hour:tick').length, 1);
     }

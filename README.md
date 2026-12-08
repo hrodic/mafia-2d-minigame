@@ -22,7 +22,8 @@ source module with esbuild (no bundling).
 - Reinforcements start with a free 1 Underboss / 1 Captain / 4 Soldiers family, then
   spend `clamp(round(sqrt(owned) * 1.65), 4, 36)` recruits per tick.
 - Safehouses are the only recruitment spawn points. Build one with **C** while the Boss
-  stands on a secure owned turf: $3,000, 2 ticks, $100/tick upkeep. The cap is
+  stands on a secure owned turf: **2× the turf's income**, 3 ticks, **15% of the turf's
+  income per tick** upkeep. The cap is
   `min(12, 1 + floor(owned blocks / 15))`; the starting HQ counts. One project at a time;
   capturing the turf destroys the Safehouse, and Safehouse capture takes 4× normal time.
   Active Safehouses spawn recruits round-robin;
@@ -148,7 +149,7 @@ log: [`PERFORMANCE.md`](PERFORMANCE.md).
 | Shift or hold Sprint button | Sprint (boss only) |
 | LMB / Space or weapon button | Attack with the active weapon; hold LMB with the MP9 for automatic fire |
 | E | Cycle knife → Glock 19 → MP9 → knife (owned weapons only) |
-| C (on owned turf) | Build a Safehouse ($3,000, 2 ticks, $100/tick upkeep) |
+| C (on owned turf) | Build a Safehouse (2× turf income, 3 ticks, 15%/tick upkeep) |
 | B or Buy button | Open the shop (1 armor · 2 ammo · 3 Glock 19 · 4 MP9) |
 | 1 / 2 / 3 / 4 (shop open) | Buy armor / 20 rounds for the active gun / Glock 19 / MP9 |
 | G (global orders) | Global stance: 1 Defend · 2 Expand (default Expand) |

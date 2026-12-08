@@ -450,7 +450,11 @@ test('hud: safehouse panel shows cap, upkeep and build availability', () => {
     chunk.safehouse = { status: 'active', readyTick: 0 };
     updateHUD();
     assertEqual(document.getElementById('mgmt-safehouse-count').textContent, '1/1');
-    assertEqual(document.getElementById('mgmt-safehouse-upkeep').textContent, '-$100/hr (1)');
+    assertEqual(document.getElementById('mgmt-safehouse-upkeep').textContent, '-$150/hr (1)');
+    assertEqual(
+      document.getElementById('btn-build-safehouse').textContent,
+      'Build Safehouse · $2,000'
+    );
     assertEqual(document.getElementById('btn-build-safehouse').disabled, true);
     assert(
       document.getElementById('mgmt-safehouse-status').textContent.includes('already has a Safehouse'),

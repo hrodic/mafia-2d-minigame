@@ -12,14 +12,16 @@ export const INCOME_TIERS = {
 };
 
 // Safehouses are buildable turf properties, not landmarks. They enable spawning.
+// Their cost and upkeep scale with the underlying turf income so they follow the
+// selected Low/Mid/High economy instead of using a fixed dollar amount.
 export const SAFEHOUSE_TUNING = Object.freeze({
   label: 'Safehouse',
   mapLabel: 'Safehouse',
   glyph: '⌂',
   color: '#f8fafc',
-  buildCost: 3000,
-  buildTicks: 2,
-  upkeepPerTick: 100,
+  buildCostIncomeMultiplier: 2,
+  buildTicks: 3,
+  upkeepIncomePercent: 15,
   captureTimeMultiplier: 4,
   maxCount: 12,
   blocksPerExtra: 15,
