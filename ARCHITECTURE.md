@@ -609,7 +609,9 @@ Casino, Armory or Precinct facade, sign and street-level trim. Ground passes add
 curb drains, pavement cracks and litter without touching the existing painted
 pedestrian-walk stripes, and those crossings now frame every intersection on both road
 axes; deterministic sidewalk furniture (hydrants, benches, bins, meters,
-news boxes) is depth-sorted with the world and never blocks movement. Every internal
+news boxes) is depth-sorted with the world and never blocks movement. Ground is cached in
+7×7-tile patches with an 8 px top/left bleed and a 48-entry LRU, so larger chunks do not
+need a full-chunk canvas and curb edges stay seamless at patch boundaries. Every internal
 intersection carries one semaphore facing south-to-north traffic; all of them share one
 replicated clock (10 s green, 2 s amber, 10 s red) so they switch together on host and
 guests.

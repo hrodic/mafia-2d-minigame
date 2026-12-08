@@ -8,7 +8,7 @@ import { CityMap } from '../src/world/city.js';
 import { ASPHALT_COLOR, DistrictChunk } from '../src/world/chunk.js';
 import { canvas, ctx, minimapCanvas } from '../src/render/canvas.js';
 import { resetEffects } from '../src/render/effects.js';
-import { resizeCanvas, render, formatBossLabel } from '../src/render/renderer.js';
+import { resizeCanvas, render, formatBossLabel, getGroundCacheStats } from '../src/render/renderer.js';
 import { drawBuilding, drawProp, drawStreetlightGlows, isWindowLit, windowLightAlpha, buildingOccludesUnit, drawStreetDetail } from '../src/render/world.js';
 import { updateAndDrawRain, lampIntensityAt, sunIntensityAt, drawAmbientLight } from '../src/render/weather.js';
 import {
@@ -395,6 +395,26 @@ test('render: semaphore heads draw in every phase', () => {
   }
 });
 
+test('render: ground cache uses bounded 7-tile patches', () => {
+  withRenderState(
+    {
+      prepareMap: (map) => {
+        map.generateChunk(0, 0);
+      },
+    },
+    () => {
+      render(0);
+      const stats = getGroundCacheStats();
+      assert(stats.patches > 0, 'render should cache ground patches');
+      assert(stats.patches <= stats.max, 'patch cache must stay bounded');
+      assert(
+        stats.bytes <= stats.max * 8 * 8 * TILE_SIZE * TILE_SIZE * 4,
+        'patch memory must stay under the cap'
+      );
+    }
+  );
+});
+
 test('render: chunk ground layers and building sprites are cached', () => {
   withRenderState(
     {
@@ -418,10 +438,15 @@ test('render: chunk ground layers and building sprites are cached', () => {
       assertEqual(building.cutawaySprite, firstCutaway, 'cutaway sprite should be reused');
 
       render();
-      assert(chunk.groundCache, 'ground cache should be built on first render');
-      const firstGround = chunk.groundCache;
+      const firstGround = getGroundCacheStats();
+      assert(firstGround.patches > 0, 'ground patches should be built on first render');
       render();
-      assertEqual(chunk.groundCache, firstGround, 'ground cache should be reused');
+      const secondGround = getGroundCacheStats();
+      assertEqual(
+        secondGround.patches,
+        firstGround.patches,
+        'ground patches should be reused'
+      );
     }
   );
 });

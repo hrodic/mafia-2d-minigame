@@ -1,6 +1,6 @@
 // Frame renderer: viewport culling, depth sorting, world/character/effect layers.
 
-import { CHUNK_PX, FLOOR_HEIGHT_PX, TILE_SIZE } from '../config/constants.js';
+import { CHUNK_PX, CHUNK_SIZE, FLOOR_HEIGHT_PX, TILE_SIZE } from '../config/constants.js';
 import { Faction, UnitRank, PropType } from '../config/enums.js';
 import { SLASH, LANDMARK_TUNING, SAFEHOUSE_TUNING } from '../config/balance.js';
 import {
@@ -89,8 +89,11 @@ const renderables = [];
 const ambientLamps = [];
 const badgeDraws = [];
 const unitOccluders = [];
-const groundCacheQueue = [];
-const MAX_GROUND_CACHES = 16;
+const GROUND_PATCH_TILES = 7;
+const GROUND_PATCH_PX = GROUND_PATCH_TILES * TILE_SIZE;
+const GROUND_PATCH_BLEED = 8;
+const MAX_GROUND_PATCHES = 48;
+const groundPatches = new Map();
 let grainTile = null;
 let grainTileSeed = null;
 
@@ -103,23 +106,67 @@ function getGrainTile() {
   return grainTile;
 }
 
-/** Cache one visible chunk's ground as a single offscreen image, with an LRU cap. */
-function getChunkGroundCache(chunk) {
-  if (chunk.groundCache) return chunk.groundCache;
+/**
+ * Cache one 7x7-tile ground patch. The chunk ground used to be one
+ * CHUNK_PX canvas per chunk (16 caches); patches keep the same detail with a
+ * bounded ~41 MB worst case and are ready for the 21-tile chunk step.
+ */
+function getGroundPatch(chunk, px, py) {
   if (typeof document === 'undefined') return null;
-  const cache = document.createElement('canvas');
-  cache.width = CHUNK_PX;
-  cache.height = CHUNK_PX;
-  const g = cache.getContext('2d');
-  if (!g) return null;
-  chunk.drawGroundDirect(g, 0, 0, 0, CHUNK_PX, 0, CHUNK_PX, getGrainTile());
-  chunk.groundCache = cache;
-  groundCacheQueue.push(chunk);
-  if (groundCacheQueue.length > MAX_GROUND_CACHES) {
-    const oldest = groundCacheQueue.shift();
-    if (oldest && oldest !== chunk) oldest.groundCache = null;
+  const seed = state.currentWorldSeed ?? 0;
+  const key = `${seed}:${chunk.cx},${chunk.cy}:${px},${py}`;
+  const cached = groundPatches.get(key);
+  if (cached) {
+    groundPatches.delete(key);
+    groundPatches.set(key, cached);
+    return cached;
   }
-  return cache;
+  const startLx = px * GROUND_PATCH_TILES;
+  const startLy = py * GROUND_PATCH_TILES;
+  const tilesX = Math.min(GROUND_PATCH_TILES, CHUNK_SIZE - startLx);
+  const tilesY = Math.min(GROUND_PATCH_TILES, CHUNK_SIZE - startLy);
+  if (tilesX <= 0 || tilesY <= 0) return null;
+  // Sidewalk tiles paint 4 px above their row for the curb. A small bleed on
+  // the top/left edge lets the next patch cover that overhang instead of
+  // leaving a bright horizontal seam at the patch boundary.
+  const bleedX = startLx > 0 ? GROUND_PATCH_BLEED : 0;
+  const bleedY = startLy > 0 ? GROUND_PATCH_BLEED : 0;
+  const patch = document.createElement('canvas');
+  patch.width = tilesX * TILE_SIZE + bleedX;
+  patch.height = tilesY * TILE_SIZE + bleedY;
+  const g = patch.getContext('2d');
+  if (!g) return null;
+  const originX = -(startLx * TILE_SIZE - bleedX);
+  const originY = -(startLy * TILE_SIZE - bleedY);
+  chunk.drawGroundDirect(
+    g,
+    originX,
+    originY,
+    0,
+    patch.width - 0.001,
+    0,
+    patch.height - 0.001,
+    getGrainTile()
+  );
+  const entry = {
+    canvas: patch,
+    dx: startLx * TILE_SIZE - bleedX,
+    dy: startLy * TILE_SIZE - bleedY,
+  };
+  groundPatches.set(key, entry);
+  if (groundPatches.size > MAX_GROUND_PATCHES) {
+    groundPatches.delete(groundPatches.keys().next().value);
+  }
+  return entry;
+}
+
+/** Ground-cache diagnostics for tests and the performance log. */
+export function getGroundCacheStats() {
+  let bytes = 0;
+  for (const patch of groundPatches.values()) {
+    bytes += patch.canvas.width * patch.canvas.height * 4;
+  }
+  return { patches: groundPatches.size, max: MAX_GROUND_PATCHES, bytes };
 }
 
 export function render(dt = 1 / 60) {
@@ -161,9 +208,32 @@ export function render(dt = 1 / 60) {
       const ox = cx * CHUNK_PX;
       const oy = cy * CHUNK_PX;
 
-      const groundCache = getChunkGroundCache(chunk);
-      if (groundCache) ctx.drawImage(groundCache, ox, oy);
-      else chunk.drawGroundDirect(ctx, ox, oy, camLeft, camRight, camTop, camBottom);
+      const localLeft = Math.max(0, camLeft - ox);
+      const localRight = Math.min(CHUNK_PX, camRight - ox);
+      const localTop = Math.max(0, camTop - oy);
+      const localBottom = Math.min(CHUNK_PX, camBottom - oy);
+      if (typeof document === 'undefined') {
+        chunk.drawGroundDirect(ctx, ox, oy, camLeft, camRight, camTop, camBottom);
+      } else if (localRight > localLeft && localBottom > localTop) {
+        const minPx = Math.max(0, Math.floor(localLeft / GROUND_PATCH_PX));
+        const maxPx = Math.min(
+          Math.ceil(CHUNK_SIZE / GROUND_PATCH_TILES) - 1,
+          Math.floor((localRight - 0.001) / GROUND_PATCH_PX)
+        );
+        const minPy = Math.max(0, Math.floor(localTop / GROUND_PATCH_PX));
+        const maxPy = Math.min(
+          Math.ceil(CHUNK_SIZE / GROUND_PATCH_TILES) - 1,
+          Math.floor((localBottom - 0.001) / GROUND_PATCH_PX)
+        );
+        for (let py = minPy; py <= maxPy; py++) {
+          for (let px = minPx; px <= maxPx; px++) {
+            const patch = getGroundPatch(chunk, px, py);
+            if (patch) {
+              ctx.drawImage(patch.canvas, ox + patch.dx, oy + patch.dy);
+            }
+          }
+        }
+      }
 
       const meta = FACTION_META[chunk.faction] || FACTION_META[Faction.NEUTRAL];
       if (chunk.faction !== Faction.NEUTRAL) {

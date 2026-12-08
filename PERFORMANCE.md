@@ -256,6 +256,24 @@ labels 3.3 ms, atmosphere 1.2 ms, collect 1.1 ms, sort 0.3 ms. The render benchm
 noisier than the sim benchmark (one Step 8 outlier), so the radar layer comparison is the
 clearest signal; total render is treated as ~13% better in this session.
 
+## Step 10 - ground-cache patches (0.14.0, done)
+
+What changed:
+- The 16-entry full-chunk ground canvas cache was replaced by 7x7-tile patches with a
+  48-patch LRU and an 8 px top/left bleed. Patches are clipped by `drawGroundDirect`'s
+  view rect, so parking bays and street crossings that span a patch boundary are drawn
+  correctly, and the bleed stops the 4 px sidewalk curb from leaving a seam.
+- The cache key includes the world seed, so a new match cannot reuse stale ground.
+
+Measured on a 15x15 city, 1200x900 viewport, camera on an intersection:
+- **8 patches / 5.0 MB** active for that view.
+- **48-patch ceiling = ~42 MB**, versus the old **16 x 1122^2 x 4 = ~80.5 MB** ceiling.
+- A 21-tile chunk would have raised the old full-chunk cache to **~123 MB**; patches keep
+  the same ceiling because a 21-tile chunk is exactly 3x3 patches (plus bleed).
+
+Visual check: no seams at patch boundaries, and the existing render smoke tests pass.
+This is a render-memory step; sim wall/AI metrics are unchanged.
+
 ## Targets (to be confirmed by measurements)
 
 - **AI:** reduce per-NPC decision work/cadence; target a measurable drop in `ms_simAi` and
