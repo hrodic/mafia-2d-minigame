@@ -603,7 +603,10 @@ Casino, Armory or Precinct facade, sign and street-level trim. Ground passes add
 curb drains, pavement cracks and litter without touching the existing painted
 pedestrian-walk stripes, and those crossings now frame every intersection on both road
 axes; deterministic sidewalk furniture (hydrants, benches, bins, meters,
-news boxes, corner traffic lights) is depth-sorted with the world and never blocks movement.
+news boxes) is depth-sorted with the world and never blocks movement. Every internal
+intersection carries one semaphore facing south-to-north traffic; all of them share one
+replicated clock (10 s green, 2 s amber, 10 s red) so they switch together on host and
+guests.
 Character HP/armor bars and rank/boss labels are drawn as a separate final overlay, so they
 stay visible above buildings. Only the local Boss can trigger the roof fade: when its body
 is north of a building footprint and overlaps the roof, the renderer draws a cached

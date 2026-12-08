@@ -5,7 +5,7 @@ import { ALL_FACTION_SLOTS, FACTION_META } from '../src/config/organizations.js'
 import { TILE_SIZE, CHUNK_PX } from '../src/config/constants.js';
 import { state } from '../src/core/state.js';
 import { CityMap } from '../src/world/city.js';
-import { ASPHALT_COLOR } from '../src/world/chunk.js';
+import { ASPHALT_COLOR, DistrictChunk } from '../src/world/chunk.js';
 import { canvas, ctx, minimapCanvas } from '../src/render/canvas.js';
 import { resetEffects } from '../src/render/effects.js';
 import { resizeCanvas, render, formatBossLabel } from '../src/render/renderer.js';
@@ -22,6 +22,13 @@ import { drawCharacter, drawCharacterBadge, drawDeadBody } from '../src/render/c
 import { renderMinimap, setMinimapExpanded } from '../src/render/minimap.js';
 import { drawCityEdge, edgeThemesForSeed } from '../src/render/cityEdge.js';
 import { drawLandmarkFacade, landmarkBuildingForChunk } from '../src/render/landmarkFacade.js';
+import {
+  drawSemaphore,
+  semaphorePhaseAt,
+  SEMAPHORE_GREEN_SECONDS,
+  SEMAPHORE_AMBER_SECONDS,
+  SEMAPHORE_RED_SECONDS,
+} from '../src/render/semaphore.js';
 
 const STATE_KEYS = [
   'world',
@@ -321,10 +328,71 @@ test('render: street detail furniture and markings draw on a generated chunk', (
       const chunk = map.getChunk(0, 0);
       assert(Array.isArray(chunk.streetDetailList), 'street detail list missing');
       assert(chunk.streetDetailList.length > 0, 'street detail list should contain furniture');
+      assert(
+        !chunk.streetDetailList.some((item) => item.kind === 'trafficLight'),
+        'random corner traffic lights must not duplicate the intersection semaphore'
+      );
+      assert(
+        !chunk.streetDetailList.some(
+          (item) => item.wx === TILE_SIZE && item.wy === TILE_SIZE
+        ),
+        'street furniture must leave the semaphore corner free'
+      );
       for (const item of chunk.streetDetailList) drawStreetDetail(item);
       render();
     }
   );
+});
+
+test('render: semaphore cycle is 10s green, 2s amber and 10s red', () => {
+  assertEqual(semaphorePhaseAt(0), 'green');
+  assertEqual(semaphorePhaseAt(SEMAPHORE_GREEN_SECONDS - 0.01), 'green');
+  assertEqual(semaphorePhaseAt(SEMAPHORE_GREEN_SECONDS), 'amber');
+  assertEqual(
+    semaphorePhaseAt(SEMAPHORE_GREEN_SECONDS + SEMAPHORE_AMBER_SECONDS - 0.01),
+    'amber'
+  );
+  assertEqual(
+    semaphorePhaseAt(SEMAPHORE_GREEN_SECONDS + SEMAPHORE_AMBER_SECONDS),
+    'red'
+  );
+  assertEqual(
+    semaphorePhaseAt(
+      SEMAPHORE_GREEN_SECONDS + SEMAPHORE_AMBER_SECONDS + SEMAPHORE_RED_SECONDS - 0.01
+    ),
+    'red'
+  );
+  assertEqual(
+    semaphorePhaseAt(
+      SEMAPHORE_GREEN_SECONDS + SEMAPHORE_AMBER_SECONDS + SEMAPHORE_RED_SECONDS
+    ),
+    'green'
+  );
+  assertEqual(semaphorePhaseAt(-0.01), 'red', 'the cycle wraps safely');
+});
+
+test('render: internal intersections own one semaphore and map edges own none', () => {
+  const generation = {
+    seed: 7,
+    gridSize: 15,
+    incomeTier: 'HIGH',
+    activeFactions: ALL_FACTION_SLOTS,
+  };
+  const internal = new DistrictChunk(1, 1, generation);
+  assertEqual(internal.semaphoreList.length, 1, 'one semaphore per internal intersection');
+  const semaphore = internal.semaphoreList[0];
+  assertEqual(semaphore.type, 'semaphore');
+  assertEqual(semaphore.wx, CHUNK_PX + TILE_SIZE);
+  assertEqual(semaphore.wy, CHUNK_PX + TILE_SIZE);
+  assertEqual(new DistrictChunk(0, 1, generation).semaphoreList.length, 0);
+  assertEqual(new DistrictChunk(1, 0, generation).semaphoreList.length, 0);
+  assertEqual(new DistrictChunk(14, 14, generation).semaphoreList.length, 1);
+});
+
+test('render: semaphore heads draw in every phase', () => {
+  for (const phase of ['green', 'amber', 'red']) {
+    drawSemaphore({ wx: 0, wy: 0 }, phase);
+  }
 });
 
 test('render: chunk ground layers and building sprites are cached', () => {

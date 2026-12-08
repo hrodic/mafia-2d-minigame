@@ -496,24 +496,5 @@ export function drawStreetDetail(item) {
     ctx.fillRect(cx - 4, cy - 13, 8, 7);
     ctx.fillStyle = '#d4a017';
     ctx.fillRect(cx - 2, cy - 4, 4, 2);
-  } else if (kind === 'trafficLight') {
-    ctx.fillStyle = '#3f3f46';
-    ctx.fillRect(cx - 2, cy - 38, 4, 38);
-    ctx.fillStyle = '#18181b';
-    ctx.beginPath();
-    ctx.roundRect(cx - 6, cy - 52, 12, 20, 3);
-    ctx.fill();
-    ctx.fillStyle = '#ef4444';
-    ctx.beginPath();
-    ctx.arc(cx, cy - 48, 2.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fbbf24';
-    ctx.beginPath();
-    ctx.arc(cx, cy - 42, 2.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#22c55e';
-    ctx.beginPath();
-    ctx.arc(cx, cy - 36, 2.4, 0, Math.PI * 2);
-    ctx.fill();
   }
 }

@@ -44,6 +44,8 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
   the legend matches.
 - [ ] Landmark facades: each landmark chunk shows a distinct south-facing frontage and sign —
   stone/gold Bank, neon Casino, shuttered Armory, blue police Precinct — on one building tile.
+- [ ] Traffic: each internal intersection has one semaphore facing northbound traffic.
+  All semaphores switch together — 10 s green, 2 s amber, 10 s red — on host and guest.
 - [ ] Street detail: the existing white painted pedestrian walks are unchanged and now
   frame intersections on both road axes. Manholes, curb drains, pavement cracks and small
   litter appear on streets/sidewalks; a few hydrants, benches, bins, meters, news boxes and

@@ -63,7 +63,8 @@ architecture description here.
   Casino, Armory or Precinct facade and sign. Street detail adds manholes, drains,
   pavement cracks, litter and deterministic sidewalk furniture while preserving the
   existing pedestrian-walk stripes; painted crossings now frame intersections on both
-  road axes.
+  road axes. Every internal intersection carries one semaphore facing northbound traffic,
+  and all semaphores switch together on a 10 s green / 2 s amber / 10 s red cycle.
 - **`0.13.0` — DONE:** territory-supported crew cap (`6 + 0.6 × owned blocks`, max 400)
   replaces the grid-side quota; full-map caps are 21/141/381 at 5/15/25 with a 1/1/4 free
   opening family; setup sliders show the full-map supported ceiling and the HUD shows

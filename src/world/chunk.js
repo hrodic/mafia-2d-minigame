@@ -78,6 +78,7 @@ export class DistrictChunk {
     this.buildPropRects();
     this.buildStaticRenderLists();
     this.buildStreetDetailList();
+    this.buildSemaphoreList();
   }
 
   /** Assign a landmark after worldgen and apply its income multiplier. */
@@ -391,14 +392,16 @@ export class DistrictChunk {
     }
   }
 
-  /** Static sidewalk furniture: hydrants, benches, bins, meters, news boxes, lights. */
+  /** Static sidewalk furniture: hydrants, benches, bins, meters, news boxes. */
   buildStreetDetailList() {
     this.streetDetailList = [];
     const seed = Number(this.generation.seed ?? 1) >>> 0;
-    const kinds = ['hydrant', 'bench', 'trash', 'meter', 'newsbox', 'trafficLight'];
+    const kinds = ['hydrant', 'bench', 'trash', 'meter', 'newsbox'];
     let count = 0;
     for (let ly = 1; ly < CHUNK_SIZE - 1 && count < 7; ly++) {
       for (let lx = 1; lx < CHUNK_SIZE - 1 && count < 7; lx++) {
+        // The north-west corner carries the intersection semaphore.
+        if (lx === 1 && ly === 1) continue;
         const tile = this.ground[ly][lx];
         if (tile !== TileType.SIDEWALK && tile !== TileType.PLAZA) continue;
         if (this.props[ly][lx] !== PropType.NONE) continue;
@@ -409,10 +412,7 @@ export class DistrictChunk {
           9
         );
         if (hash % 13 !== 0) continue;
-        let kind = kinds[hash % kinds.length];
-        const corner =
-          (lx <= 1 || lx >= CHUNK_SIZE - 2) && (ly <= 1 || ly >= CHUNK_SIZE - 2);
-        if (kind === 'trafficLight' && !corner) kind = 'meter';
+        const kind = kinds[hash % kinds.length];
         const wx = this.cx * CHUNK_PX + lx * TILE_SIZE;
         const wy = this.cy * CHUNK_PX + ly * TILE_SIZE;
         this.streetDetailList.push({
@@ -426,6 +426,24 @@ export class DistrictChunk {
         count++;
       }
     }
+  }
+
+  /**
+   * One semaphore per internal intersection. This chunk owns the north-west
+   * corner it meets with three neighbours, so a semaphore is never duplicated.
+   * It sits on the south-east sidewalk corner, facing northbound traffic.
+   */
+  buildSemaphoreList() {
+    this.semaphoreList = [];
+    if (this.cx < 1 || this.cy < 1) return;
+    const wx = this.cx * CHUNK_PX + TILE_SIZE;
+    const wy = this.cy * CHUNK_PX + TILE_SIZE;
+    this.semaphoreList.push({
+      type: 'semaphore',
+      wx,
+      wy,
+      sortY: wy + TILE_SIZE * 0.8,
+    });
   }
 
   /**

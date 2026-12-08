@@ -26,6 +26,7 @@ import {
 } from './effects.js';
 import { canvas, ctx } from './canvas.js';
 import { drawBuilding, drawProp, drawStreetlightGlows, createAsphaltGrainTile, buildingOccludesUnit, drawStreetDetail } from './world.js';
+import { drawSemaphore, semaphorePhase } from './semaphore.js';
 import { drawCharacter, drawCharacterBadge, drawDeadBody } from './characters.js';
 import { drawCityBackdrop } from './backdrop.js';
 import { drawCityEdge } from './cityEdge.js';
@@ -202,6 +203,13 @@ export function render(dt = 1 / 60) {
           renderables.push(d);
         }
       }
+      const semaphores = chunk.semaphoreList || [];
+      for (let i = 0; i < semaphores.length; i++) {
+        const s = semaphores[i];
+        if (s.wx + TILE_SIZE * 2 >= camLeft && s.wx - TILE_SIZE <= camRight && s.wy + TILE_SIZE * 2 >= camTop && s.wy - TILE_SIZE * 2 <= camBottom) {
+          renderables.push(s);
+        }
+      }
     }
   }
 
@@ -333,6 +341,7 @@ export function render(dt = 1 / 60) {
   perf.end('renderSort');
 
   perf.start('renderObjects');
+  const semPhase = semaphorePhase();
   for (let i = 0; i < renderables.length; i++) {
     const item = renderables[i];
     if (item.type === 'building') {
@@ -342,6 +351,8 @@ export function render(dt = 1 / 60) {
       drawProp(item);
     } else if (item.type === 'streetDetail') {
       drawStreetDetail(item);
+    } else if (item.type === 'semaphore') {
+      drawSemaphore(item, semPhase);
     } else if (item.type === 'player') {
       const localFaction = getLocalFaction();
       const pMeta = FACTION_META[localFaction];
