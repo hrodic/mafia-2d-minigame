@@ -23,6 +23,7 @@ import './safehouse.test.js';
 import './police.test.js';
 import './territory.test.js';
 import './combat.test.js';
+import './fire.test.js';
 import './regen.test.js';
 import './commands.test.js';
 import './simulation-integration.test.js';

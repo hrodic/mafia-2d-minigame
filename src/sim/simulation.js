@@ -16,6 +16,7 @@ import { processHourlyTick } from './economy.js';
 import { updateNpcAi } from './ai.js';
 import { updateFactionTactics } from './tactics.js';
 import { performBossPistolShot, tickWeapon } from './combat.js';
+import { tickFires } from './fire.js';
 import { regenUnit } from './regen.js';
 
 /** One fixed host/single-player simulation step. No presentation work here. */
@@ -43,6 +44,12 @@ export function update(dt) {
   if (state.player.muzzleFlashTimer > 0) state.player.muzzleFlashTimer = Math.max(0, state.player.muzzleFlashTimer - dt);
   if (state.player.hitFlashTimer > 0) state.player.hitFlashTimer = Math.max(0, state.player.hitFlashTimer - dt);
   if (state.player.armorCooldown > 0) state.player.armorCooldown = Math.max(0, state.player.armorCooldown - dt);
+  if ((state.player.dryFireCooldown || 0) > 0) {
+    state.player.dryFireCooldown = Math.max(0, state.player.dryFireCooldown - dt);
+  }
+  if ((state.player.molotovCooldown || 0) > 0) {
+    state.player.molotovCooldown = Math.max(0, state.player.molotovCooldown - dt);
+  }
 
   if (state.player.alive) {
     let moveX = 0;
@@ -113,6 +120,11 @@ export function update(dt) {
   }
   perf.end('simPlayer');
 
+  // Fire zones tick before AI so burn damage and fire avoidance are current.
+  perf.start('simFire');
+  tickFires(dt);
+  perf.end('simFire');
+
   // Update NPCs & Human-Controlled Rival Bosses
   perf.start('simNpcs');
   for (let i = state.npcs.length - 1; i >= 0; i--) {
@@ -125,6 +137,8 @@ export function update(dt) {
     if (u.muzzleFlashTimer > 0) u.muzzleFlashTimer = Math.max(0, u.muzzleFlashTimer - dt);
     if (u.hitFlashTimer > 0) u.hitFlashTimer = Math.max(0, u.hitFlashTimer - dt);
     if (u.armorCooldown > 0) u.armorCooldown = Math.max(0, u.armorCooldown - dt);
+    if ((u.dryFireCooldown || 0) > 0) u.dryFireCooldown = Math.max(0, u.dryFireCooldown - dt);
+    if ((u.molotovCooldown || 0) > 0) u.molotovCooldown = Math.max(0, u.molotovCooldown - dt);
 
     if (u.rank === UnitRank.BOSS && u.humanPeerId) {
       updateHumanControlledRivalBoss(u, dt);

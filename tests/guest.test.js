@@ -5,6 +5,7 @@ import { on } from '../src/core/events.js';
 import { createGuestController } from '../src/net/guest.js';
 import { MSG, EVENT_KIND } from '../src/net/protocol.js';
 import { createFactionTactics } from '../src/config/tactics.js';
+import { sfx } from '../src/audio/sfx.js';
 import {
   bloodParticles,
   bulletTracers,
@@ -379,6 +380,57 @@ test('guest: SHOT events spawn tracer, casing, muzzle flash and MISS text', () =
   });
 });
 
+test('guest: reload and purchase foley only play for the local faction', () => {
+  const { controller, setMatchStarted, setLocalFaction } = makeController();
+  controller.handleLobby({ type: MSG.LOBBY_STATE, payload: {} }, 'host');
+  setMatchStarted(true);
+  setLocalFaction('RIVAL_1');
+
+  const originalReload = sfx.playReload;
+  const originalAmmo = sfx.playBuyAmmo;
+  const calls = [];
+  sfx.playReload = (weapon) => calls.push(`reload:${weapon}`);
+  sfx.playBuyAmmo = () => calls.push('ammo');
+  try {
+    controller.handleEvent(
+      {
+        type: MSG.EVENT,
+        seq: 1,
+        payload: { kind: EVENT_KIND.RELOAD, faction: 'PLAYER', weapon: 'pistol', x: 1, y: 2 },
+      },
+      'host'
+    );
+    controller.handleEvent(
+      {
+        type: MSG.EVENT,
+        seq: 2,
+        payload: { kind: EVENT_KIND.RELOAD, faction: 'RIVAL_1', weapon: 'mp9', x: 1, y: 2 },
+      },
+      'host'
+    );
+    controller.handleEvent(
+      {
+        type: MSG.EVENT,
+        seq: 3,
+        payload: { kind: EVENT_KIND.PURCHASE, faction: 'PLAYER', item: 'ammo', x: 1, y: 2 },
+      },
+      'host'
+    );
+    controller.handleEvent(
+      {
+        type: MSG.EVENT,
+        seq: 4,
+        payload: { kind: EVENT_KIND.PURCHASE, faction: 'RIVAL_1', item: 'ammo', x: 1, y: 2 },
+      },
+      'host'
+    );
+  } finally {
+    sfx.playReload = originalReload;
+    sfx.playBuyAmmo = originalAmmo;
+  }
+  assertEqual(calls.join('|'), 'reload:mp9|ammo');
+});
+
 test('guest: non-host, stale and malformed snapshots are ignored', () => {
   withSnapshotState(() => {
     const { controller, setMatchStarted } = makeController();
@@ -453,8 +505,8 @@ test('guest: snapshot applies kill heat and cop weapon loadout', () => {
     controller.handleLobby({ type: MSG.LOBBY_STATE, payload: {} }, 'host');
     setMatchStarted(true);
 
-    const copRow = ['c1', 'POLICE', 'COP', 10, 20, 0, 450, 450, 100, 100, 0, 0, '', 9, 0, 1, 0, 0, -1, -1, -1];
-    const sfRow = ['sf1', 'POLICE', 'SPECIAL_FORCE', 30, 40, 0, 450, 450, 300, 300, 0, 0, '', 20, 0, 2, 0, 1, -1, -1, -1];
+    const copRow = ['c1', 'POLICE', 'COP', 10, 20, 0, 450, 450, 100, 100, 0, 0, '', 9, 0, 1, 0, 0, -1, -1, -1, 0, 0, 0, 0];
+    const sfRow = ['sf1', 'POLICE', 'SPECIAL_FORCE', 30, 40, 0, 450, 450, 300, 300, 0, 0, '', 20, 0, 3, 0, 1, -1, -1, -1, 0, 0, 0, 0];
     controller.handleSnapshot(
       {
         type: MSG.SNAPSHOT,

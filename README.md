@@ -63,16 +63,28 @@ source module with esbuild (no bundling).
   purchasable Glock 19 9mm for bosses (underbosses carry it), distance-based accuracy with
   night/rain penalties, a 10-round magazine, 3s reload, body-sized bullet hitboxes, friendly
   fire, distance falloff, kevlar armor, and critical hits (5% base, 20% from behind, 2× damage).
+- Blood: directional bullet exit spray and entry back-spatter, wide knife-cut arcs, airborne
+  mist and droplets that leave elongated floor spatter, oxidized crimson-to-maroon decals,
+  and death pools that expand with an ease-out curve and darken as they coagulate. Fire-only
+  deaths leave a charred corpse without a fresh blood pool.
 - Night and rain stealth: ranged AI aggro shrinks to 80% at night, 90% in daytime rain and
   70% at night in rain. Melee aggro is unchanged, so knives still close at full range.
 - Boss-only MP9 SMG upgrade ($4,000, after the Glock): 20 rounds, 0.1s automatic fire
   while left mouse is held, 700px reach (30% hit in the last 100px), same damage.
+- **Molotov cocktail** (boss only, $100 per bottle, max 4): aim at the cursor up to 360px
+  and throw. The bottle arcs over units, cars and props; only buildings stop it, and water
+  douses it. The 100px puddle burns for 7s, dealing 12 damage every 0.5s **through armor**
+  and refreshing a 4s burn at 8/s after a unit leaves. Overlapping fires never stack.
+  Friendly fire is on for every faction, including your own crew and Boss; rain halves the
+  puddle and burn. The 3 s throw cooldown is independent of the gun/knife cooldown, so
+  throwing does not silence your weapon. The first bottle permanently adds the molotov slot.
 - Buy menu (**B**): $2,000 armor (+600, 3-tick cooldown), $20 for 20 rounds of
-  active-weapon ammo, $1,000 Glock 19 (one loaded magazine) and $4,000 MP9 (one loaded
-  magazine). Boss-only shop, only at your own active Safehouse, Armory or Precinct;
-  Armory purchases are free, Casinos/Banks/plain turf are locked. Purchases keep the menu
-  open. Buying a gun equips it immediately. Finite boss magazine reserves (20 pistol / 10
-  MP9); **E** cycles knife → Glock → MP9 → knife using only owned weapons.
+  active-weapon ammo, $1,000 Glock 19 (one loaded magazine), $4,000 MP9 (one loaded
+  magazine) and $100 molotov bottles. Boss-only shop, only at your own active Safehouse,
+  Armory or Precinct; Armory purchases are free, Casinos/Banks/plain turf are locked.
+  Purchases keep the menu open. Buying a gun equips it immediately. Finite boss magazine
+  reserves (20 pistol / 10 MP9); **E** cycles knife → Glock → MP9 → Molotov → knife using
+  only owned weapons.
 - Friendly-turf HP regeneration (Boss 5, Underboss 4, Captain 2, Soldier 1 per second)
   while not taking damage.
 - Boss-only sprint (1.5× for 4 s, 6 s cooldown).
@@ -106,16 +118,18 @@ source module with esbuild (no bundling).
 - **Capped guard ring:** Local Guard keeps at most **20 guards per Boss**
   (2 Underbosses / 4 Captains / 14 Soldiers); excess crew keep their global orders instead
   of clustering.
-- **Boss shopping:** AI bosses that need a gun, armor, ammo or the MP9 head for the
-  nearest owned Safehouse, Armory or Precinct; Casinos/Banks/plain turf are not shops.
+- **Boss shopping:** AI bosses that need a gun, armor, ammo, the MP9 or molotov bottles
+  head for the nearest owned Safehouse, Armory or Precinct; Casinos/Banks/plain turf are
+  not shops.
 - **Boss survival:** solo/low-health Bosses enter recovery at 55% HP, seek safe friendly or
   owned turf (Armory preferred) and keep retreating until 68% HP instead of stopping near
   the threat; recovering Bosses stay ranged. A Boss with fewer than **3 nearby crew** is
   isolated and will not expand into enemy or neutral turf — it regroups or holds until the
   escort arrives. With 3 escorts but fewer than 3 within 325 px, it holds while Attack crew
-  collapse into the guard ring. Unsupported Bosses fight only inside **320 px**, prefer weak
-  targets over distant Bosses/ranged squads, retreat earlier when unarmored and outnumbered,
-  and buy armor before ammo/MP9 when threatened.
+  collapse into the guard ring. Unsupported Bosses never chase beyond **320 px**, prefer weak
+  targets over distant Bosses/ranged squads, but hold and return fire at anything inside
+  their gun range, retreat earlier when unarmored and outnumbered, and buy armor before
+  ammo/MP9 when threatened.
 - **Ranged spacing:** gun units keep a hold band (Boss 180–420 px, Underboss 170–380 px,
   Cop 160–360 px, Special Force 200–440 px) instead of charging into melee. A blocked shot
   forces them to move, and gun ranks never fall back to the knife — only a dry or blocked
@@ -154,7 +168,10 @@ source module with esbuild (no bundling).
   leaderboard (turf, kills, deaths, police heat).
 - City radar minimap with a 168px default view and a 672px expanded view (capped by the
   viewport); landmark glyphs are tinted by the owning faction.
-- Synthesized Web Audio SFX (on by default, 100% master) and a static soundtrack playlist
+- Synthesized Web Audio SFX with camera-relative stereo panning, a procedural concrete
+  slapback reverb, per-shot micro-variation, sparse fire/glass crackle, formant-filtered
+  death groans and distinct Glock/MP9 reports; reload and shop-purchase foley is local-player
+  only, so AI and other peers never broadcast it (on by default, 100% master) plus a static soundtrack playlist
   from `docs/assets/music/` (off by default; 50% volume, auto-advances and loops while ON).
 - Host-authoritative P2P multiplayer with lobby, short invite codes/links, human/AI
   seats, snapshot interpolation, guest-derived combat FX (damage numbers, blood, corpses,
@@ -173,10 +190,10 @@ log: [`PERFORMANCE.md`](PERFORMANCE.md).
 | Right-click street / minimap | Move to waypoint (A* pathfinding) |
 | Shift or hold Sprint button | Sprint (boss only) |
 | LMB / Space or weapon button | Attack with the active weapon; hold LMB with the MP9 for automatic fire |
-| E | Cycle knife → Glock 19 → MP9 → knife (owned weapons only) |
+| E | Cycle knife → Glock 19 → MP9 → Molotov → knife (owned weapons only) |
 | C (on owned turf) | Build a Safehouse (2× turf income, 3 ticks, 15%/tick upkeep) |
-| B or Buy button | Open the shop at your Safehouse, Armory or Precinct (1 armor · 2 ammo · 3 Glock 19 · 4 MP9) |
-| 1 / 2 / 3 / 4 (shop open) | Buy armor / 20 rounds for the active gun / Glock 19 / MP9 |
+| B or Buy button | Open the shop at your Safehouse, Armory or Precinct (1 armor · 2 ammo · 3 Glock 19 · 4 MP9 · 5 Molotov) |
+| 1 / 2 / 3 / 4 / 5 (shop open) | Buy armor / 20 rounds for the active gun / Glock 19 / MP9 / one molotov bottle |
 | G (global orders) | Global stance: 1 Defend · 2 Expand (default Expand) |
 | L (local orders) | Local order: 1 Guard · 2 Attack (default Attack) |
 | Q or B → 1 | Quick-buy kevlar armor |
@@ -268,7 +285,7 @@ no external relays): `tests/mp-harness.html`.
 
 Longer standalone check (not part of the PASS suite): `tests/long-sim.html` runs 120
 simulated seconds with a patrolling, auto-shopping player (Glock, ammo, Kevlar, MP9 after
-90s). The setup is selectable: grid size, economy tick, income tier and faction count.
+90s, molotov bottles from spare cash). The setup is selectable: grid size, economy tick, income tier and faction count.
 Default is **Turbo 10×10**; **Big Turbo 25×25** is the large stress preset. It reports
 world/faction/boss sanity and optional perf counters. **Run it at least once before
 pushing every MINOR version bump** and confirm `PASS`.
@@ -288,7 +305,9 @@ Gameplay and feel tuning is split by concern:
 - **`src/config/balance.js`** — `RANK_STATS` (HP, armor, damage, AI/human speed, radius,
   capture points per tick, cost/upkeep), `UNIT_CAPS`, `SLASH`
   (`humanBoss`/`aiBoss`/`aiMelee`/`aiMeleeByRank`), `PISTOL`/`MP9` (damage, knockback,
-  magazine/reload, accuracy bands), `ENVIRONMENT_ACCURACY`, `RANGED_AGGRO_STEALTH`,
+  magazine/reload, accuracy bands), `MOLOTOV` (bottle cap/cost, throw range, fire radius,
+  duration, damage, burn, rain multipliers, AI thresholds), `ENVIRONMENT_ACCURACY`,
+  `RANGED_AGGRO_STEALTH`,
   `POLICE_TUNING`, `CREW_CORRUPTION_MAX_PERCENT`, `TURF_ADMIN_MAX_PERCENT` and
   `INCOME_TIERS`.
 - **`src/config/constants.js`** — world/map defaults, sprint tuning, pistol range, hit-flash

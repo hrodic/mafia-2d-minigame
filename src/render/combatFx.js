@@ -13,13 +13,27 @@ import {
   spawnSlashArc,
   spawnSparks,
 } from './effects.js';
+import { spawnFireHit } from './fireFx.js';
 
 export function onUnitDamaged(event) {
-  const { unit, absorbed, remaining, isPlayer, isKill, isCrit, hitAngle, textColor, suffix } = event;
+  const { unit, absorbed, remaining, isPlayer, isKill, isCrit, hitAngle, textColor, suffix, source } = event;
+
+  // Fire damage gets embers and a burning icon rather than blood/sparks.
+  if (source === 'fire') {
+    spawnFireHit(unit.x, unit.y);
+    addFloatingText(
+      unit.x,
+      unit.y - (isPlayer ? 30 : 28),
+      `-${remaining} ${suffix}`.trim(),
+      textColor
+    );
+    return;
+  }
 
   if (remaining > 0) {
-    const intensity = isPlayer ? 1.35 : unit.rank === UnitRank.BOSS ? 1.45 : 1.2;
-    spawnBloodSplash(unit.x, unit.y, intensity, isKill, hitAngle);
+    const intensity =
+      (isPlayer ? 1.35 : unit.rank === UnitRank.BOSS ? 1.45 : 1.2) * (isCrit ? 1.25 : 1);
+    spawnBloodSplash(unit.x, unit.y, intensity, isKill, hitAngle, source);
   } else {
     spawnSparks(unit.x, unit.y - 12);
   }
@@ -46,7 +60,17 @@ export function onArmorBroken({ unit, isPlayer }) {
 }
 
 export function onUnitDied({ unit, faction, rank, x, y, facing, fallAngle, isBoss, isPlayer }) {
-  spawnDeadBody(x, y, faction, rank, facing, fallAngle, skinColorFor(faction, unit?.id));
+  // Burned-out bodies leave charred corpses, not a fresh blood pool.
+  spawnDeadBody(
+    x,
+    y,
+    faction,
+    rank,
+    facing,
+    fallAngle,
+    skinColorFor(faction, unit?.id),
+    Boolean(unit && unit.burnTimer > 0)
+  );
   if (!isPlayer) {
     addFloatingText(x, y - (isBoss ? 44 : 38), isBoss ? 'BOSS KILLED!' : 'ELIMINATED', '#f43f5e');
   }

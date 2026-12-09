@@ -382,6 +382,11 @@ export function initTutorial() {
   state.player.pistolMags = 0;
   state.player.mp9Ammo = 0;
   state.player.mp9Mags = 0;
+  state.player.molotovOwned = false;
+  state.player.bottles = 0;
+  state.player.molotovCooldown = 0;
+  state.player.burnTimer = 0;
+  state.player.burnFaction = null;
   state.player.spareMags = 0;
   state.player.reloadTimer = 0;
   state.player.reloadWeapon = null;

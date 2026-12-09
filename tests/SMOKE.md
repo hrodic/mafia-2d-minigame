@@ -74,6 +74,13 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] MP9: B → 4 after the Glock ($4,000), auto-equips, E cycles knife/Glock/MP9, holding LMB
   auto-fires at 0.1s, 600-700px shows 30% chance, reloads in 4s, non-boss ranks cannot buy it.
   Glock and MP9 arrive with one loaded magazine.
+- [ ] Molotov: B → 5 at your HQ buys one bottle for $100; the toast confirms the unlock,
+  E cycles knife → Molotov, the action bar shows `1/4`, and the landing circle + arc appear.
+  LMB throws; after the 1 s flight a 100 px fire burns for 7 s. Units inside take 12 damage
+  every 0.5 s with armor unchanged, and leaving refreshes a 4 s burn. A second bottle on the
+  same tile does not double the tick. Rain halves the fire, water douses the bottle, and a
+  building stops it mid-arc. Friendly units and the Boss burn too. Bottle cap is 4 and the
+  slot stays at 0 bottles (`NO BOTTLES`).
 - [ ] Reload then E to the knife: the reload keeps running, completes, and the gun has a full
   magazine and one fewer spare when switched back.
 - [ ] Ammo: B → 2 fills the active gun (2 Glock mags or 1 MP9 mag); with the knife out it fills
@@ -128,6 +135,9 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] Slot toggles (human/AI) sync to the guest; guest settings summary matches host.
 - [ ] Launch; both bosses move; guest slash/shoot works through host simulation.
 - [ ] Guest recruit toggle/caps reach the host (auto-recruit respects them).
+- [ ] Guest buys a molotov (B → 5), E equips it, and LMB throws: the guest sees the toss
+  immediately, the host-authoritative puddle appears for both peers, and the fire/burn
+  damage and armor bypass match the host's HP.
 - [ ] Host tab hidden/backgrounded → guest still receives snapshots and movement continues.
 - [ ] Guest closes tab → host shows "AI took control" toast.
 - [ ] Host closes tab → guest sees the disconnect banner.

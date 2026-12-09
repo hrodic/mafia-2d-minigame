@@ -16,8 +16,9 @@ import { perf } from '../core/perf.js';
 import { getPistolAim, getWeaponAccuracyInfo, getWeaponStats } from '../sim/combat.js';
 import { factionMarkerColor, factionMarkerOutline } from './markerColor.js';
 import {
-  bloodParticles,
-  bloodDecals,
+  drawBloodDecals,
+  drawBloodOverlay,
+  drawBloodPools,
   bulletTracers,
   slashArcs,
   muzzleFlashes,
@@ -35,6 +36,12 @@ import { drawLandmarkFacade } from './landmarkFacade.js';
 import { renderMinimap } from './minimap.js';
 import { updateAndDrawRain, drawAmbientLight } from './weather.js';
 import { isRaining } from '../core/weather.js';
+import {
+  drawFireGround,
+  drawFireLight,
+  drawFireOverlay,
+  drawMolotovAim,
+} from './fireFx.js';
 
 
 /** Boss label format: title, name in angle brackets, then the full syndicate. */
@@ -280,19 +287,10 @@ export function render(dt = 1 / 60) {
   drawStreetlightGlows(ambientLamps);
   perf.end('renderWorld');
 
-  // 2. Ground blood decals & persistent dead bodies
+  // 2. Ground blood decals, expanding pools & persistent dead bodies
   perf.start('renderBodies');
-  for (let i = 0; i < bloodDecals.length; i++) {
-    const d = bloodDecals[i];
-    if (d.x < camLeft - 40 || d.x > camRight + 40 || d.y < camTop - 40 || d.y > camBottom + 40) continue;
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, d.life / 5.0);
-    ctx.fillStyle = d.color;
-    ctx.beginPath();
-    ctx.ellipse(d.x, d.y, d.rx, d.ry, d.rot, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
+  drawBloodDecals(ctx, camLeft, camTop, camRight, camBottom);
+  drawBloodPools(ctx, camLeft, camTop, camRight, camBottom);
 
   for (let i = 0; i < deadBodies.length; i++) {
     const b = deadBodies[i];
@@ -300,6 +298,9 @@ export function render(dt = 1 / 60) {
     drawDeadBody(b);
   }
   perf.end('renderBodies');
+
+  // 2b. Burning ground under units and bodies.
+  drawFireGround(ctx);
 
   // 3. Waypoint marker & weapon range ring for the local boss
   perf.start('renderMarkers');
@@ -369,6 +370,8 @@ export function render(dt = 1 / 60) {
       ctx.fillStyle = accInfo.color;
       ctx.fillText(accInfo.label, aimWx + 12, aimWy - 10);
     }
+
+    drawMolotovAim(ctx, localBoss);
   }
   perf.end('renderMarkers');
 
@@ -489,6 +492,9 @@ export function render(dt = 1 / 60) {
     }
   }
   perf.end('renderObjects');
+
+  // Fire flames, bottles in flight, embers and smoke above the characters.
+  drawFireOverlay(ctx);
 
   // Tutorial target marker: one moving ring/diamond in world space.
   const tutorialMarker = state.tutorial?.active ? state.tutorial.marker : null;
@@ -715,13 +721,7 @@ export function render(dt = 1 / 60) {
     ctx.restore();
   }
 
-  for (let i = 0; i < bloodParticles.length; i++) {
-    const p = bloodParticles[i];
-    ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y - p.z * 0.45, p.radius, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  drawBloodOverlay(ctx);
 
   for (let i = 0; i < sparks.length; i++) {
     const s = sparks[i];
@@ -758,6 +758,7 @@ export function render(dt = 1 / 60) {
   const atmosphereHour = (state.gameHour || 0) + (state.tickTimer || 0) / (state.tickDuration || 15);
   drawAmbientLight(ctx, viewW, viewH, atmosphereHour);
   updateAndDrawRain(ctx, viewW, viewH, dt, isRaining(state.weather));
+  drawFireLight(ctx, camLeft, camTop);
   perf.end('renderAtmosphere');
 
   // Unit badges are a deliberate HUD-like overlay: above buildings, labels and weather.

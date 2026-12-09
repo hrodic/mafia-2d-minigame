@@ -7,16 +7,19 @@ import {
   buyBossArmor,
   buyBossAmmo,
   buyBossGlock,
+  buyBossMolotov,
   buyBossMp9,
   executeBossSlashForFaction,
   executeBuyArmorForFaction,
   executeBuyAmmoForFaction,
   executeBuyGlockForFaction,
+  executeBuyMolotovForFaction,
   executeBuyMp9ForFaction,
   performBossPistolShot,
   startReload,
   switchBossWeapon,
 } from './combat.js';
+import { throwMolotov } from './fire.js';
 import { clampUnitCap } from './units.js';
 import { setGlobalStance, setLocalOrder } from './tactics.js';
 import { tryStartSafehouseForBoss } from './safehouse.js';
@@ -91,6 +94,12 @@ export function dispatchCommand(faction, payload) {
       if (faction === Faction.PLAYER && !state.player.alive) return false;
       return performBossPistolShot(boss, faction === Faction.PLAYER, payload.tx, payload.ty);
     }
+    case 'THROW_MOLOTOV': {
+      const boss = getBossForFaction(faction);
+      if (!boss || !Number.isFinite(payload.tx) || !Number.isFinite(payload.ty)) return false;
+      if (faction === Faction.PLAYER && !state.player.alive) return false;
+      return throwMolotov(boss, payload.tx, payload.ty);
+    }
     case 'RELOAD': {
       const boss = getBossForFaction(faction);
       if (!boss) return false;
@@ -109,6 +118,12 @@ export function dispatchCommand(faction, payload) {
         return true;
       }
       return executeBuyMp9ForFaction(faction);
+    case 'BUY_MOLOTOV':
+      if (faction === Faction.PLAYER) {
+        buyBossMolotov();
+        return true;
+      }
+      return executeBuyMolotovForFaction(faction);
     case 'BUY_GLOCK':
       if (faction === Faction.PLAYER) {
         buyBossGlock();

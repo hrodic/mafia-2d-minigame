@@ -26,6 +26,10 @@ export const MSG = Object.freeze({
 
 export const EVENT_KIND = Object.freeze({
   SHOT: 'SHOT',
+  MOLOTOV: 'MOLOTOV',
+  RELOAD: 'RELOAD',
+  DRY_FIRE: 'DRY_FIRE',
+  PURCHASE: 'PURCHASE',
   POLICE_RAID: 'POLICE_RAID',
   POLICE_VICTORY: 'POLICE_VICTORY',
   CITY_FREE: 'CITY_FREE',
@@ -103,12 +107,26 @@ export function encodeSnapshot(state) {
     u.humanPeerId || '',
     u.ammo ?? 0,
     Math.round((u.reloadTimer || 0) * 10) / 10,
-    u.weapon === 'mp9' ? 2 : u.weapon === 'pistol' ? 1 : 0,
+    u.weapon === 'mp9' ? 3 : u.weapon === 'pistol' ? 1 : u.weapon === 'molotov' ? 2 : 0,
     u.pistolOwned ? 1 : 0,
     u.mp9Owned ? 1 : 0,
     u.spareMags == null ? -1 : u.spareMags,
     u.pistolMags == null ? -1 : u.pistolMags,
     u.mp9Mags == null ? -1 : u.mp9Mags,
+    u.molotovOwned ? 1 : 0,
+    Math.max(0, Math.floor(u.bottles || 0)),
+    Math.round((u.molotovCooldown || 0) * 10) / 10,
+    Math.round((u.burnTimer || 0) * 10) / 10,
+  ]);
+
+  const fireStates = (state.fires || []).map((f) => [
+    f.id,
+    Math.round(f.x),
+    Math.round(f.y),
+    f.radius,
+    Math.round((f.remaining || 0) * 10) / 10,
+    Math.round((f.delay || 0) * 10) / 10,
+    f.faction,
   ]);
 
   return {
@@ -134,13 +152,18 @@ export function encodeSnapshot(state) {
       shoot: state.player.muzzleFlashTimer > 0 ? 1 : 0,
       ammo: state.player.ammo,
       reload: Math.round((state.player.reloadTimer || 0) * 10) / 10,
-      weapon: state.player.weapon === 'mp9' ? 2 : state.player.weapon === 'pistol' ? 1 : 0,
+      weapon: state.player.weapon === 'mp9' ? 3 : state.player.weapon === 'pistol' ? 1 : state.player.weapon === 'molotov' ? 2 : 0,
       pistol: state.player.pistolOwned ? 1 : 0,
       mp9: state.player.mp9Owned ? 1 : 0,
       mags: state.player.spareMags == null ? -1 : state.player.spareMags,
       pistolMags: state.player.pistolMags == null ? -1 : state.player.pistolMags,
       mp9Mags: state.player.mp9Mags == null ? -1 : state.player.mp9Mags,
+      molotov: state.player.molotovOwned ? 1 : 0,
+      bottles: Math.max(0, Math.floor(state.player.bottles || 0)),
+      molotovCd: Math.round((state.player.molotovCooldown || 0) * 10) / 10,
+      burn: Math.round((state.player.burnTimer || 0) * 10) / 10,
     },
+    fires: fireStates,
     chunks: chunkStates,
     npcs: npcStates,
   };

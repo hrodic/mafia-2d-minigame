@@ -92,6 +92,15 @@ Underboss 170–380 px, Cop 160–360 px, Special Force 200–440 px. Inside the
 too close they take a short backstep; too far they advance. A blocked line of sight forces a
 move, and a dry Boss with no reserve closes for melee. Only the Boss uses long retreats.
 
+**Molotov:** the Boss buys bottles only after the MP9 and from comfortable spare cash. It
+switches to the bottle, throws at a **120–360 px** target when at least **2 enemies** are
+within the **100 px** blast and **no ally** is inside it, then switches back to its best gun.
+Wall impacts are traced first, so the Boss will not cook itself on a blocked lob. Every AI
+unit overrides its other goals to step out of a fire puddle; the escape point is recomputed
+at most every **0.4 s**. The 3 s bottle cooldown is separate from gun/knife cooldowns, so
+throwing does not leave the boss unable to defend itself. Fire ignores armor and damages all
+factions, so friendly placement is the main restraint.
+
 **Police anti-stack:** cops never charge past their firing band. When a cop is directly ahead
 in the firing lane, the rear cop sidesteps out of the line (**70 px** step, **130 px**
 look-ahead, **24 px** lane), so a squad fans out instead of queueing single-file.
@@ -260,8 +269,10 @@ Turf ownership does not decide danger; it only biases the retreat destination. T
   expansion and nearby Attack crew collapse into the guard ring until the close escort
   reaches 3. The boss never sprints ahead of its screen.
 - **Unsupported engagement:** with fewer than 3 escorts, or when threats outnumber support,
-  the boss only fights inside **320 px**. It prefers a nearby weak non-boss/melee target and
-  will not chase a distant enemy Boss or ranged squad. Danger retreat still overrides.
+  the boss never chases beyond **320 px**. It prefers a nearby weak non-boss/melee target,
+  but it holds position and returns fire at any target inside its own weapon range
+  (**600 px** pistol, **700 px** MP9) instead of ignoring incoming fire. Danger retreat still
+  overrides.
 - **Low armor:** an unarmored boss treats **2+ threats outnumbering support** as danger and
   retreats earlier; an armored boss keeps the normal 3-threat / 35% HP triggers.
 - **Armor-first shopping:** a threatened armed boss buys armor before ammo/MP9. The first
@@ -393,7 +404,7 @@ Defense happens only when an enemy happens to enter a unit's local aggro range.
 
 | Rank | Primary posture | Engagement | Survival | Shopping / armor |
 |---|---|---|---|---|
-| **AI Boss** | Expand locally once escorted; regroup when isolated; survive when in danger | Gun-first at its 180–420 px band; keeps range against ranged enemies; knife only when the gun is unusable or a point-blank shot is blocked | Retreats while HP ≤ 35% or threat-aware outnumbered; recovery at ≤ 55% until 68%; armor does not cancel | Glock (loaded) → reserve ammo when dry → MP9; buys armor |
+| **AI Boss** | Expand locally once escorted; regroup when isolated; survive when in danger | Gun-first at its 180–420 px band; keeps range against ranged enemies; knife only when the gun is unusable or a point-blank shot is blocked; molotov at 2+ clustered enemies with no ally in the blast | Retreats while HP ≤ 35% or threat-aware outnumbered; recovery at ≤ 55% until 68%; armor does not cancel; steps out of fire | Glock (loaded) → reserve ammo when dry → MP9 → molotov bottles; buys armor |
 | **AI Underboss** | Expand locally; ranged skirmisher | Gun-first at its 170–380 px band; fires while backing off; never knifes | None | None |
 | **AI Captain** | Expand locally; melee | Knife only; 48 px, 2 targets | None | None |
 | **AI Soldier** | Expand locally; melee | Knife only; 46 px, 1 target | None | None |

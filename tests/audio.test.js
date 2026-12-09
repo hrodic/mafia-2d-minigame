@@ -1,7 +1,15 @@
 // Audio layer tests: distance attenuation, sound/music toggle API, noise generation.
 // (Actual sound output can only be checked manually.)
 import { test, assert, assertEqual, assertClose } from './harness.js';
+import { state } from '../src/core/state.js';
 import { sfx, getSfxDistanceGain, SFX_FULL_VOLUME_RADIUS, SFX_MAX_HEAR_RADIUS } from '../src/audio/sfx.js';
+import {
+  onDryFire,
+  onReloadStarted,
+  onShotStarted,
+  onShopPurchase,
+  onUnitDied,
+} from '../src/audio/combatSfx.js';
 import {
   isSoundEnabled,
   setSoundEnabled,
@@ -23,10 +31,10 @@ test('audio: attenuation is full volume inside the inner radius', () => {
   assertClose(getSfxDistanceGain(0, 100, listener), 1);
 });
 
-test('audio: attenuation fades linearly to zero at the max radius', () => {
+test('audio: attenuation fades with an inverse-style curve to the max radius', () => {
   const listener = { x: 0, y: 0 };
-  assertClose(getSfxDistanceGain(550, 0, listener), 0.45, 1e-9);
-  assertClose(getSfxDistanceGain(800, 0, listener), 0.2, 1e-9);
+  assertClose(getSfxDistanceGain(550, 0, listener), 0.366021, 1e-6);
+  assertClose(getSfxDistanceGain(800, 0, listener), 0.112938, 1e-6);
   assertClose(getSfxDistanceGain(1000, 0, listener), 0, 1e-9);
   assertClose(getSfxDistanceGain(1500, 0, listener), 0, 1e-9);
 });
@@ -41,13 +49,101 @@ test('audio: sfx exposes the expected sound effects', () => {
     'playSlash',
     'playArmorEquip',
     'playGunshot',
+    'playGlock',
+    'playMp9',
+    'playMolotovThrow',
+    'playMolotovIgnite',
+    'playDryFire',
+    'playReload',
+    'playBuyAmmo',
+    'playBuyArmor',
+    'playPurchase',
     'playRicochet',
     'playDeath',
+    'playBurnScream',
     'playFactionEliminated',
     'playVictory',
   ]) {
     assertEqual(typeof sfx[name], 'function', `missing sfx.${name}`);
   }
+});
+
+test('audio: MP9 shots use the tighter SMG sound and other guns use the Glock', () => {
+  const originalGlock = sfx.playGunshot;
+  const originalMp9 = sfx.playMp9;
+  const calls = [];
+  sfx.playGunshot = () => calls.push('glock');
+  sfx.playMp9 = () => calls.push('mp9');
+  try {
+    onShotStarted({ shooter: { weapon: 'mp9' }, shooterX: 10, shooterY: 20 });
+    onShotStarted({ shooter: { weapon: 'pistol' }, shooterX: 10, shooterY: 20 });
+    onShotStarted({ shooter: null, shooterX: 10, shooterY: 20 });
+  } finally {
+    sfx.playGunshot = originalGlock;
+    sfx.playMp9 = originalMp9;
+  }
+  assertEqual(calls.join('|'), 'mp9|glock|glock');
+});
+
+test('audio: burning deaths use the guaranteed agony scream', () => {
+  const originalDeath = sfx.playDeath;
+  const originalScream = sfx.playBurnScream;
+  const calls = [];
+  sfx.playDeath = () => calls.push('death');
+  sfx.playBurnScream = () => calls.push('scream');
+  try {
+    onUnitDied({ unit: { burnTimer: 2 }, isBoss: false, x: 10, y: 20 });
+    onUnitDied({ unit: { burnTimer: 0 }, isBoss: true, x: 10, y: 20 });
+  } finally {
+    sfx.playDeath = originalDeath;
+    sfx.playBurnScream = originalScream;
+  }
+  assertEqual(calls.join('|'), 'scream|death');
+});
+
+test('audio: only the local boss broadcasts reload and purchase foley', () => {
+  const original = {
+    reload: sfx.playReload,
+    dry: sfx.playDryFire,
+    ammo: sfx.playBuyAmmo,
+    armor: sfx.playBuyArmor,
+    purchase: sfx.playPurchase,
+  };
+  const savedPlayer = state.player;
+  const savedNet = state.net;
+  const savedSpectator = state.spectatorMode;
+  const localUnit = { id: 0, faction: 'PLAYER' };
+  const remoteUnit = { id: 2, faction: 'RIVAL_1', humanPeerId: 'p2' };
+  state.player = localUnit;
+  state.net = null;
+  state.spectatorMode = false;
+
+  const calls = [];
+  sfx.playReload = (weapon) => calls.push(`reload:${weapon}`);
+  sfx.playDryFire = () => calls.push('dry');
+  sfx.playBuyAmmo = () => calls.push('ammo');
+  sfx.playBuyArmor = () => calls.push('armor');
+  sfx.playPurchase = () => calls.push('purchase');
+  try {
+    onReloadStarted({ unit: localUnit, weapon: 'mp9', x: 1, y: 2 });
+    onReloadStarted({ unit: remoteUnit, weapon: 'pistol', x: 1, y: 2 });
+    onDryFire({ x: 1, y: 2 });
+    onShopPurchase({ unit: localUnit, item: 'ammo', x: 1, y: 2 });
+    onShopPurchase({ unit: localUnit, item: 'armor', x: 1, y: 2 });
+    onShopPurchase({ unit: localUnit, item: 'mp9', x: 1, y: 2 });
+    onShopPurchase({ unit: remoteUnit, item: 'ammo', x: 1, y: 2 });
+    onShopPurchase({ unit: {}, item: 'ammo', x: 1, y: 2 });
+  } finally {
+    sfx.playReload = original.reload;
+    sfx.playDryFire = original.dry;
+    sfx.playBuyAmmo = original.ammo;
+    sfx.playBuyArmor = original.armor;
+    sfx.playPurchase = original.purchase;
+    state.player = savedPlayer;
+    state.net = savedNet;
+    state.spectatorMode = savedSpectator;
+  }
+  assertEqual(calls.join('|'), 'reload:mp9|dry|ammo|armor|purchase');
 });
 
 test('audio: sound toggle returns and stores the new state', () => {

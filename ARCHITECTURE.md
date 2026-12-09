@@ -55,6 +55,7 @@ src/
     units.js               caps, spawning, recruitment, Safehouse spawn queues
     safehouse.js           buildable turf Safehouses, construction, upkeep, spawn gating
     combat.js              damage/armor, slashes, Glock/MP9 raycast, weapon purchases
+    fire.js                molotov throw arc, fire puddles, burn ticks, AI escape points
     regen.js               friendly-turf HP regeneration; police regen on neutral turf
     territory.js           capture progress, elimination, victory
     economy.js             upkeep, income, heat decay, hourly tick and auto-recruitment
@@ -77,6 +78,7 @@ src/
     effects.js             blood/decals/tracers/casings/sparks/floating text
     backdrop.js            subtle city pattern outside the playable chunks
     combatFx.js            event subscribers: combat facts -> visual effects
+    fireFx.js              molotov bottle arc, fire ground/flames/embers, night glow, aim preview
     recruitFx.js           event subscriber: unit:recruited -> floating text
     territoryFx.js         event subscriber: chunk:captured -> turf text + radar
     minimap.js             cached radar layer + live dots/viewport
@@ -86,7 +88,7 @@ src/
     presentation.js        guest frame step, local aim, camera/spectate, particles
   audio/
     engine.js              AudioContext/master gain, playlist music playback
-    sfx.js                 synthesized SFX with distance attenuation
+    sfx.js                 synthesized SFX: distance, stereo pan, reverb, formants, crackle
     combatSfx.js           event subscribers: combat facts -> SFX
   ui/
     hud.js                 primary status, crew management, leaderboard
@@ -352,8 +354,9 @@ target per step for spacing, knife fallback and firing.
 `scanBossThreats`/`computeBossDanger` (threat-aware survival scan: melee 420 px, pistol
 600 px, MP9 700 px, ranged threats need ammo and a clear shot line, allies counted within
 500 px, best weak non-boss/melee target inside 320 px, refreshed every 200 ms). An unarmored
-Boss adds danger at 2+ threats outnumbering support. When unsupported, target selection stays
-inside 320 px and prefers the weak target over a distant Boss/ranged squad.
+Boss adds danger at 2+ threats outnumbering support. When unsupported, it holds and returns
+fire at any target inside its own weapon range (pistol 600, MP9 700) but never chases beyond
+320 px, and it prefers the weak target over a distant Boss/ranged squad.
 a one-second boss equipment shop (Glock first with its loaded magazine, armor before ammo/MP9
 when threatened, then MP9 once the syndicate has 5 living units and 3 blocks). Equipment is
 only sold on an owned active Safehouse, Armory or Precinct; an AI boss that needs gear paths
@@ -474,6 +477,18 @@ only; `render/combatFx.js` draws blood/corpses/text/arcs/tracers and `audio/comb
 plays the combat SFX. The host's `shot:fired` subscriber broadcasts ephemeral tracers to
 guests.
 
+`sim/fire.js` owns the boss-only molotov: the cursor throw is clamped to 360px, traced
+against buildings only (units/cars/props are flown over), and becomes a delayed fire
+(`MOLOTOV.flightTime`) with a 100px radius, 7s lifetime, 12 damage per 0.5s through armor,
+and a 4s/8-per-second burn after leaving. Overlaps never stack; rain halves lifetime and
+burn; water douses the bottle. Fires live on `state.fires`, tick 2 Hz from
+`sim/simulation.js`, damage every faction (kills credit the thrower and normal heat), and
+seed `findFireEscapePoint` so AI steps out. The first $100 bottle permanently adds the
+weapon slot; bottles cap at 4. `unit.molotovCooldown` owns the 3 s throw cadence separately
+from `attackCooldown`, so a throw never disables the gun or knife. AI bosses buy bottles after the MP9 and throw at clusters
+only when no ally is in the blast. The host snapshots `state.fires`; the throw/ignite facts
+are broadcast for guest SFX and a predicted local toss.
+
 ### Economy
 `sim/economy.js`: income totals from owned chunks, operating costs (crew upkeep and
 Safehouse upkeep) paid first, then power-curve turf administration
@@ -577,7 +592,8 @@ controllers live in their own modules):
   mismatched clients.
 - **Channels:** `lobby`, `init` (initial match state), `snap` (snapshots), `input`
   (guest movement/aim ~16 Hz), `cmd` (guest actions: move, slash, shoot, reload, armor,
-  recruit prefs, build Safehouse), `event` (e.g. SHOT tracer broadcast). Chunk snapshots
+  molotov throw/buy, recruit prefs, build Safehouse), `event` (e.g. SHOT tracer,
+  MOLOTOV throw/ignite broadcast). Chunk snapshots
   carry Safehouse status and construction ready tick so guests render the same radar/labels.
 - **Authority:** the host runs the simulation and broadcasts full-state snapshots ~12 Hz;
   guests interpolate positions (`render/interpolation.js`) and send input/commands.
@@ -587,6 +603,8 @@ controllers live in their own modules):
   not replayed on guests; guests derive presentation from snapshots/interpolation. Damage,
   blood, armor, death and slash feedback are reconstructed from snapshot deltas; the SHOT
   event carries the tracer plus miss/impact data for muzzle flashes, casings and MISS text.
+  Molotov puddles ride the snapshot (position, radius, remaining, flight delay, faction);
+  the MOLOTOV event only carries the throw arc/ignite for SFX and a predicted local toss.
   Never emit per NPC while applying a snapshot.
 - **Determinism:** the world seed is sent in `INIT_MATCH`; guests generate the same city.
 
@@ -602,9 +620,13 @@ and characters into a depth-sorted list, and draws layers: a subtle world-space 
 backdrop (outside the playable chunks), a themed city-limit belt whose four sides are
 seed-shuffled among highway, solid building block, river quay, open sea and rail yard
 (with a hazard barrier, fence, quay or compound wall at the playable edge), ground +
-faction tint (drawn at half alpha), capture bars, turf income labels at the turf centre with the faction name in parentheses, blood decals/corpses, waypoint and
-muzzle-accurate aim/reticle UI, characters, then effects (slash arcs, muzzle flashes,
-tracers, blood, sparks, casings, floating text). Every block has a two-tile promenade, and
+faction tint (drawn at half alpha), capture bars, turf income labels at the turf centre with the faction name in parentheses, blood decals/corpses, molotov scorch/ground glow,
+waypoint and muzzle-accurate aim/reticle UI, characters, then effects (slash arcs, muzzle
+flashes, tracers, blood, sparks, casings, floating text) and the fire overlay (additive
+particle flames, bottles in flight, glass, embers, smoke), with an additive fire glow after
+the night/rain atmosphere pass. `render/fireFx.js` pre-renders soft radial flame, scorch and
+smoke sprites once at module load and blits them with `drawImage`; it never rebuilds a
+gradient per flame per frame. Every block has a two-tile promenade, and
 one promenade edge is a painted parking lane of two-tile bays on a seeded side; river/sea
 never occupy touching sides. Each building footprint is drawn as one mass: a shared roof
 plane, one style, one south-face entrance and one upper-floor window band per storey
@@ -632,14 +654,17 @@ Character HP/armor bars and rank/boss labels are drawn as a separate final overl
 stay visible above buildings. Any visible unit can trigger the roof fade: when its body
 is north of a building footprint and overlaps the roof, the renderer draws a cached
 roof-fade sprite (10% fade, 90% opacity, bright outline, walls intact) instead of making the
-whole city transparent. Units beside or south of a building do not trigger the fade. Blood droplets are reduced per hit, while larger and
-longer-lived floor pools keep the scene readable; kill pools and corpses last twice as long
-as before. Character walk animation is distance-driven: `moveUnit`
+whole city transparent. Units beside or south of a building do not trigger the fade.
+`render/effects.js` owns blood: directional bullet exit cones and entry back-spatter, wide
+knife arcs, airborne mist and droplets that convert into elongated floor decals on impact,
+oxidized crimson-to-maroon decals, and ease-out death pools that darken as they coagulate.
+Baked soft blood sprites keep hundreds of decals and pools to one `drawImage` each; fire-only
+deaths mark the corpse as `noBlood` so no fresh pool appears. Character walk animation is distance-driven: `moveUnit`
 and guest interpolation advance `walkPhase`/`isMoving`, and `drawCharacter` uses one sine
 per visible moving unit for foot swing and a small body bob (no new timers or per-unit
 render state). The active hand weapon is drawn in the character's right hand (the leading
-side of the side-view sprite): a knife for the knife, a Glock 19 or MP9 for armed
-bosses/underbosses, with a short sleeve and cuff. Melee attacks swing the whole arm and
+side of the side-view sprite): a knife for the knife, a burning bottle for the molotov, a
+Glock 19 or MP9 for armed bosses/underbosses, with a short sleeve and cuff. Melee attacks swing the whole arm and
 blade through the exact hit cone, lunge 1.6 px into the strike and leave a faint annular
 blade trail; no extra simulation state is added. Boss labels use `formatBossLabel`:
 `Title <Name> (Syndicate)`. Single-player uses the setup name (default `Player`);
@@ -674,8 +699,14 @@ location. `tools/sync-music.ps1` generates `playlist.json` there; the Pages buil
 only generated HTML/CSS/JS and preserves `docs/assets/`, so audio is not duplicated. Music
 starts **off**, plays at **50%** volume when enabled, advances in natural filename order on
 `ended`, and loops the playlist forever until turned off. `audio/sfx.js` synthesizes all
-SFX (slash, gunshot, ricochet, armor, death, elimination, victory) and attenuates by
-distance from the camera.
+SFX (slash, distinct Glock/MP9 reports, ricochet, armor, molotov throw/ignite, formant
+death groans, elimination, victory) with camera-relative stereo panning, a procedural
+concrete slapback reverb, sparse two-second crackle textures cached per AudioContext, and
+per-play frequency jitter. Both the reverb impulse and the crackle buffer are cached per
+context so repeated sounds stay cheap; the dry/wet send is routed through the engine's
+master gain. Reload and purchase foley is filtered to the local player's own boss; AI and
+remote-human reloads/purchases are silent. Combat, molotov and death sounds remain
+camera-distance attenuated for every unit.
 
 ## UI
 

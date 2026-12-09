@@ -36,13 +36,19 @@ Naming: `domain:pastTense` (`unit:damaged`, `chunk:captured`, `match:victory`).
 | Event | Payload | Emitted by |
 |---|---|---|
 | `match:initialized` | `{ tickDuration, worldSeed }` | match setup (new match built, even when autoStart is false) |
-| `unit:damaged` | `{ unit, amount, absorbed, remaining, isKill, isPlayer, isCrit, hitAngle, textColor, suffix }` | combat |
+| `unit:damaged` | `{ unit, amount, absorbed, remaining, isKill, isPlayer, isCrit, hitAngle, textColor, suffix, source }` | combat (`source: 'bullet' \| 'melee' \| 'fire'`) |
 | `unit:died` | `{ unit, faction, rank, x, y, facing, fallAngle, isBoss, isPlayer }` | combat |
 | `faction:eliminated` | `{ faction }` | territory |
 | `chunk:captured` | `{ chunk, faction }` | territory |
 | `slash:performed` | `{ x, y, facing, arc, color, hitCount, isPlayer }` | combat |
 | `shot:started` | `{ shooter, shooterX, shooterY, muzzleX, muzzleY, angle, shooterFaction, isPlayerShooter }` | combat |
-| `shot:fired` | `{ shooterFaction, isPlayerShooter, x1, y1, x2, y2, color, missed, targetX, targetY, impact: { blocked, x, y } }` | combat |
+| `shot:fired` | `{ shooterFaction, isPlayerShooter, weapon, x1, y1, x2, y2, color, missed, targetX, targetY, impact: { blocked, x, y } }` | combat |
+| `molotov:thrown` | `{ x1, y1, x2, y2, flightTime, faction, isPlayer, water }` | fire |
+| `molotov:ignited` | `{ x, y, radius, faction }` | fire (after the 1 s flight) |
+| `molotov:extinguished` | `{ x, y, reason: 'expired' \| 'limit' }` | fire |
+| `weapon:reloadStarted` | `{ unit, faction, weapon, x, y }` | combat |
+| `weapon:dryFire` | `{ unit, faction, x, y, isPlayer }` | combat |
+| `shop:purchase` | `{ unit, faction, item, cost, x, y }` | combat (human purchases drive the confirmation SFX) |
 | `armor:equipped` | `{ unit, amount, faction, isPlayer, textOffset }` | combat |
 | `armor:broken` | `{ unit, isPlayer }` | combat |
 | `unit:recruited` | `{ unit, faction, rank, cost }` (silent recruits do not emit) | units/economy |
@@ -67,8 +73,9 @@ the simulation RNG sequence.
 
 | Subscriber | Listens to | Action |
 |---|---|---|
-| `render/combatFx.js` | `unit:damaged`, `unit:died`, `armor:*`, `slash:performed`, `shot:started`, `shot:fired` | blood/sparks, corpses, floating text, arcs, tracers/casings/muzzle flash |
-| `audio/combatSfx.js` | `unit:died`, `armor:equipped`, `slash:performed`, `shot:started`, `shot:fired` | synthesized combat SFX |
+| `render/combatFx.js` | `unit:damaged`, `unit:died`, `armor:*`, `slash:performed`, `shot:started`, `shot:fired` | blood/sparks, corpses, floating text, arcs, tracers/casings/muzzle flash; fire damage uses embers instead of blood |
+| `render/fireFx.js` | `molotov:thrown`, `molotov:ignited` | bottle arcs, glass, flames, embers/smoke, night glow; also reads `state.fires` |
+| `audio/combatSfx.js` | `unit:died`, `armor:equipped`, `slash:performed`, `shot:started`, `shot:fired`, `molotov:thrown`, `molotov:ignited`, `weapon:reloadStarted`, `weapon:dryFire`, `shop:purchase` | synthesized combat/fire SFX; reload and purchase foley only for the local boss |
 | `render/recruitFx.js` | `unit:recruited` | `+RANK ($cost)` floating text |
 | `render/territoryFx.js` | `chunk:captured` | `SHORT TURF` floating text + minimap refresh |
 | `main.js` → `updateHUD` | `chunk:captured`, `faction:eliminated`, `armor:equipped` (player), `hour:tick`, `safehouse:started`, `safehouse:completed`, `safehouse:destroyed`, `match:defeat` | refresh HUD |
@@ -78,7 +85,7 @@ the simulation RNG sequence.
 | `main.js` → `showCityFreeNotice` | `match:city-free` | persistent “Syndicates retreat!” city-free notice |
 | `main.js` (presentation) | `faction:eliminated`, `match:victory`, `match:defeat`, `match:city-free` | elimination SFX/toast; victory/defeat/city-free end screens |
 | `main.js` (match setup) | `match:initialized` | reset effects, setup UI, recruit labels, HUD |
-| `net/mpNet.js` (host, wired in `main.js`) | `shot:fired`, `police:raid`, `match:police-victory`, `match:city-free`, `match:victory` | broadcast ephemeral SHOT / POLICE_RAID / POLICE_VICTORY / CITY_FREE / MATCH_VICTORY to guests |
+| `net/mpNet.js` (host, wired in `main.js`) | `shot:fired`, `molotov:thrown`, `molotov:ignited`, `police:raid`, `match:police-victory`, `match:city-free`, `match:victory` | broadcast ephemeral SHOT / MOLOTOV / POLICE_RAID / POLICE_VICTORY / CITY_FREE / MATCH_VICTORY to guests |
 
 Snapshot state still comes from the host; events are only for ephemeral presentation.
 

@@ -84,6 +84,27 @@ architecture description here.
   7 Soldiers per tick. Full-map ceilings are 31/121/261/436/661 at 5/10/15/20/25.
   Equipment shops are limited to owned active Safehouses, Armories and Precincts; AI bosses
   that need gear path to the nearest of those.
+- **`0.17.0` — DONE:** **Molotov cocktail** boss weapon plus an **audio realism pass**.
+  Bottles cost $100 (max 4), the first purchase permanently adds the `E` slot, and LMB
+  throws at the cursor up to 360 px. The bottle arcs over units/cars/props and only
+  buildings block it; water douses it. The landed fire is 100 px / 7 s, deals 12 damage per
+  0.5 s **through armor**, refreshes a 4 s burn at 8/s after leaving, never stacks across
+  overlaps, and damages every faction including the thrower's crew and Boss. Rain halves
+  duration and burn; the map caps 16 live puddles. AI bosses buy bottles after the MP9 and
+  throw at clusters when no ally is in the blast; all AI step out of fire. Host-authoritative
+  puddles ride the snapshot, guests predict their own toss, and full fire visuals/SFX,
+  Field Manual, README and tests are included. The same release rebuilds combat audio with
+  camera-relative stereo panning, a procedural concrete slapback reverb, distinct Glock/MP9
+  reports, jittered transients, sparse fire/glass crackle, and formant screams/groans with
+  a guaranteed agony scream for fire deaths. Reverb and crackle buffers are cached per
+  AudioContext; shot facts now carry the firing weapon so guests hear the right gun.
+  AI self-defense fixes: a lone boss holds and returns fire at targets inside its gun range
+  instead of dropping them, reloading bosses knife at point blank, ally-blocked bosses use a
+  clear secondary target, and the molotov cooldown is separate from gun/knife cooldowns.
+  Blood now uses directional bullet/knife spray, airborne mist and impact streaks, oxidized
+  crimson-to-maroon decals and ease-out expanding death pools; fire deaths skip the pool.
+  Budgets raised to 700 decals / 300 corpses / 600 air particles with 90 s corpse life;
+  the measured worst-case render rose from ~3.2 ms to ~4.8 ms per frame.
 - **`0.16.0` — DONE:** **Learn by Playing** tutorial launched from the Field Manual. A
   controlled 5×5 sandbox with a frozen Training Crew, scripted targets and step validation
   covers movement, sprinting, aiming, melee, right-click pathing, radar open/close, armor,

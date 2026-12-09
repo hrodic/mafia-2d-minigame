@@ -19,6 +19,7 @@ import { CityMap } from './world/city.js';
 import { render, resizeCanvas } from './render/renderer.js';
 import { resetEffects } from './render/effects.js';
 import * as combatFx from './render/combatFx.js';
+import * as fireFx from './render/fireFx.js';
 import * as recruitFx from './render/recruitFx.js';
 import * as territoryFx from './render/territoryFx.js';
 import { factionMarkerColor } from './render/markerColor.js';
@@ -201,6 +202,68 @@ on('shot:started', combatFx.onShotStarted);
 on('shot:started', combatSfx.onShotStarted);
 on('shot:fired', combatFx.onShotFired);
 on('shot:fired', combatSfx.onShotFired);
+on('molotov:thrown', fireFx.onMolotovThrown);
+on('molotov:thrown', combatSfx.onMolotovThrown);
+on('molotov:ignited', fireFx.onMolotovIgnited);
+on('molotov:ignited', combatSfx.onMolotovIgnited);
+on('weapon:reloadStarted', combatSfx.onReloadStarted);
+on('weapon:dryFire', combatSfx.onDryFire);
+on('shop:purchase', combatSfx.onShopPurchase);
+on('molotov:thrown', (event) => {
+  if (!state.net || !state.net.isHost()) return;
+  state.net.broadcastEvent({
+    kind: 'MOLOTOV',
+    phase: 'THROW',
+    x1: Math.round(event.x1),
+    y1: Math.round(event.y1),
+    x2: Math.round(event.x2),
+    y2: Math.round(event.y2),
+    flightTime: event.flightTime,
+    faction: event.faction,
+    water: Boolean(event.water),
+  });
+});
+on('molotov:ignited', (event) => {
+  if (!state.net || !state.net.isHost()) return;
+  state.net.broadcastEvent({
+    kind: 'MOLOTOV',
+    phase: 'IGNITE',
+    x: Math.round(event.x),
+    y: Math.round(event.y),
+    radius: event.radius,
+    faction: event.faction,
+  });
+});
+on('weapon:reloadStarted', (event) => {
+  if (!state.net || !state.net.isHost()) return;
+  state.net.broadcastEvent({
+    kind: 'RELOAD',
+    faction: event.faction,
+    weapon: event.weapon,
+    x: Math.round(event.x),
+    y: Math.round(event.y),
+  });
+});
+on('weapon:dryFire', (event) => {
+  if (!state.net || !state.net.isHost()) return;
+  state.net.broadcastEvent({
+    kind: 'DRY_FIRE',
+    faction: event.faction,
+    x: Math.round(event.x),
+    y: Math.round(event.y),
+  });
+});
+on('shop:purchase', (event) => {
+  if (!state.net || !state.net.isHost()) return;
+  // Each guest filters by its own faction, so only its own purchase is audible.
+  state.net.broadcastEvent({
+    kind: 'PURCHASE',
+    faction: event.faction,
+    item: event.item,
+    x: Math.round(event.x),
+    y: Math.round(event.y),
+  });
+});
 on('shot:fired', (event) => {
   if (!state.net || !state.net.isHost()) return;
   state.net.broadcastEvent({
@@ -213,6 +276,7 @@ on('shot:fired', (event) => {
     missed: Boolean(event.missed),
     targetX: event.targetX == null ? null : Math.round(event.targetX),
     targetY: event.targetY == null ? null : Math.round(event.targetY),
+    weapon: event.weapon || 'pistol',
     impact: event.impact
       ? {
           blocked: Boolean(event.impact.blocked),
@@ -302,6 +366,7 @@ on('match:victory', (result) => {
 on('match:defeat', () => showDefeatBanner());
 on('match:defeat', updateHUD);
 on('match:initialized', resetEffects);
+on('match:initialized', fireFx.resetFireFx);
 on('match:initialized', ({ tickDuration }) => resetMatchUI(tickDuration));
 on('match:initialized', ({ worldSeed }) => setWorldSeedDisplay(worldSeed));
 on('match:initialized', syncRecruitButtonLabels);

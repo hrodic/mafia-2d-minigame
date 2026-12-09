@@ -6,7 +6,7 @@
 import { UnitRank } from '../config/enums.js';
 import { RANK_STATS, SLASH } from '../config/balance.js';
 import { FACTION_META } from '../config/organizations.js';
-import { state, getLocalBoss } from '../core/state.js';
+import { state, getLocalBoss, getLocalFaction } from '../core/state.js';
 import { emit } from '../core/events.js';
 import { eliminateFaction } from '../sim/territory.js';
 import { getEntityCollisionRadius } from '../sim/movement.js';
@@ -20,6 +20,7 @@ import {
   onUnitDied,
 } from '../render/combatFx.js';
 import { canvas } from '../render/canvas.js';
+import { onMolotovIgnited, onMolotovThrown } from '../render/fireFx.js';
 import { sfx } from '../audio/sfx.js';
 import { MSG, EVENT_KIND, envelope, decodeSnapshot } from './protocol.js';
 
@@ -45,8 +46,9 @@ function showSnapshotDamage(entity, wasHp, wasArmor, hp, armor, isPlayer) {
       isPlayer,
       isCrit: false,
       hitAngle: null,
-      textColor: isPlayer ? '#f43f5e' : '#fbbf24',
-      suffix: '',
+      textColor: entity.burnTimer > 0 ? '#fb923c' : isPlayer ? '#f43f5e' : '#fbbf24',
+      suffix: entity.burnTimer > 0 ? '🔥' : '',
+      source: entity.burnTimer > 0 ? 'fire' : null,
     });
   } else if (armorGain > 0) {
     onArmorEquipped({ unit: entity, amount: armorGain, textOffset: isPlayer ? 44 : 42 });
@@ -174,11 +176,46 @@ export function createGuestController(deps) {
     if (!env || getMode() !== 'JOIN' || !getMatchStarted()) return;
     if (hostPeerId && peerId !== hostPeerId) return;
     if (env.type === MSG.EVENT && env.payload?.kind === EVENT_KIND.SHOT) {
-      const { x1, y1, x2, y2, color, missed, targetX, targetY, impact } = env.payload;
+      const { x1, y1, x2, y2, color, missed, targetX, targetY, impact, weapon } = env.payload;
       const angle = Math.atan2(y2 - y1, x2 - x1);
       onShotStarted({ muzzleX: x1, muzzleY: y1, angle });
       onShotFired({ x1, y1, x2, y2, color, missed, targetX, targetY, impact });
-      sfx.playGunshot(x1, y1);
+      if (weapon === 'mp9') sfx.playMp9(x1, y1);
+      else sfx.playGunshot(x1, y1);
+      return;
+    }
+    if (env.type === MSG.EVENT && env.payload?.kind === EVENT_KIND.MOLOTOV) {
+      const payload = env.payload;
+      if (payload.phase === 'THROW') {
+        // The local thrower already predicted the toss; avoid a duplicate arc/SFX.
+        if (payload.faction !== getLocalFaction()) {
+          onMolotovThrown(payload);
+          sfx.playMolotovThrow(payload.x1, payload.y1);
+        }
+      } else if (payload.phase === 'IGNITE') {
+        onMolotovIgnited(payload);
+        sfx.playMolotovIgnite(payload.x, payload.y);
+      }
+      return;
+    }
+    if (env.type === MSG.EVENT && env.payload?.kind === EVENT_KIND.RELOAD) {
+      const { faction, weapon, x, y } = env.payload;
+      // Reload foley is private: only the owner's peer hears it.
+      if (faction !== getLocalFaction()) return;
+      sfx.playReload(weapon, x, y);
+      return;
+    }
+    if (env.type === MSG.EVENT && env.payload?.kind === EVENT_KIND.DRY_FIRE) {
+      const { x, y } = env.payload;
+      sfx.playDryFire(x, y);
+      return;
+    }
+    if (env.type === MSG.EVENT && env.payload?.kind === EVENT_KIND.PURCHASE) {
+      const { faction, item, x, y } = env.payload;
+      if (faction !== getLocalFaction()) return;
+      if (item === 'armor') sfx.playBuyArmor(x, y);
+      else if (item === 'ammo') sfx.playBuyAmmo(x, y);
+      else sfx.playPurchase(x, y);
       return;
     }
     if (env.type === MSG.EVENT && env.payload?.kind === EVENT_KIND.POLICE_RAID) {
@@ -292,12 +329,32 @@ export function createGuestController(deps) {
       if (pb.shoot) state.player.muzzleFlashTimer = 0.11;
       if (typeof pb.ammo === 'number') state.player.ammo = pb.ammo;
       state.player.reloadTimer = pb.reload || 0;
-      state.player.weapon = pb.weapon === 2 ? 'mp9' : pb.weapon === 1 ? 'pistol' : 'knife';
+      state.player.weapon =
+        pb.weapon === 3 ? 'mp9' : pb.weapon === 2 ? 'molotov' : pb.weapon === 1 ? 'pistol' : 'knife';
       state.player.pistolOwned = Boolean(pb.pistol);
       state.player.mp9Owned = Boolean(pb.mp9);
+      state.player.molotovOwned = Boolean(pb.molotov);
+      state.player.bottles = Math.max(0, Math.floor(pb.bottles || 0));
+      state.player.molotovCooldown = Math.max(0, Number(pb.molotovCd) || 0);
+      state.player.burnTimer = Math.max(0, Number(pb.burn) || 0);
       state.player.spareMags = typeof pb.mags === 'number' && pb.mags >= 0 ? pb.mags : null;
       state.player.pistolMags = typeof pb.pistolMags === 'number' && pb.pistolMags >= 0 ? pb.pistolMags : null;
       state.player.mp9Mags = typeof pb.mp9Mags === 'number' && pb.mp9Mags >= 0 ? pb.mp9Mags : null;
+    }
+
+    if (Array.isArray(snap.fires)) {
+      state.fires = snap.fires.map((f) => ({
+        id: f[0],
+        x: f[1],
+        y: f[2],
+        startX: f[1],
+        startY: f[2],
+        radius: f[3],
+        remaining: f[4],
+        delay: f[5],
+        duration: f[4],
+        faction: f[6],
+      }));
     }
 
     if (Array.isArray(snap.chunks)) {
@@ -341,7 +398,7 @@ export function createGuestController(deps) {
 
       const seenIds = new Set();
       for (let i = 0; i < snap.npcs.length; i++) {
-        const [id, fac, rank, x, y, facing, hp, maxHp, armor, maxArmor, slash, shoot, hPeer, ammo, reload, weaponFlag, pistolOwnedFlag, mp9Flag, magsFlag, pistolMagsFlag, mp9MagsFlag] =
+        const [id, fac, rank, x, y, facing, hp, maxHp, armor, maxArmor, slash, shoot, hPeer, ammo, reload, weaponFlag, pistolOwnedFlag, mp9Flag, magsFlag, pistolMagsFlag, mp9MagsFlag, molotovOwnedFlag, bottlesFlag, molotovCdFlag, burnFlag] =
           snap.npcs[i];
         // The local player travels on playerBoss; never apply it twice from npcs.
         if (id === state.player.id) continue;
@@ -383,11 +440,22 @@ export function createGuestController(deps) {
             slashAnimTimer: 0,
             muzzleFlashTimer: 0,
             hitFlashTimer: 0,
+            burnTimer: Math.max(0, Number(burnFlag) || 0),
             ...(rank === UnitRank.BOSS || rank === UnitRank.UNDERBOSS || rank === UnitRank.COP || rank === UnitRank.SPECIAL_FORCE
               ? {
-                  weapon: weaponFlag === 2 ? 'mp9' : weaponFlag === 1 ? 'pistol' : 'knife',
+                  weapon:
+                    weaponFlag === 3
+                      ? 'mp9'
+                      : weaponFlag === 2
+                        ? 'molotov'
+                        : weaponFlag === 1
+                          ? 'pistol'
+                          : 'knife',
                   pistolOwned: Boolean(pistolOwnedFlag),
                   mp9Owned: Boolean(mp9Flag),
+                  molotovOwned: Boolean(molotovOwnedFlag),
+                  bottles: Math.max(0, Math.floor(bottlesFlag || 0)),
+                  molotovCooldown: Math.max(0, Number(molotovCdFlag) || 0),
                   ammo: ammo ?? 0,
                   reloadTimer: reload || 0,
                   spareMags: typeof magsFlag === 'number' && magsFlag >= 0 ? magsFlag : null,
@@ -416,12 +484,23 @@ export function createGuestController(deps) {
           unit.armor = armor;
           unit.maxArmor = maxArmor;
           unit.humanPeerId = hPeer || null;
+          unit.burnTimer = Math.max(0, Number(burnFlag) || 0);
           if (rank === UnitRank.BOSS || rank === UnitRank.UNDERBOSS || rank === UnitRank.COP || rank === UnitRank.SPECIAL_FORCE) {
             if (typeof ammo === 'number') unit.ammo = ammo;
             unit.reloadTimer = reload || 0;
-            unit.weapon = weaponFlag === 2 ? 'mp9' : weaponFlag === 1 ? 'pistol' : 'knife';
+            unit.weapon =
+              weaponFlag === 3
+                ? 'mp9'
+                : weaponFlag === 2
+                  ? 'molotov'
+                  : weaponFlag === 1
+                    ? 'pistol'
+                    : 'knife';
             unit.pistolOwned = Boolean(pistolOwnedFlag);
             unit.mp9Owned = Boolean(mp9Flag);
+            unit.molotovOwned = Boolean(molotovOwnedFlag);
+            unit.bottles = Math.max(0, Math.floor(bottlesFlag || 0));
+            unit.molotovCooldown = Math.max(0, Number(molotovCdFlag) || 0);
             unit.spareMags = typeof magsFlag === 'number' && magsFlag >= 0 ? magsFlag : null;
             unit.pistolMags = typeof pistolMagsFlag === 'number' && pistolMagsFlag >= 0 ? pistolMagsFlag : null;
             unit.mp9Mags = typeof mp9MagsFlag === 'number' && mp9MagsFlag >= 0 ? mp9MagsFlag : null;

@@ -11,7 +11,9 @@ import {
   isSoundEnabled,
   setSoundEnabled,
 } from '../audio/engine.js';
+import { sfx } from '../audio/sfx.js';
 import { canvas, minimapCanvas } from '../render/canvas.js';
+import { predictMolotovThrow } from '../render/fireFx.js';
 import { getMinimapLayout, minimapToWorld, minimapCellAt } from '../render/minimapLayout.js';
 import { setMinimapHover, toggleMinimapExpanded } from '../render/minimap.js';
 import { sendOrDispatchCommand } from './commandBridge.js';
@@ -59,6 +61,16 @@ function requestAttack(tx, ty) {
     requestSlash();
     return;
   }
+  if (boss.weapon === 'molotov') {
+    if (!state.gameStarted || state.gameOver || !isLocalBossAlive()) return;
+    if ((boss.bottles || 0) > 0 && (boss.molotovCooldown || 0) <= 0 && state.net && state.net.isGuest()) {
+      // Responsive guest feel: the authoritative puddle arrives in a snapshot.
+      predictMolotovThrow(boss, tx, ty);
+      sfx.playMolotovThrow(boss.x, boss.y);
+    }
+    sendOrDispatchCommand({ cmd: 'THROW_MOLOTOV', tx, ty });
+    return;
+  }
   requestShoot(tx, ty);
 }
 
@@ -85,6 +97,15 @@ function requestBuyMp9() {
     return;
   }
   sendOrDispatchCommand({ cmd: 'BUY_MP9' });
+}
+
+function requestBuyMolotov() {
+  if (!state.gameStarted) return;
+  if (state.net && state.net.isGuest() && !isLocalBossAlive()) {
+    showToast('Your Boss must be alive to buy molotovs!');
+    return;
+  }
+  sendOrDispatchCommand({ cmd: 'BUY_MOLOTOV' });
 }
 
 function requestBuyGlock() {
@@ -221,6 +242,7 @@ window.addEventListener('keydown', (e) => {
     else if (e.key === '2') buyFromMenu(requestBuyAmmo);
     else if (e.key === '3') buyFromMenu(requestBuyGlock);
     else if (e.key === '4') buyFromMenu(requestBuyMp9);
+    else if (e.key === '5') buyFromMenu(requestBuyMolotov);
     else setBuyMenuOpen(false);
   }
 });
@@ -532,6 +554,10 @@ document.getElementById('btn-buy-glock')?.addEventListener('click', () => {
 document.getElementById('btn-buy-mp9')?.addEventListener('click', () => {
   getAudioCtx();
   buyFromMenu(requestBuyMp9);
+});
+document.getElementById('btn-buy-molotov')?.addEventListener('click', () => {
+  getAudioCtx();
+  buyFromMenu(requestBuyMolotov);
 });
 document.getElementById('btn-buy-menu')?.addEventListener('click', () => {
   getAudioCtx();

@@ -66,6 +66,9 @@ function withActionState(opts, fn) {
     weapon: opts.weapon ?? 'pistol',
     pistolOwned: opts.pistolOwned ?? true,
     mp9Owned: opts.mp9Owned ?? false,
+    molotovOwned: opts.molotovOwned ?? false,
+    bottles: opts.bottles ?? 0,
+    molotovCooldown: opts.molotovCooldown ?? 0,
   };
   try {
     return fn();
@@ -353,6 +356,56 @@ test('action bar: order strip follows the spectated faction posture', () => {
       assertEqual($('order-local-value').textContent, 'Attack');
       assertEqual($('btn-order-global').dataset.state, 'expand');
       assertEqual($('btn-order-local').dataset.state, 'attack');
+    }
+  );
+});
+
+test('action bar: molotov shows bottles, blocks at zero and prices refills', () => {
+  withActionState(
+    { cash: 500, weapon: 'molotov', molotovOwned: true, bottles: 2, pistolOwned: false },
+    () => {
+      updateActionBar();
+      assertEqual($('action-label-weapon').textContent, 'Molotov');
+      assertEqual($('ammo-weapon').textContent, '2');
+      assertEqual($('action-status-weapon').textContent, 'READY');
+      assert(!$('weapon-icon-molotov').classList.contains('hidden'), 'molotov icon');
+      assert($('mags-weapon').classList.contains('hidden'), 'no magazine display');
+      assert(!$('btn-weapon').classList.contains('is-disabled'), 'throw ready');
+      assertEqual($('btn-buy-molotov').dataset.state, 'affordable');
+      assertEqual($('action-status-molotov').textContent, '$100');
+    }
+  );
+  withActionState(
+    { cash: 500, weapon: 'molotov', molotovOwned: true, bottles: 0, pistolOwned: false },
+    () => {
+      updateActionBar();
+      assertEqual($('action-status-weapon').textContent, 'NO BOTTLES');
+      assert($('btn-weapon').classList.contains('is-disabled'), 'empty molotov cannot throw');
+    }
+  );
+  withActionState(
+    {
+      cash: 500,
+      weapon: 'molotov',
+      molotovOwned: true,
+      bottles: 2,
+      attackCooldown: 1.2,
+      molotovCooldown: 0,
+      pistolOwned: false,
+    },
+    () => {
+      updateActionBar();
+      assertEqual($('action-status-weapon').textContent, 'READY');
+      assert(!$('btn-weapon').classList.contains('is-disabled'), 'gun cooldown does not block the bottle');
+    }
+  );
+  withActionState(
+    { cash: 500, weapon: 'molotov', molotovOwned: true, bottles: 4, pistolOwned: false },
+    () => {
+      updateActionBar();
+      assertEqual($('btn-buy-molotov').dataset.state, 'full');
+      assertEqual($('action-status-molotov').textContent, 'FULL');
+      assert($('btn-buy-molotov').classList.contains('is-disabled'), 'bottle cap blocks purchase');
     }
   );
 });
