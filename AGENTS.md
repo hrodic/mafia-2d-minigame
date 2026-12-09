@@ -5,7 +5,7 @@ Rules for AI/human contributors. One source of truth per topic:
 - `README.md` — what the game is, controls, run/deploy.
 - `ARCHITECTURE.md` — layers, modules, data flow, invariants.
 - `TACTICS.md` — current AI operational stance, directives and rules of engagement.
-- `PLAN.md` — phase status and future ideas. **Current: `0.16.0` Learn by Playing tutorial: split Field Manual entry, controlled 5×5 sandbox, scripted targets, key/button coaching and full controls walkthrough.**
+- `PLAN.md` — phase status and future ideas. **Current: `0.17.0` Molotov cocktail: boss-only thrown fire, bottle economy, armor-ignoring burn, AI throws/avoidance and multiplayer fire sync.**
 - `PERFORMANCE.md` — benchmark protocol, medians and before/after optimization log.
 - `EVENTS.md` — event-bus contract (implemented).
 - `.opencode/skills/` — task skills (zero-build refactor, multiplayer debug).
@@ -118,6 +118,7 @@ Run these before every commit:
 | Police heat / raids / cop objective | `src/sim/police.js`, `src/config/balance.js`, `src/core/state.js`, `src/ui/hud.js` |
 | Global / local orders | `src/sim/tactics.js`, `src/config/tactics.js`, `src/ui/actionBar.js`, `src/ui/input.js` |
 | Combat / weapons / armor | `src/sim/combat.js` |
+| Molotov / fire zones / burn | `src/sim/fire.js`, `src/config/balance.js` (`MOLOTOV`), `src/render/fireFx.js` |
 | Combat presentation (effects / SFX) | `src/render/combatFx.js`, `src/audio/combatSfx.js` |
 | Capture / victory / defeat | `src/sim/territory.js` |
 | Territory presentation (turf text / banners / SFX) | `src/render/territoryFx.js`, `src/main.js` |

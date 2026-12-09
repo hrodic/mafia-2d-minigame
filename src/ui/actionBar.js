@@ -8,6 +8,7 @@ import {
   COST_BOSS_GLOCK,
   COST_BOSS_MP9,
   COST_BOSS_AMMO,
+  MOLOTOV,
   AMMO_ROUNDS_PER_PURCHASE,
   PISTOL_MAG_CAP,
   MP9_MAG_CAP,
@@ -25,6 +26,7 @@ const els = {
   ammo: document.getElementById('btn-buy-ammo'),
   glock: document.getElementById('btn-buy-glock'),
   mp9: document.getElementById('btn-buy-mp9'),
+  molotov: document.getElementById('btn-buy-molotov'),
   sprint: document.getElementById('btn-sprint'),
   weaponCd: document.getElementById('cooldown-weapon'),
   armorCd: document.getElementById('cooldown-armor'),
@@ -36,12 +38,14 @@ const els = {
   knifeIcon: document.getElementById('weapon-icon-knife'),
   pistolIcon: document.getElementById('weapon-icon-pistol'),
   mp9Icon: document.getElementById('weapon-icon-mp9'),
+  molotovIcon: document.getElementById('weapon-icon-molotov'),
   buyStatus: document.getElementById('action-status-buy'),
   buyLock: document.getElementById('buy-menu-lock'),
   armorStatus: document.getElementById('action-status-armor'),
   ammoStatus: document.getElementById('action-status-ammo'),
   glockStatus: document.getElementById('action-status-glock'),
   mp9Status: document.getElementById('action-status-mp9'),
+  molotovStatus: document.getElementById('action-status-molotov'),
   sprintStatus: document.getElementById('sprint-text'),
   ordersGlobal: document.getElementById('btn-order-global'),
   ordersLocal: document.getElementById('btn-order-local'),
@@ -79,23 +83,31 @@ export function updateActionBar() {
   const attackCd = boss ? Math.max(0, boss.attackCooldown || 0) : 0;
   const weaponKey = boss?.weapon || 'knife';
   const isKnife = weaponKey === 'knife' || weaponKey === 'none';
-  const weapon = isKnife ? null : WEAPONS[weaponKey] || null;
+  const isMolotov = weaponKey === 'molotov';
+  const noGun = isKnife || isMolotov;
+  const weapon = noGun ? null : WEAPONS[weaponKey] || null;
   const hasGun = Boolean(weapon);
   const isMp9 = weapon === WEAPONS.mp9;
   const pistolOwned = Boolean(boss && boss.pistolOwned);
-  const ammo = !isKnife && boss && Number.isFinite(boss.ammo)
-    ? Math.max(0, Math.floor(boss.ammo))
-    : weapon
-      ? weapon.magazine
-      : 0;
-  const mags = !isKnife && boss && Number.isFinite(boss.spareMags)
-    ? Math.max(0, Math.floor(boss.spareMags))
-    : weapon
-      ? null
-      : 0;
+  const bottles = boss ? Math.max(0, Math.floor(boss.bottles || 0)) : 0;
+  const molotovOwned = Boolean(boss && boss.molotovOwned);
+  const ammo = isMolotov
+    ? bottles
+    : !isKnife && boss && Number.isFinite(boss.ammo)
+      ? Math.max(0, Math.floor(boss.ammo))
+      : weapon
+        ? weapon.magazine
+        : 0;
+  const mags = isMolotov
+    ? 0
+    : !isKnife && boss && Number.isFinite(boss.spareMags)
+      ? Math.max(0, Math.floor(boss.spareMags))
+      : weapon
+        ? null
+        : 0;
   const magsCap = isMp9 ? MP9_MAG_CAP : PISTOL_MAG_CAP;
   const mp9Owned = Boolean(boss && boss.mp9Owned);
-  const rearmKey = !isKnife
+  const rearmKey = !noGun
     ? weaponKey
     : mp9Owned
       ? 'mp9'
@@ -131,10 +143,14 @@ export function updateActionBar() {
   const glockCost = freeArmory ? 0 : COST_BOSS_GLOCK;
   const mp9Cost = freeArmory ? 0 : COST_BOSS_MP9;
 
-  const outOfAmmo = hasGun && ammo <= 0 && mags !== null && mags <= 0;
+  const outOfAmmo = isMolotov
+    ? bottles <= 0
+    : hasGun && ammo <= 0 && mags !== null && mags <= 0;
   const canAttack = isKnife
     ? attackCd <= 0
-    : hasGun && reloadCd <= 0 && ammo > 0 && attackCd <= 0;
+    : isMolotov
+      ? bottles > 0 && attackCd <= 0
+      : hasGun && reloadCd <= 0 && ammo > 0 && attackCd <= 0;
   const weaponState = !alive ? 'disabled' : canAttack ? 'ready' : 'cooldown';
   setDisabled(els.weapon, !alive || !canAttack);
   setCooldown(
@@ -142,11 +158,13 @@ export function updateActionBar() {
     reloadCd > 0 ? reloadCd : attackCd,
     isKnife
       ? SLASH.humanBoss.cooldown
-      : reloadCd > 0 && weapon
-        ? weapon.reloadTime
-        : weapon
-          ? weapon.fireCooldown
-          : 1
+      : isMolotov
+        ? MOLOTOV.throwCooldown
+        : reloadCd > 0 && weapon
+          ? weapon.reloadTime
+          : weapon
+            ? weapon.fireCooldown
+            : 1
   );
   setState(els.weapon, weaponState);
   setStatus(
@@ -155,50 +173,62 @@ export function updateActionBar() {
       ? attackCd > 0
         ? `${attackCd.toFixed(1)}s`
         : 'READY'
-      : reloadCd > 0
-        ? `${reloadCd.toFixed(1)}s`
-        : outOfAmmo
-          ? 'NO AMMO'
-          : attackCd > 0
-            ? `${attackCd.toFixed(1)}s`
+      : isMolotov
+        ? attackCd > 0
+          ? `${attackCd.toFixed(1)}s`
+          : outOfAmmo
+            ? 'NO BOTTLES'
             : 'READY'
+        : reloadCd > 0
+          ? `${reloadCd.toFixed(1)}s`
+          : outOfAmmo
+            ? 'NO AMMO'
+            : attackCd > 0
+              ? `${attackCd.toFixed(1)}s`
+              : 'READY'
   );
   if (els.weaponLabel) {
     els.weaponLabel.textContent = isKnife
       ? 'Knife'
-      : reloadCd > 0
-        ? 'RELOADING'
-        : isMp9
-          ? 'MP9'
-          : 'Glock 19';
+      : isMolotov
+        ? 'Molotov'
+        : reloadCd > 0
+          ? 'RELOADING'
+          : isMp9
+            ? 'MP9'
+            : 'Glock 19';
   }
   if (els.weapon) {
     const tip = isKnife
       ? 'Knife — LMB/Space attacks, E cycles available weapons'
-      : isMp9
-        ? 'MP9 SMG — LMB fires, hold for 0.1s automatic fire, 4s reload (E cycles, R reloads)'
-        : 'Glock 19 9mm — LMB fires, 10 rounds, 3s reload (E cycles, R reloads)';
+      : isMolotov
+        ? `Molotov — LMB throws at the cursor, ${bottles}/${MOLOTOV.maxBottles} bottles, 3s between throws (E cycles)`
+        : isMp9
+          ? 'MP9 SMG — LMB fires, hold for 0.1s automatic fire, 4s reload (E cycles, R reloads)'
+          : 'Glock 19 9mm — LMB fires, 10 rounds, 3s reload (E cycles, R reloads)';
     els.weapon.dataset.tip = tip;
   }
   if (els.weaponAmmo) {
     els.weaponAmmo.classList.toggle('hidden', isKnife);
     els.weaponAmmo.textContent = String(ammo);
-    els.weaponAmmo.classList.toggle('is-low', !isKnife && reloadCd <= 0 && ammo > 0 && ammo <= 3);
+    const lowAmmo = isMolotov ? bottles <= 1 : ammo <= 3;
+    els.weaponAmmo.classList.toggle('is-low', !isKnife && reloadCd <= 0 && ammo > 0 && lowAmmo);
     els.weaponAmmo.classList.toggle('is-empty', !isKnife && ammo <= 0 && reloadCd <= 0);
-    els.weaponAmmo.classList.toggle('is-reloading', !isKnife && reloadCd > 0);
+    els.weaponAmmo.classList.toggle('is-reloading', !isKnife && !isMolotov && reloadCd > 0);
   }
   if (els.weaponMags) {
-    els.weaponMags.classList.toggle('hidden', isKnife);
+    els.weaponMags.classList.toggle('hidden', isKnife || isMolotov);
     els.weaponMags.textContent = mags == null ? '∞' : `×${mags}`;
     els.weaponMags.title = mags == null
       ? 'Unlimited magazines'
       : `${mags}/${magsCap} spare magazines`;
-    els.weaponMags.classList.toggle('is-low', !isKnife && mags === 1);
-    els.weaponMags.classList.toggle('is-empty', !isKnife && mags === 0);
+    els.weaponMags.classList.toggle('is-low', !isKnife && !isMolotov && mags === 1);
+    els.weaponMags.classList.toggle('is-empty', !isKnife && !isMolotov && mags === 0);
   }
   if (els.knifeIcon) els.knifeIcon.classList.toggle('hidden', !isKnife);
-  if (els.pistolIcon) els.pistolIcon.classList.toggle('hidden', isKnife || isMp9);
+  if (els.pistolIcon) els.pistolIcon.classList.toggle('hidden', isKnife || isMp9 || isMolotov);
   if (els.mp9Icon) els.mp9Icon.classList.toggle('hidden', !isMp9);
+  if (els.molotovIcon) els.molotovIcon.classList.toggle('hidden', !isMolotov);
 
   setDisabled(els.buyMenu, !alive);
   setState(els.buyMenu, !alive ? 'disabled' : 'ready');
@@ -295,6 +325,33 @@ export function updateActionBar() {
             ? 'FREE'
             : `$${COST_BOSS_MP9.toLocaleString()}`
   );
+
+  const molotovCost = freeArmory ? 0 : MOLOTOV.cost;
+  const bottlesFull = bottles >= MOLOTOV.maxBottles;
+  const molotovState = !alive || shopLocked
+    ? 'disabled'
+    : bottlesFull
+      ? 'full'
+      : cash >= molotovCost
+        ? 'affordable'
+        : 'unaffordable';
+  setDisabled(els.molotov, !alive || shopLocked || bottlesFull || cash < molotovCost);
+  setState(els.molotov, molotovState);
+  setStatus(
+    els.molotovStatus,
+    bottlesFull
+      ? 'FULL'
+      : shopLocked
+        ? 'NO SHOP'
+        : freeArmory
+          ? 'FREE'
+          : `$${MOLOTOV.cost}`
+  );
+  if (els.molotov) {
+    els.molotov.dataset.tip = molotovOwned
+      ? `Molotov refill — +1 bottle (${bottles}/${MOLOTOV.maxBottles}), $${MOLOTOV.cost}, free at an Armory [B → 5]`
+      : `Molotov — boss-only fire bomb, +1 bottle (${bottles}/${MOLOTOV.maxBottles}), $${MOLOTOV.cost}, free at an Armory [B → 5]`;
+  }
 
   const sprintActive = Boolean(boss && boss.isSprinting);
   const sprintState = !alive

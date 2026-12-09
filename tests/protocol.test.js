@@ -20,6 +20,9 @@ function makeState() {
     factionKills: { PLAYER: 2 },
     factionDeaths: { PLAYER: 1, RIVAL_1: 4 },
     factionKillHeat: { PLAYER: 0.6, RIVAL_1: 1.2 },
+    fires: [
+      { id: 7, x: 10.4, y: 20.6, radius: 100, remaining: 4.04, delay: 0.5, faction: 'RIVAL_1' },
+    ],
     activeFactions: ['PLAYER', 'RIVAL_1'],
     factionTactics: {
       PLAYER: { globalStance: 2, localOrder: 1 },
@@ -41,6 +44,9 @@ function makeState() {
       weapon: 'pistol',
       pistolOwned: true,
       mp9Owned: false,
+      molotovOwned: false,
+      bottles: 0,
+      burnTimer: 0,
       spareMags: 2,
       pistolMags: 2,
       mp9Mags: 0,
@@ -114,6 +120,7 @@ test('protocol: message constants are stable wire values', () => {
   assertEqual(MSG.CMD, 'CMD');
   assertEqual(MSG.EVENT, 'EVENT');
   assertEqual(EVENT_KIND.SHOT, 'SHOT');
+  assertEqual(EVENT_KIND.MOLOTOV, 'MOLOTOV');
   assertEqual(EVENT_KIND.POLICE_RAID, 'POLICE_RAID');
   assertEqual(EVENT_KIND.POLICE_VICTORY, 'POLICE_VICTORY');
 });
@@ -167,15 +174,20 @@ test('protocol: encodeSnapshot rounds and preserves the wire arrays', () => {
     mags: 2,
     pistolMags: 2,
     mp9Mags: 0,
+    molotov: 0,
+    bottles: 0,
+    burn: 0,
   });
+
+  assertDeepEqual(snap.fires, [[7, 10, 21, 100, 4, 0.5, 'RIVAL_1']]);
 
   assertDeepEqual(snap.chunks, [
     [1, 2, 'PLAYER', 0.46, 'RIVAL_1', 1, 0],
     [2, 3, 'NEUTRAL', 0, '', 0, 0],
   ]);
   assertDeepEqual(snap.npcs, [
-    ['u1', 'RIVAL_1', 'BOSS', 1.3, 2.3, -0.5, 49, 50, 0, 100, 0, 1, 'peer1', 3, 4.1, 2, 1, 1, 1, 3, 1],
-    ['u2', 'PLAYER', 'SOLDIER', 3, 4, 0, 10, 10, 5, 5, 1, 0, '', 10, 0, 1, 0, 0, -1, -1, -1],
+    ['u1', 'RIVAL_1', 'BOSS', 1.3, 2.3, -0.5, 49, 50, 0, 100, 0, 1, 'peer1', 3, 4.1, 3, 1, 1, 1, 3, 1, 0, 0, 0],
+    ['u2', 'PLAYER', 'SOLDIER', 3, 4, 0, 10, 10, 5, 5, 1, 0, '', 10, 0, 1, 0, 0, -1, -1, -1, 0, 0, 0],
   ]);
 });
 

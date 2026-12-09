@@ -14,6 +14,7 @@ import {
   SLASH,
   PISTOL,
   MP9,
+  MOLOTOV,
   COST_SOLDIER,
   COST_CAPTAIN,
   COST_UNDERBOSS,
@@ -393,6 +394,29 @@ test('balance: MP9 boss upgrade stats and tail accuracy are locked', () => {
   assertEqual(tail.maxDist, 700);
   assertEqual(tail.failChance, 0.7);
   assertEqual(tail.label, '30% chance');
+});
+
+test('balance: molotov bottle, throw and fire values are locked', () => {
+  assertEqual(MOLOTOV.cost, 100);
+  assertEqual(MOLOTOV.maxBottles, 4);
+  assertEqual(MOLOTOV.throwRange, 360);
+  assertEqual(MOLOTOV.flightTime, 1);
+  assertEqual(MOLOTOV.throwCooldown, 3);
+  assertEqual(MOLOTOV.radius, 100);
+  assertEqual(MOLOTOV.duration, 7);
+  assertEqual(MOLOTOV.damagePerTick, 12);
+  assertEqual(MOLOTOV.tickInterval, 0.5);
+  assertEqual(MOLOTOV.burnDuration, 4);
+  assertEqual(MOLOTOV.burnDamagePerTick, 4);
+  assertEqual(MOLOTOV.rainDurationMultiplier, 0.5);
+  assertEqual(MOLOTOV.rainBurnMultiplier, 0.5);
+  assertEqual(MOLOTOV.maxActiveFires, 16);
+  assertEqual(MOLOTOV.ai.minCluster, 2);
+  assertEqual(MOLOTOV.ai.clusterRadius, 100);
+  assertEqual(MOLOTOV.ai.minRange, 120);
+  assertEqual(MOLOTOV.ai.maxRange, 360);
+  assertEqual(MOLOTOV.ai.minTreasury, 2500);
+  assertEqual(MOLOTOV.ai.targetBottles, 2);
 });
 
 test('balance: ranged aggro stealth scales by day/night and rain', () => {

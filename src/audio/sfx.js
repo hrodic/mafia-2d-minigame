@@ -107,6 +107,88 @@ export const sfx = {
     clack.stop(now + 0.17);
   },
 
+  playMolotovThrow(wx = null, wy = null) {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const dest = createAttenuatedSfxNode(ctx, wx, wy);
+    if (!dest) return;
+    const now = ctx.currentTime;
+
+    const whoosh = ctx.createBufferSource();
+    whoosh.buffer = getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 1.1;
+    filter.frequency.setValueAtTime(420, now);
+    filter.frequency.exponentialRampToValueAtTime(1450, now + 0.16);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.085, now + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    whoosh.connect(filter);
+    filter.connect(gain);
+    gain.connect(dest);
+    whoosh.start(now);
+    whoosh.stop(now + 0.22);
+  },
+
+  playMolotovIgnite(wx = null, wy = null) {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const dest = createAttenuatedSfxNode(ctx, wx, wy);
+    if (!dest) return;
+    const now = ctx.currentTime;
+
+    // Glass shatter.
+    const glass = ctx.createBufferSource();
+    glass.buffer = getNoiseBuffer(ctx);
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(2600, now);
+    const glassGain = ctx.createGain();
+    glassGain.gain.setValueAtTime(0.32, now);
+    glassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    glass.connect(hp);
+    hp.connect(glassGain);
+    glassGain.connect(dest);
+    glass.start(now);
+    glass.stop(now + 0.12);
+
+    // Ignition swell.
+    const fire = ctx.createBufferSource();
+    fire.buffer = getNoiseBuffer(ctx);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(240, now + 0.02);
+    lp.frequency.exponentialRampToValueAtTime(1200, now + 0.35);
+    const fireGain = ctx.createGain();
+    fireGain.gain.setValueAtTime(0.001, now + 0.02);
+    fireGain.gain.linearRampToValueAtTime(0.2, now + 0.08);
+    fireGain.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+    fire.connect(lp);
+    lp.connect(fireGain);
+    fireGain.connect(dest);
+    fire.start(now + 0.02);
+    fire.stop(now + 0.55);
+
+    // A short crackle layer.
+    const crackle = ctx.createBufferSource();
+    crackle.buffer = getNoiseBuffer(ctx);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1900, now + 0.08);
+    bp.Q.value = 2.2;
+    const crackleGain = ctx.createGain();
+    crackleGain.gain.setValueAtTime(0.001, now + 0.08);
+    crackleGain.gain.linearRampToValueAtTime(0.11, now + 0.12);
+    crackleGain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    crackle.connect(bp);
+    bp.connect(crackleGain);
+    crackleGain.connect(dest);
+    crackle.start(now + 0.08);
+    crackle.stop(now + 0.35);
+  },
+
   playGunshot(wx = null, wy = null) {
     const ctx = getAudioCtx();
     if (!ctx) return;

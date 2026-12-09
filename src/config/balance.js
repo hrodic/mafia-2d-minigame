@@ -549,6 +549,35 @@ export const WEAPONS = {
   mp9: MP9,
 };
 
+// Thrown area-denial weapon. Boss-only, bought one bottle at a time. The bottle
+// flies over units/cars/props and only buildings stop it; the puddle is the
+// damage source, fire ignores armor, and overlaps never stack.
+export const MOLOTOV = Object.freeze({
+  label: 'Molotov',
+  cost: 100,
+  maxBottles: 4,
+  throwRange: 360,
+  flightTime: 1,
+  throwCooldown: 3,
+  radius: 100,
+  duration: 7,
+  damagePerTick: 12,
+  tickInterval: 0.5,
+  burnDuration: 4,
+  burnDamagePerTick: 4,
+  rainDurationMultiplier: 0.5,
+  rainBurnMultiplier: 0.5,
+  maxActiveFires: 16,
+  ai: Object.freeze({
+    minCluster: 2,
+    clusterRadius: 100,
+    minRange: 120,
+    maxRange: 360,
+    minTreasury: 2500,
+    targetBottles: 2,
+  }),
+});
+
 export const CRITICAL = {
   // Base chance for every weapon. A hit from the target's rear 120° cone adds
   // backBonus to the chance. Critical damage is multiplied before armor absorbs.

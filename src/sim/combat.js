@@ -18,6 +18,7 @@ import {
   MAX_BOSS_ARMOR,
   PISTOL,
   MP9,
+  MOLOTOV,
   WEAPONS,
   CRITICAL,
   ENVIRONMENT_ACCURACY,
@@ -82,17 +83,21 @@ export function applyDamageToNpc(
   suffix = '',
   hitAngle = null,
   killerFaction = null,
-  isCrit = false
+  isCrit = false,
+  options = null
 ) {
   if (!target) return false;
   const isPlayer = target === state.player;
   if (isPlayer && !target.alive) return false;
 
+  const ignoreArmor = Boolean(options && options.ignoreArmor);
+  const source = options && options.source ? options.source : null;
+
   target.hitFlashTimer = HIT_FLASH_DURATION;
 
   let remainingDmg = dmg;
   let absorbed = 0;
-  if (target.armor && target.armor > 0) {
+  if (!ignoreArmor && target.armor && target.armor > 0) {
     absorbed = Math.min(target.armor, remainingDmg);
     target.armor -= absorbed;
     remainingDmg -= absorbed;
@@ -114,6 +119,7 @@ export function applyDamageToNpc(
     hitAngle,
     textColor,
     suffix,
+    source,
   });
 
   if (absorbed > 0 && target.armor <= 0) {
@@ -304,7 +310,7 @@ export function traceBulletRay(x0, y0, angle, maxDist) {
 export function getWeaponStats(unitOrWeapon) {
   if (!unitOrWeapon) return PISTOL;
   const key = typeof unitOrWeapon === 'string' ? unitOrWeapon : unitOrWeapon.weapon;
-  if (key === 'none' || key === 'knife') return null;
+  if (key === 'none' || key === 'knife' || key === 'molotov') return null;
   return WEAPONS[key] || PISTOL;
 }
 
@@ -648,6 +654,7 @@ export function getOwnedBossWeapons(unit) {
   const owned = ['knife'];
   if (unit.pistolOwned) owned.push('pistol');
   if (unit.mp9Owned) owned.push('mp9');
+  if (unit.molotovOwned) owned.push('molotov');
   return owned;
 }
 
@@ -679,7 +686,7 @@ export function switchBossWeapon(unit, targetWeapon = null) {
 
   stashActiveGun(unit);
   unit.weapon = next;
-  if (next === 'knife') {
+  if (next === 'knife' || next === 'molotov') {
     unit.ammo = 0;
     unit.spareMags = 0;
   } else if (next === 'pistol') {
@@ -841,6 +848,51 @@ export function buyBossMp9() {
   }
 }
 
+/** Buy one molotov bottle. The first bottle permanently adds the weapon slot. */
+export function executeBuyMolotovForFaction(faction) {
+  if (!state.factionAlive[faction]) return false;
+  const boss = getBossForFaction(faction);
+  if (!boss || !isOnShopTurf(boss)) return false;
+  const bottles = Math.max(0, Math.floor(boss.bottles || 0));
+  if (bottles >= MOLOTOV.maxBottles) return false;
+  const cost = getBossShopCost(boss, MOLOTOV.cost);
+  if (state.treasuries[faction] < cost) return false;
+
+  state.treasuries[faction] -= cost;
+  boss.molotovOwned = true;
+  boss.bottles = bottles + 1;
+  return true;
+}
+
+export function buyBossMolotov() {
+  if (!state.gameStarted) return;
+  if (!state.player.alive || !state.factionAlive[Faction.PLAYER]) {
+    emit('ui:toast', { message: 'Your Boss must be alive to buy molotovs!' });
+    return;
+  }
+  if (!isOnShopTurf(state.player)) {
+    emit('ui:toast', { message: 'Buy equipment at your own Safehouse, Armory or Precinct!' });
+    return;
+  }
+  if ((state.player.bottles || 0) >= MOLOTOV.maxBottles) {
+    emit('ui:toast', { message: `Bottle cap reached (${MOLOTOV.maxBottles}).` });
+    return;
+  }
+  const cost = getBossShopCost(state.player, MOLOTOV.cost);
+  if (state.treasuries[Faction.PLAYER] < cost) {
+    emit('ui:toast', { message: `Need $${cost.toLocaleString()} for a molotov bottle!` });
+    return;
+  }
+  const first = !state.player.molotovOwned;
+  if (executeBuyMolotovForFaction(Faction.PLAYER)) {
+    emit('ui:toast', {
+      message: first
+        ? 'Molotov unlocked with one bottle! Press E to equip it.'
+        : `+1 molotov bottle (${state.player.bottles}/${MOLOTOV.maxBottles}).`,
+    });
+  }
+}
+
 /** Buy one 20-round bundle for the active gun, or the best owned gun with the knife out. */
 export function executeBuyAmmoForFaction(faction) {
   if (!state.factionAlive[faction]) return false;
@@ -910,6 +962,16 @@ function shouldBuyMp9(bossNpc) {
   return countFactionTurf(bossNpc.faction) >= AI_MP9_MIN_TURFS;
 }
 
+/** AI buys bottles only after the MP9, and only from comfortable spare cash. */
+function shouldBuyMolotov(bossNpc) {
+  if (!bossNpc || !bossNpc.mp9Owned) return false;
+  const bottles = Math.max(0, Math.floor(bossNpc.bottles || 0));
+  if (bottles >= MOLOTOV.ai.targetBottles) return false;
+  const cost = getBossShopCost(bossNpc, MOLOTOV.cost);
+  if (state.treasuries[bossNpc.faction] < cost) return false;
+  return cost === 0 || state.treasuries[bossNpc.faction] >= MOLOTOV.ai.minTreasury;
+}
+
 /**
  * True when an AI boss has something it would buy at an eligible shop.
  * Used by the AI to choose a Safehouse/Armory/Precinct as its next goal.
@@ -926,7 +988,8 @@ export function bossNeedsShop(bossNpc) {
   if (weapon && bossNpc.ammo <= 0 && (bossNpc.reloadTimer || 0) <= 0 && mags <= 0) {
     return true;
   }
-  return !bossNpc.mp9Owned && shouldBuyMp9(bossNpc);
+  if (!bossNpc.mp9Owned && shouldBuyMp9(bossNpc)) return true;
+  return shouldBuyMolotov(bossNpc);
 }
 
 /**
@@ -954,6 +1017,10 @@ export function tryBuyNpcBossEquipment(bossNpc) {
 
   if (!bossNpc.mp9Owned && shouldBuyMp9(bossNpc)) {
     if (executeBuyMp9ForFaction(faction)) bought = true;
+  }
+
+  if (shouldBuyMolotov(bossNpc)) {
+    if (executeBuyMolotovForFaction(faction)) bought = true;
   }
   return bought;
 }

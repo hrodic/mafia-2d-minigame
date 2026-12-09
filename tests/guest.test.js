@@ -453,8 +453,8 @@ test('guest: snapshot applies kill heat and cop weapon loadout', () => {
     controller.handleLobby({ type: MSG.LOBBY_STATE, payload: {} }, 'host');
     setMatchStarted(true);
 
-    const copRow = ['c1', 'POLICE', 'COP', 10, 20, 0, 450, 450, 100, 100, 0, 0, '', 9, 0, 1, 0, 0, -1, -1, -1];
-    const sfRow = ['sf1', 'POLICE', 'SPECIAL_FORCE', 30, 40, 0, 450, 450, 300, 300, 0, 0, '', 20, 0, 2, 0, 1, -1, -1, -1];
+    const copRow = ['c1', 'POLICE', 'COP', 10, 20, 0, 450, 450, 100, 100, 0, 0, '', 9, 0, 1, 0, 0, -1, -1, -1, 0, 0, 0];
+    const sfRow = ['sf1', 'POLICE', 'SPECIAL_FORCE', 30, 40, 0, 450, 450, 300, 300, 0, 0, '', 20, 0, 3, 0, 1, -1, -1, -1, 0, 0, 0];
     controller.handleSnapshot(
       {
         type: MSG.SNAPSHOT,

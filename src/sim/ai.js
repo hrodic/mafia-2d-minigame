@@ -3,7 +3,7 @@
 
 import { Faction, LandmarkType, UnitRank } from '../config/enums.js';
 import { CHUNK_SIZE, CHUNK_PX, TILE_SIZE } from '../config/constants.js';
-import { SLASH, AI_TACTICS, rangedAggroMultiplier } from '../config/balance.js';
+import { SLASH, AI_TACTICS, MOLOTOV, rangedAggroMultiplier } from '../config/balance.js';
 import { GLOBAL_STANCE, LOCAL_ORDER, TACTICS } from '../config/tactics.js';
 import { FACTION_META } from '../config/organizations.js';
 import { state, getUnitById } from '../core/state.js';
@@ -27,9 +27,16 @@ import {
   performBossPistolShot,
   performSlash,
   startReload,
+  switchBossWeapon,
   tryBuyNpcBossArmor,
   tryBuyNpcBossEquipment,
 } from './combat.js';
+import {
+  findFireEscapePoint,
+  isUnitInFire,
+  throwMolotov,
+  traceMolotovImpact,
+} from './fire.js';
 
 const NEARBY_ALLY_RADIUS_SQ = 360 * 360;
 const NEARBY_ENEMY_RADIUS_SQ = 420 * 420;
@@ -1177,6 +1184,51 @@ function getAiScan(u, dt) {
   };
 }
 
+/** Count living units around a candidate landing point for the AI throw check. */
+function molotovCluster(attacker, target) {
+  let enemies = 0;
+  let allies = 0;
+  const consider = (unit) => {
+    if (!unit || unit === attacker) return;
+    if (unit.alive === false || (unit.hp ?? 1) <= 0) return;
+    const dx = unit.x - target.x;
+    const dy = unit.y - target.y;
+    if (dx * dx + dy * dy > MOLOTOV.ai.clusterRadius * MOLOTOV.ai.clusterRadius) return;
+    if (unit.faction === attacker.faction) allies++;
+    else enemies++;
+  };
+  if (state.player && state.player.alive) consider(state.player);
+  for (let i = 0; i < state.npcs.length; i++) consider(state.npcs[i]);
+  return { enemies, allies };
+}
+
+/**
+ * Boss molotov: switch to the bottle, throw at a cluster, switch back to the gun.
+ * Aborts when a friendly would stand in the blast, when the boss is recovering or
+ * retreating, or when the target is outside the useful throw band.
+ */
+function tryBossMolotov(attacker, target) {
+  if (!target || attacker.rank !== UnitRank.BOSS) return false;
+  if (!attacker.molotovOwned || (attacker.bottles || 0) <= 0) return false;
+  if ((attacker.attackCooldown || 0) > 0) return false;
+  if (attacker.bossRecovering || (attacker.retreatTimer || 0) > 0) return false;
+  const dist = Math.hypot(target.x - attacker.x, target.y - attacker.y);
+  if (dist < MOLOTOV.ai.minRange || dist > MOLOTOV.ai.maxRange) return false;
+  const impact = traceMolotovImpact(attacker, target.x, target.y);
+  if (impact.water) return false;
+  const impactDist = Math.hypot(impact.x - attacker.x, impact.y - attacker.y);
+  if (impactDist < MOLOTOV.ai.minRange * 0.75) return false;
+  const cluster = molotovCluster(attacker, impact);
+  if (cluster.enemies < MOLOTOV.ai.minCluster || cluster.allies > 0) return false;
+
+  const previous = attacker.weapon;
+  if (!switchBossWeapon(attacker, 'molotov')) return false;
+  const thrown = throwMolotov(attacker, target.x, target.y);
+  const fallback = attacker.mp9Owned ? 'mp9' : attacker.pistolOwned ? 'pistol' : 'knife';
+  switchBossWeapon(attacker, previous && previous !== 'molotov' ? previous : fallback);
+  return thrown;
+}
+
 /** One AI step for a non-remote, non-player unit. */
 export function updateNpcAi(u, dt) {
   // The tutorial freezes autonomous NPC behaviour so scripted targets stay put.
@@ -1188,6 +1240,7 @@ export function updateNpcAi(u, dt) {
   u.backoffTimer = Math.max(0, (u.backoffTimer || 0) - dt);
   u.shopTimer = Math.max(0, (u.shopTimer || 0) - dt);
   u.safehouseTimer = Math.max(0, (u.safehouseTimer || 0) - dt);
+  u.fireEscapeTimer = Math.max(0, (u.fireEscapeTimer || 0) - dt);
 
   if (u.rank === UnitRank.BOSS && !u.humanPeerId && u.shopTimer <= 0) {
     u.shopTimer = 1;
@@ -1378,6 +1431,9 @@ export function updateNpcAi(u, dt) {
       }
     }
   } else if (nearestEnemy && nearestEnemyDist <= aggroRange) {
+    if (u.rank === UnitRank.BOSS && !retreating) {
+      tryBossMolotov(u, nearestEnemy);
+    }
     const bossHasRanged = hasUsableRangedWeapon(u, rangedWeapon);
     const bossMeleeAllowed =
       u.rank !== UnitRank.BOSS ||
@@ -1637,6 +1693,24 @@ export function updateNpcAi(u, dt) {
     bossCohesionHold = Boolean(u.bossCohesionHold);
   } else {
     u.bossCohesionHold = false;
+  }
+
+  // Fire overrides every other goal: step out of the puddle instead of cooking.
+  if (isUnitInFire(u)) {
+    if (!u.fireEscapePoint || u.fireEscapeTimer <= 0) {
+      u.fireEscapePoint = findFireEscapePoint(u);
+      u.fireEscapeTimer = 0.4;
+    }
+    if (u.fireEscapePoint) {
+      u.goalX = u.fireEscapePoint.x;
+      u.goalY = u.fireEscapePoint.y;
+      u.path = null;
+      u.pathTimer = 0;
+      bossCohesionHold = false;
+    }
+  } else {
+    u.fireEscapePoint = null;
+    u.fireEscapeTimer = 0;
   }
 
   // Steering / A* movement

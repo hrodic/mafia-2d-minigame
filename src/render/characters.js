@@ -166,6 +166,26 @@ function drawKnifeSprite(length) {
   ctx.stroke();
 }
 
+/** Molotov bottle held in the ready hand. */
+function drawMolotovSprite() {
+  ctx.fillStyle = '#166534';
+  ctx.fillRect(-2.6, -5.4, 5.2, 10.4);
+  ctx.fillStyle = '#22c55e';
+  ctx.fillRect(-2.1, -4.8, 1.2, 8.6);
+  ctx.fillStyle = '#d4d4d8';
+  ctx.fillRect(-1.2, -8.6, 2.4, 3.4);
+  ctx.fillStyle = '#f97316';
+  ctx.beginPath();
+  ctx.moveTo(0, -8.8);
+  ctx.quadraticCurveTo(3, -11.4, 1.6, -13.2);
+  ctx.quadraticCurveTo(-1.2, -11.2, 0, -8.8);
+  ctx.fill();
+  ctx.fillStyle = '#fde68a';
+  ctx.beginPath();
+  ctx.arc(0.6, -10.4, 1.1, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 /** Glock 19 or MP9 sprite in gun-local coordinates (grip near x = 0 after offset). */
 function drawGunSprite(type, isShooting) {
   if (type === 'mp9') {
@@ -1101,11 +1121,13 @@ export function drawCharacter(x, y, config) {
   const gunRank = isBoss || isUnderboss || isCop || isSpecialForce;
   const mainWeapon = !gunRank
     ? 'knife'
-    : weapon === 'mp9'
-      ? 'mp9'
-      : isUnderboss || isCop || isSpecialForce || weapon === 'pistol'
-        ? 'pistol'
-        : 'knife';
+    : weapon === 'molotov'
+      ? 'molotov'
+      : weapon === 'mp9'
+        ? 'mp9'
+        : isUnderboss || isCop || isSpecialForce || weapon === 'pistol'
+          ? 'pistol'
+          : 'knife';
   // In this side-view sprite the visible weapon hand is the right hand, which
   // flips to the leading side when the character turns around.
   const handSide = Math.cos(facing) >= 0 ? 1 : -1;
@@ -1149,6 +1171,9 @@ export function drawCharacter(x, y, config) {
     ctx.rotate(facing);
     if (mainWeapon === 'knife') {
       drawKnifeSprite(knifeLength);
+    } else if (mainWeapon === 'molotov') {
+      ctx.translate(2, 0);
+      drawMolotovSprite();
     } else {
       // Align the gun grip with the hand, then draw the gun forward.
       ctx.translate(mainWeapon === 'mp9' ? -9 : -6, 0);

@@ -16,6 +16,7 @@ import { processHourlyTick } from './economy.js';
 import { updateNpcAi } from './ai.js';
 import { updateFactionTactics } from './tactics.js';
 import { performBossPistolShot, tickWeapon } from './combat.js';
+import { tickFires } from './fire.js';
 import { regenUnit } from './regen.js';
 
 /** One fixed host/single-player simulation step. No presentation work here. */
@@ -112,6 +113,11 @@ export function update(dt) {
     }
   }
   perf.end('simPlayer');
+
+  // Fire zones tick before AI so burn damage and fire avoidance are current.
+  perf.start('simFire');
+  tickFires(dt);
+  perf.end('simFire');
 
   // Update NPCs & Human-Controlled Rival Bosses
   perf.start('simNpcs');

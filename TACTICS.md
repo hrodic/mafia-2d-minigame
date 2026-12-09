@@ -92,6 +92,14 @@ Underboss 170–380 px, Cop 160–360 px, Special Force 200–440 px. Inside the
 too close they take a short backstep; too far they advance. A blocked line of sight forces a
 move, and a dry Boss with no reserve closes for melee. Only the Boss uses long retreats.
 
+**Molotov:** the Boss buys bottles only after the MP9 and from comfortable spare cash. It
+switches to the bottle, throws at a **120–360 px** target when at least **2 enemies** are
+within the **100 px** blast and **no ally** is inside it, then switches back to its best gun.
+Wall impacts are traced first, so the Boss will not cook itself on a blocked lob. Every AI
+unit overrides its other goals to step out of a fire puddle; the escape point is recomputed
+at most every **0.4 s**. Fire ignores armor and damages all factions, so friendly placement
+is the main restraint.
+
 **Police anti-stack:** cops never charge past their firing band. When a cop is directly ahead
 in the firing lane, the rear cop sidesteps out of the line (**70 px** step, **130 px**
 look-ahead, **24 px** lane), so a squad fans out instead of queueing single-file.
@@ -393,7 +401,7 @@ Defense happens only when an enemy happens to enter a unit's local aggro range.
 
 | Rank | Primary posture | Engagement | Survival | Shopping / armor |
 |---|---|---|---|---|
-| **AI Boss** | Expand locally once escorted; regroup when isolated; survive when in danger | Gun-first at its 180–420 px band; keeps range against ranged enemies; knife only when the gun is unusable or a point-blank shot is blocked | Retreats while HP ≤ 35% or threat-aware outnumbered; recovery at ≤ 55% until 68%; armor does not cancel | Glock (loaded) → reserve ammo when dry → MP9; buys armor |
+| **AI Boss** | Expand locally once escorted; regroup when isolated; survive when in danger | Gun-first at its 180–420 px band; keeps range against ranged enemies; knife only when the gun is unusable or a point-blank shot is blocked; molotov at 2+ clustered enemies with no ally in the blast | Retreats while HP ≤ 35% or threat-aware outnumbered; recovery at ≤ 55% until 68%; armor does not cancel; steps out of fire | Glock (loaded) → reserve ammo when dry → MP9 → molotov bottles; buys armor |
 | **AI Underboss** | Expand locally; ranged skirmisher | Gun-first at its 170–380 px band; fires while backing off; never knifes | None | None |
 | **AI Captain** | Expand locally; melee | Knife only; 48 px, 2 targets | None | None |
 | **AI Soldier** | Expand locally; melee | Knife only; 46 px, 1 target | None | None |

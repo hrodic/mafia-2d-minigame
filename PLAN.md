@@ -84,6 +84,16 @@ architecture description here.
   7 Soldiers per tick. Full-map ceilings are 31/121/261/436/661 at 5/10/15/20/25.
   Equipment shops are limited to owned active Safehouses, Armories and Precincts; AI bosses
   that need gear path to the nearest of those.
+- **`0.17.0` — DONE:** **Molotov cocktail** boss weapon. Bottles cost $100 (max 4), the
+  first purchase permanently adds the `E` slot, and LMB throws at the cursor up to 360 px.
+  The bottle arcs over units/cars/props and only buildings block it; water douses it. The
+  landed fire is 100 px / 7 s, deals 12 damage per 0.5 s **through armor**, refreshes a 4 s
+  burn at 8/s after leaving, never stacks across overlaps, and damages every faction
+  including the thrower's crew and Boss. Rain halves duration and burn; the map caps 16
+  live puddles. AI bosses buy bottles after the MP9 and throw at clusters when no ally is
+  in the blast; all AI step out of fire. Host-authoritative puddles ride the snapshot,
+  guests predict their own toss, and full fire visuals/SFX, Field Manual, README and tests
+  are included.
 - **`0.16.0` — DONE:** **Learn by Playing** tutorial launched from the Field Manual. A
   controlled 5×5 sandbox with a frozen Training Crew, scripted targets and step validation
   covers movement, sprinting, aiming, melee, right-click pathing, radar open/close, armor,

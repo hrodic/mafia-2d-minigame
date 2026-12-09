@@ -13,9 +13,22 @@ import {
   spawnSlashArc,
   spawnSparks,
 } from './effects.js';
+import { spawnFireHit } from './fireFx.js';
 
 export function onUnitDamaged(event) {
-  const { unit, absorbed, remaining, isPlayer, isKill, isCrit, hitAngle, textColor, suffix } = event;
+  const { unit, absorbed, remaining, isPlayer, isKill, isCrit, hitAngle, textColor, suffix, source } = event;
+
+  // Fire damage gets embers and a burning icon rather than blood/sparks.
+  if (source === 'fire') {
+    spawnFireHit(unit.x, unit.y);
+    addFloatingText(
+      unit.x,
+      unit.y - (isPlayer ? 30 : 28),
+      `-${remaining} ${suffix}`.trim(),
+      textColor
+    );
+    return;
+  }
 
   if (remaining > 0) {
     const intensity = isPlayer ? 1.35 : unit.rank === UnitRank.BOSS ? 1.45 : 1.2;

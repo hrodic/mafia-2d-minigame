@@ -35,6 +35,12 @@ import { drawLandmarkFacade } from './landmarkFacade.js';
 import { renderMinimap } from './minimap.js';
 import { updateAndDrawRain, drawAmbientLight } from './weather.js';
 import { isRaining } from '../core/weather.js';
+import {
+  drawFireGround,
+  drawFireLight,
+  drawFireOverlay,
+  drawMolotovAim,
+} from './fireFx.js';
 
 
 /** Boss label format: title, name in angle brackets, then the full syndicate. */
@@ -301,6 +307,9 @@ export function render(dt = 1 / 60) {
   }
   perf.end('renderBodies');
 
+  // 2b. Burning ground under units and bodies.
+  drawFireGround(ctx);
+
   // 3. Waypoint marker & weapon range ring for the local boss
   perf.start('renderMarkers');
   const localBoss = getLocalBoss();
@@ -369,6 +378,8 @@ export function render(dt = 1 / 60) {
       ctx.fillStyle = accInfo.color;
       ctx.fillText(accInfo.label, aimWx + 12, aimWy - 10);
     }
+
+    drawMolotovAim(ctx, localBoss);
   }
   perf.end('renderMarkers');
 
@@ -489,6 +500,9 @@ export function render(dt = 1 / 60) {
     }
   }
   perf.end('renderObjects');
+
+  // Fire flames, bottles in flight, embers and smoke above the characters.
+  drawFireOverlay(ctx);
 
   // Tutorial target marker: one moving ring/diamond in world space.
   const tutorialMarker = state.tutorial?.active ? state.tutorial.marker : null;
@@ -758,6 +772,7 @@ export function render(dt = 1 / 60) {
   const atmosphereHour = (state.gameHour || 0) + (state.tickTimer || 0) / (state.tickDuration || 15);
   drawAmbientLight(ctx, viewW, viewH, atmosphereHour);
   updateAndDrawRain(ctx, viewW, viewH, dt, isRaining(state.weather));
+  drawFireLight(ctx, camLeft, camTop);
   perf.end('renderAtmosphere');
 
   // Unit badges are a deliberate HUD-like overlay: above buildings, labels and weather.

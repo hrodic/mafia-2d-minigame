@@ -24,3 +24,11 @@ export function onShotFired({ impact }) {
 export function onArmorEquipped({ unit }) {
   sfx.playArmorEquip(unit.x, unit.y);
 }
+
+export function onMolotovThrown({ x1, y1 }) {
+  sfx.playMolotovThrow(x1, y1);
+}
+
+export function onMolotovIgnited({ x, y }) {
+  sfx.playMolotovIgnite(x, y);
+}

@@ -14,6 +14,7 @@ import { getPistolAim } from '../sim/combat.js';
 import { canvas } from './canvas.js';
 import { stepGuestPresentation } from './interpolation.js';
 import { updateVisualParticles } from './effects.js';
+import { updateFireFx } from './fireFx.js';
 
 let lastFollowBoss = null;
 let lastFollowX = 0;
@@ -150,6 +151,7 @@ export function updateGuest(dt) {
 export function updatePresentation(dt) {
   if (!state.gameStarted) return;
   updateVisualParticles(dt);
+  updateFireFx(dt);
 
   const localBoss = getLocalBoss();
   if (localBoss && isLocalBossAlive() && !state.isSpectating) {
