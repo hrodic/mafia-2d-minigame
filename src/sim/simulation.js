@@ -44,6 +44,9 @@ export function update(dt) {
   if (state.player.muzzleFlashTimer > 0) state.player.muzzleFlashTimer = Math.max(0, state.player.muzzleFlashTimer - dt);
   if (state.player.hitFlashTimer > 0) state.player.hitFlashTimer = Math.max(0, state.player.hitFlashTimer - dt);
   if (state.player.armorCooldown > 0) state.player.armorCooldown = Math.max(0, state.player.armorCooldown - dt);
+  if ((state.player.dryFireCooldown || 0) > 0) {
+    state.player.dryFireCooldown = Math.max(0, state.player.dryFireCooldown - dt);
+  }
 
   if (state.player.alive) {
     let moveX = 0;
@@ -131,6 +134,7 @@ export function update(dt) {
     if (u.muzzleFlashTimer > 0) u.muzzleFlashTimer = Math.max(0, u.muzzleFlashTimer - dt);
     if (u.hitFlashTimer > 0) u.hitFlashTimer = Math.max(0, u.hitFlashTimer - dt);
     if (u.armorCooldown > 0) u.armorCooldown = Math.max(0, u.armorCooldown - dt);
+    if ((u.dryFireCooldown || 0) > 0) u.dryFireCooldown = Math.max(0, u.dryFireCooldown - dt);
 
     if (u.rank === UnitRank.BOSS && u.humanPeerId) {
       updateHumanControlledRivalBoss(u, dt);

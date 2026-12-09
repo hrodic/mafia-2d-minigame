@@ -42,10 +42,13 @@ Naming: `domain:pastTense` (`unit:damaged`, `chunk:captured`, `match:victory`).
 | `chunk:captured` | `{ chunk, faction }` | territory |
 | `slash:performed` | `{ x, y, facing, arc, color, hitCount, isPlayer }` | combat |
 | `shot:started` | `{ shooter, shooterX, shooterY, muzzleX, muzzleY, angle, shooterFaction, isPlayerShooter }` | combat |
-| `shot:fired` | `{ shooterFaction, isPlayerShooter, x1, y1, x2, y2, color, missed, targetX, targetY, impact: { blocked, x, y } }` | combat |
+| `shot:fired` | `{ shooterFaction, isPlayerShooter, weapon, x1, y1, x2, y2, color, missed, targetX, targetY, impact: { blocked, x, y } }` | combat |
 | `molotov:thrown` | `{ x1, y1, x2, y2, flightTime, faction, isPlayer, water }` | fire |
 | `molotov:ignited` | `{ x, y, radius, faction }` | fire (after the 1 s flight) |
 | `molotov:extinguished` | `{ x, y, reason: 'expired' \| 'limit' }` | fire |
+| `weapon:reloadStarted` | `{ unit, faction, weapon, x, y }` | combat |
+| `weapon:dryFire` | `{ unit, faction, x, y, isPlayer }` | combat |
+| `shop:purchase` | `{ unit, faction, item, cost, x, y }` | combat (human purchases drive the confirmation SFX) |
 | `armor:equipped` | `{ unit, amount, faction, isPlayer, textOffset }` | combat |
 | `armor:broken` | `{ unit, isPlayer }` | combat |
 | `unit:recruited` | `{ unit, faction, rank, cost }` (silent recruits do not emit) | units/economy |
@@ -72,7 +75,7 @@ the simulation RNG sequence.
 |---|---|---|
 | `render/combatFx.js` | `unit:damaged`, `unit:died`, `armor:*`, `slash:performed`, `shot:started`, `shot:fired` | blood/sparks, corpses, floating text, arcs, tracers/casings/muzzle flash; fire damage uses embers instead of blood |
 | `render/fireFx.js` | `molotov:thrown`, `molotov:ignited` | bottle arcs, glass, flames, embers/smoke, night glow; also reads `state.fires` |
-| `audio/combatSfx.js` | `unit:died`, `armor:equipped`, `slash:performed`, `shot:started`, `shot:fired`, `molotov:thrown`, `molotov:ignited` | synthesized combat/fire SFX |
+| `audio/combatSfx.js` | `unit:died`, `armor:equipped`, `slash:performed`, `shot:started`, `shot:fired`, `molotov:thrown`, `molotov:ignited`, `weapon:reloadStarted`, `weapon:dryFire`, `shop:purchase` | synthesized combat/fire/reload/purchase SFX |
 | `render/recruitFx.js` | `unit:recruited` | `+RANK ($cost)` floating text |
 | `render/territoryFx.js` | `chunk:captured` | `SHORT TURF` floating text + minimap refresh |
 | `main.js` → `updateHUD` | `chunk:captured`, `faction:eliminated`, `armor:equipped` (player), `hour:tick`, `safehouse:started`, `safehouse:completed`, `safehouse:destroyed`, `match:defeat` | refresh HUD |

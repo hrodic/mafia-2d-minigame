@@ -27,6 +27,9 @@ export const MSG = Object.freeze({
 export const EVENT_KIND = Object.freeze({
   SHOT: 'SHOT',
   MOLOTOV: 'MOLOTOV',
+  RELOAD: 'RELOAD',
+  DRY_FIRE: 'DRY_FIRE',
+  PURCHASE: 'PURCHASE',
   POLICE_RAID: 'POLICE_RAID',
   POLICE_VICTORY: 'POLICE_VICTORY',
   CITY_FREE: 'CITY_FREE',

@@ -206,6 +206,9 @@ on('molotov:thrown', fireFx.onMolotovThrown);
 on('molotov:thrown', combatSfx.onMolotovThrown);
 on('molotov:ignited', fireFx.onMolotovIgnited);
 on('molotov:ignited', combatSfx.onMolotovIgnited);
+on('weapon:reloadStarted', combatSfx.onReloadStarted);
+on('weapon:dryFire', combatSfx.onDryFire);
+on('shop:purchase', combatSfx.onShopPurchase);
 on('molotov:thrown', (event) => {
   if (!state.net || !state.net.isHost()) return;
   state.net.broadcastEvent({
@@ -231,6 +234,36 @@ on('molotov:ignited', (event) => {
     faction: event.faction,
   });
 });
+on('weapon:reloadStarted', (event) => {
+  if (!state.net || !state.net.isHost()) return;
+  state.net.broadcastEvent({
+    kind: 'RELOAD',
+    faction: event.faction,
+    weapon: event.weapon,
+    x: Math.round(event.x),
+    y: Math.round(event.y),
+  });
+});
+on('weapon:dryFire', (event) => {
+  if (!state.net || !state.net.isHost()) return;
+  state.net.broadcastEvent({
+    kind: 'DRY_FIRE',
+    faction: event.faction,
+    x: Math.round(event.x),
+    y: Math.round(event.y),
+  });
+});
+on('shop:purchase', (event) => {
+  if (!state.net || !state.net.isHost()) return;
+  if (event.unit !== state.player && !event.unit?.humanPeerId) return;
+  state.net.broadcastEvent({
+    kind: 'PURCHASE',
+    faction: event.faction,
+    item: event.item,
+    x: Math.round(event.x),
+    y: Math.round(event.y),
+  });
+});
 on('shot:fired', (event) => {
   if (!state.net || !state.net.isHost()) return;
   state.net.broadcastEvent({
@@ -243,6 +276,7 @@ on('shot:fired', (event) => {
     missed: Boolean(event.missed),
     targetX: event.targetX == null ? null : Math.round(event.targetX),
     targetY: event.targetY == null ? null : Math.round(event.targetY),
+    weapon: event.weapon || 'pistol',
     impact: event.impact
       ? {
           blocked: Boolean(event.impact.blocked),

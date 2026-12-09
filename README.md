@@ -162,7 +162,9 @@ source module with esbuild (no bundling).
   leaderboard (turf, kills, deaths, police heat).
 - City radar minimap with a 168px default view and a 672px expanded view (capped by the
   viewport); landmark glyphs are tinted by the owning faction.
-- Synthesized Web Audio SFX (on by default, 100% master) and a static soundtrack playlist
+- Synthesized Web Audio SFX with camera-relative stereo panning, a procedural concrete
+  slapback reverb, per-shot micro-variation, sparse fire/glass crackle, formant-filtered
+  death groans and distinct Glock/MP9 reports (on by default, 100% master) plus a static soundtrack playlist
   from `docs/assets/music/` (off by default; 50% volume, auto-advances and loops while ON).
 - Host-authoritative P2P multiplayer with lobby, short invite codes/links, human/AI
   seats, snapshot interpolation, guest-derived combat FX (damage numbers, blood, corpses,

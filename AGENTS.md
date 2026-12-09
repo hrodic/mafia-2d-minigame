@@ -5,7 +5,7 @@ Rules for AI/human contributors. One source of truth per topic:
 - `README.md` — what the game is, controls, run/deploy.
 - `ARCHITECTURE.md` — layers, modules, data flow, invariants.
 - `TACTICS.md` — current AI operational stance, directives and rules of engagement.
-- `PLAN.md` — phase status and future ideas. **Current: `0.17.0` Molotov cocktail: boss-only thrown fire, bottle economy, armor-ignoring burn, AI throws/avoidance and multiplayer fire sync.**
+- `PLAN.md` — phase status and future ideas. **Current: `0.17.0` Molotov cocktail + audio realism: thrown fire, bottle economy, AI throws/avoidance, MP fire sync, stereo panning, urban reverb, distinct Glock/MP9 reports, formant screams/groans and crackle textures.**
 - `PERFORMANCE.md` — benchmark protocol, medians and before/after optimization log.
 - `EVENTS.md` — event-bus contract (implemented).
 - `.opencode/skills/` — task skills (zero-build refactor, multiplayer debug).

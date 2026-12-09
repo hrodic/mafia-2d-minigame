@@ -39,6 +39,19 @@ export function rollDamage(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
+/** One shop-purchase fact for the optional purchase confirmation audio. */
+function emitPurchase(unit, item, cost = 0) {
+  if (!unit) return;
+  emit('shop:purchase', {
+    unit,
+    faction: unit.faction,
+    item,
+    cost,
+    x: unit.x,
+    y: unit.y,
+  });
+}
+
 /** True when the strike comes from inside the target's rear cone. */
 export function isBackHit(target, strikeAngle) {
   if (!target || typeof target.facing !== 'number') return false;
@@ -430,6 +443,13 @@ export function startReload(unit) {
   unit.ammo = 0;
   unit.reloadWeapon = unit.weapon;
   unit.reloadTimer = weapon.reloadTime;
+  emit('weapon:reloadStarted', {
+    unit,
+    faction: unit.faction,
+    weapon: unit.weapon,
+    x: unit.x,
+    y: unit.y,
+  });
   return true;
 }
 
@@ -498,7 +518,20 @@ export function performBossPistolShot(shooter, isPlayerShooter, targetX, targetY
   const weapon = getWeaponStats(shooter);
   if (!weapon) return false;
   if (shooter.ammo == null) shooter.ammo = weapon.magazine;
-  if (shooter.ammo <= 0 || isActiveWeaponReloading(shooter)) return false;
+  if (isActiveWeaponReloading(shooter)) return false;
+  if (shooter.ammo <= 0) {
+    if ((shooter.dryFireCooldown || 0) <= 0) {
+      shooter.dryFireCooldown = 0.35;
+      emit('weapon:dryFire', {
+        unit: shooter,
+        faction: shooter.faction,
+        x: shooter.x,
+        y: shooter.y,
+        isPlayer: shooter === state.player,
+      });
+    }
+    return false;
+  }
 
   const { angle, muzzleX, muzzleY } = getPistolAim(shooter.x, shooter.y, targetX, targetY);
   shooter.facing = angle;
@@ -598,6 +631,7 @@ export function performBossPistolShot(shooter, isPlayerShooter, targetX, targetY
   emit('shot:fired', {
     shooterFaction,
     isPlayerShooter,
+    weapon: shooter.weapon,
     x1: muzzleX,
     y1: muzzleY,
     x2: endX,
@@ -775,6 +809,7 @@ export function executeBuyGlockForFaction(faction) {
   boss.spareMags = boss.pistolMags || 0;
   boss.reloadTimer = 0;
   boss.reloadWeapon = null;
+  emitPurchase(boss, 'glock', cost);
   return true;
 }
 
@@ -816,6 +851,7 @@ export function executeBuyMp9ForFaction(faction) {
   boss.mp9Ammo = MP9.magazine;
   boss.mp9Mags = 0;
   switchBossWeapon(boss, 'mp9');
+  emitPurchase(boss, 'mp9', cost);
   return true;
 }
 
@@ -861,6 +897,7 @@ export function executeBuyMolotovForFaction(faction) {
   state.treasuries[faction] -= cost;
   boss.molotovOwned = true;
   boss.bottles = bottles + 1;
+  emitPurchase(boss, 'molotov', cost);
   return true;
 }
 
@@ -916,6 +953,7 @@ export function executeBuyAmmoForFaction(faction) {
   boss[field] = Math.min(cap, current + (isMp9 ? 1 : 2));
   if (boss.weapon === gunKey) boss.spareMags = boss[field];
   if (boss.weapon === gunKey && boss.ammo <= 0 && !isActiveWeaponReloading(boss)) startReload(boss);
+  emitPurchase(boss, 'ammo', cost);
   return true;
 }
 
@@ -1044,6 +1082,7 @@ export function executeBuyArmorForFaction(faction) {
       isPlayer: true,
       textOffset: 34,
     });
+    emitPurchase(state.player, 'armor', cost);
     return true;
   } else {
     const bossNpc = state.npcs.find((n) => n.faction === faction && n.rank === UnitRank.BOSS);
@@ -1060,6 +1099,7 @@ export function executeBuyArmorForFaction(faction) {
       isPlayer: false,
       textOffset: 34,
     });
+    emitPurchase(bossNpc, 'armor', cost);
     return true;
   }
 }

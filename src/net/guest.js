@@ -176,11 +176,12 @@ export function createGuestController(deps) {
     if (!env || getMode() !== 'JOIN' || !getMatchStarted()) return;
     if (hostPeerId && peerId !== hostPeerId) return;
     if (env.type === MSG.EVENT && env.payload?.kind === EVENT_KIND.SHOT) {
-      const { x1, y1, x2, y2, color, missed, targetX, targetY, impact } = env.payload;
+      const { x1, y1, x2, y2, color, missed, targetX, targetY, impact, weapon } = env.payload;
       const angle = Math.atan2(y2 - y1, x2 - x1);
       onShotStarted({ muzzleX: x1, muzzleY: y1, angle });
       onShotFired({ x1, y1, x2, y2, color, missed, targetX, targetY, impact });
-      sfx.playGunshot(x1, y1);
+      if (weapon === 'mp9') sfx.playMp9(x1, y1);
+      else sfx.playGunshot(x1, y1);
       return;
     }
     if (env.type === MSG.EVENT && env.payload?.kind === EVENT_KIND.MOLOTOV) {
@@ -195,6 +196,24 @@ export function createGuestController(deps) {
         onMolotovIgnited(payload);
         sfx.playMolotovIgnite(payload.x, payload.y);
       }
+      return;
+    }
+    if (env.type === MSG.EVENT && env.payload?.kind === EVENT_KIND.RELOAD) {
+      const { weapon, x, y } = env.payload;
+      sfx.playReload(weapon, x, y);
+      return;
+    }
+    if (env.type === MSG.EVENT && env.payload?.kind === EVENT_KIND.DRY_FIRE) {
+      const { x, y } = env.payload;
+      sfx.playDryFire(x, y);
+      return;
+    }
+    if (env.type === MSG.EVENT && env.payload?.kind === EVENT_KIND.PURCHASE) {
+      const { faction, item, x, y } = env.payload;
+      if (faction !== getLocalFaction()) return;
+      if (item === 'armor') sfx.playBuyArmor(x, y);
+      else if (item === 'ammo') sfx.playBuyAmmo(x, y);
+      else sfx.playPurchase(x, y);
       return;
     }
     if (env.type === MSG.EVENT && env.payload?.kind === EVENT_KIND.POLICE_RAID) {
