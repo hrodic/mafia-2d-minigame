@@ -115,6 +115,7 @@ export function encodeSnapshot(state) {
     u.mp9Mags == null ? -1 : u.mp9Mags,
     u.molotovOwned ? 1 : 0,
     Math.max(0, Math.floor(u.bottles || 0)),
+    Math.round((u.molotovCooldown || 0) * 10) / 10,
     Math.round((u.burnTimer || 0) * 10) / 10,
   ]);
 
@@ -159,6 +160,7 @@ export function encodeSnapshot(state) {
       mp9Mags: state.player.mp9Mags == null ? -1 : state.player.mp9Mags,
       molotov: state.player.molotovOwned ? 1 : 0,
       bottles: Math.max(0, Math.floor(state.player.bottles || 0)),
+      molotovCd: Math.round((state.player.molotovCooldown || 0) * 10) / 10,
       burn: Math.round((state.player.burnTimer || 0) * 10) / 10,
     },
     fires: fireStates,

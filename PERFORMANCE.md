@@ -296,6 +296,25 @@ Checkpoint state:
 - 120 s Big Turbo 25×25, same seed/tick/income/factions: **PASS**, 14,400 steps, 102 units,
   0 invalid units, 0 overlap pairs, max overlap 0 px, 2,268 ms wall time.
 
+## Blood & corpse budget — `0.17.0`
+
+Synthetic in-game stress sample (not the headless long-sim protocol): a live 15x15 match,
+perf-instrumented `ms_render` over 100 rendered frames, with all test objects spread across
+the viewport. This is deliberately worse than play because every decal/corpse is on screen.
+
+| Load | Decals | Corpses + pools | Air particles | Render ms/frame |
+|---|---:|---:|---:|---:|
+| Empty effects | 0 | 0 | 0 | 1.07 |
+| Previous caps | 400 | 200 | 360 | 3.21 |
+| **New caps** | **700** | **300** | **600** | **4.77** |
+| Double the new caps | 1,400 | 600 | 1,200 | 6.01 |
+
+At 60 FPS the render budget is 16.7 ms and at 75 Hz it is 13.3 ms, so the new worst case
+still leaves most of the frame free. Decals and pools outside the viewport are culled, so a
+real match normally renders far fewer. The raised budgets also extend corpse life from 60 s
+to **90 s**, droplet spatter from 28–45 s to **40–65 s**, decal drying to **18 s** and pool
+drying to **22 s**. Blood particles remain capped at 600 and use pre-baked sprites.
+
 ## Targets (to be confirmed by measurements)
 
 - **AI:** reduce per-NPC decision work/cadence; target a measurable drop in `ms_simAi` and

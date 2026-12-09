@@ -98,6 +98,13 @@ architecture description here.
   reports, jittered transients, sparse fire/glass crackle, and formant screams/groans with
   a guaranteed agony scream for fire deaths. Reverb and crackle buffers are cached per
   AudioContext; shot facts now carry the firing weapon so guests hear the right gun.
+  AI self-defense fixes: a lone boss holds and returns fire at targets inside its gun range
+  instead of dropping them, reloading bosses knife at point blank, ally-blocked bosses use a
+  clear secondary target, and the molotov cooldown is separate from gun/knife cooldowns.
+  Blood now uses directional bullet/knife spray, airborne mist and impact streaks, oxidized
+  crimson-to-maroon decals and ease-out expanding death pools; fire deaths skip the pool.
+  Budgets raised to 700 decals / 300 corpses / 600 air particles with 90 s corpse life;
+  the measured worst-case render rose from ~3.2 ms to ~4.8 ms per frame.
 - **`0.16.0` — DONE:** **Learn by Playing** tutorial launched from the Field Manual. A
   controlled 5×5 sandbox with a frozen Training Crew, scripted targets and step validation
   covers movement, sprinting, aiming, melee, right-click pathing, radar open/close, armor,

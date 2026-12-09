@@ -36,7 +36,7 @@ Naming: `domain:pastTense` (`unit:damaged`, `chunk:captured`, `match:victory`).
 | Event | Payload | Emitted by |
 |---|---|---|
 | `match:initialized` | `{ tickDuration, worldSeed }` | match setup (new match built, even when autoStart is false) |
-| `unit:damaged` | `{ unit, amount, absorbed, remaining, isKill, isPlayer, isCrit, hitAngle, textColor, suffix, source }` | combat (`source: 'fire'` for molotov ticks) |
+| `unit:damaged` | `{ unit, amount, absorbed, remaining, isKill, isPlayer, isCrit, hitAngle, textColor, suffix, source }` | combat (`source: 'bullet' \| 'melee' \| 'fire'`) |
 | `unit:died` | `{ unit, faction, rank, x, y, facing, fallAngle, isBoss, isPlayer }` | combat |
 | `faction:eliminated` | `{ faction }` | territory |
 | `chunk:captured` | `{ chunk, faction }` | territory |
@@ -75,7 +75,7 @@ the simulation RNG sequence.
 |---|---|---|
 | `render/combatFx.js` | `unit:damaged`, `unit:died`, `armor:*`, `slash:performed`, `shot:started`, `shot:fired` | blood/sparks, corpses, floating text, arcs, tracers/casings/muzzle flash; fire damage uses embers instead of blood |
 | `render/fireFx.js` | `molotov:thrown`, `molotov:ignited` | bottle arcs, glass, flames, embers/smoke, night glow; also reads `state.fires` |
-| `audio/combatSfx.js` | `unit:died`, `armor:equipped`, `slash:performed`, `shot:started`, `shot:fired`, `molotov:thrown`, `molotov:ignited`, `weapon:reloadStarted`, `weapon:dryFire`, `shop:purchase` | synthesized combat/fire/reload/purchase SFX |
+| `audio/combatSfx.js` | `unit:died`, `armor:equipped`, `slash:performed`, `shot:started`, `shot:fired`, `molotov:thrown`, `molotov:ignited`, `weapon:reloadStarted`, `weapon:dryFire`, `shop:purchase` | synthesized combat/fire SFX; reload and purchase foley only for the local boss |
 | `render/recruitFx.js` | `unit:recruited` | `+RANK ($cost)` floating text |
 | `render/territoryFx.js` | `chunk:captured` | `SHORT TURF` floating text + minimap refresh |
 | `main.js` → `updateHUD` | `chunk:captured`, `faction:eliminated`, `armor:equipped` (player), `hour:tick`, `safehouse:started`, `safehouse:completed`, `safehouse:destroyed`, `match:defeat` | refresh HUD |

@@ -613,6 +613,19 @@ function walledPistolTestWorld() {
   return { ...pistolTestWorld(), isWalkable: (x) => x >= 100 };
 }
 
+/** Flat world with a full prop grid so long bullet traces stay valid. */
+function openPistolWorld(chunkFaction = Faction.NEUTRAL) {
+  const world = pistolTestWorld(chunkFaction);
+  const grid = Array.from({ length: 21 }, () => Array(21).fill(0));
+  world.getChunk = () => ({
+    faction: chunkFaction,
+    props: grid,
+    propVertical: grid,
+    propCurbSide: grid,
+  });
+  return world;
+}
+
 function pistolTestPlayer(overrides = {}) {
   return {
     id: 0,
@@ -824,6 +837,129 @@ test('ai: healthy armed bosses keep their distance and fire', () => {
       assert(boss.backoffTimer > 0, 'armed boss should keep its firing distance');
       assertEqual(boss.ammo, 9, 'healthy boss should fire while spacing');
       assert(boss.goalX < boss.x, `boss should move away, goalX=${boss.goalX}`);
+    }
+  );
+});
+
+test('ai: a lone boss keeps answering a ranged threat inside its gun range', () => {
+  const boss = madeBoss({
+    x: 0,
+    y: 0,
+    hp: 800,
+    armor: 600,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 10,
+    spareMags: 0,
+    pistolMags: 0,
+    minDmg: 30,
+    maxDmg: 40,
+    shopTimer: 10,
+  });
+  withAiState(
+    {
+      world: openPistolWorld(Faction.RIVAL_1),
+      player: pistolTestPlayer({
+        x: 450,
+        y: 0,
+        weapon: 'pistol',
+        pistolOwned: true,
+        ammo: 10,
+      }),
+      npcs: [boss],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assertEqual(boss.ammo, 9, 'lone boss should return fire at 450px');
+    }
+  );
+});
+
+test('ai: a reloading boss knives a point-blank enemy instead of standing', () => {
+  const boss = madeBoss({
+    x: 0,
+    y: 0,
+    hp: 800,
+    armor: 600,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 0,
+    reloadTimer: 2,
+    reloadWeapon: 'pistol',
+    spareMags: 1,
+    pistolMags: 1,
+    minDmg: 30,
+    maxDmg: 40,
+    shopTimer: 10,
+  });
+  withAiState(
+    {
+      world: openPistolWorld(Faction.RIVAL_1),
+      player: pistolTestPlayer({
+        x: 30,
+        y: 0,
+        weapon: 'pistol',
+        pistolOwned: true,
+        ammo: 10,
+      }),
+      npcs: [boss],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assert(state.player.hp < state.player.maxHp, 'boss should knife at point blank');
+    }
+  );
+});
+
+test('ai: a boss blocked by an ally fires at a clear secondary target', () => {
+  const boss = madeBoss({
+    x: 0,
+    y: 0,
+    hp: 800,
+    armor: 600,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 10,
+    spareMags: 0,
+    pistolMags: 0,
+    minDmg: 30,
+    maxDmg: 40,
+    shopTimer: 10,
+  });
+  const ally = npc({ id: 2, x: 30, y: 0, faction: Faction.RIVAL_1 });
+  const secondary = npc({
+    id: 3,
+    x: 0,
+    y: 90,
+    faction: Faction.RIVAL_2,
+    rank: UnitRank.CAPTAIN,
+    weapon: 'pistol',
+    pistolOwned: true,
+    ammo: 10,
+    hp: 600,
+    maxHp: 600,
+  });
+  withAiState(
+    {
+      world: openPistolWorld(Faction.RIVAL_1),
+      player: pistolTestPlayer({
+        x: 60,
+        y: 0,
+        weapon: 'pistol',
+        pistolOwned: true,
+        ammo: 10,
+      }),
+      npcs: [boss, ally, secondary],
+      spatialBuckets: new Map([[packChunkKey(0, 0), [boss, ally, secondary]]]),
+      treasuries: { [Faction.RIVAL_1]: 0 },
+    },
+    () => {
+      updateNpcAi(boss, 0.016);
+      assertEqual(boss.ammo, 9, 'boss should fire at the clear secondary target');
     }
   );
 });
@@ -2415,7 +2551,7 @@ test('ai: unsupported bosses stay ranged against melee units', () => {
   );
 });
 
-test('ai: an unsupported boss does not chase a distant enemy boss', () => {
+test('ai: an unsupported boss holds and returns fire at a distant enemy boss', () => {
   const boss = madeBoss({
     x: 0,
     y: 0,
@@ -2449,7 +2585,7 @@ test('ai: an unsupported boss does not chase a distant enemy boss', () => {
     },
     () => {
       updateNpcAi(boss, 0.016);
-      assertEqual(boss.ammo, 10, 'unsupported boss must not fire at a distant boss');
+      assertEqual(boss.ammo, 9, 'unsupported boss should return fire');
       assertEqual(boss.goalX, boss.x, 'unsupported boss must not chase');
       assertEqual(boss.goalY, boss.y);
     }

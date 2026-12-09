@@ -210,6 +210,14 @@ function hasUsableRangedWeapon(u, weapon) {
 }
 
 /**
+ * A lone/unsupported boss may ignore distant targets, but never one it can
+ * answer with its own gun or one that can already shoot it.
+ */
+function bossKeepsDefensiveTarget(boss, dist, weapon) {
+  return Boolean(weapon) && hasUsableRangedWeapon(boss, weapon) && dist <= weapon.range;
+}
+
+/**
  * Threat-aware danger scan for a boss. Ranged enemies only count when the
  * boss is inside their weapon range and the shot line is clear. Allies count
  * within the support radius. Turf ownership is intentionally irrelevant.
@@ -1210,7 +1218,7 @@ function molotovCluster(attacker, target) {
 function tryBossMolotov(attacker, target) {
   if (!target || attacker.rank !== UnitRank.BOSS) return false;
   if (!attacker.molotovOwned || (attacker.bottles || 0) <= 0) return false;
-  if ((attacker.attackCooldown || 0) > 0) return false;
+  if ((attacker.molotovCooldown || 0) > 0) return false;
   if (attacker.bossRecovering || (attacker.retreatTimer || 0) > 0) return false;
   const dist = Math.hypot(target.x - attacker.x, target.y - attacker.y);
   if (dist < MOLOTOV.ai.minRange || dist > MOLOTOV.ai.maxRange) return false;
@@ -1363,7 +1371,9 @@ export function updateNpcAi(u, dt) {
 
   // Unsupported bosses do not chase beyond defensive range and prefer a weak
   // non-boss target over an enemy boss/ranged squad. Danger/retreat is handled
-  // earlier and is exempt.
+  // earlier and is exempt. A target the boss can still hit is held and shot
+  // instead of being dropped, so a lone boss never ignores incoming fire.
+  let bossDefensiveHold = false;
   if (u.rank === UnitRank.BOSS && !bossInDanger && nearestEnemy) {
     const unsupported =
       nearbyAllyCount < TACTICS.bossEscortMin ||
@@ -1391,6 +1401,11 @@ export function updateNpcAi(u, dt) {
           y: weak.y,
         };
         nearestEnemyDist = weakDist;
+      } else if (
+        nearestEnemyDist > AI_TACTICS.bossSoloEngageRadius &&
+        bossKeepsDefensiveTarget(u, nearestEnemyDist, rangedWeapon)
+      ) {
+        bossDefensiveHold = true;
       } else if (nearestEnemyDist > AI_TACTICS.bossSoloEngageRadius) {
         nearestEnemy = null;
         nearestEnemyDist = Infinity;
@@ -1499,6 +1514,12 @@ export function updateNpcAi(u, dt) {
       const dirY = (nearestEnemy.y - u.y) / nearestEnemyDist;
       u.goalX = nearestEnemy.x - dirX * spacing.max;
       u.goalY = nearestEnemy.y - dirY * spacing.max;
+    } else if (bossDefensiveHold && clearShot && !flanking && !backingOff) {
+      // Self-defense without chasing: hold this position and keep firing.
+      u.goalX = u.x;
+      u.goalY = u.y;
+      u.path = null;
+      u.pathTimer = 0;
     } else {
       // Too far, out of ammo, or no line of sight: move to fix the engagement.
       u.goalX = flanking ? u.flankX : nearestEnemy.x;
@@ -1527,9 +1548,8 @@ export function updateNpcAi(u, dt) {
     const bossPointBlankKnife =
       u.rank === UnitRank.BOSS &&
       isRangedShooter &&
-      canFireNow &&
       nearestEnemyDist <= melee.reach &&
-      !clearShot;
+      (!canFireNow || !clearShot);
     const canMelee =
       !isRangedShooter ||
       (u.rank === UnitRank.BOSS && (bossMeleeAllowed || bossPointBlankKnife));
@@ -1566,7 +1586,9 @@ export function updateNpcAi(u, dt) {
       if (clear && !friendBlocked) {
         performBossPistolShot(u, false, nearestEnemy.x, nearestEnemy.y);
       } else {
-        if (guard) {
+        // Any boss (not just a guard) may answer an ally-blocked line with a
+        // clear secondary target instead of standing still.
+        if (u.rank === UnitRank.BOSS || guard) {
           const alternate = findClearSecondaryTarget(
             u,
             nearestEnemy.entity,

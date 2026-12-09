@@ -86,6 +86,7 @@ function makeBoss(overrides = {}) {
     mp9Owned: false,
     molotovOwned: true,
     bottles: MOLOTOV.maxBottles,
+    molotovCooldown: 0,
     attackCooldown: 0,
     burnTimer: 0,
     burnFaction: null,
@@ -135,7 +136,8 @@ test('fire: throw consumes a bottle, starts cooldown and seeds a delayed puddle'
     try {
       assert(throwMolotov(boss, 300, 100), 'throw accepted');
       assertEqual(boss.bottles, MOLOTOV.maxBottles - 1);
-      assertEqual(boss.attackCooldown, MOLOTOV.throwCooldown);
+      assertEqual(boss.molotovCooldown, MOLOTOV.throwCooldown);
+      assertEqual(boss.attackCooldown, 0, 'throwing does not lock the gun');
       assertEqual(state.fires.length, 1);
       assertEqual(state.fires[0].delay, MOLOTOV.flightTime);
       assertEqual(events.length, 1);
@@ -156,7 +158,7 @@ test('fire: a bottle cannot be thrown with no bottles, wrong weapon or during co
     boss.weapon = 'pistol';
     assertEqual(throwMolotov(boss, 300, 100), false, 'gun out');
     boss.weapon = 'molotov';
-    boss.attackCooldown = 1;
+    boss.molotovCooldown = 1;
     assertEqual(throwMolotov(boss, 300, 100), false, 'cooldown');
     assertEqual(state.fires.length, 0);
   });
@@ -255,7 +257,7 @@ test('fire: overlapping puddles never stack damage', () => {
     });
     state.npcs = [target];
     throwMolotov(boss, 200, 100);
-    boss.attackCooldown = 0;
+    boss.molotovCooldown = 0;
     throwMolotov(boss, 210, 100);
     assertEqual(state.fires.length, 2);
     activateFire();
@@ -304,7 +306,7 @@ test('fire: buildings stop the bottle, water douses it, and never more than 16 l
   withFireState({}, () => {
     const boss = state.player;
     for (let i = 0; i < 18; i++) {
-      boss.attackCooldown = 0;
+      boss.molotovCooldown = 0;
       boss.bottles = MOLOTOV.maxBottles;
       throwMolotov(boss, 150 + (i % 5) * 10, 100);
     }

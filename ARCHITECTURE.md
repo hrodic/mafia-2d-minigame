@@ -354,8 +354,9 @@ target per step for spacing, knife fallback and firing.
 `scanBossThreats`/`computeBossDanger` (threat-aware survival scan: melee 420 px, pistol
 600 px, MP9 700 px, ranged threats need ammo and a clear shot line, allies counted within
 500 px, best weak non-boss/melee target inside 320 px, refreshed every 200 ms). An unarmored
-Boss adds danger at 2+ threats outnumbering support. When unsupported, target selection stays
-inside 320 px and prefers the weak target over a distant Boss/ranged squad.
+Boss adds danger at 2+ threats outnumbering support. When unsupported, it holds and returns
+fire at any target inside its own weapon range (pistol 600, MP9 700) but never chases beyond
+320 px, and it prefers the weak target over a distant Boss/ranged squad.
 a one-second boss equipment shop (Glock first with its loaded magazine, armor before ammo/MP9
 when threatened, then MP9 once the syndicate has 5 living units and 3 blocks). Equipment is
 only sold on an owned active Safehouse, Armory or Precinct; an AI boss that needs gear paths
@@ -483,7 +484,8 @@ and a 4s/8-per-second burn after leaving. Overlaps never stack; rain halves life
 burn; water douses the bottle. Fires live on `state.fires`, tick 2 Hz from
 `sim/simulation.js`, damage every faction (kills credit the thrower and normal heat), and
 seed `findFireEscapePoint` so AI steps out. The first $100 bottle permanently adds the
-weapon slot; bottles cap at 4. AI bosses buy bottles after the MP9 and throw at clusters
+weapon slot; bottles cap at 4. `unit.molotovCooldown` owns the 3 s throw cadence separately
+from `attackCooldown`, so a throw never disables the gun or knife. AI bosses buy bottles after the MP9 and throw at clusters
 only when no ally is in the blast. The host snapshots `state.fires`; the throw/ignite facts
 are broadcast for guest SFX and a predicted local toss.
 
@@ -652,9 +654,12 @@ Character HP/armor bars and rank/boss labels are drawn as a separate final overl
 stay visible above buildings. Any visible unit can trigger the roof fade: when its body
 is north of a building footprint and overlaps the roof, the renderer draws a cached
 roof-fade sprite (10% fade, 90% opacity, bright outline, walls intact) instead of making the
-whole city transparent. Units beside or south of a building do not trigger the fade. Blood droplets are reduced per hit, while larger and
-longer-lived floor pools keep the scene readable; kill pools and corpses last twice as long
-as before. Character walk animation is distance-driven: `moveUnit`
+whole city transparent. Units beside or south of a building do not trigger the fade.
+`render/effects.js` owns blood: directional bullet exit cones and entry back-spatter, wide
+knife arcs, airborne mist and droplets that convert into elongated floor decals on impact,
+oxidized crimson-to-maroon decals, and ease-out death pools that darken as they coagulate.
+Baked soft blood sprites keep hundreds of decals and pools to one `drawImage` each; fire-only
+deaths mark the corpse as `noBlood` so no fresh pool appears. Character walk animation is distance-driven: `moveUnit`
 and guest interpolation advance `walkPhase`/`isMoving`, and `drawCharacter` uses one sine
 per visible moving unit for foot swing and a small body bob (no new timers or per-unit
 render state). The active hand weapon is drawn in the character's right hand (the leading
@@ -699,7 +704,9 @@ death groans, elimination, victory) with camera-relative stereo panning, a proce
 concrete slapback reverb, sparse two-second crackle textures cached per AudioContext, and
 per-play frequency jitter. Both the reverb impulse and the crackle buffer are cached per
 context so repeated sounds stay cheap; the dry/wet send is routed through the engine's
-master gain.
+master gain. Reload and purchase foley is filtered to the local player's own boss; AI and
+remote-human reloads/purchases are silent. Combat, molotov and death sounds remain
+camera-distance attenuated for every unit.
 
 ## UI
 

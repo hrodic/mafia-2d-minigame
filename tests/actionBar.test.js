@@ -68,6 +68,7 @@ function withActionState(opts, fn) {
     mp9Owned: opts.mp9Owned ?? false,
     molotovOwned: opts.molotovOwned ?? false,
     bottles: opts.bottles ?? 0,
+    molotovCooldown: opts.molotovCooldown ?? 0,
   };
   try {
     return fn();
@@ -380,6 +381,22 @@ test('action bar: molotov shows bottles, blocks at zero and prices refills', () 
       updateActionBar();
       assertEqual($('action-status-weapon').textContent, 'NO BOTTLES');
       assert($('btn-weapon').classList.contains('is-disabled'), 'empty molotov cannot throw');
+    }
+  );
+  withActionState(
+    {
+      cash: 500,
+      weapon: 'molotov',
+      molotovOwned: true,
+      bottles: 2,
+      attackCooldown: 1.2,
+      molotovCooldown: 0,
+      pistolOwned: false,
+    },
+    () => {
+      updateActionBar();
+      assertEqual($('action-status-weapon').textContent, 'READY');
+      assert(!$('btn-weapon').classList.contains('is-disabled'), 'gun cooldown does not block the bottle');
     }
   );
   withActionState(

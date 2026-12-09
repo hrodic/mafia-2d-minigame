@@ -1,6 +1,7 @@
 // Audio layer tests: distance attenuation, sound/music toggle API, noise generation.
 // (Actual sound output can only be checked manually.)
 import { test, assert, assertEqual, assertClose } from './harness.js';
+import { state } from '../src/core/state.js';
 import { sfx, getSfxDistanceGain, SFX_FULL_VOLUME_RADIUS, SFX_MAX_HEAR_RADIUS } from '../src/audio/sfx.js';
 import {
   onDryFire,
@@ -100,7 +101,7 @@ test('audio: burning deaths use the guaranteed agony scream', () => {
   assertEqual(calls.join('|'), 'scream|death');
 });
 
-test('audio: reload, dry fire and human purchases dispatch their confirmation SFX', () => {
+test('audio: only the local boss broadcasts reload and purchase foley', () => {
   const original = {
     reload: sfx.playReload,
     dry: sfx.playDryFire,
@@ -108,6 +109,15 @@ test('audio: reload, dry fire and human purchases dispatch their confirmation SF
     armor: sfx.playBuyArmor,
     purchase: sfx.playPurchase,
   };
+  const savedPlayer = state.player;
+  const savedNet = state.net;
+  const savedSpectator = state.spectatorMode;
+  const localUnit = { id: 0, faction: 'PLAYER' };
+  const remoteUnit = { id: 2, faction: 'RIVAL_1', humanPeerId: 'p2' };
+  state.player = localUnit;
+  state.net = null;
+  state.spectatorMode = false;
+
   const calls = [];
   sfx.playReload = (weapon) => calls.push(`reload:${weapon}`);
   sfx.playDryFire = () => calls.push('dry');
@@ -115,11 +125,13 @@ test('audio: reload, dry fire and human purchases dispatch their confirmation SF
   sfx.playBuyArmor = () => calls.push('armor');
   sfx.playPurchase = () => calls.push('purchase');
   try {
-    onReloadStarted({ weapon: 'mp9', x: 1, y: 2 });
+    onReloadStarted({ unit: localUnit, weapon: 'mp9', x: 1, y: 2 });
+    onReloadStarted({ unit: remoteUnit, weapon: 'pistol', x: 1, y: 2 });
     onDryFire({ x: 1, y: 2 });
-    onShopPurchase({ unit: { humanPeerId: 'p1' }, item: 'ammo', x: 1, y: 2 });
-    onShopPurchase({ unit: { humanPeerId: 'p1' }, item: 'armor', x: 1, y: 2 });
-    onShopPurchase({ unit: { humanPeerId: 'p1' }, item: 'mp9', x: 1, y: 2 });
+    onShopPurchase({ unit: localUnit, item: 'ammo', x: 1, y: 2 });
+    onShopPurchase({ unit: localUnit, item: 'armor', x: 1, y: 2 });
+    onShopPurchase({ unit: localUnit, item: 'mp9', x: 1, y: 2 });
+    onShopPurchase({ unit: remoteUnit, item: 'ammo', x: 1, y: 2 });
     onShopPurchase({ unit: {}, item: 'ammo', x: 1, y: 2 });
   } finally {
     sfx.playReload = original.reload;
@@ -127,6 +139,9 @@ test('audio: reload, dry fire and human purchases dispatch their confirmation SF
     sfx.playBuyAmmo = original.ammo;
     sfx.playBuyArmor = original.armor;
     sfx.playPurchase = original.purchase;
+    state.player = savedPlayer;
+    state.net = savedNet;
+    state.spectatorMode = savedSpectator;
   }
   assertEqual(calls.join('|'), 'reload:mp9|dry|ammo|armor|purchase');
 });

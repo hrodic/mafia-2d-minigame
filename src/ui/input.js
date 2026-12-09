@@ -63,7 +63,7 @@ function requestAttack(tx, ty) {
   }
   if (boss.weapon === 'molotov') {
     if (!state.gameStarted || state.gameOver || !isLocalBossAlive()) return;
-    if ((boss.bottles || 0) > 0 && (boss.attackCooldown || 0) <= 0 && state.net && state.net.isGuest()) {
+    if ((boss.bottles || 0) > 0 && (boss.molotovCooldown || 0) <= 0 && state.net && state.net.isGuest()) {
       // Responsive guest feel: the authoritative puddle arrives in a snapshot.
       predictMolotovThrow(boss, tx, ty);
       sfx.playMolotovThrow(boss.x, boss.y);

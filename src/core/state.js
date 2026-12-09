@@ -170,6 +170,7 @@ export function createGameState(config = {}) {
       mp9Mags: 0,
       molotovOwned: false,
       bottles: 0,
+      molotovCooldown: 0,
       burnTimer: 0,
       burnFaction: null,
       reloadTimer: 0,

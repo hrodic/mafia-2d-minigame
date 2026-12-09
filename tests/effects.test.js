@@ -69,9 +69,31 @@ test('effects: kill splashes are bigger than normal hits', () => {
   assertEqual(bloodDecals.length, 6);
 });
 
+test('effects: bullet and knife sources add directional spray and mist', () => {
+  fresh();
+  spawnBloodSplash(100, 100, 1, false, 0, 'bullet');
+  assertEqual(bloodParticles.length, 23, '13 droplets + 6 mist + 4 back-spatter');
+  assert(bloodParticles.some((p) => p.isMist), 'bullet hit should include mist');
+  assertEqual(bloodDecals.length, 3);
+
+  fresh();
+  spawnBloodSplash(100, 100, 1, false, 0, 'melee');
+  assertEqual(bloodParticles.length, 17, '14 droplets + 3 mist');
+  assert(bloodParticles.some((p) => p.isMist), 'knife hit should include mist');
+  assertEqual(bloodDecals.length, 3);
+});
+
+test('effects: fire deaths skip the blood pool', () => {
+  fresh();
+  spawnDeadBody(0, 0, Faction.PLAYER, UnitRank.SOLDIER, 0, 0, null, true);
+  updateVisualParticles(2);
+  assertEqual(deadBodies[0].noBlood, true);
+  assertEqual(deadBodies[0].poolRadius, 0);
+});
+
 test('effects: blood decals are capped', () => {
   fresh();
-  for (let i = 0; i < 80; i++) spawnBloodSplash(0, 0, 1, true);
+  for (let i = 0; i < 150; i++) spawnBloodSplash(0, 0, 1, true);
   assertEqual(bloodDecals.length, MAX_BLOOD_DECALS);
   assertEqual(bloodDecals[0].life, 80);
   assert(bloodParticles.length > 0);
@@ -84,7 +106,7 @@ test('effects: dead bodies are capped', () => {
   }
   assertEqual(deadBodies.length, MAX_DEAD_BODIES);
   const body = deadBodies[deadBodies.length - 1];
-  assertEqual(body.life, 60);
+  assertEqual(body.life, 90);
   assert(body.maxPoolRadius > body.poolRadius);
 });
 
@@ -146,7 +168,7 @@ test('effects: blood particles and decals expire at different rates', () => {
   assertEqual(bloodParticles.length, 0);
   assert(bloodDecals.length > 0, 'decals should outlive droplets');
 
-  updateVisualParticles(50);
+  updateVisualParticles(70);
   assertEqual(bloodDecals.length, 0);
 });
 
@@ -157,9 +179,9 @@ test('effects: dead bodies fade and their pool grows over time', () => {
   updateVisualParticles(0.5);
   const after = deadBodies[0].poolRadius;
   assert(after > before, `pool should grow: ${before} -> ${after}`);
-  updateVisualParticles(30);
-  assert(deadBodies.length === 1, 'dead bodies should last longer than 30 s');
-  updateVisualParticles(30);
+  updateVisualParticles(60);
+  assert(deadBodies.length === 1, 'dead bodies should last longer than 60 s');
+  updateVisualParticles(40);
   assertEqual(deadBodies.length, 0);
 });
 

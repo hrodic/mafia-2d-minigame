@@ -251,7 +251,9 @@ export function performSlash(attacker, params = {}) {
     const dmg = applyCriticalDamage(rollDamage(attacker.minDmg, attacker.maxDmg), isCrit);
 
     if (item.isPlayer) {
-      damagePlayerBoss(dmg, playerDamageColor, suffix, strikeAngle, attacker.faction, isCrit);
+      damagePlayerBoss(dmg, playerDamageColor, suffix, strikeAngle, attacker.faction, isCrit, {
+        source: 'melee',
+      });
       continue;
     }
 
@@ -262,7 +264,9 @@ export function performSlash(attacker, params = {}) {
       item.entity.x = knockX;
       item.entity.y = knockY;
     }
-    applyDamageToNpc(item.entity, dmg, npcDamageColor, suffix, strikeAngle, attacker.faction, isCrit);
+    applyDamageToNpc(item.entity, dmg, npcDamageColor, suffix, strikeAngle, attacker.faction, isCrit, {
+      source: 'melee',
+    });
   }
 
   return hitCount > 0;
@@ -652,7 +656,9 @@ export function performBossPistolShot(shooter, isPlayerShooter, targetX, targetY
     const isCrit = rollCriticalHit(bestTarget, angle);
     dmg = applyCriticalDamage(dmg, isCrit);
     if (bestTargetIsPlayer) {
-      damagePlayerBoss(dmg, `${FACTION_META[shooterFaction].accent}`, '🔫', angle, shooterFaction, isCrit);
+      damagePlayerBoss(dmg, `${FACTION_META[shooterFaction].accent}`, '🔫', angle, shooterFaction, isCrit, {
+        source: 'bullet',
+      });
     } else {
       const knockback =
         weapon.knockbackMin + Math.random() * (weapon.knockbackMax - weapon.knockbackMin);
@@ -670,7 +676,8 @@ export function performBossPistolShot(shooter, isPlayerShooter, targetX, targetY
         '',
         angle,
         shooterFaction,
-        isCrit
+        isCrit,
+        { source: 'bullet' }
       );
     }
   }
@@ -678,8 +685,25 @@ export function performBossPistolShot(shooter, isPlayerShooter, targetX, targetY
   return true;
 }
 
-export function damagePlayerBoss(dmg, textColor = '#f43f5e', suffix = '', hitAngle = null, killerFaction = null, isCrit = false) {
-  return applyDamageToNpc(state.player, dmg, textColor, suffix, hitAngle, killerFaction, isCrit);
+export function damagePlayerBoss(
+  dmg,
+  textColor = '#f43f5e',
+  suffix = '',
+  hitAngle = null,
+  killerFaction = null,
+  isCrit = false,
+  options = null
+) {
+  return applyDamageToNpc(
+    state.player,
+    dmg,
+    textColor,
+    suffix,
+    hitAngle,
+    killerFaction,
+    isCrit,
+    options
+  );
 }
 
 /** Active weapons this boss can cycle through, in E-key order. */

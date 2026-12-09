@@ -10,18 +10,7 @@ export function drawDeadBody(body) {
   ctx.globalAlpha = alpha;
   ctx.translate(body.x, body.y);
 
-  // Expanding dark crimson blood pool beneath fallen body
-  ctx.fillStyle = 'rgba(127, 29, 29, 0.82)';
-  ctx.beginPath();
-  ctx.ellipse(body.collapseDir * 3, 2, body.poolRadius, body.poolRadius * 0.56, body.tiltAngle, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = 'rgba(69, 10, 10, 0.9)';
-  ctx.beginPath();
-  ctx.ellipse(body.collapseDir * 2, 2, body.poolRadius * 0.62, body.poolRadius * 0.34, body.tiltAngle, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Sideways collapsed character silhouette
+  // Sideways collapsed character silhouette (the pool is drawn by bloodFx/effects)
   ctx.save();
   ctx.rotate(body.collapseDir * (Math.PI * 0.46) + body.tiltAngle);
 

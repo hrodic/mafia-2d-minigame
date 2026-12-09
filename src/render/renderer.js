@@ -16,8 +16,9 @@ import { perf } from '../core/perf.js';
 import { getPistolAim, getWeaponAccuracyInfo, getWeaponStats } from '../sim/combat.js';
 import { factionMarkerColor, factionMarkerOutline } from './markerColor.js';
 import {
-  bloodParticles,
-  bloodDecals,
+  drawBloodDecals,
+  drawBloodOverlay,
+  drawBloodPools,
   bulletTracers,
   slashArcs,
   muzzleFlashes,
@@ -286,19 +287,10 @@ export function render(dt = 1 / 60) {
   drawStreetlightGlows(ambientLamps);
   perf.end('renderWorld');
 
-  // 2. Ground blood decals & persistent dead bodies
+  // 2. Ground blood decals, expanding pools & persistent dead bodies
   perf.start('renderBodies');
-  for (let i = 0; i < bloodDecals.length; i++) {
-    const d = bloodDecals[i];
-    if (d.x < camLeft - 40 || d.x > camRight + 40 || d.y < camTop - 40 || d.y > camBottom + 40) continue;
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, d.life / 5.0);
-    ctx.fillStyle = d.color;
-    ctx.beginPath();
-    ctx.ellipse(d.x, d.y, d.rx, d.ry, d.rot, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
+  drawBloodDecals(ctx, camLeft, camTop, camRight, camBottom);
+  drawBloodPools(ctx, camLeft, camTop, camRight, camBottom);
 
   for (let i = 0; i < deadBodies.length; i++) {
     const b = deadBodies[i];
@@ -729,13 +721,7 @@ export function render(dt = 1 / 60) {
     ctx.restore();
   }
 
-  for (let i = 0; i < bloodParticles.length; i++) {
-    const p = bloodParticles[i];
-    ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y - p.z * 0.45, p.radius, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  drawBloodOverlay(ctx);
 
   for (let i = 0; i < sparks.length; i++) {
     const s = sparks[i];

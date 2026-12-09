@@ -81,6 +81,7 @@ export function updateActionBar() {
   const cash = state.treasuries[getLocalFaction()] || 0;
 
   const attackCd = boss ? Math.max(0, boss.attackCooldown || 0) : 0;
+  const molotovCd = boss ? Math.max(0, boss.molotovCooldown || 0) : 0;
   const weaponKey = boss?.weapon || 'knife';
   const isKnife = weaponKey === 'knife' || weaponKey === 'none';
   const isMolotov = weaponKey === 'molotov';
@@ -149,13 +150,13 @@ export function updateActionBar() {
   const canAttack = isKnife
     ? attackCd <= 0
     : isMolotov
-      ? bottles > 0 && attackCd <= 0
+      ? bottles > 0 && molotovCd <= 0
       : hasGun && reloadCd <= 0 && ammo > 0 && attackCd <= 0;
   const weaponState = !alive ? 'disabled' : canAttack ? 'ready' : 'cooldown';
   setDisabled(els.weapon, !alive || !canAttack);
   setCooldown(
     els.weaponCd,
-    reloadCd > 0 ? reloadCd : attackCd,
+    isMolotov ? molotovCd : reloadCd > 0 ? reloadCd : attackCd,
     isKnife
       ? SLASH.humanBoss.cooldown
       : isMolotov
@@ -174,8 +175,8 @@ export function updateActionBar() {
         ? `${attackCd.toFixed(1)}s`
         : 'READY'
       : isMolotov
-        ? attackCd > 0
-          ? `${attackCd.toFixed(1)}s`
+        ? molotovCd > 0
+          ? `${molotovCd.toFixed(1)}s`
           : outOfAmmo
             ? 'NO BOTTLES'
             : 'READY'

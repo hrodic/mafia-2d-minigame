@@ -384,6 +384,7 @@ export function initTutorial() {
   state.player.mp9Mags = 0;
   state.player.molotovOwned = false;
   state.player.bottles = 0;
+  state.player.molotovCooldown = 0;
   state.player.burnTimer = 0;
   state.player.burnFaction = null;
   state.player.spareMags = 0;

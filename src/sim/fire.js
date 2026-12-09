@@ -100,12 +100,12 @@ export function throwMolotov(unit, tx, ty) {
   if (!unit || !state.gameStarted) return false;
   if (unit.weapon !== 'molotov') return false;
   if (!unit.molotovOwned || (unit.bottles || 0) <= 0) return false;
-  if ((unit.attackCooldown || 0) > 0) return false;
+  if ((unit.molotovCooldown || 0) > 0) return false;
   if (!Number.isFinite(tx) || !Number.isFinite(ty)) return false;
 
   const impact = traceMolotovImpact(unit, tx, ty);
   unit.bottles -= 1;
-  unit.attackCooldown = MOLOTOV.throwCooldown;
+  unit.molotovCooldown = MOLOTOV.throwCooldown;
   unit.facing = Math.atan2(impact.y - unit.y, impact.x - unit.x);
   const isPlayer = unit === state.player;
 

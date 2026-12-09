@@ -199,7 +199,9 @@ export function createGuestController(deps) {
       return;
     }
     if (env.type === MSG.EVENT && env.payload?.kind === EVENT_KIND.RELOAD) {
-      const { weapon, x, y } = env.payload;
+      const { faction, weapon, x, y } = env.payload;
+      // Reload foley is private: only the owner's peer hears it.
+      if (faction !== getLocalFaction()) return;
       sfx.playReload(weapon, x, y);
       return;
     }
@@ -333,6 +335,7 @@ export function createGuestController(deps) {
       state.player.mp9Owned = Boolean(pb.mp9);
       state.player.molotovOwned = Boolean(pb.molotov);
       state.player.bottles = Math.max(0, Math.floor(pb.bottles || 0));
+      state.player.molotovCooldown = Math.max(0, Number(pb.molotovCd) || 0);
       state.player.burnTimer = Math.max(0, Number(pb.burn) || 0);
       state.player.spareMags = typeof pb.mags === 'number' && pb.mags >= 0 ? pb.mags : null;
       state.player.pistolMags = typeof pb.pistolMags === 'number' && pb.pistolMags >= 0 ? pb.pistolMags : null;
@@ -395,7 +398,7 @@ export function createGuestController(deps) {
 
       const seenIds = new Set();
       for (let i = 0; i < snap.npcs.length; i++) {
-        const [id, fac, rank, x, y, facing, hp, maxHp, armor, maxArmor, slash, shoot, hPeer, ammo, reload, weaponFlag, pistolOwnedFlag, mp9Flag, magsFlag, pistolMagsFlag, mp9MagsFlag, molotovOwnedFlag, bottlesFlag, burnFlag] =
+        const [id, fac, rank, x, y, facing, hp, maxHp, armor, maxArmor, slash, shoot, hPeer, ammo, reload, weaponFlag, pistolOwnedFlag, mp9Flag, magsFlag, pistolMagsFlag, mp9MagsFlag, molotovOwnedFlag, bottlesFlag, molotovCdFlag, burnFlag] =
           snap.npcs[i];
         // The local player travels on playerBoss; never apply it twice from npcs.
         if (id === state.player.id) continue;
@@ -452,6 +455,7 @@ export function createGuestController(deps) {
                   mp9Owned: Boolean(mp9Flag),
                   molotovOwned: Boolean(molotovOwnedFlag),
                   bottles: Math.max(0, Math.floor(bottlesFlag || 0)),
+                  molotovCooldown: Math.max(0, Number(molotovCdFlag) || 0),
                   ammo: ammo ?? 0,
                   reloadTimer: reload || 0,
                   spareMags: typeof magsFlag === 'number' && magsFlag >= 0 ? magsFlag : null,
@@ -496,6 +500,7 @@ export function createGuestController(deps) {
             unit.mp9Owned = Boolean(mp9Flag);
             unit.molotovOwned = Boolean(molotovOwnedFlag);
             unit.bottles = Math.max(0, Math.floor(bottlesFlag || 0));
+            unit.molotovCooldown = Math.max(0, Number(molotovCdFlag) || 0);
             unit.spareMags = typeof magsFlag === 'number' && magsFlag >= 0 ? magsFlag : null;
             unit.pistolMags = typeof pistolMagsFlag === 'number' && pistolMagsFlag >= 0 ? pistolMagsFlag : null;
             unit.mp9Mags = typeof mp9MagsFlag === 'number' && mp9MagsFlag >= 0 ? mp9MagsFlag : null;

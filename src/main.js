@@ -255,7 +255,7 @@ on('weapon:dryFire', (event) => {
 });
 on('shop:purchase', (event) => {
   if (!state.net || !state.net.isHost()) return;
-  if (event.unit !== state.player && !event.unit?.humanPeerId) return;
+  // Each guest filters by its own faction, so only its own purchase is audible.
   state.net.broadcastEvent({
     kind: 'PURCHASE',
     faction: event.faction,

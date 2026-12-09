@@ -97,8 +97,9 @@ switches to the bottle, throws at a **120–360 px** target when at least **2 en
 within the **100 px** blast and **no ally** is inside it, then switches back to its best gun.
 Wall impacts are traced first, so the Boss will not cook itself on a blocked lob. Every AI
 unit overrides its other goals to step out of a fire puddle; the escape point is recomputed
-at most every **0.4 s**. Fire ignores armor and damages all factions, so friendly placement
-is the main restraint.
+at most every **0.4 s**. The 3 s bottle cooldown is separate from gun/knife cooldowns, so
+throwing does not leave the boss unable to defend itself. Fire ignores armor and damages all
+factions, so friendly placement is the main restraint.
 
 **Police anti-stack:** cops never charge past their firing band. When a cop is directly ahead
 in the firing lane, the rear cop sidesteps out of the line (**70 px** step, **130 px**
@@ -268,8 +269,10 @@ Turf ownership does not decide danger; it only biases the retreat destination. T
   expansion and nearby Attack crew collapse into the guard ring until the close escort
   reaches 3. The boss never sprints ahead of its screen.
 - **Unsupported engagement:** with fewer than 3 escorts, or when threats outnumber support,
-  the boss only fights inside **320 px**. It prefers a nearby weak non-boss/melee target and
-  will not chase a distant enemy Boss or ranged squad. Danger retreat still overrides.
+  the boss never chases beyond **320 px**. It prefers a nearby weak non-boss/melee target,
+  but it holds position and returns fire at any target inside its own weapon range
+  (**600 px** pistol, **700 px** MP9) instead of ignoring incoming fire. Danger retreat still
+  overrides.
 - **Low armor:** an unarmored boss treats **2+ threats outnumbering support** as danger and
   retreats earlier; an armored boss keeps the normal 3-threat / 35% HP triggers.
 - **Armor-first shopping:** a threatened armed boss buys armor before ammo/MP9. The first

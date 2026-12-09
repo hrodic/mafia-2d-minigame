@@ -46,6 +46,7 @@ function makeState() {
       mp9Owned: false,
       molotovOwned: false,
       bottles: 0,
+      molotovCooldown: 0,
       burnTimer: 0,
       spareMags: 2,
       pistolMags: 2,
@@ -176,6 +177,7 @@ test('protocol: encodeSnapshot rounds and preserves the wire arrays', () => {
     mp9Mags: 0,
     molotov: 0,
     bottles: 0,
+    molotovCd: 0,
     burn: 0,
   });
 
@@ -186,8 +188,8 @@ test('protocol: encodeSnapshot rounds and preserves the wire arrays', () => {
     [2, 3, 'NEUTRAL', 0, '', 0, 0],
   ]);
   assertDeepEqual(snap.npcs, [
-    ['u1', 'RIVAL_1', 'BOSS', 1.3, 2.3, -0.5, 49, 50, 0, 100, 0, 1, 'peer1', 3, 4.1, 3, 1, 1, 1, 3, 1, 0, 0, 0],
-    ['u2', 'PLAYER', 'SOLDIER', 3, 4, 0, 10, 10, 5, 5, 1, 0, '', 10, 0, 1, 0, 0, -1, -1, -1, 0, 0, 0],
+    ['u1', 'RIVAL_1', 'BOSS', 1.3, 2.3, -0.5, 49, 50, 0, 100, 0, 1, 'peer1', 3, 4.1, 3, 1, 1, 1, 3, 1, 0, 0, 0, 0],
+    ['u2', 'PLAYER', 'SOLDIER', 3, 4, 0, 10, 10, 5, 5, 1, 0, '', 10, 0, 1, 0, 0, -1, -1, -1, 0, 0, 0, 0],
   ]);
 });
 
