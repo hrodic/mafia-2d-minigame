@@ -1,6 +1,6 @@
 # Capabilities
 
-Index of shipped player-facing capabilities for Hrodic's Mafia 2D (`0.17.0`). Every row has a
+Index of shipped player-facing capabilities for Hrodic's Mafia 2D (`0.18.0`). Every row has a
 stable ID (`CAP-01` …) so other documents can reference a capability without restating it.
 IDs are stable labels, not a sequence: rows are grouped by area.
 
@@ -58,6 +58,7 @@ commit as the capability; do not list unshipped ideas here.
 | CAP-22 | Combat presentation and audio | Directional blood, decals, corpses and fire FX; synthesized stereo SFX with reverb, distinct gun reports, screams and crackle; static soundtrack playlist. | `ARCHITECTURE.md` (Audio, Rendering); `PERFORMANCE.md` (Blood & corpse budget); `src/audio/`, `src/render/` |
 | CAP-23 | Multiplayer | Host-authoritative P2P for 2–4 seats: lobby invite codes/links, human/AI seats, snapshot interpolation, guest-derived combat FX and AI takeover on disconnect. | `ARCHITECTURE.md` (Networking); `tests/mp-harness.html` |
 | CAP-25 | Weather and time | Day/night/rain cycle driving accuracy penalties, ranged aggro stealth and molotov rain reduction. | `BALANCE.md` (Weather & time); `src/core/weather.js` |
+| CAP-26 | Offline assets | No third-party code at runtime: Tailwind compiles to a static stylesheet and Trystero ships vendored, so the page and the Windows exe load with no CDN; single-player and same-origin multi-tab play work without network. Cross-machine play still needs the public signaling relays. | `ARCHITECTURE.md` (Architecture summary, Networking); `src/vendor/`; `tools/vendor-assets.ps1`; `tools/build-pages.ps1` |
 
 ## Keeping the index honest
 

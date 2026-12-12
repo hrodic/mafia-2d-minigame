@@ -5,6 +5,7 @@ import './self.test.js';
 import './rng.test.js';
 import './events.test.js';
 import './version.test.js';
+import './vendor.test.js';
 import './config.test.js';
 import './balance.test.js';
 import './state.test.js';

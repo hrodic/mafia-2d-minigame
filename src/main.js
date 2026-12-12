@@ -447,9 +447,21 @@ if (invite.roomCode && invite.secret) {
   document.getElementById('mp-join-input').value = formatInviteCode(invite.roomCode, invite.secret);
 }
 
-window.addEventListener('load', () => {
+// Start the loop as soon as the document is parsed. Never gate it on `load`:
+// that event also waits for deferred third-party scripts (analytics, tip
+// widget), so a stalled CDN request could hold the first frame hostage.
+let loopStarted = false;
+function startGameLoop() {
+  if (loopStarted) return;
+  loopStarted = true;
   resizeCanvas();
   lastFrameTime = performance.now();
   simAccumulator = 0;
   requestAnimationFrame(gameLoop);
-});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', startGameLoop, { once: true });
+} else {
+  startGameLoop();
+}

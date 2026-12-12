@@ -78,8 +78,10 @@ powershell -ExecutionPolicy Bypass -File tools/build-pages.ps1
 
 The script:
 
-- downloads a local `tools/esbuild.exe` if missing (ignored by git),
+- downloads a local `tools/esbuild.exe` and `tools/tailwindcss.exe` if missing (ignored by git),
 - minifies each `src/**/*.js` into `docs/src/` without bundling,
+- compiles Tailwind from the markup and JS class strings into a static
+  `docs/assets/vendor/tailwind.css` (no browser JIT, no CDN),
 - copies `index.html`, `styles.css` and `.nojekyll` into `docs/`,
 - regenerates `docs/assets/music/playlist.json` and preserves `docs/assets/` in place,
 - does not copy tests or test pages.
@@ -88,8 +90,67 @@ Commit `docs/` after rebuilding. **Never hand-edit `docs/`** — it is pure gene
 GitHub Pages settings: Deploy from a branch, then your published branch, folder `/docs`.
 Rebuild and commit `docs/` whenever source changes.
 
-The game needs network access for the Tailwind CDN and, for cross-machine multiplayer, the
-Trystero signaling CDN; same-origin multi-tab play works offline via the local bus.
+Nothing in the game is fetched from a CDN any more: Tailwind is compiled at build time and
+the Trystero 0.27 signaling bundles are vendored under `src/vendor/`
+(`tools/vendor-assets.ps1` refreshes both). Single-player and same-origin multi-tab play
+work with no network; cross-machine multiplayer still needs internet for the public Nostr
+relays, which only carry signaling.
+
+### Windows executable (itch.io)
+
+`tools/package-windows.ps1` wraps the **exact `/docs` artifact** in one executable. It is not
+a port: the payload is staged from `docs/` byte-for-byte and embedded, then served over
+`http://127.0.0.1:8123/`, because ES modules and the WebRTC secure context need an http
+origin, not `file://`.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/package-windows.ps1          # package current docs/
+powershell -ExecutionPolicy Bypass -File tools/package-windows.ps1 -Build   # rebuild docs/ first
+```
+
+Output: `dist/Mafia2D-<GAME_VERSION>-win64.exe` (~30 MB), ignored by git. The version is
+read from `src/config/version.js` and stamped into the filename, `--version`, and the
+`/_build.json` endpoint, so every release is identifiable. The first run downloads a portable
+Go toolchain into `tools/go/` (ignored): nothing is installed system-wide and no MSI, npm or
+admin rights are involved.
+
+- Serves only the embedded payload, on `127.0.0.1` only; no repository or filesystem access.
+- Opens an Edge/Chrome app window (1680×940). `-browser default` uses your default browser,
+  `-browser none` skips launching, `-port 9000` picks another port (it walks to the next free
+  one and reports the URL).
+- Serves Range requests, so soundtrack seeking streams instead of re-downloading, and
+  revalidates against the build stamp so a newer exe never mixes with cached modules.
+- Keep its console window open while playing; closing it stops the server.
+
+Because the payload is the Pages artifact, the exe inherits its behaviour: styling and
+signaling code are embedded, so single-player and same-machine multi-tab play work with no
+network at all. Cross-machine multiplayer still needs internet for the Nostr relays.
+
+For itch.io, zip the executable (`Mafia2D-<version>-win64.exe`) — itch expects a zip, not an
+installer, and a zip needs no admin rights to run.
+
+### Release from a tag
+
+Push a tag that matches `GAME_VERSION` (for example `v0.18.0`) and
+`.github/workflows/release.yml` does the whole build on a Windows runner:
+
+1. fails unless the tag equals `v$(GAME_VERSION)` in `src/config/version.js`,
+2. runs `tools/check.ps1`,
+3. runs `tools/package-windows.ps1 -Build -Zip` (its own portable Go, esbuild and Tailwind are
+   cached between runs; nothing is installed on the runner),
+4. attaches `Mafia2D-<version>-win64.zip` and the bare `.exe` to the GitHub release, with the
+   zip holding the executable and a `README.txt` at its root.
+
+The asset URL is stable per tag, which is what an itch.io external file link needs:
+
+```
+https://github.com/hrodic/mafia-2d-minigame/releases/download/v0.18.0/Mafia2D-0.18.0-win64.zip
+```
+
+Locally the same archive is `tools/package-windows.ps1 -Build -Zip` →
+`dist/Mafia2D-<version>-win64.zip`. itch.io's creator guidelines prefer direct uploads to
+external links, so either upload that zip by hand or point the external file at the release
+asset; the zip keeps one file at its root, so the page shows a single download.
 
 ## Tests
 
@@ -132,10 +193,12 @@ least once before pushing every MINOR version bump** and confirm `PASS`.
 
 ## Tech
 
-- Vanilla JavaScript ES modules, Canvas 2D rendering, Tailwind CSS via CDN.
+- Vanilla JavaScript ES modules, Canvas 2D rendering, Tailwind CSS compiled to a static
+  stylesheet at build time (vendored, no runtime CDN).
 - Web Audio API synthesis, seeded PRNG world generation, A* pathfinding.
-- Multiplayer: Trystero WebRTC signaling (`nostr`/`mqtt` from CDN) + same-origin
-  BroadcastChannel/localStorage fallback; host simulates, guests stream input.
+- Multiplayer: vendored Trystero WebRTC signaling (`src/vendor/`, `nostr` with an `mqtt`
+  fallback) + same-origin BroadcastChannel/localStorage bus; host simulates, guests stream
+  input. Works offline for single-player and same-origin tabs; relays need internet.
 - Page-view analytics: GoatCounter, loaded asynchronously and non-blocking.
 
 ## Tuning

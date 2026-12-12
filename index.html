@@ -6,8 +6,8 @@
   <meta name="music-base" content="./docs/assets/music/" />
   <title>Hrodic's Mafia 2D</title>
   <link rel="icon" href="./favicon.ico" type="image/x-icon" />
-  <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./docs/assets/vendor/tailwind.css" />
 </head>
 <body class="w-screen h-screen flex flex-col">
 
@@ -1569,6 +1569,11 @@
               </div>
               <ol class="manual-changelog-list">
                 <li>
+                  <span class="manual-changelog-date">2026-12-12</span>
+                  <span class="manual-changelog-version">0.18</span>
+                  <span>Offline build: the game ships its own styling and networking code instead of loading it from the internet, so single-player and same-PC multi-tab play work with no connection; only cross-machine multiplayer still needs the web.</span>
+                </li>
+                <li>
                   <span class="manual-changelog-date">2026-12-09</span>
                   <span class="manual-changelog-version">0.17</span>
                   <span>Molotov cocktail plus an audio realism pass: a boss-only thrown fire weapon with bottle refills, armor-ignoring puddles, lingering burn, friendly fire, rain/water interaction, AI throws and fire avoidance, and multiplayer sync; camera-relative stereo, concrete slapback reverb, distinct Glock/MP9 reports, crackle textures and formant screams/groans on death; AI bosses now return fire at in-range threats, knife at point blank while reloading, use clear secondary targets and keep the bottle cooldown separate from the gun; directional blood spray, oxidized decals and expanding death pools.</span>
@@ -1612,11 +1617,6 @@
                   <span class="manual-changelog-date">2026-11-28</span>
                   <span class="manual-changelog-version">0.9.0</span>
                   <span>Anti-snowball pass: night/rain stealth, police heat and raids, boss combat posture and retreat.</span>
-                </li>
-                <li>
-                  <span class="manual-changelog-date">2026-11-28</span>
-                  <span class="manual-changelog-version">0.8.1</span>
-                  <span>Starting squads, knife/gun weapon control, camera look-ahead, armor, weather and economy tuning.</span>
                 </li>
               </ol>
             </div>

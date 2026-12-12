@@ -1,3 +1,14 @@
 tools/esbuild.exe
+tools/tailwindcss.exe
 tools/typescript/
 docs.tmp/
+
+# Windows launcher build artifacts (portable toolchain, staged payload, output).
+tools/go/
+tools/.cache/
+tools/.gocache/
+tools/.gomodcache/
+tools/.gopath/
+tools/windows/payload/
+tools/windows/*.exe
+dist/
