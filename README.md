@@ -78,8 +78,10 @@ powershell -ExecutionPolicy Bypass -File tools/build-pages.ps1
 
 The script:
 
-- downloads a local `tools/esbuild.exe` if missing (ignored by git),
+- downloads a local `tools/esbuild.exe` and `tools/tailwindcss.exe` if missing (ignored by git),
 - minifies each `src/**/*.js` into `docs/src/` without bundling,
+- compiles Tailwind from the markup and JS class strings into a static
+  `docs/assets/vendor/tailwind.css` (no browser JIT, no CDN),
 - copies `index.html`, `styles.css` and `.nojekyll` into `docs/`,
 - regenerates `docs/assets/music/playlist.json` and preserves `docs/assets/` in place,
 - does not copy tests or test pages.
@@ -88,8 +90,11 @@ Commit `docs/` after rebuilding. **Never hand-edit `docs/`** — it is pure gene
 GitHub Pages settings: Deploy from a branch, then your published branch, folder `/docs`.
 Rebuild and commit `docs/` whenever source changes.
 
-The game needs network access for the Tailwind CDN and, for cross-machine multiplayer, the
-Trystero signaling CDN; same-origin multi-tab play works offline via the local bus.
+Nothing in the game is fetched from a CDN any more: Tailwind is compiled at build time and
+the Trystero 0.27 signaling bundles are vendored under `src/vendor/`
+(`tools/vendor-assets.ps1` refreshes both). Single-player and same-origin multi-tab play
+work with no network; cross-machine multiplayer still needs internet for the public Nostr
+relays, which only carry signaling.
 
 ### Windows executable (itch.io)
 
@@ -117,9 +122,9 @@ admin rights are involved.
   revalidates against the build stamp so a newer exe never mixes with cached modules.
 - Keep its console window open while playing; closing it stops the server.
 
-Because the payload is the Pages artifact, the exe inherits its network needs: the Tailwind
-CDN for styling, and the Trystero CDN plus public relays for cross-machine multiplayer.
-Same-machine multi-tab play works with no network at all.
+Because the payload is the Pages artifact, the exe inherits its behaviour: styling and
+signaling code are embedded, so single-player and same-machine multi-tab play work with no
+network at all. Cross-machine multiplayer still needs internet for the Nostr relays.
 
 For itch.io, zip the executable (`Mafia2D-<version>-win64.exe`) — itch expects a zip, not an
 installer, and a zip needs no admin rights to run.
@@ -165,10 +170,12 @@ least once before pushing every MINOR version bump** and confirm `PASS`.
 
 ## Tech
 
-- Vanilla JavaScript ES modules, Canvas 2D rendering, Tailwind CSS via CDN.
+- Vanilla JavaScript ES modules, Canvas 2D rendering, Tailwind CSS compiled to a static
+  stylesheet at build time (vendored, no runtime CDN).
 - Web Audio API synthesis, seeded PRNG world generation, A* pathfinding.
-- Multiplayer: Trystero WebRTC signaling (`nostr`/`mqtt` from CDN) + same-origin
-  BroadcastChannel/localStorage fallback; host simulates, guests stream input.
+- Multiplayer: vendored Trystero WebRTC signaling (`src/vendor/`, `nostr` with an `mqtt`
+  fallback) + same-origin BroadcastChannel/localStorage bus; host simulates, guests stream
+  input. Works offline for single-player and same-origin tabs; relays need internet.
 - Page-view analytics: GoatCounter, loaded asynchronously and non-blocking.
 
 ## Tuning

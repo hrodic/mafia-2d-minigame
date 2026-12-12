@@ -7,15 +7,19 @@
 # Usage: powershell -ExecutionPolicy Bypass -File tools/build-pages.ps1
 
 param(
-  [string]$EsbuildVersion = '0.28.2'
+  [string]$EsbuildVersion = '0.28.2',
+  [string]$TailwindVersion = '3.4.17'
 )
 
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 $root = Split-Path -Parent $PSScriptRoot
 $src = Join-Path $root 'src'
 $docs = Join-Path $root 'docs'
 $docsTmp = Join-Path $root 'docs.tmp'
 $esbuild = Join-Path $PSScriptRoot 'esbuild.exe'
+$tailwind = Join-Path $PSScriptRoot 'tailwindcss.exe'
+$tailwindOut = Join-Path $docs 'assets/vendor/tailwind.css'
 
 if (-not (Test-Path $esbuild -PathType Leaf)) {
   Write-Output "esbuild not found; downloading @esbuild/win32-x64@$EsbuildVersion ..."
@@ -31,6 +35,19 @@ if (-not (Test-Path $esbuild -PathType Leaf)) {
   Remove-Item -Recurse -Force $tmp
 }
 
+if (-not (Test-Path $tailwind -PathType Leaf)) {
+  Write-Output "Tailwind CLI not found; downloading tailwindcss-windows-x64@$TailwindVersion ..."
+  $url = "https://github.com/tailwindlabs/tailwindcss/releases/download/v$TailwindVersion/tailwindcss-windows-x64.exe"
+  $partial = "$tailwind.part"
+  if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
+    & curl.exe --location --fail --retry 3 --silent --show-error -o $partial $url
+    if ($LASTEXITCODE -ne 0) { throw "curl failed to download $url (exit $LASTEXITCODE)" }
+  } else {
+    Invoke-WebRequest -UseBasicParsing $url -OutFile $partial
+  }
+  Move-Item -Force $partial $tailwind
+}
+
 if (Test-Path $docsTmp) { Remove-Item -Recurse -Force $docsTmp }
 New-Item -ItemType Directory -Path $docsTmp | Out-Null
 $docsSrc = Join-Path $docsTmp 'src'
@@ -38,6 +55,8 @@ New-Item -ItemType Directory -Path $docsSrc | Out-Null
 
 $indexSource = [IO.File]::ReadAllText((Join-Path $root 'index.html'))
 $indexSource = $indexSource -replace '(<meta\s+name="music-base"\s+content=")[^"]*(")', '${1}./assets/music/${2}'
+# Source references the dev copy under docs/; the published artifact serves assets at its root.
+$indexSource = $indexSource -replace '(<link\s+rel="stylesheet"\s+href=")\./docs/assets/vendor/tailwind\.css(")', '${1}./assets/vendor/tailwind.css${2}'
 [IO.File]::WriteAllText(
   (Join-Path $docsTmp 'index.html'),
   $indexSource,
@@ -51,6 +70,26 @@ $syncMusic = Join-Path $PSScriptRoot 'sync-music.ps1'
 if (Test-Path $syncMusic -PathType Leaf) {
   & $syncMusic -Root $root
 }
+
+# Compile Tailwind from the markup/JS class strings into a static stylesheet:
+# no CDN request and no browser JIT at runtime.
+$tailwindDir = Split-Path -Parent $tailwindOut
+if (-not (Test-Path $tailwindDir)) { New-Item -ItemType Directory -Path $tailwindDir | Out-Null }
+Push-Location $root
+try {
+  # The standalone CLI ships an old caniuse snapshot; silence its stderr warning.
+  $env:BROWSERSLIST_IGNORE_OLD_DATA = '1'
+  & $tailwind --config (Join-Path $root 'tailwind.config.js') `
+    --input (Join-Path $root 'tailwind.input.css') `
+    --output $tailwindOut --minify
+  if ($LASTEXITCODE -ne 0) { throw "tailwind CLI failed with exit code $LASTEXITCODE" }
+} finally {
+  Pop-Location
+}
+$tailwindBytes = (Get-Item $tailwindOut).Length
+if ($tailwindBytes -lt 4000) { throw "tailwind.css is suspiciously small ($tailwindBytes bytes); content scan failed" }
+$tailwindText = [IO.File]::ReadAllText($tailwindOut)
+if (-not $tailwindText.Contains('--tw-')) { throw 'tailwind.css has no utilities; check tailwind.config.js content globs' }
 
 $entries = @(Get-ChildItem $src -Recurse -Filter *.js | ForEach-Object { $_.FullName })
 if ($entries.Count -eq 0) { throw 'No source modules found under src/' }
@@ -74,6 +113,9 @@ foreach ($rel in $required) {
 }
 if (Test-Path (Join-Path $docsTmp 'src/tests')) { throw 'tests must not be copied into docs/' }
 if (Get-ChildItem $docsTmp -Recurse -Filter *.test.js) { throw 'test files must not be copied into docs/' }
+if (-not (Test-Path (Join-Path $docs 'assets/vendor/tailwind.css') -PathType Leaf)) {
+  throw 'docs/assets/vendor/tailwind.css is missing'
+}
 
 if (-not (Test-Path $docs -PathType Container)) {
   New-Item -ItemType Directory -Path $docs | Out-Null
@@ -91,4 +133,5 @@ Remove-Item -Recurse -Force $docsTmp
 
 $jsCount = @(Get-ChildItem (Join-Path $docs 'src') -Recurse -Filter *.js).Count
 $assetNote = if (Test-Path (Join-Path $docs 'assets')) { ' + preserved assets' } else { '' }
-Write-Output "Built docs/: $jsCount minified modules + index.html + styles.css + .nojekyll$assetNote"
+$tailwindKb = [math]::Round((Get-Item $tailwindOut).Length / 1KB, 1)
+Write-Output "Built docs/: $jsCount minified modules + index.html + styles.css + .nojekyll + tailwind.css ($tailwindKb KB)$assetNote"

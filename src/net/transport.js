@@ -33,19 +33,19 @@ export const RELAY_URLS = [
   'wss://soloco.nl',
 ];
 
+// Vendored ESM bundles (src/vendor/, refreshed by tools/vendor-assets.ps1): the
+// game never fetches signaling code from a CDN, so it loads offline and cannot
+// break when esm.sh or jsDelivr is unreachable. Relays stay remote by design —
+// only the library is local.
 const TRYSTERO_SOURCES = [
   {
-    url: 'https://esm.sh/@trystero-p2p/nostr@0.27.0?bundle',
+    url: '../vendor/trystero-nostr.js',
     relayUrls: RELAY_URLS,
   },
   {
-    // MQTT is only a CDN/strategy fallback and uses its own public brokers.
-    url: 'https://esm.sh/@trystero-p2p/mqtt@0.27.0?bundle',
+    // MQTT is only a relay-strategy fallback and uses its own public brokers.
+    url: '../vendor/trystero-mqtt.js',
     relayUrls: null,
-  },
-  {
-    url: 'https://cdn.jsdelivr.net/npm/@trystero-p2p/nostr@0.27.0/+esm',
-    relayUrls: RELAY_URLS,
   },
 ];
 
@@ -224,7 +224,7 @@ export async function connectSignalingRoom(code, secret) {
       try {
         const mod = await Promise.race([
           import(source.url),
-          new Promise((_, rej) => setTimeout(() => rej(new Error('Signaling CDN timeout')), 6500)),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('Signaling module timeout')), 6500)),
         ]);
         const joinFn = mod.joinRoom || mod.default?.joinRoom;
         if (typeof joinFn !== 'function') continue;
@@ -250,7 +250,7 @@ export async function connectSignalingRoom(code, secret) {
 
         return wrapTrysteroRoom(rtcRoom, selfId);
       } catch (_) {
-        // Fall back to the next CDN/strategy or the local bus.
+        // Fall back to the next signaling strategy or the local bus.
       }
     }
   }

@@ -333,4 +333,6 @@ These are outside the closed phases and are not scheduled.
 - No npm/build/bundler/TypeScript transpilation, frameworks or asset pipeline.
 - No gameplay rebalancing or new features unless explicitly requested.
 - No Web Workers or server infrastructure.
-- Keep Tailwind and Trystero on their CDNs.
+- Keep Tailwind and Trystero vendored and pinned: Tailwind is compiled at build time and
+  Trystero ships in `src/vendor/`, so the page never fetches third-party code at runtime.
+  Refresh both with `tools/vendor-assets.ps1 -Force`, then rebuild `docs/`.

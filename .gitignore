@@ -1,4 +1,5 @@
 tools/esbuild.exe
+tools/tailwindcss.exe
 tools/typescript/
 docs.tmp/
 

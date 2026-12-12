@@ -342,3 +342,19 @@ This is not part of the 120 s headless protocol (which measures simulation only)
 building caches still dominate render cost, so normal camera-visible unit counts are fine. If
 large late-game fights regress, the first options are caching the static body/head/hat layer per
 style+rank+facing, or reducing soldier-only props.
+
+## Static Tailwind stylesheet - `0.18.0`
+
+Measured on the same page revision, replacing the runtime JIT with a compiled sheet:
+
+| | Runtime JIT (before) | Compiled stylesheet (after) |
+|---|---:|---:|
+| Third-party script bytes | `cdn.tailwindcss.com` = **407,279 B** | **0 B** |
+| Stylesheet bytes | generated in the browser after JS parse | **22.9 KB** |
+| Load-time work | parse + scan the DOM + build CSS | none |
+| Work per DOM change | MutationObserver re-scan (HUD mutates at 4 Hz) | none |
+
+Build cost is a one-time ~2.1 s inside `tools/build-pages.ps1`; runtime cost is zero. Utility
+coverage was audited against the built sheet, including classes that exist only inside
+`src/ui/*.js` template strings (for example `text-amber-300`, `bg-amber-500/5`, `-mx-1`), so
+the content scan reaches JS-built markup.

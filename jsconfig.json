@@ -13,5 +13,5 @@
     "skipLibCheck": true
   },
   "include": ["src/**/*.js"],
-  "exclude": ["docs/**", "tests/**", "tools/**"]
+  "exclude": ["docs/**", "tests/**", "tools/**", "src/vendor/**"]
 }

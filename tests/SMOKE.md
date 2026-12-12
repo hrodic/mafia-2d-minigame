@@ -20,6 +20,11 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] `http://localhost:8123/docs/` loads; `docs/` contains no tests
 - [ ] `http://localhost:8123/docs/tests/tests.html` → 404
 - [ ] `docs/` is **never hand-edited**; fix source or the build script and rebuild
+- [ ] Offline check: DevTools → Network → **Offline**, then reload `/docs/` and `/`. Styling
+  and the Field Manual survive (compiled `tailwind.css`), the console shows no CDN or module
+  errors, and a single-player match starts. Cross-machine multiplayer still needs internet.
+- [ ] `docs/assets/vendor/tailwind.css` is newer than `docs/` and non-trivial (~23 KB); no
+  request goes to `cdn.tailwindcss.com` or `esm.sh` in the Network panel.
 - [ ] Player-visible change? Owning doc + `CAPABILITIES.md` row updated; Field Manual summary
   and changelog updated; `index.html` rebuilt and smoke-checked
 
@@ -299,3 +304,11 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] `docs/` contains `index.html`, `styles.css`, `.nojekyll`, `src/main.js`
 - [ ] `docs/` contains no `*.test.js` and no `tests/` directory
 - [ ] No new console errors/warnings introduced by the change.
+
+## Resilience - third-party scripts
+
+- [ ] With DevTools throttled to **Offline** (or a dead proxy), the game still paints and the
+  loop runs: bootstrap starts at DOM ready, never on `load`, so a stalled analytics or tip
+  widget cannot delay the first frame.
+- [ ] Offline, the **Tip me** button still works as a normal link and no console error stops
+  gameplay; the multiplayer connect attempt fails with a message, not a freeze.

@@ -1,0 +1,5 @@
+/* Tailwind entry point. tools/build-pages.ps1 compiles this with the standalone
+   CLI into docs/assets/vendor/tailwind.css; the browser never runs the JIT. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

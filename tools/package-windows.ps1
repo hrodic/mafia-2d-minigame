@@ -140,7 +140,13 @@ Write-Output ("Staged payload: {0} files, {1:N1} MB" -f $payloadFiles, ($payload
 
 if (-not (Test-Path $OutDir)) { New-Item -ItemType Directory -Path $OutDir | Out-Null }
 $out = Join-Path $OutDir "Mafia2D-$Version-win64.exe"
-if (Test-Path $out) { Remove-Item -Force $out }
+if (Test-Path $out) {
+  try {
+    Remove-Item -Force $out
+  } catch {
+    throw "cannot replace $out - close the running game (or any File Explorer preview of it) and retry"
+  }
+}
 
 $stamp = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
 $ldflags = "-s -w -X main.buildVersion=$Version -X main.buildTime=$stamp"

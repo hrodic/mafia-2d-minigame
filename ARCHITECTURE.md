@@ -10,18 +10,25 @@ player-facing capability index with stable IDs is in `CAPABILITIES.md`.
   GitHub Pages publishes the generated `docs/` artifact. Everything uses **native ES
   modules** with relative imports that include the `.js` extension. `tools/build-pages.ps1`
   minifies each module with a local esbuild binary (no bundling) and copies `index.html`,
-  `styles.css` and `.nojekyll` into `docs/`.
-- Third-party code is loaded at runtime from CDNs: Tailwind (`cdn.tailwindcss.com`) and
-  Trystero (esm.sh/jsDelivr). No local runtime dependencies.
+  `styles.css` and `.nojekyll` into `docs/`, and compiles Tailwind into
+  `docs/assets/vendor/tailwind.css`.
+- Third-party code is vendored, not fetched at runtime: Tailwind is compiled at build time
+  and the Trystero 0.27 signaling bundles ship in `src/vendor/`; `tools/vendor-assets.ps1`
+  refreshes both. Single-player and same-origin multi-tab play work offline; cross-machine
+  multiplayer still needs internet for the Nostr relays.
 - The game must stay playable and the test suite green at every commit.
 
 ## Directory layout
 
 ```
 index.html                 markup shell (HUD, canvases, modals, banners)
-styles.css                 custom CSS (Tailwind remains on its CDN)
+styles.css                 custom CSS theme layer (hand-written)
+tailwind.config.js         Tailwind content scan (index.html + src/**/*.js)
+tailwind.input.css         Tailwind entry, compiled at build time
+docs/assets/vendor/        generated tailwind.css (static, no runtime JIT)
 docs/assets/music/         preserved static soundtrack files + generated playlist.json
 src/
+  vendor/                  vendored Trystero 0.27 ESM bundles (no CDN at runtime)
   main.js                  thin composition root: net bridge, event wiring, loop, bootstrap
   config/
     constants.js           tile/chunk sizes, tick/sprint/pistol/MP9 tuning
@@ -63,7 +70,7 @@ src/
     police.js              police heat, safe-turf raid targeting and squad cooldowns
     commands.js            dispatchCommand: local + remote action entry point
   net/
-    transport.js           Trystero 0.27 loader + curated Nostr relays + local bus
+    transport.js           vendored Trystero 0.27 loader + curated Nostr relays + local bus
     invite.js              short invite code formatting/parsing + fragment links
     protocol.js            message types, versioned envelope, snapshot encode/decode
     lobby.js               UI-agnostic seats, capacity and roster snapshots
@@ -556,12 +563,14 @@ thresholds are deliberately not here.
 `net/mpNet.js` (a composition facade; transport, protocol, lobby rules and host/guest
 controllers live in their own modules):
 
-- **Transport (`net/transport.js`):** Trystero 0.27 (`@trystero-p2p/nostr`, or `mqtt` as a
-  CDN fallback) for cross-machine WebRTC, plus a same-origin **BroadcastChannel +
-  localStorage bus** for multi-tab play and embedded iframes. Trystero uses only public
-  Nostr relays for signaling; gameplay traffic stays peer-to-peer. The app id is a stable
-  reverse-domain namespace (`io.github.hrodic.mafia2d`); short invite codes are parsed by
-  `net/invite.js` and secrets travel in the URL fragment, never the HTTP query.
+- **Transport (`net/transport.js`):** vendored Trystero 0.27 (`src/vendor/trystero-nostr.js`,
+  with `mqtt` as a relay-strategy fallback) for cross-machine WebRTC, plus a same-origin
+  **BroadcastChannel + localStorage bus** for multi-tab play and embedded iframes. No CDN
+  request: the bundles are imported by relative path, so the dev tree and `docs/` resolve
+  them identically and an offline session still loads the transport. Trystero uses only
+  public Nostr relays for signaling; gameplay traffic stays peer-to-peer. The app id is a
+  stable reverse-domain namespace (`io.github.hrodic.mafia2d`); short invite codes are parsed
+  by `net/invite.js` and secrets travel in the URL fragment, never the HTTP query.
 - **Protocol (`net/protocol.js`):** message type constants, the versioned envelope/version
   gate, and snapshot encode/decode. Snapshots carry `factionKillHeat` beside kills/deaths so
   guest HUD heat stays authoritative; the module has no state mutation or presentation

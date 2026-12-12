@@ -173,7 +173,9 @@ test('ui: setup screen has a visible CTA, unified manual and live impact summary
   assert(manualText.includes('Faction Equivalents'), 'faction equivalence section missing');
   assert(manualText.includes('Expand radar'), 'radar shortcut missing');
   assertEqual(doc.querySelectorAll('.manual-changelog-list li').length, 10);
-  assertEqual(doc.querySelector('.manual-changelog-version').textContent.trim(), '0.17');
+  // The newest changelog entry tracks the current MINOR line (changelog is MAJOR.MINOR).
+  const releaseLine = GAME_VERSION.split('.').slice(0, 2).join('.');
+  assertEqual(doc.querySelector('.manual-changelog-version').textContent.trim(), releaseLine);
   const guide = doc.getElementById('multiplayer-guide');
   assert(guide, 'multiplayer guide missing');
   assert(doc.getElementById('mp-join-panel').contains(guide), 'multiplayer guide belongs in the Join tab');
