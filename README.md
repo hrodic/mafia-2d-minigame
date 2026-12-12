@@ -91,6 +91,39 @@ Rebuild and commit `docs/` whenever source changes.
 The game needs network access for the Tailwind CDN and, for cross-machine multiplayer, the
 Trystero signaling CDN; same-origin multi-tab play works offline via the local bus.
 
+### Windows executable (itch.io)
+
+`tools/package-windows.ps1` wraps the **exact `/docs` artifact** in one executable. It is not
+a port: the payload is staged from `docs/` byte-for-byte and embedded, then served over
+`http://127.0.0.1:8123/`, because ES modules and the WebRTC secure context need an http
+origin, not `file://`.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/package-windows.ps1          # package current docs/
+powershell -ExecutionPolicy Bypass -File tools/package-windows.ps1 -Build   # rebuild docs/ first
+```
+
+Output: `dist/Mafia2D-<GAME_VERSION>-win64.exe` (~30 MB), ignored by git. The version is
+read from `src/config/version.js` and stamped into the filename, `--version`, and the
+`/_build.json` endpoint, so every release is identifiable. The first run downloads a portable
+Go toolchain into `tools/go/` (ignored): nothing is installed system-wide and no MSI, npm or
+admin rights are involved.
+
+- Serves only the embedded payload, on `127.0.0.1` only; no repository or filesystem access.
+- Opens an Edge/Chrome app window (1680×940). `-browser default` uses your default browser,
+  `-browser none` skips launching, `-port 9000` picks another port (it walks to the next free
+  one and reports the URL).
+- Serves Range requests, so soundtrack seeking streams instead of re-downloading, and
+  revalidates against the build stamp so a newer exe never mixes with cached modules.
+- Keep its console window open while playing; closing it stops the server.
+
+Because the payload is the Pages artifact, the exe inherits its network needs: the Tailwind
+CDN for styling, and the Trystero CDN plus public relays for cross-machine multiplayer.
+Same-machine multi-tab play works with no network at all.
+
+For itch.io, zip the executable (`Mafia2D-<version>-win64.exe`) — itch expects a zip, not an
+installer, and a zip needs no admin rights to run.
+
 ## Tests
 
 Zero-dependency browser test suite:
