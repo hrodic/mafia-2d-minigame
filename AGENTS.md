@@ -154,7 +154,7 @@ Run these before every commit:
 | Build Pages artifact | `powershell -ExecutionPolicy Bypass -File tools/build-pages.ps1` → `Built docs/: ...` (esbuild + Tailwind compile) |
 | Refresh vendored deps | `powershell -ExecutionPolicy Bypass -File tools/vendor-assets.ps1 [-Force]` → `src/vendor/*.js` + licenses |
 | Package Windows exe | `powershell -ExecutionPolicy Bypass -File tools/package-windows.ps1` (add `-Build` to rebuild `docs/` first, `-Zip` for the itch archive) → `dist/Mafia2D-<GAME_VERSION>-win64.exe` / `.zip` |
-| Cut a release | tag `v<GAME_VERSION>` and push it → `.github/workflows/release.yml` builds and attaches the zip + exe |
+| Cut a release | tag `<GAME_VERSION>` and push it (existing tags: Actions → Release → Run workflow) → `.github/workflows/release.yml` builds and attaches the zip + exe |
 | Dev server | `powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123` |
 | Tests | `http://localhost:8123/tests/tests.html` → title `PASS` |
 | Single-player smoke | `http://localhost:8123/` |
