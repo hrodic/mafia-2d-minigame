@@ -1,9 +1,12 @@
 name: Release
 
-# Push a tag that matches GAME_VERSION (for example v0.18.0) and this workflow
-# builds the Windows executable from the generated docs/ artifact, zips it as
-# Mafia2D-<version>-win64.zip and attaches both files to a GitHub release.
-# The zip URL is then usable as an itch.io external file link.
+# This repository tags releases with the bare version (0.18.0), so a bare tag
+# triggers the build. A "v" prefix is accepted too, and workflow_dispatch can
+# rebuild a tag that already exists (pushing an existing tag does not re-run).
+#
+# The run builds the Windows executable from the tagged docs/ artifact, zips it
+# as Mafia2D-<version>-win64.zip and attaches both files to the GitHub release.
+# The zip URL is usable as an itch.io external file link.
 #
 # Nothing is installed on the runner beyond what GitHub provides: the scripts
 # download their own portable Go, esbuild and Tailwind binaries into tools/.
@@ -11,7 +14,13 @@ name: Release
 on:
   push:
     tags:
+      - '[0-9]*'
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to build and publish (for example 0.18.0)'
+        required: true
 
 permissions:
   contents: write
@@ -23,6 +32,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # A manual run builds the given tag; a tag push builds the pushed tag.
+          ref: ${{ github.event.inputs.tag || github.ref }}
 
       - name: Read GAME_VERSION and verify the tag
         id: version
@@ -31,9 +43,11 @@ jobs:
           $source = Get-Content -Raw src/config/version.js
           if ($source -notmatch "GAME_VERSION\s*=\s*'([^']+)'") { throw 'GAME_VERSION not found in src/config/version.js' }
           $version = $Matches[1]
-          $tag = '${{ github.ref_name }}'
-          if ($tag -ne "v$version") { throw "tag $tag does not match GAME_VERSION $version" }
+          $tag = '${{ github.event.inputs.tag || github.ref_name }}'
+          # Historical tags in this repository are bare versions; both forms are allowed.
+          if (($tag -replace '^v', '') -ne $version) { throw "tag $tag does not match GAME_VERSION $version" }
           "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
           Write-Output "Building $tag"
 
       # Portable toolchains are git-ignored; cache them instead of downloading
@@ -61,7 +75,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = '${{ steps.version.outputs.version }}'
-          $tag = '${{ github.ref_name }}'
+          $tag = '${{ steps.version.outputs.tag }}'
           $assets = @(
             "dist/Mafia2D-$version-win64.zip",
             "dist/Mafia2D-$version-win64.exe"
