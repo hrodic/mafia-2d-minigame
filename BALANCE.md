@@ -1,9 +1,10 @@
 # BALANCE.md — current tuning reference
 
-Snapshot for **0.12.0**. The executable source of truth is
+Current snapshot for **0.17.0**. The executable source of truth is
 `src/config/balance.js` + `src/config/constants.js`; this file exists so the full
 stat surface can be read and compared in one place. Update it in the same commit as
-any intentional tuning change.
+any intentional tuning change. Shipped capability index: `CAPABILITIES.md`
+(CAP-06 through CAP-18).
 
 ## Match & world defaults
 
@@ -241,10 +242,9 @@ three dot products per unit. A shot well above the hat still misses.
 ### MP9 submachine gun
 
 **Boss-only** one-time upgrade bought from the action bar for **$4,000** after the Glock 19.
-It is the third active weapon for bosses: underbosses, captains and soldiers can never equip
-it, and **E** cycles knife → Glock → MP9 → knife using only owned weapons. **Special Force**
-police units also carry the MP9. The purchase includes
-**one loaded 20-round magazine** and equips it immediately.
+Underbosses, captains and soldiers can never equip it, and **E** cycles knife → Glock → MP9 →
+Molotov → knife using only owned weapons. **Special Force** police units also carry the MP9.
+The purchase includes **one loaded 20-round magazine** and equips it immediately.
 
 | Value | Current |
 |---|---|
@@ -265,10 +265,34 @@ Pistol friendly fire applies unchanged, but AI shooters hold fire when an ally b
 line. Buying it auto-equips the MP9; an in-progress reload of the other gun keeps running in
 the background and still refills its magazine.
 
+### Molotov cocktail
+
+**Boss-only** thrown weapon. Bottles cost **$100** each with a cap of **4**; the first
+purchase permanently adds the Molotov slot. **LMB** throws at the cursor up to **360 px**;
+the bottle arcs for **1 s** over units, cars and props, and only buildings or water stop it.
+Water douses the bottle without leaving fire. The **3 s** throw cooldown is independent of the
+gun/knife cooldown, so throwing does not silence the active weapon.
+
+| Value | Current |
+|---|---|
+| Cost / cap | **$100** per bottle, **4** max |
+| Throw range / flight | **360 px**, **1 s** arc |
+| Puddle | **100 px** radius, **7 s** |
+| Puddle damage | **12** every **0.5 s**, ignores armor |
+| Burn after leaving | **4 s**, **8/s** (4 every 0.5 s) |
+| Rain | puddle and burn duration **×0.5** |
+| Overlap | never stacks; max **16** live puddles map-wide |
+| Friendly fire | damages every faction, including the thrower and crew |
+| AI | buys toward 2 bottles at $2,500+; throws at clusters of 2+ within 120–360 px when no ally is in the blast |
+
+Fire is host-authoritative and rides the snapshot; guests predict their own toss. Fire deaths
+leave a charred corpse and no blood pool. All affected AI step out of live fire.
+
 | Value | Current |
 |---|---|
 | Glock 19 price | **$1,000** (includes 1 loaded magazine) |
 | MP9 price | **$4,000** (requires Glock; includes 1 loaded magazine) |
+| Molotov bottle | **$100** each, cap **4**; first purchase adds the slot |
 | Kevlar armor | **$2,000** for +600, once every **3 ticks** |
 | 9mm ammo | **$20 for 20 rounds** |
 | Glock reserve cap | **20 magazines** |
@@ -276,7 +300,7 @@ the background and still refills its magazine.
 | Starting Glock reserve | **0 magazines** |
 | Reload cost | **1 spare magazine** |
 | Ammo purchase | **active gun**, or the best owned gun while the knife is active |
-| Shop access | **boss rank only**, standing on **friendly turf** |
+| Shop access | **boss rank only**, standing on an owned active **Safehouse**, **Armory** or **Precinct** (Armory stock is free) |
 | Shop menu | **B** toggles; purchases keep it open, any other key closes it |
 | Glock ammo bundle | **+2 magazines** (20 rounds) |
 | MP9 ammo bundle | **+1 magazine** (20 rounds) |
@@ -286,7 +310,7 @@ The action-bar weapon badge shows **rounds left** and the **spare-magazine count
 (`×3`) for the active weapon. Reloading subtracts one. Buying ammo fills the **active gun**:
 Glock gets 2 magazines, MP9 gets 1. With the knife active it fills the best owned gun
 instead. If the gun's current magazine is empty, the purchase also starts the reload.
-Quick keys: **Q** buys armor, **T** buys ammo; the B menu exposes the same purchases as 1-4.
+Quick keys: **Q** buys armor, **T** buys ammo; the B menu exposes the same purchases as 1-5.
 
 ### Critical hits
 

@@ -70,6 +70,8 @@ feels like the game's world.
   the requirement ("Stand on an owned Safehouse, Armory or Precinct"), not "Unavailable".
 - Empty states invite the next action instead of apologizing. Sentence case, no filler, no
   exclamation spam.
+- The Field Manual is a player summary, not a manual dump: keep it short, practical and
+  aligned with `BALANCE.md`; update its changelog for notable releases.
 
 ## Accessibility and data
 
