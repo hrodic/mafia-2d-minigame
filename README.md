@@ -331,8 +331,9 @@ Every new match has a **world seed** (1–2147483647; `0` is also accepted if ty
 
 SemVer (`MAJOR.MINOR.PATCH`) starting at `0.1.0`. The single source is
 `src/config/version.js`; the title, HUD/modal labels and multiplayer handshake read it.
-Every commit-sized step bumps the version: **PATCH** for fixes/refactors/docs/tests,
-**MINOR** for new user-visible capabilities. `1.0.0` will be the first stable release.
+Every commit-sized step bumps the version: **PATCH** for fixes/refactors/perf/tests,
+**MINOR** for new user-visible capabilities. Docs-only edits do not bump it. `1.0.0` will be
+the first stable release.
 Multiplayer requires both peers to run the same version.
 
 ## Documentation
@@ -340,10 +341,10 @@ Multiplayer requires both peers to run the same version.
 - [ARCHITECTURE.md](ARCHITECTURE.md) — layers, modules, data flow, netcode, testing.
 - [TACTICS.md](TACTICS.md) — current AI operational stance, directives and rules of engagement.
 - [EVENTS.md](EVENTS.md) — implemented event-bus contract (catalog + subscribers).
-- [PLAN.md](PLAN.md) — phased refactor plan and current status.
+- [PLAN.md](PLAN.md) — phased development plan and current status.
 - [AGENTS.md](AGENTS.md) — workflow contract for AI/human contributors.
-- `.opencode/skills/` — task skills auto-discovered by OpenCode (zero-build refactor,
-  multiplayer debug).
+- `.opencode/skills/` — task skills auto-discovered by OpenCode (zero-build workflow,
+  multiplayer debug, UI design).
 
 ## Support
 

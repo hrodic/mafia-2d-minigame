@@ -8,14 +8,15 @@ Rules for AI/human contributors. One source of truth per topic:
 - `PLAN.md` — phase status and future ideas. **Current: `0.17.0` Molotov cocktail + audio realism: thrown fire, bottle economy, AI throws/avoidance, MP fire sync, stereo panning, urban reverb, distinct Glock/MP9 reports, formant screams/groans and crackle textures.**
 - `PERFORMANCE.md` — benchmark protocol, medians and before/after optimization log.
 - `EVENTS.md` — event-bus contract (implemented).
-- `.opencode/skills/` — task skills (zero-build refactor, multiplayer debug).
+- `.opencode/skills/` — task skills (zero-build workflow, multiplayer debug, UI design).
 
 Precedence: explicit user instruction > this file > other docs. Never invent a path,
 command, number or test result; read the file or run the check.
 
 ## Hard rules
 
-1. Work on a branch (`refactor/...`). NEVER edit `master` directly.
+1. Work on a type-prefixed branch (`feat/...`, `fix/...`, `refactor/...`, `perf/...`,
+   `test/...` or `docs/...`). NEVER edit `master` directly.
 2. NEVER commit or push unless the owner explicitly asks. Leave changes in the working tree.
 3. Pause after each phase/checkpoint so the owner can validate before the next step.
 4. Every change MUST leave the game playable, GitHub Pages-deployable, and tests green.
@@ -25,6 +26,24 @@ command, number or test result; read the file or run the check.
    `docs/` is a generated GitHub Pages artifact produced by `tools/build-pages.ps1`, which
    runs a local esbuild binary to minify each module **without bundling**. Never hand-edit
    `docs/`; rebuild it from `src/`.
+
+## Change types
+
+Name each branch and commit by its net effect. A feature branch may still contain
+behavior-preserving `refactor:` commits; do not mix hats in one commit.
+
+| Type | Behavior | Required proof | Version |
+|---|---|---|---|
+| `refactor` | unchanged | same tests pass, golden hashes equal, no new config fields | PATCH |
+| `feat` | new capability | new tests + Field Manual/README, full interaction chain checked | MINOR |
+| `fix` | corrected to intended | regression test + the manual chain | PATCH |
+| `perf` | unchanged, faster | before/after medians in `PERFORMANCE.md` | PATCH |
+| `test` | coverage only | suite `PASS` | PATCH |
+| `docs` | no runtime change | static gate | none |
+| balance | intentional number change | updated `tests/balance.test.js` expectations | PATCH, or MINOR if user-visible |
+
+"Observable behavior" includes DOM ids, event payloads, snapshot fields and the net
+protocol: renaming or reshaping them is a feature or fix, not a refactor.
 
 ## Generated Pages artifact (`docs/`)
 
@@ -59,7 +78,7 @@ Run these before every commit:
 - Planning/status documentation-only edits (`PLAN.md`, `AGENTS.md`, `ARCHITECTURE.md`, README
   wording) do not bump the version.
 - **MINOR** for a new user-visible capability; **PATCH** for fixes, refactors, tests,
-  performance or internal changes.
+  performance or internal changes (see Change types).
 - Intentional balance tuning updates `tests/balance.test.js` expected values in the same
   commit.
 - `1.0.0` is the first stable release; while `0.x`, breaking changes may still land in a
