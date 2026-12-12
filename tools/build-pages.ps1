@@ -55,6 +55,7 @@ New-Item -ItemType Directory -Path $docsSrc | Out-Null
 
 $indexSource = [IO.File]::ReadAllText((Join-Path $root 'index.html'))
 $indexSource = $indexSource -replace '(<meta\s+name="music-base"\s+content=")[^"]*(")', '${1}./assets/music/${2}'
+$indexSource = $indexSource -replace '(<meta\s+name="asset-base"\s+content=")[^"]*(")', '${1}./assets/${2}'
 # Source references the dev copy under docs/; the published artifact serves assets at its root.
 $indexSource = $indexSource -replace '(<link\s+rel="stylesheet"\s+href=")\./docs/assets/vendor/tailwind\.css(")', '${1}./assets/vendor/tailwind.css${2}'
 [IO.File]::WriteAllText(

@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="music-base" content="./assets/music/" />
+  <!-- Static asset root for portraits/crests. build-pages.ps1 rewrites this to ./assets/
+       because the published artifact serves docs/assets at its own root. -->
+  <meta name="asset-base" content="./assets/" />
   <title>Hrodic's Mafia 2D</title>
   <link rel="icon" href="./favicon.ico" type="image/x-icon" />
   <link rel="stylesheet" href="./styles.css" />
@@ -16,7 +19,9 @@
     <div id="hud-zone-left" class="hud-zone hud-zone-left">
       <div class="hud-brand">
         <div class="hud-logo">
-          <div class="hud-logo-inner">H</div>
+          <div class="hud-logo-inner">
+            <img id="hud-logo-portrait" alt="" class="w-full h-full object-cover" draggable="false" />
+          </div>
         </div>
         <div class="flex items-baseline gap-1.5 min-w-0">
           <h1 class="font-display-mafia text-xl sm:text-2xl tracking-wider title-gold-chrome leading-none">
@@ -1516,6 +1521,10 @@
               <p class="manual-note">
                 Every playable faction shares the same four-rank stat pipeline and combat/economy rules; only the titles differ today. The <b>Unique feature</b> column is reserved for future faction-specific mechanics. Police are non-playable and also field <b>Cop</b> and <b>Special Force</b> units outside the four-rank ladder.
               </p>
+
+              <p class="manual-note">
+                <b>Boss portraits.</b> Each syndicate Boss appears with a portrait in the HUD brand frame, on the multiplayer seat list, and at the end of a match. The ring around a portrait is the seat color you picked, not the faction's own color. Syndicates without a portrait yet show a plain silhouette; the art is cosmetic and changes nothing in play.
+              </p>
             </div>
 
             <div class="manual-section">
@@ -1570,6 +1579,11 @@
               <ol class="manual-changelog-list">
                 <li>
                   <span class="manual-changelog-date">2026-12-12</span>
+                  <span class="manual-changelog-version">0.19</span>
+                  <span>Boss portraits: generated portraits for the American Mafia, Russian Bratva, Japanese Yakuza and Chinese Triads now identify each Boss in the HUD brand frame, the multiplayer seat list and the victory/defeat screens; the seat color tints the portrait ring, and syndicates without art show a plain silhouette.</span>
+                </li>
+                <li>
+                  <span class="manual-changelog-date">2026-12-12</span>
                   <span class="manual-changelog-version">0.18</span>
                   <span>Offline build: the game ships its own styling and networking code instead of loading it from the internet, so single-player and same-PC multi-tab play work with no connection; only cross-machine multiplayer still needs the web.</span>
                 </li>
@@ -1612,11 +1626,6 @@
                   <span class="manual-changelog-date">2026-11-28</span>
                   <span class="manual-changelog-version">0.10.1</span>
                   <span>AI-only spectator matches, free camera panning, soundtrack playlist and faction colours.</span>
-                </li>
-                <li>
-                  <span class="manual-changelog-date">2026-11-28</span>
-                  <span class="manual-changelog-version">0.9.0</span>
-                  <span>Anti-snowball pass: night/rain stealth, police heat and raids, boss combat posture and retreat.</span>
                 </li>
               </ol>
             </div>
@@ -1682,6 +1691,9 @@
         <div class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold uppercase tracking-widest mb-2">
           City Conquered
         </div>
+        <div class="mx-auto mb-3 w-24 h-24 rounded-xl overflow-hidden bg-zinc-800 ring-1 ring-amber-400/70">
+          <img id="victory-portrait" alt="" class="w-full h-full object-cover" draggable="false" />
+        </div>
         <h2 id="victory-title" class="text-3xl font-extrabold text-white mb-1">Match Over</h2>
         <p id="victory-outcome" class="text-sm font-bold text-zinc-400 mb-2"></p>
         <p id="victory-summary" class="text-sm text-zinc-300 mb-3">
@@ -1707,6 +1719,9 @@
       <div class="bg-zinc-900 border-2 border-rose-600 p-6 rounded-2xl shadow-2xl text-center max-w-2xl w-full mx-4">
         <div class="inline-block px-3 py-1 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-bold uppercase tracking-widest mb-2">
           Boss Eliminated
+        </div>
+        <div class="mx-auto mb-3 w-24 h-24 rounded-xl overflow-hidden bg-zinc-800 ring-1 ring-rose-500/60">
+          <img id="defeat-portrait" alt="" class="w-full h-full object-cover grayscale opacity-80" draggable="false" />
         </div>
         <h2 class="text-2xl font-extrabold text-rose-400 mb-2">Your Syndicate Has Fallen!</h2>
         <p class="text-sm text-zinc-300 mb-3">

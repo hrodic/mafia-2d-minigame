@@ -109,6 +109,7 @@ src/
     input.js               keyboard/mouse/minimap + HUD action bindings
     commandBridge.js       input boundary: guests stream, host/single dispatch
     support.js             top-bar Tip me -> Ko-fi popup (fallback link)
+    factionArt.js          Boss portrait URLs, seat-ring tiles and the inline bust fallback
 tests/
   tests.html               zero-dependency test runner page
   harness.js               test/assert helpers + results UI
@@ -733,6 +734,13 @@ camera-distance attenuated for every unit.
   active Safehouse, Armory or Precinct; sprint is boss-only, hold-to-run, and guest input
   includes the held state and held-fire flag.
 - `ui/hudCadence.js`: 4 Hz HUD refresh from the main loop.
+- `ui/factionArt.js`: resolves Boss portrait assets from `docs/assets/portraits/` and the
+  inline SVG bust fallback. UI identity only — no `sim/`, `render/` or `net/` import, and the
+  canvas units in `render/characters.js` stay procedural. Orgs ship art through
+  `ORG_WITH_PORTRAIT`; anything absent (and Police/Neutral) resolves to the fallback without a
+  404. `portraitTile` draws the zinc-800 frame plus the seat-accent ring, because near-black
+  suits vanish on the near-black HUD without it; `setPortraitImage` fills the HUD brand frame
+  and the victory/defeat banners.
 - `ui/menus.js`: setup modal tabs (Field Manual first, then Single/Host/Join), grid-derived
   crew-limit sliders, lobby buttons, start-game flow, `openSetupMenu`, banners and
   toasts; exports `initMenus`.

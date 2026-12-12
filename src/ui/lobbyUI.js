@@ -3,6 +3,7 @@
 // through innerHTML.
 
 import { ORGANIZATIONS, applyPalette, defaultAiBossName } from '../config/organizations.js';
+import { portraitTile } from './factionArt.js';
 
 function make(tag, className, text) {
   const el = document.createElement(tag);
@@ -11,20 +12,13 @@ function make(tag, className, text) {
   return el;
 }
 
-function makeBadge(meta, sizeClass = 'w-2.5 h-2.5', extraClass = '') {
-  const badge = make('span', `${sizeClass} rounded-full flex-shrink-0 ${extraClass}`.trim());
-  badge.style.background = meta.badge;
-  badge.title = meta.paletteName || '';
-  return badge;
-}
-
 function occupantRow(occupant, meta) {
   const row = make(
     'div',
     'flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-[11px]'
   );
   const info = make('div', 'flex items-center gap-2 truncate');
-  info.append(makeBadge(meta));
+  info.append(portraitTile(meta, { sizeClass: 'w-7 h-7', title: meta.paletteName || '' }));
   info.append(make('span', 'font-bold text-white truncate', occupant.name));
   info.append(make('span', 'text-zinc-400', `(${meta.short} · ${meta.paletteName})`));
   const role = make(
@@ -42,7 +36,7 @@ function aiRow(idx, meta, onToggleSlot, aiName = 'AI') {
     'flex items-center justify-between bg-zinc-900/70 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-[11px]'
   );
   const info = make('div', 'flex items-center gap-2 truncate');
-  info.append(makeBadge(meta));
+  info.append(portraitTile(meta, { sizeClass: 'w-7 h-7', dim: true, title: meta.paletteName || '' }));
   info.append(make('span', 'font-semibold text-purple-300', aiName));
   info.append(make('span', 'text-zinc-400', `(${meta.short} · ${meta.paletteName})`));
   const btn = make(
@@ -63,7 +57,7 @@ function openSlotRow(idx, meta, onToggleSlot) {
     'flex items-center justify-between bg-zinc-900/40 border border-dashed border-zinc-800 rounded-lg px-2.5 py-1.5 text-[11px]'
   );
   const info = make('div', 'flex items-center gap-2 truncate');
-  info.append(makeBadge(meta, 'w-2.5 h-2.5', 'opacity-50'));
+  info.append(portraitTile(meta, { sizeClass: 'w-7 h-7', dim: true }));
   info.append(make('span', 'text-zinc-500 italic', `Open Slot (${meta.short} · ${meta.paletteName})`));
   const btn = make(
     'button',
@@ -171,7 +165,7 @@ export function renderGuestLobby({ roster, settings, me }) {
       'flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1 text-[11px]'
     );
     const info = make('div', 'flex items-center gap-2 truncate');
-    info.append(makeBadge(meta, 'w-2 h-2'));
+    info.append(portraitTile(meta, { sizeClass: 'w-6 h-6' }));
     info.append(make('span', 'font-bold text-zinc-200 truncate', p.name));
     info.append(make('span', 'text-zinc-500', `(${org.short} · ${meta.paletteName})`));
     const role = make(

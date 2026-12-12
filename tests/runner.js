@@ -46,6 +46,7 @@ import './protocol.test.js';
 import './invite.test.js';
 import './lobby.test.js';
 import './lobbyUI.test.js';
+import './factionArt.test.js';
 import './guest.test.js';
 import './host.test.js';
 import './hiddenSim.test.js';

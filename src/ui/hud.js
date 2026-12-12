@@ -25,6 +25,7 @@ import {
 } from '../sim/units.js';
 import { calculateEconomySummary } from '../sim/economy.js';
 import { safehouseBuildState } from '../sim/safehouse.js';
+import { setPortraitImage } from './factionArt.js';
 
 
 function escapeHtml(value) {
@@ -482,11 +483,26 @@ function renderEventFeed() {
   if (hudEls.eventFeedCount) hudEls.eventFeedCount.textContent = String(entries.length);
 }
 
+// Brand-block Boss portrait. Cached by faction so the 4 Hz HUD tick costs a string compare.
+let brandPortraitKey = '';
+
+/** Show the local seat's Boss portrait in the header, or the fallback bust when spectating. */
+function syncBrandPortrait(faction) {
+  const img = document.getElementById('hud-logo-portrait');
+  if (!img) return;
+  const meta = state.spectatorMode ? null : FACTION_META[faction] || null;
+  const key = meta ? `${faction}:${meta.id || ''}:${meta.paletteId || ''}` : 'none';
+  if (key === brandPortraitKey) return;
+  brandPortraitKey = key;
+  setPortraitImage(img, meta);
+}
+
 export function updateHUD() {
   const myFac = getLocalFaction();
   const hudFac = getHudFaction();
   const myBoss = getHudBoss();
   const myAlive = isHudBossAlive();
+  syncBrandPortrait(myFac);
 
   const hpVal = myAlive ? Math.max(0, Math.round(myBoss.hp)) : 0;
   const maxHpVal = myBoss.maxHp || BOSS_MAX_HP;

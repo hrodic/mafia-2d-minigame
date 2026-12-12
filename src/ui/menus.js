@@ -25,6 +25,7 @@ import {
 } from '../config/organizations.js';
 import { state, getLocalFaction } from '../core/state.js';
 import { clearEventFeed } from './hud.js';
+import { setPortraitImage } from './factionArt.js';
 import { parseWorldSeed, randomWorldSeed } from '../core/rng.js';
 import { getAudioCtx } from '../audio/engine.js';
 import { initWorld } from '../sim/match.js';
@@ -517,6 +518,8 @@ export function openSetupMenu() {
   document.getElementById('spectator-banner').classList.add('hidden');
   document.getElementById('disconnect-banner').classList.add('hidden');
   document.getElementById('police-victory-notice')?.classList.add('hidden');
+  setPortraitImage(document.getElementById('victory-portrait'), null);
+  setPortraitImage(document.getElementById('defeat-portrait'), null);
   document.getElementById('setup-modal').classList.remove('hidden');
   setWorldSeedDisplay();
   renderSetupCapControls();
@@ -529,6 +532,8 @@ export function resetMatchUI(tickSeconds) {
   document.getElementById('victory-banner').classList.add('hidden');
   document.getElementById('spectator-banner').classList.add('hidden');
   document.getElementById('police-victory-notice')?.classList.add('hidden');
+  setPortraitImage(document.getElementById('victory-portrait'), null);
+  setPortraitImage(document.getElementById('defeat-portrait'), null);
   const policeAlert = document.getElementById('police-alert');
   if (policeAlert) {
     policeAlert.classList.add('hidden');
@@ -760,12 +765,15 @@ export function showVictoryBanner(result = {}) {
   }
   renderPostMatchStats(winner);
   syncRematchButtons();
+  setPortraitImage(document.getElementById('victory-portrait'), meta);
   document.getElementById('victory-banner')?.classList.remove('hidden');
 }
 
 export function showDefeatBanner() {
   renderPostMatchStats(null);
   syncRematchButtons();
+  const localMeta = FACTION_META[getLocalFaction()] || null;
+  setPortraitImage(document.getElementById('defeat-portrait'), localMeta);
   document.getElementById('defeat-banner').classList.remove('hidden');
 }
 
