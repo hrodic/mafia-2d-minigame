@@ -17,7 +17,8 @@ local bus, not external relays.
 4. Tab B: JOIN -> name -> paste the code.
 5. Host: wait for `2/` players, close unused AI slots, Start.
 6. Guest: badge shows `MP GUEST`; move (WASD + click), slash/pistol, capture.
-7. Check both consoles and screenshots.
+7. Check both consoles and screenshots; fix the first new error, and reload both tabs between
+   scenarios so lobby, seats and held input do not leak.
 
 ## Inspect truth
 

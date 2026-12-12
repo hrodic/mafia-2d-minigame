@@ -31,3 +31,12 @@ income, faction) with FNV-1a. Equal hashes after a refactor prove generation is 
   they run synchronously, so visual/RNG behavior stays identical.
 - Keep at least one test that asserts behavior without presentation handlers, to prove the
   sim module is decoupled.
+
+## Deterministic debugging
+
+- Drive the sim directly instead of adding production hooks: `update(SIM_DT)` after a seeded
+  match init (the `tests/long-sim.html` pattern) or the same step through
+  `core/fixedStep.js`. Seed + fixed `SIM_DT` makes a failure reproducible.
+- Devtools dump: `const { state } = await import('./src/core/state.js')` (path relative to
+  the page), then read the fields you care about. Do not mutate state to "fix" a symptom.
+- Text dumps verify numbers; screenshots verify pixels, layout and effects. Use both.
