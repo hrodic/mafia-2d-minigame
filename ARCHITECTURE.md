@@ -1,7 +1,8 @@
 # Architecture
 
 Hrodic's Mafia 2D is a zero-build static browser game. This document explains how the
-code is organized, how the main systems interact, and where to add features safely.
+code is organized, how the main systems interact, and where to add features safely. The
+player-facing capability index with stable IDs is in `CAPABILITIES.md`.
 
 ## Hard constraints
 

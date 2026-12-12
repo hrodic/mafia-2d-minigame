@@ -3,11 +3,15 @@
 Rules for AI/human contributors. One source of truth per topic:
 
 - `README.md` — what the game is, controls, run/deploy.
+- `CAPABILITIES.md` — shipped player-facing capabilities with stable IDs.
+- Field Manual (`index.html`) — player-facing summary; mirrors `BALANCE.md`/`CAPABILITIES.md`, never the authority.
 - `ARCHITECTURE.md` — layers, modules, data flow, invariants.
+- `BALANCE.md` — tuning numbers and their executable-source map.
 - `TACTICS.md` — current AI operational stance, directives and rules of engagement.
 - `PLAN.md` — phase status and future ideas. **Current: `0.17.0` Molotov cocktail + audio realism: thrown fire, bottle economy, AI throws/avoidance, MP fire sync, stereo panning, urban reverb, distinct Glock/MP9 reports, formant screams/groans and crackle textures.**
 - `PERFORMANCE.md` — benchmark protocol, medians and before/after optimization log.
 - `EVENTS.md` — event-bus contract (implemented).
+- `tests/SMOKE.md` — manual smoke checklist.
 - `.opencode/skills/` — task skills (zero-build workflow, multiplayer debug, UI design).
 
 Precedence: explicit user instruction > this file > other docs. Never invent a path,
@@ -35,15 +39,59 @@ behavior-preserving `refactor:` commits; do not mix hats in one commit.
 | Type | Behavior | Required proof | Version |
 |---|---|---|---|
 | `refactor` | unchanged | same tests pass, golden hashes equal, no new config fields | PATCH |
-| `feat` | new capability | new tests + Field Manual/README, full interaction chain checked | MINOR |
-| `fix` | corrected to intended | regression test + the manual chain | PATCH |
+| `feat` | new capability | new tests + `CAPABILITIES.md` row + Field Manual/README, full interaction chain checked | MINOR |
+| `fix` | corrected to intended | regression test + the manual chain; Field Manual when player-visible | PATCH |
 | `perf` | unchanged, faster | before/after medians in `PERFORMANCE.md` | PATCH |
 | `test` | coverage only | suite `PASS` | PATCH |
 | `docs` | no runtime change | static gate | none |
-| balance | intentional number change | updated `tests/balance.test.js` expectations | PATCH, or MINOR if user-visible |
+| balance | intentional number change | updated tests + `BALANCE.md`; Field Manual when player-visible | PATCH, or MINOR if user-visible |
 
 "Observable behavior" includes DOM ids, event payloads, snapshot fields and the net
 protocol: renaming or reshaping them is a feature or fix, not a refactor.
+
+## Documentation maintenance
+
+Docs are part of the change. Update the owning document in the same commit-sized step; do not
+duplicate numbers between documents.
+
+| Document | Audience | Update when it owns | Authority for |
+|---|---|---|---|
+| `README.md` | players, visitors | status, controls, run/deploy or high-level overview changes | entry point |
+| `CAPABILITIES.md` | players, contributors | a player-reachable capability is added, changed or removed | capability index + stable IDs |
+| Field Manual (`index.html`) | players | a player-visible mechanic, control, cost or release note changes | summary only |
+| `ARCHITECTURE.md` | contributors | module boundaries, layers, data flow or net protocol change | structure |
+| `BALANCE.md` | contributors | intentional tuning changes | numbers |
+| `TACTICS.md` | contributors | AI stance, directives or rules of engagement change | AI intent |
+| `EVENTS.md` | contributors | event type, payload or subscriber map changes | event contract |
+| `PERFORMANCE.md` | contributors | a measured optimization or budget change | measurements |
+| `PLAN.md` | owner | phase status, roadmap or future ideas change | roadmap/history |
+| `tests/SMOKE.md` | testers | a new manual check or smoke path | manual QA |
+
+- **Authority wins over copy.** If a doc disagrees with code or config, fix the doc. Never
+  invent a number in README or the Field Manual; read `BALANCE.md`/config first.
+- **Player-visible change** (`feat`, user-visible `fix`, balance): update the owning doc,
+  add or change the `CAPABILITIES.md` row, and update the Field Manual summary plus one
+  changelog entry. README only needs the high-level/run/control change.
+- **Internal change** (`refactor`, `perf`, `test`): touch `ARCHITECTURE.md`,
+  `PERFORMANCE.md` or test docs only when the change makes them wrong.
+- Docs-only edits do not bump `GAME_VERSION`.
+
+### Field Manual (`index.html`)
+
+The Field Manual is the in-game, player-facing summary inside `#setup-panel-manual`. It is
+not a second balance sheet.
+
+- Update it when a player can see the difference: controls, costs, timings, weapon behavior,
+  new/removed systems, victory/ending rules.
+- Keep it summarized and scannable: player language, short bullets, practical numbers; no
+  module names, config keys, event names or full balance tables. Reuse the `manual-*`
+  classes and keep ids stable.
+- Copy only decision-relevant values from `BALANCE.md`/config; the authoritative numbers
+  stay there.
+- Changelog: prepend one entry per notable release (date, `MAJOR.MINOR`, one player-facing
+  sentence) and drop the oldest so the list stays at 10.
+- `index.html` changes need `tools/build-pages.ps1` and a `/docs/` smoke; tests may read
+  manual ids, so update fixtures with any id change.
 
 ## Generated Pages artifact (`docs/`)
 
@@ -119,13 +167,22 @@ Run these before every commit:
 7. Added a test file? Register it in `tests/runner.js`; the check script enforces this.
 8. Golden test failed after a refactor? Generation broke. Fix the code; update
    `tests/world-golden.test.js` hashes only for an intentional generation change.
-9. Before pushing a MINOR version bump, run `tests/long-sim.html` (120s headless; default
-   Turbo 10×10, optional Big Turbo 25×25) once and confirm `PASS` alongside the normal gates.
+9. Player-visible change? Update the owning doc, the `CAPABILITIES.md` row, and the Field
+   Manual summary/changelog; rebuild `docs/` when `index.html` changed.
+10. Before pushing a MINOR version bump, run `tests/long-sim.html` (120s headless; default
+    Turbo 10×10, optional Big Turbo 25×25) once and confirm `PASS` alongside the normal gates.
 
 ## Where to change what
 
 | Task | Files |
 |---|---|
+| Player-facing overview / controls / run | `README.md` |
+| Shipped capability index | `CAPABILITIES.md` |
+| Field Manual player copy + changelog | `index.html` (`#setup-panel-manual`) |
+| Tuning reference | `BALANCE.md` |
+| Event contract | `EVENTS.md` |
+| Release status / future work | `PLAN.md` |
+| Manual smoke checklist | `tests/SMOKE.md` |
 | Unit stats / costs / caps | `src/config/balance.js`, `src/sim/units.js` |
 | Balance tuning (weapons / accuracy / ranks) | `src/config/balance.js` |
 | Organizations / faction colors / police meta | `src/config/organizations.js` |
@@ -199,6 +256,7 @@ Run these before every commit:
 
 ## Done
 
-Static check OK, tests `PASS`, smoke clean, docs updated if structure changed, version
-bumped per policy. Report changed files and verification results. Do not commit.
+Static check OK, tests `PASS`, smoke clean, owning docs + `CAPABILITIES.md` row updated,
+Field Manual updated for player-visible changes, version bumped per policy. Report changed
+files and verification results. Do not commit.
 

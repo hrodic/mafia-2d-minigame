@@ -1,6 +1,6 @@
 ---
 name: mafia-zero-build-workflow
-description: "Use for change work in Hrodic's Mafia 2D (vanilla ES-module, zero-build game): classify the change type, then apply strangler module extraction, behavior-preserving dedup, PowerShell line surgery, golden tests and GitHub Pages constraints."
+description: "Use for change work in Hrodic's Mafia 2D (vanilla ES-module, zero-build game): classify the change type, align docs/CAPABILITIES and the Field Manual, then apply strangler module extraction, behavior-preserving dedup, PowerShell line surgery, golden tests and GitHub Pages constraints."
 ---
 
 # Zero-build workflow
@@ -63,6 +63,23 @@ powershell -ExecutionPolicy Bypass -File tools/build-pages.ps1
 It minifies each module into `docs/src/` with a local `tools/esbuild.exe` (ignored by git)
 without bundling, then copies `index.html`, `styles.css` and `.nojekyll`. Tests are never
 copied. Do not hand-edit `docs/`; rebuild it and smoke `http://localhost:8123/docs/`.
+
+## Documentation and Field Manual
+
+Docs ship with the change. Before reporting:
+
+1. Pick the owning document from `AGENTS.md` > Documentation maintenance and update it in
+   the same step. Authority wins: if a doc disagrees with code/config, fix the doc.
+2. Player-visible change: add or update the `CAPABILITIES.md` row and the Field Manual
+   summary; README only needs the high-level/run/control change.
+3. Internal change: update `ARCHITECTURE.md`, `PERFORMANCE.md` or test docs only when the
+   change makes them wrong.
+4. Field Manual lives in `index.html` (`#setup-panel-manual`): player language, short
+   bullets, practical numbers, no module/config/event names. Copy decision-relevant values
+   from `BALANCE.md`; never paste balance tables. Prepend one changelog entry (date,
+   `MAJOR.MINOR`, one sentence) and drop the oldest to keep 10.
+5. `index.html` changes need `tools/build-pages.ps1` and a `/docs/` smoke; keep manual ids
+   stable or update the test fixtures. Docs-only edits do not bump `GAME_VERSION`.
 
 ## Behavioral verification
 

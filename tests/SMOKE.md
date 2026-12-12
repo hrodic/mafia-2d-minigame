@@ -20,10 +20,15 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - [ ] `http://localhost:8123/docs/` loads; `docs/` contains no tests
 - [ ] `http://localhost:8123/docs/tests/tests.html` → 404
 - [ ] `docs/` is **never hand-edited**; fix source or the build script and rebuild
+- [ ] Player-visible change? Owning doc + `CAPABILITIES.md` row updated; Field Manual summary
+  and changelog updated; `index.html` rebuilt and smoke-checked
 
 ## Quick smoke (~1 minute) — after EVERY commit
 
 - [ ] `http://localhost:8123/` loads with no console errors; setup modal renders.
+- [ ] Field Manual opens from setup: controls, shop costs, molotov and the top changelog
+  entry match the current build, and the copy stays short and scannable (no balance-table
+  dumps).
 - [ ] Launch single player (default 15×15). Check the setup preview: 225 neighborhoods,
   183/52/26 full-map rank ceilings and a 261 crew cap.
 - [ ] Select 25×25: the preview and match summary show 625 neighborhoods, 463/132/66 caps

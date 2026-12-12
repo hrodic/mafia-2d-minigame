@@ -2,7 +2,8 @@
 
 **Status: current implementation.** This file is the single source for the
 high-level AI posture and rules of engagement. `BALANCE.md` owns tuning numbers,
-`ARCHITECTURE.md` owns module flow, and this file owns intent and behavior.
+`ARCHITECTURE.md` owns module flow, `CAPABILITIES.md` indexes the shipped behavior
+(CAP-14, CAP-15), and this file owns intent and behavior.
 
 ## Bottom line
 

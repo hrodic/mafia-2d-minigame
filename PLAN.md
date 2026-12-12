@@ -1,8 +1,8 @@
 # PLAN.md — status & next steps
 
 Workflow contract: `AGENTS.md`. Design/module map: `ARCHITECTURE.md`. Event bus:
-`EVENTS.md`. This file owns phase status and the executable plan; do not duplicate the
-architecture description here.
+`EVENTS.md`. Shipped capability index: `CAPABILITIES.md`. This file owns phase status and
+the executable plan; do not duplicate the architecture description here.
 
 ## Status
 
