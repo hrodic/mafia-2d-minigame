@@ -153,7 +153,8 @@ Run these before every commit:
 | Type check | `powershell -ExecutionPolicy Bypass -File tools/typecheck.ps1` → `Type check OK` |
 | Build Pages artifact | `powershell -ExecutionPolicy Bypass -File tools/build-pages.ps1` → `Built docs/: ...` (esbuild + Tailwind compile) |
 | Refresh vendored deps | `powershell -ExecutionPolicy Bypass -File tools/vendor-assets.ps1 [-Force]` → `src/vendor/*.js` + licenses |
-| Package Windows exe | `powershell -ExecutionPolicy Bypass -File tools/package-windows.ps1` (add `-Build` to rebuild `docs/` first) → `dist/Mafia2D-<GAME_VERSION>-win64.exe` |
+| Package Windows exe | `powershell -ExecutionPolicy Bypass -File tools/package-windows.ps1` (add `-Build` to rebuild `docs/` first, `-Zip` for the itch archive) → `dist/Mafia2D-<GAME_VERSION>-win64.exe` / `.zip` |
+| Cut a release | tag `v<GAME_VERSION>` and push it → `.github/workflows/release.yml` builds and attaches the zip + exe |
 | Dev server | `powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123` |
 | Tests | `http://localhost:8123/tests/tests.html` → title `PASS` |
 | Single-player smoke | `http://localhost:8123/` |
@@ -232,6 +233,7 @@ Run these before every commit:
 | Vendored runtime deps (Trystero, Tailwind CLI/licenses) | `src/vendor/`, `tools/vendor-assets.ps1`, `tailwind.config.js`, `tailwind.input.css` |
 | Tailwind utilities / runtime styling | `tailwind.config.js`, `index.html` classes, `src/ui/*.js` class strings |
 | Windows executable (embedded `docs/` + loopback server) | `tools/windows/main.go`, `tools/package-windows.ps1` |
+| Release automation (tag → zip → GitHub release) | `.github/workflows/release.yml` |
 | Portable toolchains / ignored build output | `tools/` (`go/`, `.gocache/`, `windows/payload/`), `dist/` |
 
 ## Invariants

@@ -129,6 +129,29 @@ network at all. Cross-machine multiplayer still needs internet for the Nostr rel
 For itch.io, zip the executable (`Mafia2D-<version>-win64.exe`) — itch expects a zip, not an
 installer, and a zip needs no admin rights to run.
 
+### Release from a tag
+
+Push a tag that matches `GAME_VERSION` (for example `v0.18.0`) and
+`.github/workflows/release.yml` does the whole build on a Windows runner:
+
+1. fails unless the tag equals `v$(GAME_VERSION)` in `src/config/version.js`,
+2. runs `tools/check.ps1`,
+3. runs `tools/package-windows.ps1 -Build -Zip` (its own portable Go, esbuild and Tailwind are
+   cached between runs; nothing is installed on the runner),
+4. attaches `Mafia2D-<version>-win64.zip` and the bare `.exe` to the GitHub release, with the
+   zip holding the executable and a `README.txt` at its root.
+
+The asset URL is stable per tag, which is what an itch.io external file link needs:
+
+```
+https://github.com/hrodic/mafia-2d-minigame/releases/download/v0.18.0/Mafia2D-0.18.0-win64.zip
+```
+
+Locally the same archive is `tools/package-windows.ps1 -Build -Zip` →
+`dist/Mafia2D-<version>-win64.zip`. itch.io's creator guidelines prefer direct uploads to
+external links, so either upload that zip by hand or point the external file at the release
+asset; the zip keeps one file at its root, so the page shows a single download.
+
 ## Tests
 
 Zero-dependency browser test suite:

@@ -16,6 +16,7 @@
 param(
   [string]$Version,
   [switch]$Build,
+  [switch]$Zip,
   [string]$OutDir,
   [string]$GoVersion = '1.27.5'
 )
@@ -76,13 +77,13 @@ if (Test-Path (Join-Path $docs 'src/tests')) {
 }
 
 $zipName = "go$GoVersion.windows-amd64.zip"
-$zip = Join-Path $cache $zipName
+$goZip = Join-Path $cache $zipName
 if (-not (Test-Path $goExe -PathType Leaf)) {
   Write-Output "Go toolchain not found; fetching portable $zipName (one-time) ..."
   New-Item -ItemType Directory -Force -Path $cache | Out-Null
-  if (-not (Test-Path $zip -PathType Leaf)) {
+  if (-not (Test-Path $goZip -PathType Leaf)) {
     $url = "https://go.dev/dl/$zipName"
-    $partial = "$zip.part"
+    $partial = "$goZip.part"
     if (Test-Path $partial) { Remove-Item -Force $partial }
     if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
       # curl.exe ships with Windows 10 1803+ and is far faster than HttpWebRequest here.
@@ -91,7 +92,7 @@ if (-not (Test-Path $goExe -PathType Leaf)) {
     } else {
       Invoke-WebRequest -UseBasicParsing $url -OutFile $partial
     }
-    Move-Item -Force $partial $zip
+    Move-Item -Force $partial $goZip
   }
 
   # Official manifest checksum: a truncated download fails here, not mid-build.
@@ -99,9 +100,9 @@ if (-not (Test-Path $goExe -PathType Leaf)) {
   $release = $manifest | Where-Object { $_.version -eq "go$GoVersion" } | Select-Object -First 1
   $file = if ($release) { $release.files | Where-Object { $_.filename -eq $zipName } | Select-Object -First 1 }
   if ($file) {
-    $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+    $hash = (Get-FileHash -Algorithm SHA256 $goZip).Hash.ToLowerInvariant()
     if ($hash -ne $file.sha256) {
-      Remove-Item -Force $zip
+      Remove-Item -Force $goZip
       throw "checksum mismatch for ${zipName}: expected $($file.sha256), got $hash"
     }
   } else {
@@ -112,9 +113,9 @@ if (-not (Test-Path $goExe -PathType Leaf)) {
   if (Test-Path $extract) { Remove-Item -Recurse -Force $extract }
   New-Item -ItemType Directory -Path $extract | Out-Null
   if (Get-Command tar -ErrorAction SilentlyContinue) {
-    tar -xf $zip -C $extract
+    tar -xf $goZip -C $extract
   } else {
-    Expand-Archive -LiteralPath $zip -DestinationPath $extract
+    Expand-Archive -LiteralPath $goZip -DestinationPath $extract
   }
   if (Test-Path $goHome) { Remove-Item -Recurse -Force $goHome }
   Move-Item (Join-Path $extract 'go') $goHome
@@ -165,4 +166,35 @@ $exeMb = [math]::Round((Get-Item $out).Length / 1MB, 1)
 $reported = & $out --version
 Write-Output "Built $out ($exeMb MB)"
 Write-Output "  $reported"
+
+if ($Zip) {
+  # itch.io wants the executable at the zip root, next to a short player note.
+  $stage = Join-Path $OutDir '.pack'
+  if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+  New-Item -ItemType Directory -Path $stage | Out-Null
+  Copy-Item $out $stage
+  $note = @"
+Hrodic's Mafia 2D $Version - Windows
+====================================
+
+Double-click Mafia2D-$Version-win64.exe to play. Windows 10 or 11.
+
+- The game opens in an Edge or Chrome app window and keeps a small console
+  window open; closing that console quits the game.
+- Single player and same-PC multiplayer (a second tab) work with no internet.
+- Cross-machine multiplayer needs internet for the public signaling relays.
+- Flags: -browser default (system browser), -browser none, -port 9000, --version.
+
+Requires Microsoft Edge or Google Chrome. No installer, no admin rights,
+nothing is written outside the temporary browser profile.
+"@
+  [IO.File]::WriteAllText((Join-Path $stage 'README.txt'), $note, (New-Object System.Text.UTF8Encoding($false)))
+  $zipPath = Join-Path $OutDir "Mafia2D-$Version-win64.zip"
+  if (Test-Path $zipPath) { Remove-Item -Force $zipPath }
+  Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zipPath
+  Remove-Item -Recurse -Force $stage
+  $zipMb = [math]::Round((Get-Item $zipPath).Length / 1MB, 1)
+  Write-Output "Zipped $zipPath ($zipMb MB): executable + README.txt at the archive root"
+}
+
 Write-Output "Run it, or smoke it headless: `"$out`" -browser none"
