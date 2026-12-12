@@ -184,6 +184,54 @@ test('menus: victory and defeat banners show their content', () => {
   assert(!document.getElementById('defeat-banner').classList.contains('hidden'));
 });
 
+test('menus: end banners show the winning and the local Boss portrait', () => {
+  const victoryImg = document.createElement('img');
+  victoryImg.id = 'victory-portrait';
+  const defeatImg = document.createElement('img');
+  defeatImg.id = 'defeat-portrait';
+  const victoryBanner = document.getElementById('victory-banner');
+  const defeatBanner = document.getElementById('defeat-banner');
+  victoryBanner.append(victoryImg);
+  defeatBanner.append(defeatImg);
+
+  try {
+    showVictoryBanner({ faction: Faction.RIVAL_1, summary: 'Bratva takes the city.' });
+    assert(
+      victoryImg.src.endsWith('/docs/assets/portraits/bratva.png'),
+      `unexpected victory portrait: ${victoryImg.src}`
+    );
+
+    showDefeatBanner();
+    assert(
+      defeatImg.src.endsWith('/docs/assets/portraits/cosa-nostra.png'),
+      `unexpected defeat portrait: ${defeatImg.src}`
+    );
+  } finally {
+    victoryImg.remove();
+    defeatImg.remove();
+  }
+});
+
+test('menus: resetMatchUI clears stale end-banner portraits', () => {
+  const victoryImg = document.createElement('img');
+  victoryImg.id = 'victory-portrait';
+  const defeatImg = document.createElement('img');
+  defeatImg.id = 'defeat-portrait';
+  document.getElementById('victory-banner').append(victoryImg);
+  document.getElementById('defeat-banner').append(defeatImg);
+  victoryImg.src = 'stale.png';
+  defeatImg.src = 'stale.png';
+
+  try {
+    resetMatchUI(10);
+    assert(!victoryImg.hasAttribute('src'), 'victory portrait must be cleared');
+    assert(!defeatImg.hasAttribute('src'), 'defeat portrait must be cleared');
+  } finally {
+    victoryImg.remove();
+    defeatImg.remove();
+  }
+});
+
 test('menus: victory banner names the winner and shows everyone final stats', () => {
   const saved = {
     world: state.world,

@@ -163,6 +163,21 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
       (unique orgs enforced), map size slider 5–25 + presets + cap preview,
       tick speed 10–30 s, income tier Low/Mid/High.
 
+### Boss portraits
+
+- [ ] HUD brand frame shows the local Boss portrait instead of the `H` letter; it is clipped
+      by the rounded frame and there is no white fringe around the shoulders.
+- [ ] Spectator mode shows the plain silhouette in the brand frame, never the last seat's Boss.
+- [ ] Multiplayer lobby: every seat row has a 28 px portrait tile with a 1 px seat-colour ring;
+      changing the seat palette recolours the ring, not the portrait.
+- [ ] A seat on Mexican Cartel, 'Ndrangheta, Nigerian Aye or Mocro Maffia shows the silhouette,
+      not a broken image, and the network panel shows **no 404** for
+      `docs/assets/portraits/*`.
+- [ ] Victory banner: the winner's portrait sits above the title, and a same-seed rematch
+      clears it before the new match.
+- [ ] Defeat banner: your own Boss portrait, greyed, above the heading.
+- [ ] Returning to the setup menu clears both banner portraits.
+
 ### Single player
 
 - [ ] World seed: start with a known seed, New Game, reuse it → same map; change it → different map.

@@ -61,6 +61,15 @@ test('lobbyUI: host roster renders humans, AI slots and open slots', () => {
     assertEqual(start.disabled, true);
     assert(start.textContent.includes('Waiting for Open Slots'));
 
+    // Every seat gets a portrait tile; the cartel seat has no art yet, so it
+    // must fall back to the inline bust instead of a broken image.
+    const tiles = roster.querySelectorAll('.faction-portrait');
+    assertEqual(tiles.length, 4);
+    const tileImgs = roster.querySelectorAll('.faction-portrait img');
+    assertEqual(tileImgs.length, 4);
+    assert(tileImgs[0].src.endsWith('/docs/assets/portraits/cosa-nostra.png'), tileImgs[0].src);
+    assert(tileImgs[3].src.startsWith('data:image/svg+xml'), tileImgs[3].src);
+
     const buttons = roster.querySelectorAll('.mp-slot-toggle');
     assertEqual(buttons.length, 2);
     buttons[0].click();
@@ -86,7 +95,9 @@ test('lobbyUI: host roster escapes peer names instead of parsing HTML', () => {
       onToggleSlot: () => {},
     });
 
-    assertEqual(roster.querySelector('img'), null);
+    // Portrait tiles legitimately add <img>; a peer *name* must never create one.
+    assertEqual(roster.querySelector('img[src="x"], img[onerror]'), null);
+    assertEqual(window.__lobbyXss, undefined);
     assert(roster.textContent.includes(malicious));
   });
 });
@@ -158,7 +169,9 @@ test('lobbyUI: guest roster renders assignment and safe player names', () => {
       'Map: 15×15 · Tick: 10s · Income: HIGH · Full-map crew: 180 Soldiers / 30 Captains / 15 Underbosses (225 total)'
     );
     assertEqual(guestRoster.children.length, 3);
-    assertEqual(guestRoster.querySelector('img'), null);
+    // Portrait tiles legitimately add <img>; a peer *name* must never create one.
+    assertEqual(guestRoster.querySelector('img[src="x"], img[onerror]'), null);
+    assertEqual(window.__guestXss, undefined);
     assert(guestRoster.textContent.includes(malicious));
     assert(guestRoster.textContent.includes('AI (Shan Chu)'));
   });

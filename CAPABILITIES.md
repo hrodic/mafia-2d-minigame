@@ -1,6 +1,6 @@
 # Capabilities
 
-Index of shipped player-facing capabilities for Hrodic's Mafia 2D (`0.18.0`). Every row has a
+Index of shipped player-facing capabilities for Hrodic's Mafia 2D (`0.19.0`). Every row has a
 stable ID (`CAP-01` …) so other documents can reference a capability without restating it.
 IDs are stable labels, not a sequence: rows are grouped by area.
 
@@ -59,6 +59,7 @@ commit as the capability; do not list unshipped ideas here.
 | CAP-23 | Multiplayer | Host-authoritative P2P for 2–4 seats: lobby invite codes/links, human/AI seats, snapshot interpolation, guest-derived combat FX and AI takeover on disconnect. | `ARCHITECTURE.md` (Networking); `tests/mp-harness.html` |
 | CAP-25 | Weather and time | Day/night/rain cycle driving accuracy penalties, ranged aggro stealth and molotov rain reduction. | `BALANCE.md` (Weather & time); `src/core/weather.js` |
 | CAP-26 | Offline assets | No third-party code at runtime: Tailwind compiles to a static stylesheet and Trystero ships vendored, so the page and the Windows exe load with no CDN; single-player and same-origin multi-tab play work without network. Cross-machine play still needs the public signaling relays. | `ARCHITECTURE.md` (Architecture summary, Networking); `src/vendor/`; `tools/vendor-assets.ps1`; `tools/build-pages.ps1` |
+| CAP-27 | Boss portraits | Generated Boss portraits identify each syndicate in the HUD brand frame, the multiplayer lobby seats, and the victory/defeat banners; orgs without art fall back to an inline silhouette, and the seat palette tints the tile ring rather than the portrait. | `ARCHITECTURE.md` (UI); `src/ui/factionArt.js`; `docs/assets/portraits/`; `assets-src/README.md` |
 
 ## Keeping the index honest
 
