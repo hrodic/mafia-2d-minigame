@@ -369,3 +369,10 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8123
 - From Field Manual, open Watch tutorial, jump to Street battle and toggle fullscreen. Close with Escape. Check training and Play now separately.
 - Confirm the chapter dropdown seeks without restarting (`video.seekable` covers the full 2:35 on the dev server with Range support).
 - With music enabled in solo, open the HUD play icon. Confirm music and simulation pause, gameplay keys stay inactive and closing resumes play. In multiplayer confirm the warning and continuous simulation.
+
+## Combat audio
+
+- [ ] Open the manual sound explorer (`tools/audio-explorer.html` while the dev server runs) and loop each kept combat sound.
+- [ ] Start a solo match and verify knife hit/miss, Glock (alternating variants), ricochet (alternating variants), Molotov ignition (layered) and faction elimination use the recorded samples; MP9, Molotov throw and deaths use the original synthesized effects.
+- [ ] Check HUD SFX mute, unchanged music and stereo distance. Block a kept WAV in DevTools and verify the corresponding synthesized fallback still plays.
+- [ ] Check rain fades with weather, stops on SFX mute, tutorial video and tab hide, and resumes only if still raining.

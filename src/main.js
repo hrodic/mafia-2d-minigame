@@ -12,6 +12,8 @@ import { Faction } from './config/enums.js';
 import { LANDMARK_TUNING } from './config/balance.js';
 import { FACTION_META } from './config/organizations.js';
 import { state, getLocalFaction } from './core/state.js';
+import { isRaining } from './core/weather.js';
+import { createRainPlayer } from './audio/rain.js';
 import { on } from './core/events.js';
 import { advanceFixedStep } from './core/fixedStep.js';
 import { createHiddenSim } from './core/hiddenSim.js';
@@ -377,6 +379,8 @@ on('match:initialized', syncRecruitButtonLabels);
 on('match:initialized', updateHUD);
 
 // Main loop: fixed simulation steps, one presentation/render pass per frame.
+const updateRainAudio = createRainPlayer();
+const tutorialVideo = document.getElementById('tutorial-video');
 let lastFrameTime = performance.now();
 let simAccumulator = 0;
 
@@ -391,6 +395,7 @@ function gameLoop(now) {
   const frameDt = Math.min(MAX_FRAME_DELTA, Math.max(0, (now - lastFrameTime) / 1000));
   lastFrameTime = now;
 
+  updateRainAudio(state.gameStarted && !state.gameOver && !tutorialVideo.open && isRaining(state.weather));
   if (!state.gameStarted || videoPausesMatch()) {
     simAccumulator = 0;
     requestAnimationFrame(gameLoop);
@@ -427,6 +432,7 @@ function gameLoop(now) {
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    updateRainAudio(false);
     hiddenSim.start();
   } else {
     hiddenSim.stop();

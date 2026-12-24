@@ -1,5 +1,6 @@
 ﻿// Gameplay input: keyboard, mouse, minimap and HUD action buttons.
 
+import { prepareCombatSamples } from '../audio/combatSamples.js';
 import { UnitRank } from '../config/enums.js';
 import { GLOBAL_STANCE, LOCAL_ORDER } from '../config/tactics.js';
 import { state, getLocalBoss, getLocalFaction, isLocalBossAlive } from '../core/state.js';
@@ -663,6 +664,8 @@ if (sprintButton) {
     sprintButton.addEventListener(type, stopSprint);
   }
 }
+
+window.addEventListener('click', () => prepareCombatSamples(getAudioCtx()), { once: true });
 
 document.getElementById('btn-toggle-music').addEventListener('click', (e) => {
   ensureAudioContext();

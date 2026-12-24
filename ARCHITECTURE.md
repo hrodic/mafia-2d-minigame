@@ -106,7 +106,9 @@ src/
     presentation.js        guest frame step, local aim, camera/spectate, particles
   audio/
     engine.js              AudioContext/master gain, playlist music playback
-    sfx.js                 synthesized SFX: distance, stereo pan, reverb, formants, crackle
+    rain.js                weather-driven loop, lazy decoding and fades via SFX master
+    combatSamples.js       local combat WAV cache, variants and preference
+    sfx.js                 spatial routing and synthesized SFX: distance, stereo pan, reverb, formants, crackle
     combatSfx.js           event subscribers: combat facts -> SFX
   ui/
     hud.js                 primary status, crew management, leaderboard
@@ -746,9 +748,8 @@ player. Music files live directly in `docs/assets/music/`, the single published 
 location. `tools/sync-music.ps1` generates `playlist.json` there; the Pages build replaces
 only generated HTML/CSS/JS and preserves `docs/assets/`, so audio is not duplicated. Music
 starts **off**, plays at **50%** volume when enabled, advances in natural filename order on
-`ended`, and loops the playlist forever until turned off. `audio/sfx.js` synthesizes all
-SFX (slash, distinct Glock/MP9 reports, ricochet, armor, molotov throw/ignite, formant
-death groans, elimination, victory) with camera-relative stereo panning, a procedural
+`ended`, and loops the playlist forever until turned off. `audio/combatSamples.js` decodes the kept local WAVs from `docs/assets/sfx/` once per context: knife hit/miss, Glock and ricochet variants, layered Molotov ignition and the faction-elimination cue. There is one fixed combat sound set with no selector or saved preference. `audio/rain.js` loops the weather-synced rain bed on the SFX master. When a sample is loading or unavailable, and for MP9, Molotov throws, deaths, armor, reload, purchases and victory, `audio/sfx.js` synthesizes
+SFX with camera-relative stereo panning, a procedural
 concrete slapback reverb, sparse two-second crackle textures cached per AudioContext, and
 per-play frequency jitter. Both the reverb impulse and the crackle buffer are cached per
 context so repeated sounds stay cheap; the dry/wet send is routed through the engine's
