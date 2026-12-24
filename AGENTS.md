@@ -8,7 +8,7 @@ Rules for AI/human contributors. One source of truth per topic:
 - `ARCHITECTURE.md` — layers, modules, data flow, invariants.
 - `BALANCE.md` — tuning numbers and their executable-source map.
 - `TACTICS.md` — current AI operational stance, directives and rules of engagement.
-- `PLAN.md` — phase status and future ideas. **Current: `0.23.0` Selectable combat audio and weather-synced rain.**
+- `PLAN.md` — phase status and future ideas. **Current: `0.23.0` Fixed combat sound set and weather-synced rain.**
 - `PERFORMANCE.md` — benchmark protocol, medians and before/after optimization log.
 - `EVENTS.md` — event-bus contract (implemented).
 - `tests/SMOKE.md` — manual smoke checklist.
@@ -225,6 +225,7 @@ Run these before every commit:
 | World seed (generate / parse / UI) | `src/core/rng.js`, `src/ui/menus.js`, `src/sim/match.js`, `src/net/mpNet.js` |
 | Rendering / minimap / effects | `src/render/*` |
 | Radar layout math | `src/render/minimapLayout.js` |
+| Manual sound explorer (dev tool) | `tools/audio-explorer.html` |
 | Audio | `src/audio/*` |
 | Soundtrack / music playlist | `docs/assets/music/`, `src/audio/engine.js`, `tools/sync-music.ps1` |
 | Wiring / hooks / loop | `src/main.js`, `src/ui/hudCadence.js` |

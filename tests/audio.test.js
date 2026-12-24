@@ -1,7 +1,7 @@
 // Audio layer tests: distance attenuation, sound/music toggle API, noise generation.
 // (Actual sound output can only be checked manually.)
 import { test, assert, assertEqual, assertClose } from './harness.js';
-import { prepareCombatSamples, playCombatSample, readCombatMode, setCombatMode } from '../src/audio/combatSamples.js';
+import { prepareCombatSamples, playCombatSample } from '../src/audio/combatSamples.js';
 import { createRainPlayer } from '../src/audio/rain.js';
 import { state } from '../src/core/state.js';
 import { sfx, getSfxDistanceGain, SFX_FULL_VOLUME_RADIUS, SFX_MAX_HEAR_RADIUS } from '../src/audio/sfx.js';
@@ -217,8 +217,7 @@ test('audio: noise buffer generation follows the context sample rate', () => {
   }
 });
 
-test('audio: offline combat pack decodes, alternates variants and layers Molotov fire', async () => {
-  const previous = readCombatMode();
+test('audio: offline combat pack decodes kept samples, alternates variants and layers Molotov fire', async () => {
   const ctx = new OfflineAudioContext(2, 48000, 48000);
   const started = [];
   const create = ctx.createBufferSource.bind(ctx);
@@ -232,26 +231,28 @@ test('audio: offline combat pack decodes, alternates variants and layers Molotov
     return source;
   };
   const play = kind => playCombatSample(ctx, ctx.destination, kind);
-  try {
-    setCombatMode('realistic');
-    assertEqual(play('glock'), false, 'use synthesis during loading');
-    await prepareCombatSamples(ctx);
-    for (const kind of ['glock', 'mp9', 'ricochet']) {
-      assert(play(kind) && play(kind), kind);
-      assert(started.at(-1).buffer !== started.at(-2).buffer);
-    }
-    for (const kind of ['miss', 'hit', 'throw', 'ignite']) assert(play(kind), kind);
-    assertEqual(started.length, 11);
-    assertClose(started.at(-1).time - started.at(-2).time, 0.17);
-    assert(play('death'));
-    assert(play('eliminated'));
-    assertClose(started.at(-2).buffer.duration, 1.4);
-    assertClose(started.at(-1).buffer.duration, 3);
-    setCombatMode('original');
-    for (const kind of ['mp9', 'death', 'eliminated']) assertEqual(play(kind), false);
-    assertEqual(started.length, 13);
-  } finally {
-    setCombatMode(previous);
+  assertEqual(play('glock'), false, 'use synthesis during loading');
+  await prepareCombatSamples(ctx);
+  for (const kind of ['glock', 'ricochet']) {
+    assert(play(kind) && play(kind), kind);
+    assert(started.at(-1).buffer !== started.at(-2).buffer);
+  }
+  for (const kind of ['hit', 'miss', 'eliminated']) assert(play(kind), kind);
+  assertEqual(started.length, 7);
+  assertClose(started[0].buffer.duration, 0.951, 0.001);
+  assertClose(started[1].buffer.duration, 1.205, 0.001);
+  assertClose(started[2].buffer.duration, 0.929, 0.001);
+  assertClose(started[3].buffer.duration, 1.2, 0.001);
+  assertClose(started[4].buffer.duration, 0.709, 0.001);
+  assertClose(started[5].buffer.duration, 0.575, 0.001);
+  assertClose(started[6].buffer.duration, 3, 0.001);
+  assert(play('ignite'));
+  assertEqual(started.length, 9);
+  assertClose(started.at(-1).time - started.at(-2).time, 0.17, 0.001);
+  assertClose(started.at(-2).buffer.duration, 2.962, 0.001);
+  assertClose(started.at(-1).buffer.duration, 3.337, 0.001);
+  for (const kind of ['mp9', 'throw', 'death', 'unknown']) {
+    assertEqual(play(kind), false, kind);
   }
 });
 

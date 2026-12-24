@@ -72,7 +72,9 @@ Open `http://localhost:8123/`. ES modules do not load from `file://`, so a serve
 
 ### Combat sound
 
-Choose **Combat SFX** at the top of setup. **Realistic** (default) uses local samples for guns, ricochets, knives, Molotovs, non-fire deaths and faction eliminations. **Original** uses synthesized effects. The browser remembers the choice when storage is available. Rain fades in and out with the weather in either mode. The HUD SFX toggle controls rain and combat independently of music.
+Combat audio uses one fixed sound set: local samples for knife hits/misses, Glock 19 shots, ricochets, Molotov ignition and faction-elimination cues; MP9, Molotov throws and deaths stay synthesized. Rain fades in and out with the weather. The HUD SFX toggle controls rain and combat independently of music.
+
+While the dev server is running, open `http://localhost:8123/tools/audio-explorer.html` for a manual sound explorer that loops each kept combat sound. It is a development tool and is not copied into the Pages artifact.
 
 ### Music
 

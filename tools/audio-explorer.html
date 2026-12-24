@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mafia 2D Sound Explorer</title>
+  <style>
+    :root { color-scheme: dark; --amber: #fbbf24; --line: #27272a; --panel: #18181b; --muted: #a1a1aa; --green: #34d399; --rose: #fb7185; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: radial-gradient(circle at 50% 0%, #1c1917 0%, #09090b 55%); color: #e4e4e7; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { width: min(980px, calc(100% - 28px)); margin: 24px auto 64px; }
+    header { margin-bottom: 18px; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 6px; color: var(--amber); font: 800 11px/1 ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .14em; text-transform: uppercase; }
+    .version { border: 1px solid rgba(251,191,36,.35); background: rgba(251,191,36,.08); border-radius: 999px; padding: 4px 8px; letter-spacing: .06em; }
+    h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: 0.02em; color: #fafafa; }
+    .sub { margin: 0; color: var(--muted); }
+    .bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin: 16px 0 22px; padding: 12px 14px; background: rgba(9,9,11,.92); backdrop-filter: blur(8px); border: 1px solid var(--line); border-radius: 12px; }
+    .bar .status { flex: 1 1 220px; color: var(--muted); font-size: 12px; }
+    .bar .status b { color: #e4e4e7; }
+    .stop { border: 1px solid #e11d48; background: #881337; color: #fff; font-weight: 800; padding: 9px 14px; border-radius: 9px; cursor: pointer; }
+    .stop:hover { background: #9f1239; }
+    .vol { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+    input[type=range] { width: 150px; accent-color: var(--amber); }
+    h2 { margin: 28px 0 6px; font-size: 17px; letter-spacing: 0.04em; text-transform: uppercase; color: #f4f4f5; }
+    h2 span { color: var(--amber); }
+    .section-note { margin: 0 0 12px; color: var(--muted); font-size: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 15px; transition: border-color .15s, box-shadow .15s; }
+    .card.playing { border-color: var(--amber); box-shadow: 0 0 0 1px rgba(251,191,36,.35), 0 10px 28px rgba(0,0,0,.35); }
+    .card.sample.playing { border-color: var(--green); box-shadow: 0 0 0 1px rgba(52,211,153,.35), 0 10px 28px rgba(0,0,0,.35); }
+    .card h3 { margin: 0 0 5px; font-size: 15px; color: #fafafa; }
+    .detail { margin: 0 0 10px; color: var(--muted); font-size: 12px; }
+    .detail code { color: #d4d4d8; background: #0f0f12; border: 1px solid #27272a; border-radius: 4px; padding: 1px 5px; font-size: 11px; }
+    button.loop { border: 1px solid #047857; background: #064e3b; color: #d1fae5; padding: 8px 13px; border-radius: 8px; cursor: pointer; font-weight: 750; font-size: 12px; }
+    button.loop:hover { background: #065f46; }
+    button.loop.active { outline: 2px solid var(--green); outline-offset: 2px; background: #047857; color: #fff; }
+    .card.synth button.loop { border-color: #b45309; background: #451a03; color: #fde68a; }
+    .card.synth button.loop:hover { background: #5c2104; }
+    .card.synth button.loop.active { outline-color: var(--amber); background: #78350f; color: #fff; }
+    .card-status { margin-top: 9px; min-height: 18px; color: #a1a1aa; font-size: 11px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .card-status b { color: var(--green); font-weight: 800; }
+    .card.synth .card-status b { color: var(--amber); }
+    .note { margin-top: 24px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; background: #111114; color: var(--muted); font-size: 12px; }
+    .note code { color: #d4d4d8; }
+    kbd { border: 1px solid #52525b; background: #27272a; border-radius: 4px; padding: 1px 5px; color: #e4e4e7; font-size: 11px; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">Hrodic's Mafia 2D <span class="version" id="game-version"></span></div>
+    <h1>Sound Explorer</h1>
+    <p class="sub">Manual loop lab for the fixed combat sound set. One sound plays at a time; click it again or press <kbd>Esc</kbd> to stop.</p>
+  </header>
+
+  <div class="bar">
+    <button id="stop-all" class="stop" type="button">■ Stop everything</button>
+    <label class="vol">Volume <input id="volume" type="range" min="0" max="1" step="0.05" value="1" /> <span id="vol-label">100%</span></label>
+    <div class="status" id="engine-status">Click a loop button to enable audio and load the kept combat samples.</div>
+  </div>
+
+  <h2>Recorded samples <span>— used in game</span></h2>
+  <p class="section-note">Local WAVs from <code>docs/assets/sfx/</code>, routed through the same spatial chain, reverb and SFX master as in game at full gain / center pan.</p>
+  <div class="grid" id="samples-grid"></div>
+
+  <h2>Original synthesis <span>— kept in game</span></h2>
+  <p class="section-note">These effects stay synthesized and are also the fallback if a recorded sample is unavailable.</p>
+  <div class="grid" id="synth-grid"></div>
+
+  <div class="note">
+    <b>Kept samples:</b> <code>knife-hit.wav</code>, <code>knife-miss.wav</code>, <code>glock-a.wav</code>, <code>glock-b.wav</code>, <code>ricochet-a.wav</code>, <code>ricochet-b.wav</code>, <code>molotov-ignite.wav</code>, <code>molotov-fire.wav</code>, <code>faction-eliminated.wav</code>, and the weather-synced <code>rain.wav</code> loop.
+  </div>
+</main>
+
+<script type="module">
+  import { GAME_VERSION } from '../src/config/version.js';
+  import { sfx } from '../src/audio/sfx.js';
+  import { prepareCombatSamples } from '../src/audio/combatSamples.js';
+  import { ensureAudioContext, getAudioCtx, getAudioDest } from '../src/audio/engine.js';
+  import { createRainPlayer } from '../src/audio/rain.js';
+
+  document.getElementById('game-version').textContent = GAME_VERSION;
+  document.title = `Mafia 2D Sound Explorer — ${GAME_VERSION}`;
+
+  const sounds = [
+    {
+      id: 'rain',
+      section: 'samples',
+      title: 'Rain ambience',
+      detail: '<code>rain.wav</code> · 16 s stereo loop · weather-synced fade in/out',
+      kind: 'rain',
+    },
+    {
+      id: 'knife-hit',
+      section: 'samples',
+      title: 'Knife slash — hit',
+      detail: '<code>knife-hit.wav</code> · 0.71 s',
+      period: 1150,
+      play: () => sfx.playSlash(true),
+    },
+    {
+      id: 'knife-miss',
+      section: 'samples',
+      title: 'Knife slash — miss',
+      detail: '<code>knife-miss.wav</code> · 0.57 s',
+      period: 950,
+      play: () => sfx.playSlash(false),
+    },
+    {
+      id: 'glock',
+      section: 'samples',
+      title: 'Glock 19 shot',
+      detail: '<code>glock-a.wav</code> / <code>glock-b.wav</code> · alternates each loop',
+      period: 1550,
+      play: () => sfx.playGlock(),
+    },
+    {
+      id: 'ricochet',
+      section: 'samples',
+      title: 'Bullet ricochet',
+      detail: '<code>ricochet-a.wav</code> / <code>ricochet-b.wav</code> · alternates each loop',
+      period: 1550,
+      play: () => sfx.playRicochet(),
+    },
+    {
+      id: 'molotov-ignite',
+      section: 'samples',
+      title: 'Molotov ignite',
+      detail: '<code>molotov-ignite.wav</code> + <code>molotov-fire.wav</code> · layered at +0.17 s',
+      period: 3950,
+      play: () => sfx.playMolotovIgnite(),
+    },
+    {
+      id: 'faction-elimination',
+      section: 'samples',
+      title: 'Faction elimination cue',
+      detail: '<code>faction-eliminated.wav</code> · 3.0 s',
+      period: 3450,
+      play: () => sfx.playFactionEliminated(),
+    },
+    {
+      id: 'mp9',
+      section: 'synth',
+      title: 'MP9 shot',
+      detail: 'Synthesized · original sound kept',
+      period: 1150,
+      play: () => sfx.playMp9(),
+    },
+    {
+      id: 'molotov-throw',
+      section: 'synth',
+      title: 'Molotov throw',
+      detail: 'Synthesized · original sound kept',
+      period: 1350,
+      play: () => sfx.playMolotovThrow(),
+    },
+    {
+      id: 'death',
+      section: 'synth',
+      title: 'Non-fire death',
+      detail: 'Synthesized groan or scream · original sound kept',
+      period: 1850,
+      play: () => sfx.playDeath(),
+    },
+  ];
+
+  const grids = {
+    samples: document.getElementById('samples-grid'),
+    synth: document.getElementById('synth-grid'),
+  };
+  for (const sound of sounds) {
+    const card = document.createElement('article');
+    card.className = `card ${sound.section}`;
+    card.id = `card-${sound.id}`;
+    card.innerHTML = `
+      <h3>${sound.title}</h3>
+      <p class="detail">${sound.detail}</p>
+      <div class="buttons"><button type="button" class="loop" data-id="${sound.id}">▶ Loop</button></div>
+      <div class="card-status" id="status-${sound.id}">Stopped</div>
+    `;
+    grids[sound.section].append(card);
+  }
+
+  const byId = Object.fromEntries(sounds.map(sound => [sound.id, sound]));
+  const statusEl = document.getElementById('engine-status');
+  const volumeEl = document.getElementById('volume');
+  const volLabel = document.getElementById('vol-label');
+  const rain = createRainPlayer();
+  let active = null;
+  let prepared = false;
+  let preparing = null;
+
+  function setStatus(id, html) {
+    const el = document.getElementById('status-' + id);
+    if (el) el.innerHTML = html;
+  }
+
+  function setVolume(value) {
+    const v = Math.max(0, Math.min(1, Number(value)));
+    volLabel.textContent = Math.round(v * 100) + '%';
+    if (!getAudioCtx()) return;
+    const dest = getAudioDest();
+    if (dest && dest.gain) dest.gain.value = v;
+  }
+
+  async function prepare() {
+    if (prepared) return;
+    if (preparing) return preparing;
+    ensureAudioContext();
+    setVolume(volumeEl.value);
+    const ctx = getAudioCtx();
+    if (!ctx) {
+      prepared = true;
+      statusEl.textContent = 'Audio is unavailable in this browser.';
+      return;
+    }
+    statusEl.innerHTML = '<b>Ready.</b> Loading combat WAVs…';
+    preparing = prepareCombatSamples(ctx)
+      .then(() => {
+        prepared = true;
+        statusEl.innerHTML = '<b>Ready.</b> Samples decoded (missing WAVs fall back to synth).';
+      })
+      .catch(() => {
+        prepared = true;
+        statusEl.textContent = 'Sample load failed; synthesized fallback is active.';
+      })
+      .finally(() => { preparing = null; });
+    return preparing;
+  }
+
+  function clearCardUI() {
+    document.querySelectorAll('.card.playing').forEach(card => card.classList.remove('playing'));
+    document.querySelectorAll('button.loop.active').forEach(btn => {
+      btn.classList.remove('active');
+      btn.textContent = '▶ Loop';
+    });
+  }
+
+  function stopAll() {
+    if (!active) return;
+    const old = active;
+    active = null;
+    clearTimeout(old.timer);
+    if (old.sound.kind === 'rain') rain(false);
+    setStatus(old.sound.id, 'Stopped');
+    clearCardUI();
+  }
+
+  function step(loop) {
+    const { sound } = loop;
+    sound.play();
+    setStatus(sound.id, '<b>Looping</b>');
+    loop.timer = setTimeout(() => {
+      if (active === loop) step(loop);
+    }, sound.period);
+  }
+
+  async function toggleSound(sound) {
+    if (active && active.sound.id === sound.id) {
+      stopAll();
+      return;
+    }
+    stopAll();
+    ensureAudioContext();
+    setVolume(volumeEl.value);
+    const loop = { sound, timer: null };
+    active = loop;
+    const card = document.getElementById('card-' + sound.id);
+    const btn = document.querySelector(`button.loop[data-id="${sound.id}"]`);
+    card.classList.add('playing');
+    btn.classList.add('active');
+    btn.textContent = '■ Stop';
+
+    if (sound.kind === 'rain') {
+      rain(true);
+      setStatus(sound.id, '<b>Looping</b> · rain.wav');
+      prepare().catch(() => {});
+      return;
+    }
+
+    await prepare();
+    if (active !== loop) return;
+    step(loop);
+  }
+
+  document.querySelectorAll('button.loop').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const sound = byId[btn.dataset.id];
+      if (sound) toggleSound(sound);
+    });
+  });
+
+  document.getElementById('stop-all').addEventListener('click', stopAll);
+  volumeEl.addEventListener('input', event => setVolume(event.target.value));
+  window.addEventListener('keydown', event => {
+    if (event.key === 'Escape') stopAll();
+  });
+  window.addEventListener('pagehide', stopAll);
+</script>
+</body>
+</html>

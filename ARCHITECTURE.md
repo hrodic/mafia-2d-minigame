@@ -748,9 +748,8 @@ player. Music files live directly in `docs/assets/music/`, the single published 
 location. `tools/sync-music.ps1` generates `playlist.json` there; the Pages build replaces
 only generated HTML/CSS/JS and preserves `docs/assets/`, so audio is not duplicated. Music
 starts **off**, plays at **50%** volume when enabled, advances in natural filename order on
-`ended`, and loops the playlist forever until turned off. `audio/combatSamples.js` decodes local WAVs from `docs/assets/sfx/` once per context. Realistic mode alternates gun and ricochet variants and layers glass with fire. Non-fire deaths use a spatial last breath. Faction elimination uses a global jazz cue on the SFX master. The setup selector saves a browser-local preference. Both modes share spatial routing. In Original mode or while samples are unavailable, `audio/sfx.js` synthesizes
-SFX (slash, distinct Glock/MP9 reports, ricochet, armor, molotov throw/ignite, formant
-death groans, elimination, victory) with camera-relative stereo panning, a procedural
+`ended`, and loops the playlist forever until turned off. `audio/combatSamples.js` decodes the kept local WAVs from `docs/assets/sfx/` once per context: knife hit/miss, Glock and ricochet variants, layered Molotov ignition and the faction-elimination cue. There is one fixed combat sound set with no selector or saved preference. `audio/rain.js` loops the weather-synced rain bed on the SFX master. When a sample is loading or unavailable, and for MP9, Molotov throws, deaths, armor, reload, purchases and victory, `audio/sfx.js` synthesizes
+SFX with camera-relative stereo panning, a procedural
 concrete slapback reverb, sparse two-second crackle textures cached per AudioContext, and
 per-play frequency jitter. Both the reverb impulse and the crackle buffer are cached per
 context so repeated sounds stay cheap; the dry/wet send is routed through the engine's

@@ -11,7 +11,7 @@ export function createRainPlayer() {
   async function load(ctx) {
     loading = true;
     try {
-      const response = await fetch(assetUrl('sfx/Rain.wav'));
+      const response = await fetch(assetUrl('sfx/rain.wav'));
       if (!response.ok) return;
       buffer = await ctx.decodeAudioData(await response.arrayBuffer());
       if (wanted && isSoundEnabled()) start(ctx);
